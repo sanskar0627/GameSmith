@@ -77,7 +77,6 @@ export function buildEvent(error: unknown, context: ErrorContext, env: NodeJS.Pr
     logger: context.source,
     environment: env.SENTRY_ENVIRONMENT || env.NODE_ENV || "development",
     release: env.APP_VERSION || undefined,
-    server_name: env.HOSTNAME || undefined,
     exception: { values: [{ type: e.type, value: e.message.slice(0, 2000), stacktrace: { frames: stackFrames(e.stack) } }] },
     request: context.path ? { method: context.method, url: context.path.split("?")[0] } : undefined,
     tags: { source: context.source, digest: e.digest, ...context.tags },
