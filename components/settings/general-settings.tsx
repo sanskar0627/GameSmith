@@ -177,8 +177,11 @@ function DeleteAccountForm({ onDone }: { onDone: () => void }) {
           }
           onDone();
           toast.add({ title: "Your account was deleted", description: "Thanks for forging with us." });
-          // The Clerk user is gone, so the session is already dead; this clears it in the browser.
-          await signOut({ redirectUrl: "/" }).catch(() => router.replace("/"));
+          // The Clerk user is gone, so the session is already dead. Clear it in the
+          // browser, but don't wait on Clerk for long: it can hang once the user is gone.
+          await Promise.race([signOut().catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
+          router.replace("/");
+          router.refresh();
         });
       }}
       className="flex flex-col gap-4"
