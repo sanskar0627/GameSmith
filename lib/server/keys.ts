@@ -40,7 +40,7 @@ export class KeyNotFoundError extends Error {
 
 let cachedKeyring: { source: string; keyring: Keyring } | undefined;
 
-function keyring(): Keyring {
+export function keyring(): Keyring {
   const source = serverEnv().KEY_ENCRYPTION_KEYS;
   if (cachedKeyring?.source !== source) cachedKeyring = { source, keyring: parseKeyring(source) };
   return cachedKeyring.keyring;

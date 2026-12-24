@@ -9,7 +9,7 @@ import { crc32, deflateRawSync } from "node:zlib";
  * hundred kB.
  */
 
-export type ArchiveEntry = { path: string; dir: boolean; data: Buffer; mtime: Date };
+export type ArchiveEntry = { path: string; dir: boolean; data: Buffer; mtime: Date; /** Unix permission bits (default 0644; 0755 for scripts). */ mode?: number };
 
 export class ArchiveError extends Error {
   constructor(message: string) {
@@ -166,7 +166,7 @@ export function writeZip(entries: ArchiveEntry[], root = ""): Buffer {
     central.writeUInt32LE(raw.length, 24);
     central.writeUInt16LE(name.length, 28);
     // extra, comment, disk start, internal attributes stay 0
-    const mode = entry.dir ? 0o40755 : 0o100644;
+    const mode = entry.dir ? 0o40755 : 0o100000 | (entry.mode ?? 0o644);
     central.writeUInt32LE(((mode << 16) | (entry.dir ? 0x10 : 0)) >>> 0, 38);
     central.writeUInt32LE(offset, 42);
     centrals.push(central, name);
