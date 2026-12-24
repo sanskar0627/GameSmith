@@ -25,10 +25,6 @@ export function isTarget(value: unknown): value is Target {
   return typeof value === "string" && (TARGETS as readonly string[]).includes(value);
 }
 
-export function isOrientation(value: unknown): value is Orientation {
-  return typeof value === "string" && (ORIENTATIONS as readonly string[]).includes(value);
-}
-
 /** Deduplicated, in canonical order, never empty (defaults to web). */
 export function normalizeTargets(values: readonly unknown[] | null | undefined): Target[] {
   const set = new Set((values ?? []).filter(isTarget));

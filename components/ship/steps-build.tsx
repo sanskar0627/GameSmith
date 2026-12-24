@@ -11,7 +11,7 @@ import type { NativeBuildInfo } from "@/lib/ship/types";
 import { cn } from "@/lib/utils";
 import { QrCode } from "./qr-code";
 import { useShip } from "./ship-context";
-import { nextStep, Panel, StepFrame } from "./ship-wizard";
+import { nextStep, Panel, StepFrame } from "./parts";
 
 const PHASES: { id: string; label: string }[] = [
   { id: "prepare", label: "Preparing the project" },

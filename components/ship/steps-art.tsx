@@ -11,7 +11,7 @@ import { SCREENSHOT_SPECS } from "@/lib/ship/rules";
 import type { ScreenshotDevice } from "@/lib/ship/types";
 import { cn } from "@/lib/utils";
 import { useShip } from "./ship-context";
-import { nextStep, Panel, StepFrame } from "./ship-wizard";
+import { nextStep, Panel, StepFrame } from "./parts";
 
 const DEVICE_HINTS: Record<ScreenshotDevice, string> = {
   phone: "Google Play needs 2 to 8. 1080 x 1920.",
