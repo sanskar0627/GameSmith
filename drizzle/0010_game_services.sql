@@ -136,7 +136,7 @@ ALTER TABLE "play_sessions" ADD CONSTRAINT "play_sessions_game_id_games_id_fk" F
 ALTER TABLE "play_sessions" ADD CONSTRAINT "play_sessions_player_id_play_players_id_fk" FOREIGN KEY ("player_id") REFERENCES "public"."play_players"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "play_achievements_game_idx" ON "play_achievements" USING btree ("game_id","achievement_id");--> statement-breakpoint
 CREATE INDEX "play_batches_created_idx" ON "play_batches" USING btree ("created_at");--> statement-breakpoint
-CREATE INDEX "play_best_rank_idx" ON "play_best" USING btree ("game_id","board","period","rank_key" DESC NULLS LAST,"achieved_at");--> statement-breakpoint
+CREATE INDEX "play_best_rank_idx" ON "play_best" USING btree ("game_id","board","period","rank_key" DESC NULLS FIRST,"achieved_at");--> statement-breakpoint
 CREATE INDEX "play_best_player_idx" ON "play_best" USING btree ("player_id");--> statement-breakpoint
 CREATE INDEX "play_player_days_player_idx" ON "play_player_days" USING btree ("player_id","day");--> statement-breakpoint
 CREATE UNIQUE INDEX "play_players_game_device_uq" ON "play_players" USING btree ("game_id","device_hash");--> statement-breakpoint

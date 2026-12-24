@@ -840,7 +840,7 @@ export const playBest = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.gameId, t.board, t.period, t.playerId] }),
-    index("play_best_rank_idx").on(t.gameId, t.board, t.period, t.rankKey.desc(), t.achievedAt),
+    index("play_best_rank_idx").on(t.gameId, t.board, t.period, t.rankKey.desc().nullsFirst(), t.achievedAt),
     index("play_best_player_idx").on(t.playerId),
   ],
 );

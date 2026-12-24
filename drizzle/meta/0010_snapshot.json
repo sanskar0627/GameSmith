@@ -1,5 +1,5 @@
 {
-  "id": "5cc07e6f-4055-4919-b715-52356c9eed37",
+  "id": "33d196d5-5fbd-43b8-aabe-f081227eb8dc",
   "prevId": "3d4023c7-b544-4a18-bd77-c8d69d1f946f",
   "version": "7",
   "dialect": "postgresql",
@@ -2048,7 +2048,7 @@
               "expression": "rank_key",
               "isExpression": false,
               "asc": false,
-              "nulls": "last"
+              "nulls": "first"
             },
             {
               "expression": "achieved_at",
