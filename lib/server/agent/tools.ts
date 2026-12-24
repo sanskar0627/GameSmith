@@ -7,6 +7,7 @@ import type { SandboxClient } from "@/lib/server/sandbox/client";
 import type { GamePlan } from "@/lib/workspace/plan";
 
 import { ELIDE_CHUNK, KEEP_STEPS } from "./compaction";
+import { generateAssetTool, type AssetToolDeps } from "./generate-asset-tool";
 import { applyEdits, editPreview, sliceLines } from "./edits";
 import { contentHash } from "./filemap";
 import { ASK_TOOL, BRIEF_TOOL } from "./history";
@@ -41,6 +42,8 @@ export type ToolDeps = {
   remember?: (notes: { decisions?: string[]; preferences?: string[]; issues?: string[]; fixed?: string[] }) => Promise<void>;
   /** The current step number (for the read cache; see compaction.ts). */
   step?: () => number;
+  /** Generated assets (generate_asset). Without it the tool isn't offered. */
+  assets?: AssetToolDeps;
 };
 
 export type FileChange = { added: number; removed: number };
@@ -269,6 +272,7 @@ export function agentTools(deps: ToolDeps) {
       inputSchema: z.object({ label: z.string().min(1).max(60) }),
       execute: async ({ label }) => deps.checkpoint(label),
     }),
+    ...(deps.assets ? { generate_asset: generateAssetTool(deps.assets) } : {}),
   } satisfies ToolSet;
 }
 

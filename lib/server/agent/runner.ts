@@ -17,6 +17,7 @@ import { finishRun, runAllowance } from "@/lib/server/billing/runs";
 import { recordRunUsage } from "@/lib/server/billing/usage";
 import { listMessages, toChatMessage } from "@/lib/server/games/queries";
 import type { SandboxClient } from "@/lib/server/sandbox/client";
+import { assetAvailability } from "@/lib/server/assets/service";
 import { runSandbox } from "@/lib/server/sandbox/service";
 import type { RunEvent } from "@/lib/workspace/events";
 import { planSchema, type GamePlan } from "@/lib/workspace/plan";
@@ -516,7 +517,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const notStuck: StopCondition<ReturnType<typeof agentTools>> = ({ steps: done }) => {
     // Steps that only look around (reads, lists) without writing or saving: a model stuck re-reading.
     const last = done.at(-1);
-    const progressed = last?.toolCalls.some((c) => WRITE_TOOLS.has(c.toolName) || c.toolName === "checkpoint" || c.toolName === "update_plan") ?? false;
+    const progressed = last?.toolCalls.some((c) => !!c && (WRITE_TOOLS.has(c.toolName) || c.toolName === "checkpoint" || c.toolName === "update_plan" || c.toolName === "generate_asset")) ?? false;
     idleSteps = progressed ? 0 : idleSteps + 1;
     stuck = toolFailures >= MAX_TOOL_FAILURES || idleSteps >= MAX_IDLE_STEPS;
     return stuck;
@@ -531,6 +532,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const initialCount = history.length;
   const cacheable = spec.provider === "anthropic" || spec.provider === "openrouter";
 
+  const assetsMode = await assetAvailability(run.userId, database)
+    .then((a) => a.mode)
+    .catch(() => "unavailable" as const);
   const tools = agentTools({
     gameId: game.id,
     sandbox,
@@ -546,6 +550,22 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       memory.plan = planSchema.parse({ ...memory.plan, hook: memory.plan.hook || memory.plan.coreLoop.slice(0, 240), ...changes });
       pushPart({ type: "plan", plan: memory.plan, source: "model" });
       return memory.plan;
+    },
+    // assets: generate_asset (lib/server/agent/generate-asset-tool.ts), only offered when the owner can generate
+    // (a Fal key, theirs or the platform's); otherwise Smith uses the asset library and procedural art.
+    assets: assetsMode === "unavailable" ? undefined : {
+      ownerId: run.userId,
+      gameId: game.id,
+      runId: run.id,
+      artDirection: () => memory.plan?.artDirection ?? "",
+      signal: abort.signal,
+      pushPart: (part) => pushPart(part),
+      setPart: (index, part) => setPart(index, part),
+      onHoldMoved: (granted, purchased) => {
+        run.reservedGranted -= granted;
+        run.reservedPurchased -= purchased;
+      },
+      pipeline: { sandbox },
     },
     remember: async (notes) => {
       if (notes.decisions) memory.notes = addNotes(memory.notes, "decisions", notes.decisions);

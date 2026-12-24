@@ -85,6 +85,26 @@ export type ErrorPart = {
 
 export type NoticePart = { type: "notice"; text: string };
 
+/** `generate_asset`: one generated model, texture, skybox, icon or sound, with its cost. */
+export type AssetPart = {
+  type: "asset";
+  id: string;
+  kind: "model" | "texture" | "skybox" | "icon" | "sfx" | "music";
+  name: string;
+  prompt: string;
+  state: "running" | "done" | "error";
+  /** Pipeline step while running. */
+  step?: "queued" | "generating" | "processing";
+  /** Shown before Fal is called: list price, and sparks when paid with sparks (0 with the user's own key). */
+  estimate: { costMicroUsd: number; sparks: number; paidWith: "byok" | "credits" };
+  assetId?: string;
+  path?: string;
+  facts?: string[];
+  /** Sparks actually charged once done or failed. */
+  charged?: number;
+  error?: string;
+};
+
 export type MessagePart =
   | TextPart
   | ReasoningPart
@@ -95,7 +115,8 @@ export type MessagePart =
   | PlanPart
   | PlaytestPart
   | ErrorPart
-  | NoticePart;
+  | NoticePart
+  | AssetPart;
 
 export type Attachment = { kind: "runtime-error"; message: string };
 
