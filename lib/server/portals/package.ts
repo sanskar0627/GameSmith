@@ -41,6 +41,8 @@ const VIEWPORT = '<meta name="viewport" content="width=device-width, initial-sca
 
 export function injectHead(html: string, tags: string[]): string {
   const block = tags.join("\n    ");
+  const charset = /<meta\b[^>]*charset[^>]*>/i.exec(html);
+  if (charset && !/<script\b/i.test(html.slice(0, charset.index))) return `${html.slice(0, charset.index + charset[0].length)}\n    ${block}${html.slice(charset.index + charset[0].length)}`;
   const head = /<head\b[^>]*>/i.exec(html);
   if (head) return `${html.slice(0, head.index + head[0].length)}\n    ${block}${html.slice(head.index + head[0].length)}`;
   const htmlTag = /<html\b[^>]*>/i.exec(html);

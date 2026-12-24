@@ -161,6 +161,9 @@ describe("packaging", () => {
       expect(names.some((n) => n === "SETUP.txt")).toBe(portal === "telegram");
     }
     expect(portalIndexHtml("<html><body>x</body></html>", "poki")).toMatch(/<html>\n {2}<head>\n {4}<meta name="viewport"/);
+    expect(portalIndexHtml('<head><meta charset="utf-8"><title>t</title>', "telegram")).toMatch(/^<head><meta charset="utf-8">\n {4}<meta name="viewport"[^]*telegram-web-app\.js[^]*<title>/);
+    const early = portalIndexHtml('<head><script src="a.js"></script><meta charset="utf-8">', "poki");
+    expect(early.indexOf("poki-sdk.js")).toBeLessThan(early.indexOf("a.js"));
   });
 
   it("bundles the Discord SDK locally with its licenses and the app id", async () => {

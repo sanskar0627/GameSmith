@@ -179,7 +179,7 @@ function PortalGrid({ state, selected, onSelect }: { state: PortalsState; select
             <span className="mt-auto flex flex-wrap gap-x-3 pt-3 text-[12px] text-muted-foreground">
               {card.blocking > 0 && <span className="text-destructive">{card.blocking} to fix</span>}
               {warn > 0 && <span>{warn} worth a look</span>}
-              {card.packageBytes !== null && <span>{formatBytes(card.packageBytes)} zip contents</span>}
+              {card.packageBytes !== null && <span>{formatBytes(card.packageBytes)} package</span>}
             </span>
           </button>
         );
@@ -223,7 +223,7 @@ function PortalDetail({ state, card, act, pending }: { state: PortalsState; card
           field="discordClientId"
           label="Discord application ID"
           hint="Developer Portal, your application, General Information. It goes into the package for the SDK handshake."
-          placeholder="123456789012345678"
+          placeholder="17 to 20 digits"
           inputMode="numeric"
         />
       )}
@@ -365,13 +365,13 @@ function ItchPanel({ state, act, pending }: { state: PortalsState; act: Act; pen
             </Button>
           </div>
           <form
-            className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_140px_auto] sm:items-end"
+            className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
             onSubmit={(e) => {
               e.preventDefault();
               void act(() => savePortalSettingsAction(state.gameId, { itchTarget: target, itchChannel: channel }), (s) => s, "Saved");
             }}
           >
-            <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
               <label htmlFor="itch-target" className="text-sm font-medium">
                 Game page
               </label>
