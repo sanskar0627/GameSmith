@@ -186,6 +186,8 @@ jobs:
             --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" \
             -t "$PREFIX/app:$RELEASE" .
           docker build --target worker --label "$source" -t "$PREFIX/worker:$RELEASE" .
+          docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:size=512m \
+            "$PREFIX/worker:$RELEASE" node --input-type=module - < scripts/worker-smoke.mjs
           docker push -q "$PREFIX/app:$RELEASE"
           docker push -q "$PREFIX/worker:$RELEASE"
       - name: Build and store the sandbox, manager, Postgres and Android builder images (only when changed)
