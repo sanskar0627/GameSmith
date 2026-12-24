@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Code2, History, Rocket, Shapes, Share2 } from "lucide-react";
+import { ChartNoAxesColumn, Code2, History, Rocket, Shapes, Share2 } from "lucide-react";
 import { ModelPicker } from "@/components/ai/model-picker";
 import { PageHeader } from "@/components/app/page-header";
 import { Spark } from "@/components/brand/spark";
@@ -28,6 +28,7 @@ import type { ModelOption } from "@/lib/ai/models";
 import type { GameVersion, GameVisibility } from "@/lib/games/types";
 import type { Attachment, BriefPart, RuntimeError, WorkspaceSnapshot } from "@/lib/workspace/types";
 import { setGameModelAction, setVisibilityAction } from "@/lib/server/games/actions";
+import { describeSelection } from "@/lib/tweaks/bridge";
 import { cn } from "@/lib/utils";
 import { ChatThread } from "./chat/chat-thread";
 import { Composer } from "./chat/composer";
@@ -225,6 +226,13 @@ function WorkspaceView({
       onRecovered={agent.clearCrash}
       asleep={sandbox.asleep}
       onWake={sandbox.wake}
+      gameId={game.isDemo ? undefined : game.id}
+      busy={busy}
+      onAskSmith={(text, object) => {
+        send(text, [{ kind: "selection", object, message: describeSelection(object) }]);
+        selectTab("chat");
+      }}
+      onTweaksSaved={(v) => setRestored(v.version)}
     />
   );
 
@@ -310,6 +318,22 @@ function WorkspaceView({
             >
               <Share2 data-icon="inline-start" /> Share
             </Button>
+            {!game.isDemo && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Link
+                      href={`/g/${game.id}/analytics`}
+                      aria-label="Players"
+                      className={buttonVariants({ variant: "ghost", size: "icon-sm", className: "text-muted-foreground" })}
+                    />
+                  }
+                >
+                  <ChartNoAxesColumn />
+                </TooltipTrigger>
+                <TooltipContent>Players, leaderboards and stats</TooltipContent>
+              </Tooltip>
+            )}
             {!game.isDemo && (
               <Tooltip>
                 <TooltipTrigger

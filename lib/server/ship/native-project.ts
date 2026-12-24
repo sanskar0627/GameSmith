@@ -5,6 +5,7 @@ import path from "node:path";
 
 import type { Orientation } from "@/lib/games/targets";
 import type { ArchiveEntry } from "@/lib/server/sandbox/archive";
+import { injectServicesMeta } from "@/lib/services/inject";
 
 import { androidIcons, resized, splash } from "./art";
 import { EXPORT_OPTIONS, iosWorkflow } from "./ios-ci";
@@ -26,6 +27,7 @@ export type NativeConfig = {
   versionCode: number;
   orientation: Orientation;
   brandColor: string;
+  services?: { api: string; game: string; key: string };
 };
 
 export type WebFile = { path: string; data: Buffer };
@@ -107,8 +109,7 @@ export function patchAndroidFile(rel: string, text: string, config: NativeConfig
         // Games are exempt from Android 16+ large-screen orientation overrides.
         .replace("<application\n", '<application\n        android:appCategory="game"\n')
         .replace('android:name=".MainActivity"', `android:name=".MainActivity"${ORIENTATION_ATTR[config.orientation]}`)
-        // Fully offline: the game ships inside the app and needs no permissions.
-        .replace(/\n\s*<!-- Permissions -->\s*\n\s*<uses-permission android:name="android.permission.INTERNET" \/>\n/, "\n")
+        .replace(/\n\s*<!-- Permissions -->\s*\n\s*<uses-permission android:name="android.permission.INTERNET" \/>\n/, config.services ? "$&" : "\n")
     );
   }
   if (rel === "app/src/main/assets/capacitor.config.json") return capacitorConfig(config, "android");
@@ -158,9 +159,13 @@ function entry(p: string, data: Buffer | string, mode?: number): ArchiveEntry {
   return { path: p, dir: false, data: typeof data === "string" ? Buffer.from(data) : data, mtime: new Date(), mode };
 }
 
-function webEntries(prefix: string, web: WebFile[]): ArchiveEntry[] {
-  const files = web.map((f) => entry(`${prefix}/${f.path}`, f.path === "index.html" ? nativeIndexHtml(f.data.toString("utf8")) : f.data));
-  return files;
+function nativeIndex(html: string, config: NativeConfig, platform: "android" | "ios"): string {
+  const page = nativeIndexHtml(html);
+  return config.services ? injectServicesMeta(page, { ...config.services, platform }) : page;
+}
+
+function webEntries(prefix: string, web: WebFile[], config: NativeConfig, platform: "android" | "ios"): ArchiveEntry[] {
+  return web.map((f) => entry(`${prefix}/${f.path}`, f.path === "index.html" ? nativeIndex(f.data.toString("utf8"), config, platform) : f.data));
 }
 
 /** android/... entries: template + settings + icons + splash + web assets. */
@@ -198,7 +203,7 @@ export async function androidEntries(input: ProjectInput): Promise<ArchiveEntry[
   }
   const shim = path.join(templateRoot(), "template", "web");
   for (const name of ["cordova.js", "cordova_plugins.js"]) out.push(entry(`android/app/src/main/assets/public/${name}`, await readFile(path.join(shim, name))));
-  out.push(...webEntries("android/app/src/main/assets/public", input.web));
+  out.push(...webEntries("android/app/src/main/assets/public", input.web, input.config, "android"));
   for (const [name, data] of Object.entries(input.androidSecrets ?? {})) out.push(entry(`android/${name}`, data));
   return out;
 }
@@ -226,7 +231,7 @@ export async function iosEntries(input: ProjectInput): Promise<ArchiveEntry[]> {
   }
   const shim = path.join(templateRoot(), "template", "web");
   for (const name of ["cordova.js", "cordova_plugins.js"]) out.push(entry(`ios/App/App/public/${name}`, await readFile(path.join(shim, name))));
-  out.push(...webEntries("ios/App/App/public", input.web));
+  out.push(...webEntries("ios/App/App/public", input.web, input.config, "ios"));
   out.push(entry("ios/ExportOptions.plist", EXPORT_OPTIONS));
   return out;
 }
@@ -320,7 +325,7 @@ export async function projectDownloadEntries(platform: "android" | "ios", input:
     entry("capacitor.config.json", capacitorConfig(input.config, "root")),
     entry("README.md", readme(platform, input.config)),
     entry(".gitignore", GITIGNORE),
-    ...webEntries("www", input.web),
+    ...webEntries("www", input.web, input.config, platform),
     ...native,
   ];
   if (platform === "ios") files.push(entry(".github/workflows/ios-testflight.yml", iosWorkflow(input.config.appName)));

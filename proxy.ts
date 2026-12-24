@@ -1,7 +1,7 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-import { blocksUnsafeCrossOrigin } from "@/lib/server/csrf";
+import { blocksUnsafeCrossOrigin, isPublicPlayApi } from "@/lib/server/csrf";
 
 /**
  * Attaches Clerk auth state to every request. It does NOT block routes.
@@ -28,6 +28,7 @@ const clerk = clerkMiddleware(
  */
 export default function proxy(...args: Parameters<typeof clerk>) {
   const [request] = args;
+  if (isPublicPlayApi(request.nextUrl.pathname)) return NextResponse.next();
   if (blocksUnsafeCrossOrigin(request.method, request.nextUrl.pathname, request.headers, process.env.NEXT_PUBLIC_APP_URL)) {
     return NextResponse.json({ error: "Cross-origin request refused" }, { status: 403, headers: { "cache-control": "no-store" } });
   }

@@ -17,11 +17,17 @@ const hmrPort = Number(process.env.GS_HMR_CLIENT_PORT) || undefined;
  */
 const RUNTIME = "virtual:gamesmith-runtime";
 let previewBase = "/";
+let previewRoot = process.cwd();
 const runtimeReporter: Plugin = {
   name: "gamesmith-runtime",
   apply: "serve",
   configResolved: (config) => {
     previewBase = config.base;
+    previewRoot = config.root;
+  },
+  transform(code, id) {
+    if (!id.endsWith("/src/main.ts") || !existsSync(join(previewRoot, "src/kit/bridge.ts"))) return undefined;
+    return { code: `import { installBridge as __gsInstallBridge } from "/src/kit/bridge.ts"; __gsInstallBridge(); ${code}`, map: null };
   },
   resolveId: (id) => (id === RUNTIME ? `\0${RUNTIME}` : undefined),
   load: (id) =>

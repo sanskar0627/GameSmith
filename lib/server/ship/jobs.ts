@@ -30,6 +30,7 @@ import {
   parseSigner,
   type BuilderDeps,
 } from "./builder-client";
+import { servicesTarget } from "@/lib/server/play/service";
 import { androidEntries, type NativeConfig } from "./native-project";
 import { readBuildFiles, servePublishedBuild } from "./preview-server";
 import { getOrCreateProject, openKeystore, publishedBuildFor, ShipError, storeKeystore } from "./projects";
@@ -206,7 +207,7 @@ export async function executeAndroidBuild(buildId: string, database: Executor = 
     const icon = await ensureIcon(project, database);
     const web = await readBuildFiles(published);
     const entries = await androidEntries({
-      config: nativeConfig(project, game.orientation, build.versionCode, build.versionName),
+      config: { ...nativeConfig(project, game.orientation, build.versionCode, build.versionName), services: await servicesTarget(game.id, serverEnv().NEXT_PUBLIC_APP_URL, database) },
       web,
       icon,
       androidSecrets: {

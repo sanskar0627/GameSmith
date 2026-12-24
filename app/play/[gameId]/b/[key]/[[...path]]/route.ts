@@ -1,6 +1,8 @@
 import { serverEnv } from "@/lib/env";
 import { contentHeaders, contentType, withStorageShim } from "@/lib/server/games/content";
 import { buildFile, contentPath } from "@/lib/server/games/publish";
+import { ensureServices } from "@/lib/server/play/service";
+import { injectServicesMeta, servicesApiBase } from "@/lib/services/inject";
 
 type Ctx = { params: Promise<{ gameId: string; key: string; path?: string[] }> };
 
@@ -29,11 +31,17 @@ export async function GET(_request: Request, { params }: Ctx) {
   if (!path) return notFound();
   const file = await buildFile(gameId, key, path);
   if (!file) return notFound();
-  const appOrigin = new URL(serverEnv().NEXT_PUBLIC_APP_URL).origin;
-  // Pages get the storage shim, so games that read localStorage don't crash in the opaque origin.
-  const data = contentType(file.path).startsWith("text/html")
-    ? new TextEncoder().encode(withStorageShim(new TextDecoder().decode(file.data)))
-    : file.data;
+  const appUrl = serverEnv().NEXT_PUBLIC_APP_URL;
+  const appOrigin = new URL(appUrl).origin;
+  let data: Uint8Array = file.data;
+  if (contentType(file.path).startsWith("text/html")) {
+    let html = withStorageShim(new TextDecoder().decode(file.data));
+    if (file.path === "index.html") {
+      const { publicKey } = await ensureServices(gameId);
+      html = injectServicesMeta(html, { api: servicesApiBase(appUrl), game: gameId, key: publicKey, platform: "web" });
+    }
+    data = new TextEncoder().encode(html);
+  }
   return new Response(data as BodyInit, {
     headers: { ...contentHeaders(file.path, appOrigin), "content-length": String(data.byteLength) },
   });

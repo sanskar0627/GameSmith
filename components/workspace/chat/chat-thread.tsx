@@ -1,6 +1,6 @@
 "use client";
 
-import { TriangleAlert } from "lucide-react";
+import { Crosshair, TriangleAlert } from "lucide-react";
 import { Spark } from "@/components/brand/spark";
 import {
   MessageScroller,
@@ -68,15 +68,28 @@ function UserMessage({ message }: { message: ChatMessage }) {
   const text = message.parts.find((p) => p.type === "text");
   return (
     <div className="flex flex-col items-end gap-1.5">
-      {message.attachments?.map((a, i) => (
-        <span
-          key={i}
-          className="flex max-w-[85%] items-center gap-1.5 rounded-sm border border-destructive/30 bg-destructive/5 px-2 py-1 text-[12px] text-destructive"
-        >
-          <TriangleAlert className="size-3 shrink-0" />
-          <span className="truncate font-mono">{a.message}</span>
-        </span>
-      ))}
+      {message.attachments?.map((a, i) =>
+        a.kind === "selection" ? (
+          <span
+            key={i}
+            className="flex max-w-[85%] items-center gap-1.5 rounded-sm border border-ember/30 bg-ember/5 px-2 py-1 text-[12px] text-ember-text"
+          >
+            <Crosshair className="size-3 shrink-0" />
+            <span className="truncate font-mono">
+              {a.object.name}
+              {a.object.file ? ` · ${a.object.file}${a.object.line ? `:${a.object.line}` : ""}` : ""}
+            </span>
+          </span>
+        ) : (
+          <span
+            key={i}
+            className="flex max-w-[85%] items-center gap-1.5 rounded-sm border border-destructive/30 bg-destructive/5 px-2 py-1 text-[12px] text-destructive"
+          >
+            <TriangleAlert className="size-3 shrink-0" />
+            <span className="truncate font-mono">{a.message}</span>
+          </span>
+        ),
+      )}
       {text && (
         <div className="max-w-[85%] rounded-xl rounded-br-sm bg-muted px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap">
           {text.text}

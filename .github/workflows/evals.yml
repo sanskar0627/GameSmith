@@ -1,0 +1,100 @@
+name: Quality evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: Comma-separated prompt ids (empty = the whole deterministic subset)
+        required: false
+        default: ""
+  schedule:
+    - cron: "17 21 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    name: Deterministic replay subset (no model spend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: gamesmith
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: gamesmith_evals_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U gamesmith -d gamesmith_evals_test"
+          --health-interval 3s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgres://gamesmith:ci-only-password@localhost:5432/gamesmith_evals_test
+      SANDBOX_MANAGER_URL: http://127.0.0.1:4100
+      SANDBOX_MANAGER_TOKEN: ci-evals-token-0123456789abcdef0123456789
+      SANDBOX_PREVIEW_ORIGIN: http://127.0.0.1:4101
+      PLAYTEST_PREVIEW_ORIGIN: http://127.0.0.1:4101
+      PLAYTEST_CHROME_PATH: /usr/bin/google-chrome
+      EVALS_OUT: ${{ github.workspace }}/evals-results
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Migrate the eval database
+        run: npx drizzle-kit migrate
+      - name: Build the sandbox and manager images
+        run: |
+          docker build -t gamesmith-sandbox:latest sandbox/template
+          docker build -t gamesmith-sandbox-manager:latest sandbox/manager
+      - name: Start the sandbox manager and preview proxy
+        run: |
+          docker network create gs_evals
+          docker run -d --name gs-evals-manager --network gs_evals -p 127.0.0.1:4100:4100 \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -e SANDBOX_MANAGER_TOKEN -e PROXY_CONTAINER=gs-evals-proxy -e SANDBOX_RUNTIME=runc -e SANDBOX_REQUIRE_GVISOR=false \
+            -e SANDBOX_IMAGE=gamesmith-sandbox:latest -e PREVIEW_PUBLIC_PORT=4101 -e SANDBOX_MAX_RUNNING=1 -e SNAPSHOTS_DIR=/data/snapshots \
+            gamesmith-sandbox-manager:latest
+          docker run -d --name gs-evals-proxy --network gs_evals -p 127.0.0.1:4101:4101 --user node \
+            -e SANDBOX_MANAGER_TOKEN -e MANAGER_URL=http://gs-evals-manager:4100 -e PREVIEW_PORT=4101 -e APP_ORIGIN=http://localhost:3000 \
+            gamesmith-sandbox-manager:latest node dist/proxy-main.js
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4100/healthz && break; sleep 2; done
+      - name: Restore the last baseline
+        uses: actions/cache/restore@v4
+        with:
+          path: evals-results/baseline.json
+          key: evals-baseline-${{ github.run_id }}
+          restore-keys: evals-baseline-
+      - name: Run the replay subset
+        run: npx tsx --conditions=react-server scripts/evals/run.mts ${{ inputs.ids && format('--ids {0}', inputs.ids) || '' }}
+      - name: Regressions vs baseline
+        if: always()
+        run: |
+          if [ -f evals-results/baseline.json ] && [ -f evals-results/latest.json ]; then
+            npx tsx --conditions=react-server scripts/evals/report.mts evals-results/latest.json evals-results/baseline.json evals-results/report.html
+          fi
+      - name: Keep this run as the next baseline
+        if: success() && github.ref == 'refs/heads/main'
+        run: cp evals-results/latest.json evals-results/baseline.json
+      - uses: actions/cache/save@v4
+        if: success() && github.ref == 'refs/heads/main'
+        with:
+          path: evals-results/baseline.json
+          key: evals-baseline-${{ github.run_id }}
+      - name: Upload the report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evals-${{ github.run_id }}
+          path: evals-results
+          retention-days: 30
+      - name: Manager logs
+        if: failure()
+        run: docker logs gs-evals-manager --tail 200 || true

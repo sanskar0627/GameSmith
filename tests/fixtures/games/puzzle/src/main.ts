@@ -4,10 +4,11 @@
 import { Color, DirectionalLight, HemisphereLight, Vector3 } from "three";
 
 import { Board, LEVELS } from "./game/board";
+import { T } from "./game/tunables";
 import { BoardView } from "./game/view";
 import { Bursts, createGame, frameArea, GameFlow, Hud, Input, juice, sfx } from "./kit";
 
-const game = createGame({ background: "#7fd3ff", fov: 40 });
+const game = createGame({ background: T.colors.sky, fov: 40 });
 game.scene.add(new HemisphereLight("#ffffff", "#5aa05a", 1.1));
 const sun = new DirectionalLight("#ffffff", 2.2);
 sun.position.set(4, 10, 6);
@@ -48,7 +49,7 @@ load(0);
 game.onUpdate((raw, t) => {
   flow.update();
   const dt = juice.update(raw, game.camera);
-  view.root.rotation.z = Math.sin(t * 0.6) * 0.01;
+  view.root.rotation.z = Math.sin(t * 0.6) * T.feel.boardSway;
   if (flow.state === "playing") {
     cooldown -= dt;
     if (solvedTimer > 0) {
@@ -77,7 +78,7 @@ game.onUpdate((raw, t) => {
         else dy = -Math.sign(stick.y);
       }
       if (dx || dy) {
-        cooldown = 0.18;
+        cooldown = T.feel.repeatDelay;
         view.face(dx, dy);
         const res = board.move({ dx, dy });
         if (res.moved) {
@@ -86,7 +87,7 @@ game.onUpdate((raw, t) => {
           if (res.pushed !== null && board.onPad(res.pushed)) sfx.coin(board.moves);
           else sfx.click();
           if (board.solved()) {
-            solvedTimer = 1.2;
+            solvedTimer = T.feel.levelPause;
             confetti.emit(view.courierMesh.position.clone().setY(1), 120, 6);
             sfx.powerup();
             hud.toast("Delivered!");

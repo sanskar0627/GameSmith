@@ -3,8 +3,9 @@
  */
 import { Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type Scene } from "three";
 
-import { Pool } from "../kit";
+import { named, Pool } from "../kit";
 import { ARENA } from "./arena";
+import { T } from "./tunables";
 
 export type Bullet = { mesh: Mesh; vel: Vector3; life: number };
 
@@ -13,10 +14,10 @@ export class Bullets {
 
   constructor(scene: Scene) {
     const geo = new SphereGeometry(0.18, 8, 6);
-    const mat = new MeshBasicMaterial({ color: "#19e3ff" });
+    const mat = new MeshBasicMaterial({ color: T.colors.bullet });
     this.pool = new Pool<Bullet>(
       () => {
-        const mesh = new Mesh(geo, mat);
+        const mesh = named(new Mesh(geo, mat), "bullet");
         scene.add(mesh);
         return { mesh, vel: new Vector3(), life: 0 };
       },
@@ -30,7 +31,7 @@ export class Bullets {
     if (!b) return;
     b.mesh.visible = true;
     b.mesh.position.copy(from).setY(0.6);
-    b.vel.copy(dir).setY(0).normalize().multiplyScalar(26);
+    b.vel.copy(dir).setY(0).normalize().multiplyScalar(T.ship.bulletSpeed);
     b.life = 1.2;
   }
 

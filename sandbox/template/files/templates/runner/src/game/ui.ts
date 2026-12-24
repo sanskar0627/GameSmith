@@ -242,7 +242,7 @@ export class Ui {
   }
 
   private muteLabel(muted?: boolean) {
-    const m = muted ?? (typeof localStorage !== "undefined" && (() => { try { return localStorage.getItem("gs-muted") === "1"; } catch { return false; } })());
+    const m = muted ?? (() => { try { return typeof localStorage !== "undefined" && localStorage.getItem("gs-muted") === "1"; } catch { return false; } })();
     return m ? "Sound off" : "Sound on";
   }
 
