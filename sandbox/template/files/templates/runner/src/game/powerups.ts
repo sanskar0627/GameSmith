@@ -17,6 +17,7 @@ import {
   Vector3,
 } from "three";
 
+import { named } from "../kit";
 import { CONFIG, LANE_X, type PowerupKind } from "./config";
 import { THEME } from "./theme";
 
@@ -107,7 +108,7 @@ export class Powerups {
     const kinds = Object.keys(c.durations) as PowerupKind[];
     const kind = kinds[Math.floor(rand() * kinds.length)]!;
     const lane = freeLanes[Math.floor(rand() * freeLanes.length)]!;
-    const root = new Group();
+    const root = named(new Group(), `powerup-${kind}`);
     const icon = powerupIcon(kind);
     root.add(icon);
     const glow = new Mesh(

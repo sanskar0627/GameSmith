@@ -16,7 +16,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { loadModel, type Model, type ModelOptions } from "../kit";
+import { loadModel, named, type Model, type ModelOptions } from "../kit";
 
 /**
  * Model helpers on top of the kit's loadModel:
@@ -108,7 +108,7 @@ export class Props {
     scene: Scene,
     model: Model,
     readonly capacity: number,
-    { dynamic = false, tint }: { dynamic?: boolean; tint?: string } = {},
+    { dynamic = false, tint, name }: { dynamic?: boolean; tint?: string; name?: string } = {},
   ) {
     this.size = model.size.clone();
     model.scene.updateMatrixWorld(true);
@@ -133,7 +133,8 @@ export class Props {
         mat = material.clone();
         (mat as MeshStandardMaterial).color.multiply(new Color(tint));
       }
-      const inst = new InstancedMesh(merged, mat, capacity);
+      const inst = named(new InstancedMesh(merged, mat, capacity), name ?? model.scene.userData.gsName ?? model.scene.name ?? "prop");
+      if (model.scene.userData.gsAsset) inst.userData.gsAsset = model.scene.userData.gsAsset;
       inst.count = capacity;
       inst.frustumCulled = false;
       if (dynamic) inst.instanceMatrix.setUsage(DynamicDrawUsage);

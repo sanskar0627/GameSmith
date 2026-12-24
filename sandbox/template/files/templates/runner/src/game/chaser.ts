@@ -1,6 +1,6 @@
 import { Group, MeshBasicMaterial, Scene } from "three";
 
-import type { Model } from "../kit";
+import { named, type Model } from "../kit";
 import { Animator } from "./animator";
 import { CONFIG } from "./config";
 import { tintModel } from "./models";
@@ -12,7 +12,7 @@ import { THEME } from "./theme";
  * closes in again after a stumble, and catches the player on a second one.
  */
 export class Chaser {
-  readonly root = new Group();
+  readonly root = named(new Group(), "chaser");
   private animator: Animator | null = null;
   private shadow = blobShadow(1.4);
   /** Meters behind the player. */

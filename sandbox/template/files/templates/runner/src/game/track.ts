@@ -14,7 +14,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { rng } from "../kit";
+import { named, rng } from "../kit";
 import { CONFIG, LANE_X } from "./config";
 import { Props, safeModel } from "./models";
 import { THEME } from "./theme";
@@ -90,7 +90,7 @@ export class Track {
             }
           });
     bedTexture.repeat.set(t.style === "rails" ? width / 2.4 : 1, LENGTH / TILE);
-    const bed = new Mesh(new PlaneGeometry(width, LENGTH), new MeshStandardMaterial({ map: bedTexture, roughness: 0.95 }));
+    const bed = named(new Mesh(new PlaneGeometry(width, LENGTH), new MeshStandardMaterial({ map: bedTexture, roughness: 0.95 })), "track");
     bed.rotation.x = -Math.PI / 2;
     this.addBed(bed);
 
@@ -146,7 +146,7 @@ export class Track {
     // Instanced scenery.
     const s = THEME.scenery;
     const models = await Promise.all(s.buildings.map((id) => safeModel(id)));
-    this.buildings = models.map((m) => new Props(this.scene, m, 12));
+    this.buildings = models.map((m) => new Props(this.scene, m, 12, { name: `building-${m.scene.userData.gsName ?? "block"}` }));
     const props = await Promise.all(s.props.map((id) => safeModel(id)));
     this.streetProps = props.map((m) => new Props(this.scene, m, 14));
     const sky = await Promise.all(s.skyline.map((id) => safeModel(id)));
