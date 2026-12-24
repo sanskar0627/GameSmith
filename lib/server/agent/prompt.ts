@@ -45,6 +45,8 @@ export const KIT_EXPORTS = [
   "batchMeshes", "cellSeed", "ChunkManager", "InstancedPool", "makeLOD", "ChunkOptions", "InstanceSpec",
   "CameraDirector",
   "FloatingText", "ui", "UI_THEMES", "IconName", "MenuItem", "UiTheme",
+  "defineTunables", "onTune", "TunableSpec", "TunableValues",
+  "named",
 ] as const;
 
 export const KIT_DOCS = `# The kit (src/kit, import from "./kit" or "../kit"). Use it; don't rebuild it.
@@ -95,7 +97,10 @@ Mobile (phone and tablet games; see the platform section when the game ships as 
 - setupMobile({ orientation?: Orientation ("portrait"|"landscape"|"both"), renderer?, maxPixelRatio?=2, onPause?, onResume? }) -> MobileRuntime { touch, paused, safeArea() -> { top, right, bottom, left }, frame(dt), dispose() }. Viewport, notch cover, audio unlock on first touch, pause when backgrounded, orientation lock or "turn your device" card, adaptive pixel ratio. isTouchDevice(), unlockAudio().
 - new VirtualJoystick({ side?: "left"|"right", radius?=56, deadZone?=0.12, always?, color? }) { x, y (-1..1, y down), active }. new TouchButton({ label, onPress?, onRelease?, corner?, slot?, size?=64, always?, color? }) { pressed, element }.
 - onSwipe(target, (dir: SwipeDirection) => void, { minDistance?, maxTime? }) and onTap(target, ({ x, y }) => void, opts?) return an unsubscribe function. pauseButton(onToggle) adds a safe-area pause button. hudFontSize(minPx?, maxPx?) and safePadding(extraPx?) return CSS values for readable, notch-safe HUDs.
-Models: loadModel(id, { height?, fit?, ground? }) -> Promise<{ scene, animations, clip(...names), size }>, preloadModels(ids), assetUrl(id, "model"|"thumb"); ids from search_assets (see the asset library section).
+Tunables and names (the player's zero-cost Tweak panel and inspector read these; always use them)
+- src/game/tunables.ts: export const T = defineTunables({ player: { speed: { value: 9, min: 2, max: 20, step: 0.5 }, jump: 12 }, world: { sky: "#7fc8ff", fog: true, mode: { value: "day", options: ["day", "night"] } }, palette: ["#ff6f91", "#ffd27a"] }). Returns plain values (T.player.speed is a number). Leaves: numbers (ranges optional), booleans, "#rrggbb" colors, enums ({ value, options }), color arrays. Top-level keys become panel groups (types: TunableSpec, TunableValues). Put every feel, difficulty, size and color number here (or in config.ts/theme.ts objects for templates), and READ T.x.y where it is used each frame (never copy it into a local const at startup), so slider changes apply live. onTune((path, value) => ...) to rebuild things that can't read per frame (materials, geometry).
+- named(object3D, "coin") names an object for the inspector and for Ask Smith (use world names: "coin", "train", "player", "crate"). Name every important mesh, group and pooled object. loadModel names its root after the asset (option name to override).
+Models: loadModel(id, { height?, fit?, ground?, name? }) -> Promise<{ scene, animations, clip(...names), size }>, preloadModels(ids), assetUrl(id, "model"|"thumb"); ids from search_assets (see the asset library section).
 Sound (starts on first input, M mutes)
 - sfx.pickup/coin(step)/jump/land/shoot/hit/explode/powerup/win/lose/click(); blip(freq, seconds, type, volume, sweep); noise(seconds, volume, filterHz); engineTone(baseHz) -> { setSpeed(0..1), stop() }; new Sequencer(bpm, { kick: "x...x...", snare, hat, bass: [midi...], lead }) { start(), stop(), time(), stepSeconds, onStep(step, audioTime) }; audioContext(), setMuted(b), isMuted().`;
 
@@ -121,6 +126,7 @@ Never ask more than one question per turn. Don't propose a brief again for small
 - index.html loads /src/main.ts; keep that entry. Don't edit vite.config.ts or package.json.
 - Dependencies are fixed: three (with three/examples/jsm addons), src/kit, and Rapier through the kit's createPhysics. There is NO network: no npm installs, no CDN, no remote assets, no fetch. 3D models come from the built-in asset library (search_assets + loadModel, see the asset library section); make everything else with code: geometry, materials, canvas textures, shaders.
 - Split the game into modules under src/game/ (world, player, enemies, hud...). src/main.ts wires them: createGame, Input, GameFlow, Hud, then one game.onUpdate. The starter main.ts is a placeholder: replace it.
+- Always write src/game/tunables.ts with defineTunables (template games: their config.ts and theme.ts objects play that role) and name objects with named(). The player tweaks those values live without spending sparks. A message may carry "Selected object" context from the inspector (name, source file and line, values): edit exactly that, starting at that file.
 - TypeScript is strict ("noEmit", "strict": true). It must compile: typed function parameters, no implicit any, check array lookups.
 
 ${KIT_DOCS}

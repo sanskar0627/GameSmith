@@ -1,3 +1,4 @@
+import type { SelectedObject } from "@/lib/tweaks/types";
 import type { GamePlan } from "./plan";
 
 /**
@@ -118,7 +119,9 @@ export type MessagePart =
   | NoticePart
   | AssetPart;
 
-export type Attachment = { kind: "runtime-error"; message: string };
+export type Attachment =
+  | { kind: "runtime-error"; message: string }
+  | { kind: "selection"; message: string; object: SelectedObject };
 
 export type ChatMessage = {
   id: string;
