@@ -80,7 +80,7 @@ async function fakeVerify(): Promise<VerifyResult> {
   };
 }
 
-function use(model: ReturnType<typeof scriptedModel>["model"], extra: Partial<RunnerDeps> = {}) {
+function installModel(model: ReturnType<typeof scriptedModel>["model"], extra: Partial<RunnerDeps> = {}) {
   setAgentRuntimeForTests({
     bus,
     inline: (runId) => {
@@ -98,13 +98,13 @@ async function briefAndApprove(brief: typeof runnerBrief, steps: Parameters<type
   await createUser("user_c");
   const game = await createGame("user_c");
   await getWallet("user_c");
-  use(scriptedModel([[call("b1", "propose_brief", { brief }), finish("tool-calls")]]).model);
+  installModel(scriptedModel([[call("b1", "propose_brief", { brief }), finish("tool-calls")]]).model);
   await createRun("user_c", game.id, { kind: "prompt", text: brief.pitch });
   await Promise.all(running);
   running = [];
   summaries = [];
   const model = scriptedModel(steps);
-  use(model.model, extra);
+  installModel(model.model, extra);
   await createRun("user_c", game.id, { kind: "approve" });
   await Promise.all(running);
   const versions = await db().select().from(gameVersions).where(eq(gameVersions.gameId, game.id));
