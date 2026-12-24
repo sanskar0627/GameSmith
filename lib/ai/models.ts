@@ -58,10 +58,6 @@ export const PROVIDER_INFO: Record<ProviderId, ProviderInfo> = {
   },
 };
 
-export function isProviderId(value: unknown): value is ProviderId {
-  return typeof value === "string" && (PROVIDERS as readonly string[]).includes(value);
-}
-
 /** $ per million tokens, as integer micro-USD. */
 const usd = (dollars: number) => Math.round(dollars * 1_000_000);
 

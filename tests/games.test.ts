@@ -195,6 +195,15 @@ describe("duplicateGame", () => {
     // The source is untouched.
     expect((await listVersions(source.id))).toHaveLength(2);
   });
+
+  it("keeps where the game is played (targets and orientation)", async () => {
+    await createUser("user_a");
+    const source = await createGame("user_a", "Tap to jump between rooftops");
+    await db().update(games).set({ targets: ["web", "android"], orientation: "portrait" }).where(eq(games.id, source.id));
+
+    const copy = await duplicateGame("user_a", source.id);
+    expect(copy).toMatchObject({ targets: ["web", "android"], orientation: "portrait" });
+  });
 });
 
 describe("mapping to UI contracts", () => {

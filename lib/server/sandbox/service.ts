@@ -1,13 +1,13 @@
 import "server-only";
 
+import { gunzipSync } from "node:zlib";
+
 import { db, type Executor } from "@/lib/db";
 import { sandboxes } from "@/lib/db/schema";
 import { serverEnv } from "@/lib/env";
 import { requireGameAccessFor } from "@/lib/server/games/access";
 import { assertNoLiveRun } from "@/lib/server/games/lock";
 import { RateLimiter } from "@/lib/server/rate-limit";
-
-import { gunzipSync } from "node:zlib";
 
 import { archiveName, readTar, writeZip, type ArchiveEntry } from "./archive";
 import { SandboxClient, SandboxError, type SandboxFile } from "./client";
@@ -240,15 +240,8 @@ export async function downloadGameZip(
     if (!(error instanceof SandboxError) || error.status !== 404) throw error;
     archive = await (await awake(userId, gameId, database)).archive(gameId);
   }
-  const gz = await readAll(archive, MAX_ARCHIVE_BYTES);
-  let tar: Buffer;
-  try {
-    tar = gunzipSync(gz, { maxOutputLength: MAX_ARCHIVE_BYTES });
-  } catch {
-    throw new SandboxError(502, "The game's files could not be read.");
-  }
   const name = archiveName(game.title);
-  return { filename: `${name}.zip`, data: writeZip(readTar(tar), name) };
+  return { filename: `${name}.zip`, data: writeZip(await readTarGz(archive), name) };
 }
 
 /**

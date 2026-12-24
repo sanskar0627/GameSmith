@@ -6,7 +6,8 @@ import { and, desc, eq, isNull, ne } from "drizzle-orm";
 
 import { DecryptError, open, seal } from "@/lib/crypto/keyring";
 import { db, type Executor } from "@/lib/db";
-import { appProjects, gameBuilds, games, messages, users, type AppProject, type Game } from "@/lib/db/schema";
+import { isUniqueViolation } from "@/lib/db/errors";
+import { appProjects, games, messages, users, type AppProject, type Game } from "@/lib/db/schema";
 import { normalizeTargets, type Orientation, type Target } from "@/lib/games/targets";
 import { GameNotFoundError, isUuid, requireGameAccessFor } from "@/lib/server/games/access";
 import { keyring } from "@/lib/server/keys";
@@ -214,8 +215,9 @@ async function updateProject(ownerId: string, gameId: string, set: Partial<typeo
     if (!row) throw new GameNotFoundError();
     return row;
   } catch (error) {
-    const code = (error as { code?: string; cause?: { code?: string } }).code ?? (error as { cause?: { code?: string } }).cause?.code;
-    if (code === "23505") throw new ShipError(409, "Another of your games already uses this app id. Pick a different one.", "packageId");
+    if (isUniqueViolation(error, "app_projects_owner_package_uq")) {
+      throw new ShipError(409, "Another of your games already uses this app id. Pick a different one.", "packageId");
+    }
     throw error;
   }
 }
@@ -404,10 +406,6 @@ export async function keystoreBackup(ownerId: string, gameId: string, database: 
 /* --- Published build --------------------------------------------------------- */
 
 /** The build /play serves (the one apps are made from), or null. */
-export async function publishedBuildFor(game: Game, database: Executor = db()) {
-  if (!game.publishedBuildId) return null;
-  const [build] = await database.select().from(gameBuilds).where(eq(gameBuilds.id, game.publishedBuildId)).limit(1);
-  return build ?? null;
-}
+export { publishedBuildFor } from "@/lib/server/games/publish";
 
 export { isValidPackageId };

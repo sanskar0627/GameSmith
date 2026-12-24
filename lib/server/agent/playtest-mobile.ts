@@ -1,5 +1,6 @@
 import "server-only";
 
+import { launchLockedChrome } from "@/lib/server/chrome";
 import type { MobilePlaytestCheck, MobilePlaytestResult } from "@/lib/ship/types";
 
 /**
@@ -163,13 +164,14 @@ export type RunOptions = {
 
 /** Loads `url` as a phone (touch, 3x), plays it briefly and evaluates. */
 export async function runMobilePlaytest(url: string, gameVersion: number, options: RunOptions): Promise<MobilePlaytestResult> {
-  const { chromium } = await import("playwright-core");
   const landscape = options.orientation === "landscape";
   const viewport = landscape ? { width: 640, height: 360 } : { width: 360, height: 640 };
-  const browser = await chromium.launch({
+  // The page may only reach the build server it was loaded from (lib/server/chrome.ts).
+  const browser = await launchLockedChrome({
     executablePath: options.executablePath,
-    headless: true,
-    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=user-gesture-required", "--no-sandbox"],
+    url,
+    extraArgs: ["--autoplay-policy=user-gesture-required"],
+    sandbox: "off",
   });
   try {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 3, isMobile: true, hasTouch: true });

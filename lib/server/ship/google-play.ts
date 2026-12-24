@@ -244,7 +244,3 @@ export async function uploadBundle(input: UploadInput): Promise<UploadResult> {
     throw error;
   }
 }
-
-export function playConsoleUrl(packageName: string): string {
-  return `https://play.google.com/console/developers/app/${encodeURIComponent(packageName)}`;
-}
