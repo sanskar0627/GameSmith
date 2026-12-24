@@ -58,7 +58,9 @@ COPY --from=app-build /app/public ./public
 COPY --from=app-build /app/.next/standalone ./
 COPY --from=app-build /app/.next/static ./.next/static
 # Files stay root-owned (read-only for the app); only the cache is writable.
-RUN mkdir -p .next/cache && chown node:node .next/cache
+# /data/builds: published games (PUBLISH_STORAGE_DIR). A new named volume
+# mounted there starts out owned by node, like this folder.
+RUN mkdir -p .next/cache /data/builds && chown node:node .next/cache /data/builds
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
@@ -71,6 +73,10 @@ ENV NODE_ENV=production \
     WORKER_HEARTBEAT_FILE=/tmp/worker-heartbeat
 COPY --from=worker-build /app/dist ./dist
 COPY --from=worker-build /app/drizzle ./drizzle
+# The VM's compose file and deploy script travel with each release
+# (scripts/deploy.sh reads them from here; see README "Deployment").
+COPY deploy/vm/compose.yml ./deploy/compose.yml
+COPY scripts/deploy.sh ./deploy/deploy.sh
 USER node
 # Alive while the worker's event loop keeps touching its heartbeat file.
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
