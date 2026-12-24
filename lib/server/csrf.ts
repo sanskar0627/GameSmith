@@ -54,12 +54,18 @@ export function isCrossOriginRequest(headers: OriginSource, appUrl: string | und
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+export const PUBLIC_PLAY_API_PREFIX = "/api/v1/play/";
+
+export function isPublicPlayApi(pathname: string): boolean {
+  return pathname.startsWith(PUBLIC_PLAY_API_PREFIX) && !pathname.includes("/../") && !pathname.includes("%2e") && !pathname.includes("%2E");
+}
+
 /**
  * For proxy.ts: API calls that change state must come from the app itself.
  * Webhooks are server-to-server (signed) and exempt.
  */
 export function blocksUnsafeCrossOrigin(method: string, pathname: string, headers: OriginSource, appUrl: string | undefined): boolean {
   if (SAFE_METHODS.has(method.toUpperCase())) return false;
-  if (!pathname.startsWith("/api/") || pathname.startsWith("/api/webhooks/")) return false;
+  if (!pathname.startsWith("/api/") || pathname.startsWith("/api/webhooks/") || isPublicPlayApi(pathname)) return false;
   return isCrossOriginRequest(headers, appUrl);
 }
