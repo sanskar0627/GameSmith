@@ -23,6 +23,7 @@ const TOKEN = process.env.WORKER_TOKEN || "";
 const WORK = process.env.WORKER_WORK_DIR || "/work";
 const BLENDER = process.env.BLENDER_BIN || "blender";
 const GLTF_TRANSFORM = process.env.GLTF_TRANSFORM || "gltf-transform";
+const PREPARE = process.env.GLTF_PREPARE || "";
 const SCRIPTS = process.env.WORKER_SCRIPTS || path.join(path.dirname(new URL(import.meta.url).pathname), "scripts");
 const ANIMS = process.env.ANIM_LIBRARY_DIR || "";
 const JOB_TIMEOUT_MS = Number(process.env.WORKER_TIMEOUT_MS || 5 * 60 * 1000);
@@ -145,12 +146,20 @@ async function processModel(input, format, options) {
   try {
     const source = path.join(dir, `input.${format}`);
     await writeFile(source, input);
+    let blenderInput = source;
+    if (PREPARE && (format === "glb" || format === "gltf")) {
+      // Blender can't import meshopt-compressed glTF: decode it first.
+      const decoded = path.join(dir, "decoded.glb");
+      const prep = await run("node", [PREPARE, source, decoded], { cwd: dir, timeoutMs: 120_000, env: { NODE_OPTIONS: "--max-old-space-size=768" } });
+      if (prep.code !== 0) throw new Error("Could not read this glTF file: " + prep.out.slice(-300));
+      if (/decoded/.test(prep.out)) blenderInput = decoded;
+    }
     const out = path.join(dir, "out");
     await mkdir(out);
     const blender = await run(
       BLENDER,
       ["-b", "--factory-startup", "-noaudio", "-t", String(THREADS), "--python-exit-code", "3", "-P", path.join(SCRIPTS, "process.py"), "--",
-        "--input", source, "--format", format, "--out", out, "--options", JSON.stringify(options), ...(ANIMS ? ["--anims", ANIMS] : [])],
+        "--input", blenderInput, "--format", blenderInput === source ? format : "glb", "--out", out, "--options", JSON.stringify(options), ...(ANIMS ? ["--anims", ANIMS] : [])],
       { cwd: dir, timeoutMs: JOB_TIMEOUT_MS, env: { HOME: dir, TMPDIR: dir } },
     );
     if (blender.timedOut) throw new Error(`Blender took longer than ${Math.round(JOB_TIMEOUT_MS / 60000)} minutes and was stopped.`);

@@ -86,13 +86,24 @@ def is_skinned(obj):
 
 
 def world_bbox(objs):
+    """World-space bounds of the evaluated meshes (skinning and parents applied, as the game will see them)."""
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
     lo = Vector((math.inf, math.inf, math.inf))
     hi = Vector((-math.inf, -math.inf, -math.inf))
     for o in objs:
-        for corner in o.bound_box:
-            w = o.matrix_world @ Vector(corner)
-            lo = Vector((min(lo.x, w.x), min(lo.y, w.y), min(lo.z, w.z)))
-            hi = Vector((max(hi.x, w.x), max(hi.y, w.y), max(hi.z, w.z)))
+        evaluated = o.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        try:
+            mw = evaluated.matrix_world
+            for v in mesh.vertices:
+                w = mw @ v.co
+                lo = Vector((min(lo.x, w.x), min(lo.y, w.y), min(lo.z, w.z)))
+                hi = Vector((max(hi.x, w.x), max(hi.y, w.y), max(hi.z, w.z)))
+        finally:
+            evaluated.to_mesh_clear()
+    if lo.x == math.inf:
+        return Vector((0, 0, 0)), Vector((0, 0, 0))
     return lo, hi
 
 
@@ -266,6 +277,16 @@ def retarget(target, library_dir):
             bpy.data.objects.remove(o, do_unlink=True)
         for a in new_actions:
             bpy.data.actions.remove(a)
+    # Copies were named while the library's originals existed ("walk.001"): take the plain names now.
+    for name in list(added):
+        copy = bpy.data.actions.get(name)
+        plain = re.sub(r"\.\d{3}$", "", name)
+        if copy and plain != name and plain not in bpy.data.actions:
+            copy.name = plain
+            for track in (target.animation_data.nla_tracks if target.animation_data else []):
+                if track.name == name:
+                    track.name = plain
+    added = [re.sub(r"\.\d{3}$", "", n) if re.sub(r"\.\d{3}$", "", n) in bpy.data.actions else n for n in added]
     if added:
         return added, None
     return added, f"The skeleton doesn't match the animation library ({round(best_cover * 100)}% of bones matched, 60% needed)."
@@ -413,6 +434,13 @@ def main():
         decimate_to(objs, options["triangleBudget"])
         lod0_triangles = total_triangles()
 
+        # Preview before library tracks are added: stacked NLA tracks would all blend into the render.
+        if options.get("thumbnail", True):
+            try:
+                render_preview(os.path.join(args.out, "thumb.png"))
+            except Exception as error:  # noqa: BLE001
+                WARNINGS.append(f"preview render failed: {error}")
+
         animations = sorted({a.name for a in bpy.data.actions})
         rig_note = None
         if not rigged:
@@ -423,12 +451,6 @@ def main():
             rig_note = note
         lo, hi = world_bbox(meshes())
         dims = hi - lo
-
-        if options.get("thumbnail", True):
-            try:
-                render_preview(os.path.join(args.out, "thumb.png"))
-            except Exception as error:  # noqa: BLE001
-                WARNINGS.append(f"preview render failed: {error}")
 
         export_glb(os.path.join(args.out, "lod0.glb"), animations=True)
 

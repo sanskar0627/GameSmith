@@ -38,6 +38,7 @@ RUN curl -fsSL "https://download.blender.org/release/Blender${BLENDER_SERIES}/bl
   && /opt/blender/blender -b --factory-startup -noaudio --python-expr "import bpy; print('blender', bpy.app.version_string)"
 
 COPY --from=tools /opt/gltf/node_modules /opt/gltf/node_modules
+COPY scripts/prepare.mjs /opt/gltf/prepare.mjs
 COPY server.mjs /opt/worker/server.mjs
 COPY scripts /opt/worker/scripts
 # Optional animation library for retargeting onto rigged humanoids (GLB files
@@ -48,7 +49,7 @@ RUN useradd --system --uid 10001 --home-dir /work --create-home worker
 
 USER worker
 WORKDIR /work
-ENV NODE_ENV=production PORT=4300 BLENDER_BIN=/opt/blender/blender GLTF_TRANSFORM=/opt/gltf/node_modules/.bin/gltf-transform ANIM_LIBRARY_DIR=/opt/anims
+ENV NODE_ENV=production PORT=4300 BLENDER_BIN=/opt/blender/blender GLTF_TRANSFORM=/opt/gltf/node_modules/.bin/gltf-transform GLTF_PREPARE=/opt/gltf/prepare.mjs ANIM_LIBRARY_DIR=/opt/anims
 EXPOSE 4300
 HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://127.0.0.1:4300/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "/opt/worker/server.mjs"]
