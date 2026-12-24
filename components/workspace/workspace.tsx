@@ -203,7 +203,7 @@ function WorkspaceView({
         crash={crash}
         onSend={send}
         onStop={stop}
-        tools={<ModelPicker options={models} value={modelId} onChange={changeModel} disabled={busy} className="min-w-0 shrink" />}
+        tools={<ModelPicker options={models} value={modelId} onChange={changeModel} disabled={busy} className="min-w-20 shrink" />}
       />
     </div>
   );
