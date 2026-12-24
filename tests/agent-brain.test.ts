@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { getModel, MODELS } from "@/lib/ai/models";
 import { compactSteps, extractiveSummary, mergeSummary, selectHistory, withCacheBreakpoint } from "@/lib/server/agent/compaction";
 import { buildContext } from "@/lib/server/agent/context";
-import { applyEdits, closestMatch, sliceLines } from "@/lib/server/agent/edits";
+import { applyEdits, closestMatch, editPreview, sliceLines } from "@/lib/server/agent/edits";
 import { renderFileMap, summarizeFile } from "@/lib/server/agent/filemap";
 import { GENRES } from "@/lib/server/agent/knowledge/genres";
 import { STYLES } from "@/lib/server/agent/knowledge/styles";
@@ -109,6 +109,11 @@ describe("edit_file", () => {
     expect(applyEdits(crlf, [{ find: "a\nb", replace: "A\nB" }])).toEqual({ ok: true, replaced: 1, content: "A\r\nB\r\nc" });
     expect(applyEdits(crlf, [{ find: "a", replace: "a" }])).toMatchObject({ ok: false });
     expect(applyEdits(crlf, [])).toMatchObject({ ok: false });
+  });
+
+  it("previews edited regions with line numbers", () => {
+    const content = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n").replace("line 10", "CHANGED");
+    expect(editPreview(content, [{ find: "line 10", replace: "CHANGED" }], 1)).toBe("   9| line 9\n  10| CHANGED\n  11| line 11");
   });
 
   it("slices line ranges", () => {

@@ -103,3 +103,32 @@ export function sliceLines(content: string, from?: number, to?: number): { text:
   const end = Math.max(start, Math.min(to ?? lines.length, lines.length));
   return { text: lines.slice(start - 1, end).join("\n"), from: start, to: end, total: lines.length };
 }
+
+/**
+ * Numbered excerpts of the edited regions (a few lines of context each), so
+ * the agent can check its edit without re-reading the whole file.
+ */
+export function editPreview(content: string, edits: Edit[], context = 2, maxLines = 60): string {
+  const lines = content.split("\n");
+  const ranges: [number, number][] = [];
+  for (const edit of edits) {
+    const at = edit.replace ? content.indexOf(edit.replace.replace(/\r\n/g, "\n")) : -1;
+    if (at < 0) continue;
+    const first = content.slice(0, at).split("\n").length;
+    const last = first + edit.replace.split("\n").length - 1;
+    ranges.push([Math.max(1, first - context), Math.min(lines.length, last + context)]);
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = [];
+  for (const r of ranges) {
+    const prev = merged.at(-1);
+    if (prev && r[0] <= prev[1] + 1) prev[1] = Math.max(prev[1], r[1]);
+    else merged.push([...r]);
+  }
+  const out: string[] = [];
+  for (const [from, to] of merged) {
+    if (out.length) out.push("    | ...");
+    for (let n = from; n <= to && out.length < maxLines; n++) out.push(`${String(n).padStart(4)}| ${lines[n - 1]}`);
+  }
+  return out.join("\n");
+}

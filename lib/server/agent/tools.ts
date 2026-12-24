@@ -7,7 +7,7 @@ import type { SandboxClient } from "@/lib/server/sandbox/client";
 import type { GamePlan } from "@/lib/workspace/plan";
 
 import { ELIDE_CHUNK, KEEP_STEPS } from "./compaction";
-import { applyEdits, sliceLines } from "./edits";
+import { applyEdits, editPreview, sliceLines } from "./edits";
 import { contentHash } from "./filemap";
 import { ASK_TOOL, BRIEF_TOOL } from "./history";
 
@@ -169,7 +169,7 @@ export function agentTools(deps: ToolDeps) {
     }),
     edit_file: tool({
       description:
-        "Change a file with exact-match edits applied in order (all or nothing). Each find must appear exactly once unless all is true. Copy find text exactly from what you read.",
+        "Change a file with exact-match edits applied in order (all or nothing). Each find must appear exactly once unless all is true. Copy find text exactly from what you read. Returns the edited lines numbered: no need to re-read the file afterwards.",
       inputSchema: z.object({
         path,
         edits: z
@@ -183,7 +183,9 @@ export function agentTools(deps: ToolDeps) {
         if (before === null) throw new Error(`${file} does not exist. Create it with write_file.`);
         const result = applyEdits(before, edits);
         if (!result.ok) throw new Error(result.error);
-        return { ...(await save(file, before, result.content)), replaced: result.replaced };
+        const saved = await save(file, before, result.content);
+        // The edited regions come back numbered: no need to re-read the file to check them.
+        return { ...saved, replaced: result.replaced, hash: contentHash(result.content), preview: editPreview(result.content, edits) };
       },
     }),
     delete_file: tool({
