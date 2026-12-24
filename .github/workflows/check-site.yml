@@ -1,0 +1,25 @@
+name: Check the live site
+
+# Opens /api/health about every ten minutes and reports an outage to Sentry
+# (secret SENTRY_DSN; without it a failed run is the alert). Turned off until
+# the site has been released once (repository variable DEPLOY_HOST).
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: vars.DEPLOY_HOST != '' && vars.AUTO_DEPLOY != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/check-site.sh "$SITE"
+        env:
+          SITE: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://gamesmith.sanskarshukla.com' }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
