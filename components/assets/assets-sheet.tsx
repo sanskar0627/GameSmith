@@ -96,8 +96,20 @@ export function AssetsSheet({
   }, [base]);
 
   useEffect(() => {
-    if (open) void load();
-  }, [open, load]);
+    if (!open) return;
+    let cancelled = false;
+    api<AssetPanelState>(base).then(
+      (next) => {
+        if (cancelled) return;
+        setState(next);
+        setLoadError(null);
+      },
+      (error: unknown) => !cancelled && setLoadError(error instanceof AssetsApiError ? error.message : "Couldn't load assets."),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [open, base]);
 
   // Follow assets that are still being made.
   const working = state?.assets.some(pending) ?? false;
