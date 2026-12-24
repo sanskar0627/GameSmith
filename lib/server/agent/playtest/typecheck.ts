@@ -5,10 +5,10 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { gunzipSync } from "node:zlib";
 
-import { readTar, safeEntryPath } from "@/lib/server/sandbox/archive";
+import { safeEntryPath } from "@/lib/server/sandbox/archive";
 import type { SandboxClient } from "@/lib/server/sandbox/client";
+import { readTarGz } from "@/lib/server/sandbox/service";
 
 /**
  * TypeScript check of a game, run by the worker (sandboxes have no exec
@@ -49,10 +49,6 @@ export function parseTscOutput(output: string, limit = 20): string[] {
   return errors;
 }
 
-async function streamToBuffer(stream: ReadableStream<Uint8Array>): Promise<Buffer> {
-  return Buffer.from(await new Response(stream).arrayBuffer());
-}
-
 export async function typecheckGame(sandbox: SandboxClient, gameId: string, options: { timeoutMs?: number } = {}): Promise<TypecheckResult> {
   const started = Date.now();
   const dir = templateDir();
@@ -61,7 +57,8 @@ export async function typecheckGame(sandbox: SandboxClient, gameId: string, opti
 
   let entries;
   try {
-    entries = readTar(gunzipSync(await streamToBuffer(await sandbox.archive(gameId))));
+    // Same size caps as downloads (a gzip bomb can't fill the worker's memory).
+    entries = await readTarGz(await sandbox.archive(gameId));
   } catch (error) {
     return { ok: true, errors: [], skipped: `Could not read the game's files (${(error as Error).message})`, durationMs: Date.now() - started };
   }

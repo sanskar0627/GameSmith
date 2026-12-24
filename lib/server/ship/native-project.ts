@@ -1,8 +1,7 @@
 import "server-only";
 
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { gzipSync } from "node:zlib";
 
 import type { Orientation } from "@/lib/games/targets";
 import type { ArchiveEntry } from "@/lib/server/sandbox/archive";
@@ -326,55 +325,4 @@ export async function projectDownloadEntries(platform: "android" | "ios", input:
   ];
   if (platform === "ios") files.push(entry(".github/workflows/ios-testflight.yml", iosWorkflow(input.config.appName)));
   return files;
-}
-
-/* --- tar.gz for the builder ---------------------------------------------------- */
-
-function tarHeader(name: string, size: number, mode: number, mtime: Date): Buffer {
-  const header = Buffer.alloc(512, 0);
-  let prefix = "";
-  let base = name;
-  if (Buffer.byteLength(name) > 100) {
-    const cut = name.lastIndexOf("/", 155);
-    if (cut <= 0 || Buffer.byteLength(name.slice(cut + 1)) > 100) throw new Error(`Path too long for tar: ${name}`);
-    prefix = name.slice(0, cut);
-    base = name.slice(cut + 1);
-  }
-  header.write(base, 0, 100, "utf8");
-  header.write(mode.toString(8).padStart(7, "0") + "\0", 100, 8, "ascii");
-  header.write("0000000\0", 108, 8, "ascii");
-  header.write("0000000\0", 116, 8, "ascii");
-  header.write(size.toString(8).padStart(11, "0") + "\0", 124, 12, "ascii");
-  header.write(Math.floor(mtime.getTime() / 1000).toString(8).padStart(11, "0") + "\0", 136, 12, "ascii");
-  header.write("        ", 148, 8, "ascii");
-  header.write("0", 156, 1, "ascii");
-  header.write("ustar\0", 257, 6, "ascii");
-  header.write("00", 263, 2, "ascii");
-  header.write(prefix, 345, 155, "utf8");
-  let sum = 0;
-  for (const byte of header) sum += byte;
-  header.write(sum.toString(8).padStart(6, "0") + "\0 ", 148, 8, "ascii");
-  return header;
-}
-
-/** A gzipped ustar archive (files only; directories are implied). */
-export function writeTarGz(entries: ArchiveEntry[]): Buffer {
-  const parts: Buffer[] = [];
-  for (const e of entries) {
-    if (e.dir) continue;
-    parts.push(tarHeader(e.path, e.data.length, e.mode ?? 0o644, e.mtime));
-    parts.push(e.data);
-    const pad = (512 - (e.data.length % 512)) % 512;
-    if (pad) parts.push(Buffer.alloc(pad));
-  }
-  parts.push(Buffer.alloc(1024));
-  return gzipSync(Buffer.concat(parts));
-}
-
-export async function templateExists(): Promise<boolean> {
-  try {
-    return (await stat(path.join(templateRoot(), "template", "android", "gradlew"))).isFile();
-  } catch {
-    return false;
-  }
 }

@@ -18,7 +18,8 @@ import { LocalDiskStorage, setBuildStorageForTests, buildStorage } from "@/lib/s
 import { readTar } from "@/lib/server/sandbox/archive";
 import { connectGooglePlay, openConnection, listConnections } from "@/lib/server/ship/connections";
 import { executeAndroidBuild, setShipRuntimeForTests, startAndroidBuild, sweepStaleBuilds } from "@/lib/server/ship/jobs";
-import { androidEntries, iosEntries, nativeIndexHtml, projectDownloadEntries, writeTarGz } from "@/lib/server/ship/native-project";
+import { writeTarGz } from "@/lib/server/sandbox/archive";
+import { androidEntries, iosEntries, nativeIndexHtml, projectDownloadEntries } from "@/lib/server/ship/native-project";
 import { policyBySlug, policySections } from "@/lib/server/ship/privacy";
 import {
   bumpVersion,
