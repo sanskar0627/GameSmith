@@ -118,8 +118,8 @@ export type RenderPipeline = {
   outlinePass: OutlinePass | null;
   /** Objects to outline (needs the outline option). */
   outline(objects: Object3D[]): void;
-  /** Merge new grade values (animate them for flashes, death desaturation...). */
-  setGrade(grade: Grade): void;
+  /** A GRADES name switches look; an object merges values (animate them for flashes, death desaturation...). */
+  setGrade(grade: keyof typeof GRADES | Grade): void;
   setTier(tier: QualityTier): void;
   setVignette(amount: number): void;
   dispose(): void;
@@ -272,7 +272,7 @@ export function createRenderPipeline(game: Game, options: PipelineOptions = {}):
       if (outlinePass) outlinePass.selectedObjects = objects;
     },
     setGrade(next) {
-      grade = { ...grade, ...next };
+      grade = typeof next === "string" ? { ...GRADES[next] } : { ...grade, ...next };
       applyGrade();
     },
     setTier(tier) {

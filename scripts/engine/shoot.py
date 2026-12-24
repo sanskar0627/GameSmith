@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     errors = []
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
     page.on("console", lambda m: errors.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") else None)
-    page.goto(args.url, wait_until="load")
+    page.goto(args.url, wait_until="domcontentloaded", timeout=120000)
     if args.click:
         time.sleep(1.5)
         page.mouse.click(200, 300)
