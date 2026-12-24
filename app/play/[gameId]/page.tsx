@@ -7,6 +7,7 @@ import { Wordmark } from "@/components/brand/wordmark";
 import { MadeBy } from "@/components/brand/made-by";
 import { Spark } from "@/components/brand/spark";
 import { CopyLinkButton } from "@/components/games/copy-link-button";
+import { PlayFrame } from "@/components/play/play-frame";
 import { buttonVariants } from "@/components/ui/button";
 import { timeAgo } from "@/lib/format";
 import { getShowcaseGame } from "@/lib/games/mock";
@@ -103,17 +104,7 @@ export default async function PlayPage({ params }: Props) {
       )}
       <div className="min-h-0 flex-1 p-2 sm:p-3">
         {game.build ? (
-          <iframe
-            src={game.build.src}
-            title={`${game.title}, playable`}
-            // No allow-same-origin: the game gets an opaque origin and can never
-            // read GameSmith cookies or storage. The content route enforces the
-            // same with a CSP sandbox, even if the file is opened directly.
-            sandbox="allow-scripts allow-pointer-lock"
-            allow="fullscreen; gamepad; autoplay"
-            referrerPolicy="no-referrer"
-            className="size-full rounded-xl border-0 bg-night ring-1 ring-border"
-          />
+          <PlayFrame src={game.build.src} title={`${game.title}, playable`} gameId={game.id} />
         ) : (
           <div className="flex size-full flex-col items-center justify-center rounded-xl px-6 text-center ring-1 ring-border">
             <Spark size={21} className="text-muted-foreground" />
