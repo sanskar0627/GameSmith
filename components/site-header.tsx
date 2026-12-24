@@ -14,6 +14,9 @@ export function SiteHeader() {
           <Wordmark height={15} />
         </Link>
         <nav className="flex items-center gap-2">
+          <Link href="/architecture" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            Architecture
+          </Link>
           <Show when="signed-out">
             <SignInButton>
               <Button variant="ghost" size="sm">

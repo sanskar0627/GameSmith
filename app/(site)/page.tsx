@@ -205,6 +205,9 @@ export default async function Home() {
               <Wordmark height={15} />
               <MadeBy />
             </div>
+            <Link href="/architecture" className="text-sm text-bone-400 underline-offset-4 transition-colors hover:text-foreground hover:underline">
+              How GameSmith works inside
+            </Link>
             <span className="label-pixel text-muted-foreground">&copy; {new Date().getFullYear()} GameSmith</span>
           </div>
         </footer>
