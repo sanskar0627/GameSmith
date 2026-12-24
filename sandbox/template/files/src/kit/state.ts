@@ -62,7 +62,8 @@ export class GameFlow {
     panel.append(this.heading, this.body, this.hint);
     this.root.append(style, panel);
     document.body.appendChild(this.root);
-    if (options.autoStart) this.start();
+    // Deferred so flow.on("start", ...) registered right after the constructor still fires.
+    if (options.autoStart) queueMicrotask(() => this.state === "title" && this.start());
     else this.show(options.title, [options.subtitle ?? "", ...(options.controls ?? [])].filter(Boolean).join("<br>"), "Press any key or tap to start");
   }
 

@@ -31,14 +31,14 @@ const themeName = (params.get("theme") ?? "arcade") as keyof typeof UI_THEMES;
 const game = exampleGame({ fov: 55 });
 const key = new DirectionalLight("#fff1dc", 2.4);
 game.scene.add(key, key.target, new HemisphereLight("#cbe2ff", "#5a3d6a", 0.5));
-addSky(game, { elevation: 9, azimuth: 250, rayleigh: 2.2, clouds: 0.5, sunLight: key, envIntensity: 0.6 });
+addSky(game, { elevation: 20, azimuth: 250, rayleigh: 2, clouds: 0.5, sunLight: key, envIntensity: 0.6 });
 tuneShadows(key, game, { radius: 16 });
 const look = createRenderPipeline(game, { grade: "vivid", bloom: { strength: 0.6 }, vignette: 0.35 });
 
 const theme = ui.theme(themeName);
 const input = new Input({ touch: { stick: true, buttons: ["action"] } });
 const hud = new Hud(theme.hud);
-const flow = new GameFlow(input, { title: "Crystal Bop", subtitle: "Smash every crystal before the clock runs out", controls: ["WASD or stick to move", "Space to bop"], theme: theme.flow, autoStart: params.has("play") });
+const flow = new GameFlow(input, { title: "Crystal Bop", subtitle: "Smash every crystal before the clock runs out", controls: ["WASD or stick to move", "Space to bop"], theme: theme.flow, autoStart: params.has("play") || params.has("menu") });
 const coins = ui.chip("gem", 0);
 const hearts = ui.chip("heart", 3);
 const clock = ui.chip("timer", "60", { corner: "right" });

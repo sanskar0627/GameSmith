@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  Color,
   CylinderGeometry,
   DirectionalLight,
   IcosahedronGeometry,
@@ -22,7 +23,7 @@ const key = new DirectionalLight("#fff2e0", 2.4);
 game.scene.add(key, key.target);
 if (params.get("env") === "room") {
   addRoomEnvironment(game, 0.8);
-  game.scene.background = null;
+  game.scene.background = new Color("#1d1830");
   key.position.set(4, 8, 5);
 } else addSky(game, { elevation: 22, azimuth: 230, clouds: 0.4, sunLight: key, envIntensity: 0.9 });
 tuneShadows(key, game, { radius: 8, softness: 4 });
@@ -82,8 +83,14 @@ const pillar = shadow(new Mesh(new CylinderGeometry(0.35, 0.45, 2.6, 32), new Me
 pillar.position.set(-4.4, 1.3, -1.6);
 
 look.outline([knot]);
-game.camera.position.set(0.4, 3.1, 7.6);
-game.camera.lookAt(new Vector3(0, 0.95, 0));
+// Pull back on portrait screens so the whole plinth stays in frame.
+const frame = () => {
+  const back = game.camera.aspect < 1 ? 1 / game.camera.aspect : 1;
+  game.camera.position.set(0.4, 3.1 * back, 7.6 * back);
+  game.camera.lookAt(new Vector3(0, 0.95, 0));
+};
+frame();
+game.onResize(frame);
 
 let timer = 0;
 const apply = (i: number) => {

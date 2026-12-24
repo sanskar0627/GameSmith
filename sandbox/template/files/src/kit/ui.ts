@@ -267,7 +267,7 @@ export const ui = {
   },
 };
 
-type Float = { el: HTMLDivElement; pos: Vector3; t: number; life: number; rise: number; drift: number; scale: number; shake: number };
+type Float = { el: HTMLDivElement; pos: Vector3; t: number; life: number; rise: number; drift: number; scale: number; shake: number; half: number };
 
 /**
  * Screen-space numbers and words that pop out of the world (damage, +score,
@@ -295,7 +295,10 @@ export class FloatingText {
     node.style.color = o.color ?? (o.crit ? active.accent : (this.options.color ?? "#ffffff"));
     node.style.opacity = "0";
     document.body.appendChild(node);
-    this.items.push({ el: node, pos: new Vector3(at.x, at.y, at.z), t: 0, life: o.seconds ?? (o.crit ? 1.1 : 0.85), rise: o.rise ?? 70, drift: (Math.random() - 0.5) * 40, scale: o.crit ? 1.35 : 1, shake: o.crit ? 6 : 0 });
+    const scale = o.crit ? 1.35 : 1;
+    // Half the popped width, so text near the screen edge stays readable.
+    const half = (node.offsetWidth * scale * 1.2) / 2;
+    this.items.push({ el: node, pos: new Vector3(at.x, at.y, at.z), t: 0, life: o.seconds ?? (o.crit ? 1.1 : 0.85), rise: o.rise ?? 70, drift: (Math.random() - 0.5) * 40, scale, shake: o.crit ? 6 : 0, half });
   }
 
   private recycle(f: Float) {
@@ -323,7 +326,7 @@ export class FloatingText {
       const pop = k < 0.15 ? 0.5 + (k / 0.15) * 0.7 : k < 0.3 ? 1.2 - ((k - 0.15) / 0.15) * 0.2 : 1;
       const ease = 1 - (1 - k) ** 3;
       const shake = f.shake * (1 - k) * Math.sin(f.t * 60);
-      const x = (this.v.x * 0.5 + 0.5) * w + f.drift * ease + shake;
+      const x = Math.min(w - f.half - 6, Math.max(f.half + 6, (this.v.x * 0.5 + 0.5) * w + f.drift * ease + shake));
       const y = (-this.v.y * 0.5 + 0.5) * h - f.rise * ease;
       f.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) scale(${(pop * f.scale).toFixed(3)})`;
       f.el.style.opacity = String(k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1);
