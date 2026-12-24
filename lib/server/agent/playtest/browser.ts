@@ -47,6 +47,13 @@ const INIT = `(() => {
   if (AC) window.AudioContext = class extends AC { constructor(...a) { super(...a); t.audio++; } };
   const tick = (now) => { if (t.frames.length < 2000) t.frames.push(now); requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
+  // Players see the game in sandboxed iframes (opaque origin) where reading storage throws.
+  // Do the same here, so a game that would crash for players fails its playtest too.
+  for (const name of ["localStorage", "sessionStorage"]) {
+    try {
+      Object.defineProperty(window, name, { configurable: true, get() { throw new DOMException("The document is sandboxed and lacks the 'allow-same-origin' flag.", "SecurityError"); } });
+    } catch {}
+  }
 })();`;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

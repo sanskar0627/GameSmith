@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { KIT_DOCS, KIT_EXPORTS } from "@/lib/server/agent/prompt";
 import { aabb, overlapsAABB, penetrationAABB, PlatformerBody, raycastDown, SpatialHash, World } from "@/sandbox/template/files/src/kit/physics";
@@ -109,6 +109,27 @@ describe("kit sync", () => {
     expect(marker.version).toBe(localKit()!.version);
   });
 
+  it("bundles the kit for servers without the sandbox folder", async () => {
+    const { localKit } = await import("@/lib/server/agent/kit-sync");
+    const bundle = JSON.parse(readFileSync("lib/server/agent/kit.generated.json", "utf8")) as { version: string; files: unknown[] };
+    // Run `npx tsx --conditions=react-server scripts/brain/kit-version.mts` after editing the kit.
+    expect(bundle).toEqual(localKit());
+  });
+
+  it("falls back to the bundle when the template folder isn't there", async () => {
+    vi.resetModules();
+    vi.stubEnv("PLAYTEST_TEMPLATE_DIR", "/nonexistent/template");
+    try {
+      const { localKit } = await import("@/lib/server/agent/kit-sync");
+      const kit = localKit();
+      expect(kit?.files.length).toBeGreaterThan(10);
+      expect(kit?.files.some((f) => f.path === "src/kit/storage.ts")).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it("rewrites an outdated kit once, then leaves it alone", async () => {
     const { syncKit, localKit, KIT_VERSION_FILE } = await import("@/lib/server/agent/kit-sync");
     const { fakeSandbox } = await import("./support/agent");
@@ -119,5 +140,49 @@ describe("kit sync", () => {
     expect(sandbox.files.get("src/kit/index.ts")).toBe(kit.files.find((f) => f.path === "src/kit/index.ts")!.content);
     expect(JSON.parse(sandbox.files.get(KIT_VERSION_FILE)!).version).toBe(kit.version);
     expect(await syncKit(sandbox.client, "g1")).toBe(0);
+  });
+});
+
+describe("kit storage in sandboxed iframes", () => {
+  const g = globalThis as { window?: unknown };
+  afterEach(() => {
+    delete g.window;
+    vi.resetModules();
+  });
+
+  it("replaces a localStorage that throws (opaque origin) with one in memory", async () => {
+    // The workspace preview and the play page run games with an opaque origin,
+    // where even reading window.localStorage throws a SecurityError.
+    const win: Record<string, unknown> = {};
+    for (const name of ["localStorage", "sessionStorage"]) {
+      Object.defineProperty(win, name, {
+        configurable: true,
+        get() {
+          throw new DOMException("The document is sandboxed and lacks the 'allow-same-origin' flag.", "SecurityError");
+        },
+      });
+    }
+    g.window = win;
+    await import("@/sandbox/template/files/src/kit/storage");
+    const storage = win.localStorage as Storage;
+    storage.setItem("best", "12");
+    expect(storage.getItem("best")).toBe("12");
+    expect(storage.length).toBe(1);
+    expect(storage.getItem("missing")).toBeNull();
+    expect((win.sessionStorage as Storage).getItem("x")).toBeNull();
+  });
+
+  it("leaves a working localStorage alone", async () => {
+    const real = { getItem: () => "real" };
+    const win: Record<string, unknown> = { localStorage: real, sessionStorage: real };
+    g.window = win;
+    await import("@/sandbox/template/files/src/kit/storage");
+    expect(win.localStorage).toBe(real);
+  });
+
+  it("is loaded by the kit before anything else", () => {
+    const index = readFileSync("sandbox/template/files/src/kit/index.ts", "utf8");
+    expect(index.indexOf('import "./storage"')).toBeGreaterThan(-1);
+    expect(index.indexOf('import "./storage"')).toBeLessThan(index.search(/^export /m));
   });
 });

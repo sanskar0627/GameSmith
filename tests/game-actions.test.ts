@@ -23,6 +23,10 @@ import {
   setGameModelAction,
   setVisibilityAction,
 } from "@/lib/server/games/actions";
+import { db } from "@/lib/db";
+import { agentRuns } from "@/lib/db/schema";
+import { MemoryBus } from "@/lib/server/agent/bus";
+import { setAgentRuntimeForTests } from "@/lib/server/agent/queue";
 import { listGames } from "@/lib/server/games/queries";
 
 import { createGame, createUser } from "./support/factories";
@@ -108,5 +112,23 @@ describe("game server actions", () => {
     const restored = await restoreGameAction(game.id);
     expect(restored).toMatchObject({ ok: true, data: { id: game.id } });
     expect(await listGames("user_a")).toHaveLength(1);
+  });
+
+  it("stops the agent when a game is deleted mid-run", async () => {
+    await createUser("user_a");
+    const game = await createGame("user_a");
+    const bus = new MemoryBus();
+    setAgentRuntimeForTests({ bus, inline: async () => undefined });
+    try {
+      const [run] = await db()
+        .insert(agentRuns)
+        .values({ gameId: game.id, userId: "user_a", modelId: "anthropic/claude-haiku-5-5", provider: "anthropic", billingMode: "byok", heartbeatAt: new Date() })
+        .returning();
+      clerk.userId = "user_a";
+      expect(await deleteGameAction(game.id)).toEqual({ ok: true, data: undefined });
+      expect(await bus.isCanceled(run!.id)).toBe(true);
+    } finally {
+      setAgentRuntimeForTests(null);
+    }
   });
 });

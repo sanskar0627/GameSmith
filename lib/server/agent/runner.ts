@@ -9,11 +9,11 @@ import { describeProviderError, type ProviderErrorInfo } from "@/lib/ai/errors";
 import { getModel, modelOrDefault, type ModelSpec } from "@/lib/ai/models";
 import { chatModel } from "@/lib/ai/providers";
 import { accumulateUsage } from "@/lib/ai/usage";
-import { costMicroUsd, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
+import { costMicroUsd, runBudgetSparks, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
 import { db, type Database } from "@/lib/db";
 import { agentRuns, gameVersions, games, messages, type AgentRun } from "@/lib/db/schema";
 import { resolveRunCredentials } from "@/lib/server/ai/access";
-import { finishRun, runAllowance } from "@/lib/server/billing/runs";
+import { extendRun, finishRun, runAllowance } from "@/lib/server/billing/runs";
 import { recordRunUsage } from "@/lib/server/billing/usage";
 import { listMessages, toChatMessage } from "@/lib/server/games/queries";
 import type { SandboxClient } from "@/lib/server/sandbox/client";
@@ -139,8 +139,10 @@ function latestApprovedBrief(thread: ChatMessage[]) {
 
 export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSummary> {
   const database = deps.database ?? db();
-  const [run] = await database.select().from(agentRuns).where(eq(agentRuns.id, runId)).limit(1);
-  if (!run || run.status !== "running") return;
+  const [loaded] = await database.select().from(agentRuns).where(eq(agentRuns.id, runId)).limit(1);
+  if (!loaded || loaded.status !== "running") return;
+  // Replaced when the run holds more sparks (see the budget stop condition).
+  let run = loaded;
 
   const creds = await resolveRunCredentials(run.userId, run.modelId, database);
   if (creds.mode === "unknown-model" || creds.mode === "locked" || creds.mode !== run.billingMode) {
@@ -693,15 +695,27 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
 
   let outOfSparks = false;
   let segmentBase: TokenUsage = { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
-  const budget: StopCondition<ReturnType<typeof agentTools>> = ({ steps: done }) => {
+  const budget: StopCondition<ReturnType<typeof agentTools>> = async ({ steps: done }) => {
     // Earlier segments (see MAX_CONTINUATIONS) plus this segment's steps plus helpers.
     const sofar: TokenUsage = { inputTokens: segmentBase.inputTokens, outputTokens: segmentBase.outputTokens, costMicroUsd: segmentBase.costMicroUsd ?? 0 };
     for (const s of done) accumulateUsage(sofar, s, spec);
     sofar.costMicroUsd = (sofar.costMicroUsd ?? 0) + helperCost();
     const last = done.at(-1);
     const lastCost = last ? sparksForCost(costMicroUsd(spec, { inputTokens: last.usage?.inputTokens ?? 0, outputTokens: last.usage?.outputTokens ?? 0 })) : 0;
-    const left = runAllowance(run, spec, sofar);
-    outOfSparks = left <= Math.max(1, lastCost);
+    const needed = Math.max(1, lastCost);
+    let left = runAllowance(run, spec, sofar);
+    if (left <= needed && run.billingMode === "credits") {
+      // The hold is an estimate: take another chunk from the wallet before stopping.
+      const extended = await extendRun({ runId: run.id, spec, sparks: Math.max(runBudgetSparks(spec), needed * 2) }, database).catch((error) => {
+        console.error("[agent] couldn't hold more sparks", (error as Error)?.message);
+        return null;
+      });
+      if (extended?.added) {
+        run = extended.run;
+        left = runAllowance(run, spec, sofar);
+      }
+    }
+    outOfSparks = left <= needed;
     return outOfSparks;
   };
   let toolFailures = 0;
@@ -1014,6 +1028,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     pushPart({ type: "notice", text: "Paused: this run used up its sparks. Top up or switch to your own API key to continue." });
   } else if (stuck) {
     pushPart({ type: "notice", text: "Stopped: Smith was going in circles (failed edits or re-reading without changes). Ask again and it will take a fresh look." });
+  } else if (stepCount >= maxSteps && saves === 0) {
+    pushPart({ type: "notice", text: `Paused after ${maxSteps} steps without a saved version. Say "keep going" and Smith picks up where it left off.` });
   }
   if (changed.size > 0) {
     pushPart({ type: "notice", text: "Some changes are live in the preview but not saved as a version yet." });

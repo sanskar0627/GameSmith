@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import type { SandboxClient } from "@/lib/server/sandbox/client";
 
+import bundled from "./kit.generated.json";
 import { templateDir } from "./playtest/typecheck";
 
 /**
@@ -25,11 +26,16 @@ type Kit = { version: string; files: { path: string; content: string }[] };
 
 let cached: Kit | null | undefined;
 
-/** The kit shipped with this worker (template source), or null when not available. */
+/**
+ * The kit this server ships: the template source when it's on disk (development),
+ * otherwise kit.generated.json. The app and worker images don't contain the
+ * sandbox folder, so without the bundle no game's kit would ever be updated
+ * there (scripts/brain/kit-version.mts writes both; a test keeps them in step).
+ */
 export function localKit(dir = templateDir()): Kit | null {
   if (cached !== undefined && dir === templateDir()) return cached;
   const kitDir = join(dir, "src/kit");
-  if (!existsSync(kitDir)) return (cached = null);
+  if (!existsSync(kitDir)) return dir === templateDir() ? (cached = bundledKit()) : null;
   const files = readdirSync(kitDir)
     .filter((f) => f.endsWith(".ts"))
     .sort()
@@ -39,6 +45,11 @@ export function localKit(dir = templateDir()): Kit | null {
   const kit = { version: hash.digest("hex").slice(0, 16), files };
   if (dir === templateDir()) cached = kit;
   return kit;
+}
+
+function bundledKit(): Kit | null {
+  const kit = bundled as Kit;
+  return kit.files?.length ? kit : null;
 }
 
 export function kitVersionJson(version: string): string {
