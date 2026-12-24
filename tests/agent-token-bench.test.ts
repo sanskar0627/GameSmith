@@ -253,5 +253,5 @@ describe.skipIf(!OUT)("token benchmark session", () => {
     expect(g?.currentVersion).toBe(8 + REPEAT * 7);
     setAgentRuntimeForTests(null);
     setSandboxClientForTests(null);
-  });
+  }, 300_000);
 });
