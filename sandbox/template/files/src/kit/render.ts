@@ -228,7 +228,7 @@ export function createRenderPipeline(game: Game, options: PipelineOptions = {}):
     }
     bloom = null;
     if (options.bloom !== false && options.bloom && tier !== "low") {
-      bloom = new UnrealBloomPass(new Vector2(game.width, game.height), options.bloom.strength ?? 0.6, options.bloom.radius ?? 0.4, options.bloom.threshold ?? 0.85);
+      bloom = new UnrealBloomPass(new Vector2(game.width, game.height), options.bloom.strength ?? 0.6, options.bloom.radius ?? 0.4, options.bloom.threshold ?? 1);
       composer.addPass(bloom);
     }
     outlinePass = null;
@@ -325,8 +325,10 @@ export type SkyOptions = {
   clouds?: number;
   /** Show the sky dome as the background (default true). */
   background?: boolean;
-  /** Environment light strength for PBR materials (default 0.8). */
+  /** Environment light strength for PBR materials (default 1). */
   envIntensity?: number;
+  /** Sky brightness (default 0.5; the raw sky is very bright and washes scenes out). Kept below 1 (hue preserved) so the sky never blooms. */
+  brightness?: number;
   /** Sets this light's direction (and warmth) from the sun. */
   sunLight?: DirectionalLight;
 };
@@ -336,13 +338,21 @@ export type SkyOptions = {
  * materials pick up sky colour and the sun direction. Works offline.
  * Returns { sky, sun (unit vector), update(options) } to animate time of day.
  */
-export function addSky(game: Pick<Game, "renderer" | "scene" | "camera">, options: SkyOptions = {}) {
+function makeSky(): Sky {
   const sky = new Sky();
+  const m = sky.material;
+  m.uniforms.skyGain = { value: 0.5 };
+  m.fragmentShader = `uniform float skyGain;\n${m.fragmentShader.replace("gl_FragColor = vec4( texColor, 1.0 );", "vec3 skyC = texColor * skyGain; skyC *= min( 1.0, 0.95 / max( max( skyC.r, skyC.g ), max( skyC.b, 1e-4 ) ) ); gl_FragColor = vec4( skyC, 1.0 );")}`;
+  return sky;
+}
+
+export function addSky(game: Pick<Game, "renderer" | "scene" | "camera">, options: SkyOptions = {}) {
+  const sky = makeSky();
   sky.scale.setScalar(Math.min(4500, game.camera.far * 0.9));
   const sun = new Vector3();
   const pmrem = new PMREMGenerator(game.renderer);
   const envScene = new Scene();
-  const envSky = new Sky();
+  const envSky = makeSky();
   envSky.scale.setScalar(10);
   envScene.add(envSky);
   let env: WebGLRenderTarget | null = null;
@@ -363,12 +373,13 @@ export function addSky(game: Pick<Game, "renderer" | "scene" | "camera">, option
       u.mieDirectionalG!.value = 0.8;
       u.cloudCoverage!.value = o.clouds ?? 0.35;
       u.cloudDensity!.value = (o.clouds ?? 0.35) > 0 ? 0.5 : 0;
+      u.skyGain!.value = o.brightness ?? 0.5;
     }
     envSky.material.uniforms.showSunDisc!.value = 0; // avoid a hot spot in reflections
     env?.dispose();
     env = pmrem.fromScene(envScene, 0, 0.1, 1000);
     game.scene.environment = env.texture;
-    game.scene.environmentIntensity = o.envIntensity ?? 0.8;
+    game.scene.environmentIntensity = o.envIntensity ?? 1;
     if (o.background !== false) {
       if (!sky.parent) game.scene.add(sky);
       game.scene.background = null;
