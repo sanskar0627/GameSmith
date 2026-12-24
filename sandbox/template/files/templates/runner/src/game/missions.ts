@@ -34,7 +34,12 @@ export class Missions {
   onSetComplete: ((level: number) => void) | null = null;
 
   constructor(private save: Save) {
-    if (save.missions.length !== 3 || save.missions.some((m) => !MISSIONS.some((d) => d.id === m.id))) this.deal();
+    this.reload();
+  }
+
+  reload() {
+    const missions = this.save.missions;
+    if (missions.length !== 3 || missions.some((m) => !MISSIONS.some((d) => d.id === m.id))) this.deal();
   }
 
   private deal() {

@@ -40,4 +40,5 @@ The look: world.ts already runs its own sky dome, bloom and grading driven by TH
 - Write model ids as full string literals ("pack/name"); never build them from pieces (the publish build copies only ids it can see).
 - Keep: the title screen start on tap/Space, pause, game over with restart, `telemetry()` updates in main.ts, instancing (`Props`) for anything repeated, the draw-call budget (`window.__gamesmith.data.drawCalls` under ~150).
 - Keep files under ~400 lines. For theme.ts and hook.ts prefer one write_file of the whole file over many edit_file calls.
+- Progress (coins, skins, best score, missions) goes through save.ts, which syncs with the kit services and keeps a copy on the device. Call writeSave after changing it; never keep progress in raw localStorage (it lasts one visit on published games).
 - Don't touch src/kit, vite.config.ts or package.json.

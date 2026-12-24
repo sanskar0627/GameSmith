@@ -11,7 +11,7 @@ import { safeModel, tintModel } from "./game/models";
 import { Obstacles, type Obstacle } from "./game/obstacles";
 import { Player } from "./game/player";
 import { Powerups } from "./game/powerups";
-import { loadSave, writeSave } from "./game/save";
+import { loadSave, syncSave, writeSave } from "./game/save";
 import { Sound } from "./game/sound";
 import { THEME, themeModels } from "./game/theme";
 import { Track } from "./game/track";
@@ -142,10 +142,15 @@ const mobile = setupMobile({
 /* --- Loading --------------------------------------------------------------- */
 
 async function equip(id: string) {
-  const skin = THEME.skins.find((s) => s.id === id);
-  if (!skin) return;
+  if (!THEME.skins.some((s) => s.id === id)) return;
   save.skin = id;
   writeSave(save);
+  await wear(id);
+}
+
+async function wear(id: string) {
+  const skin = THEME.skins.find((s) => s.id === id);
+  if (!skin) return;
   const model = await safeModel(skin.model, { height: THEME.player.height });
   tintModel(model.scene, skin.tint);
   player.setModel(model);
@@ -508,4 +513,12 @@ game.onUpdate((rawDt, elapsed) => {
 });
 
 game.start();
-void boot();
+const booted = boot();
+void syncSave(save).then(async (changed) => {
+  if (!changed) return;
+  missions.reload();
+  await booted;
+  if (state !== "title") return;
+  await wear(save.skin);
+  ui.showTitle();
+});
