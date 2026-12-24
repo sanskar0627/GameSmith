@@ -26,6 +26,16 @@ let selected: Object3D | null = null;
 let hoverBox: Box3Helper | null = null;
 let selectBox: Box3Helper | null = null;
 let label: HTMLDivElement | null = null;
+let dimStyle: HTMLStyleElement | null = null;
+
+function dimOverlays(on: boolean) {
+  if (!dimStyle) {
+    dimStyle = document.createElement("style");
+    dimStyle.textContent = "body > *:not(canvas):not([data-gs-label]) { opacity: .28 !important; transition: opacity .2s; }";
+  }
+  if (on) document.head.appendChild(dimStyle);
+  else dimStyle.remove();
+}
 const raycaster = new Raycaster();
 const pointer = new Vector2();
 
@@ -136,6 +146,7 @@ function showLabel(text: string | null, x = 0, y = 0) {
   }
   if (!label) {
     label = document.createElement("div");
+    label.dataset.gsLabel = "";
     label.style.cssText =
       "position:fixed;z-index:2147483647;pointer-events:none;padding:3px 7px;border-radius:5px;background:rgba(20,14,10,.88);color:#fff;font:600 12px/1.3 ui-sans-serif,system-ui,sans-serif;border:1px solid " +
       HIGHLIGHT +
@@ -240,6 +251,7 @@ function setInspecting(on: boolean) {
     hoverBox ??= makeBox(HIGHLIGHT, 0.7);
     selectBox ??= makeBox("#ffffff", 1);
     target.canvas.style.cursor = "crosshair";
+    dimOverlays(true);
   } else {
     target.setPaused(wasPaused);
     frameBox(hoverBox, null);
@@ -248,6 +260,7 @@ function setInspecting(on: boolean) {
     selected = null;
     hovered = null;
     target.canvas.style.cursor = "";
+    dimOverlays(false);
   }
 }
 

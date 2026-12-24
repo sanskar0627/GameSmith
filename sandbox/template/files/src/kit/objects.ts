@@ -72,6 +72,17 @@ export function recolorObject(object: Object3D, color: string) {
   ownMaterials(object, (material) => {
     if (material.color) material.color.copy(next);
   });
+  object.traverse((o) => {
+    o.userData.gsTint = color;
+  });
+}
+
+function needsTint(object: Object3D, color: string): boolean {
+  let stale = false;
+  object.traverse((o) => {
+    if (!stale && (o as Mesh).isMesh && o.userData.gsTint !== color) stale = true;
+  });
+  return stale;
 }
 
 export function scaleObject(object: Object3D, factor: number) {
@@ -118,13 +129,20 @@ export function trackOverrides(scene: Scene): () => void {
   if (names.length === 0) return () => {};
   const seen = new WeakSet<Object3D>();
   const copied = new Set<string>();
+  const tinted = new Set<Object3D>();
   const scan = () => {
+    for (const o of tinted) {
+      const color = overrides[o.userData.gsName as string]?.color;
+      if (!o.parent) tinted.delete(o);
+      else if (color && needsTint(o, color)) recolorObject(o, color);
+    }
     scene.traverse((o) => {
       if (seen.has(o) || o.userData.gsCopy) return;
       const key = typeof o.userData.gsName === "string" ? o.userData.gsName : null;
       const override = key ? overrides[key] : undefined;
       if (!key || !override) return;
       seen.add(o);
+      if (override.color) tinted.add(o);
       applyOverride(o, override, !copied.has(key));
       copied.add(key);
     });
