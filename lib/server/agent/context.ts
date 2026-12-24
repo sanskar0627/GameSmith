@@ -36,9 +36,10 @@ export type ContextInput = {
   memory: ProjectMemory;
   /** Versions saved so far. */
   version: number;
+  players?: string | null;
 };
 
-export function buildContext({ title, pitch, memory, version }: ContextInput): string {
+export function buildContext({ title, pitch, memory, version, players }: ContextInput): string {
   const sections: string[] = [];
   sections.push(`# This game
 Title: ${title}
@@ -66,6 +67,10 @@ Saved versions: ${version > 0 ? `v1 to v${version} (v${version} is live)` : "non
     issues.length ? `Known issues (fix when relevant):\n${issues.map((d) => `- ${d}`).join("\n")}` : "",
   ].filter(Boolean);
   if (notes.length) sections.push(`## Project memory\n${notes.join("\n")}`);
+
+  if (players?.trim()) {
+    sections.push(`## How players play it (real stats from GameSmith services; use them to suggest or make improvements)\n${players.trim()}`);
+  }
 
   if (memory.summary.trim()) sections.push(`## Earlier in this conversation (summary)\n${memory.summary.trim()}`);
   return sections.join("\n\n");

@@ -19,6 +19,7 @@ import { listMessages, toChatMessage } from "@/lib/server/games/queries";
 import type { SandboxClient } from "@/lib/server/sandbox/client";
 import { assetAvailability } from "@/lib/server/assets/service";
 import { runSandbox } from "@/lib/server/sandbox/service";
+import { playerInsights } from "@/lib/server/play/analytics";
 import type { RunEvent } from "@/lib/workspace/events";
 import { planSchema, type GamePlan } from "@/lib/workspace/plan";
 import type { AgentActivity, BuildState, BuildStep, ChatMessage, FileTool, MessagePart, PlaytestPart } from "@/lib/workspace/types";
@@ -366,7 +367,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       pushPart({ type: "plan", plan: result.plan, source: result.source });
       activity({ state: "thinking" });
     }
-    context = buildContext({ title: game.title, pitch: game.pitch, memory, version: game.currentVersion });
+    const players = await playerInsights(game.id, database).catch(() => null);
+    context = buildContext({ title: game.title, pitch: game.pitch, memory, version: game.currentVersion, players });
     activeTemplate = freshTemplate ?? workspaceTemplate([...Object.keys(memory.fileMap), ...(listing ?? []).map((f) => f.path)]);
   } catch (error) {
     clearInterval(cancelPoll);
