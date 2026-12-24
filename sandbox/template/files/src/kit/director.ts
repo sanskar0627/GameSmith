@@ -4,21 +4,6 @@ import type { Game } from "./engine";
 import type { FollowCamera } from "./camera";
 import { makeNoise2D } from "./terrain";
 
-/**
- * Camera director: shots and cinematic feel on top of the game camera.
- * - rail(points, { seconds, lookAt }): fly-through intros and level previews.
- * - orbit(target, { radius, height, speed }): slow turntable for title screens.
- * - follow(): hands control back to a FollowCamera (blends smoothly).
- * - shake(trauma), kick(fovDegrees), slowMo(scale, seconds), punch(amount).
- * Shots blend into each other over `blend` seconds.
- *
- *   const director = new CameraDirector(game, { follow: rig });
- *   director.orbit(player, { radius: 8 });           // title screen
- *   flow.on("start", () => director.follow());
- *   onHit: director.shake(0.5); director.slowMo(0.25, 0.4);
- *   game.onUpdate(() => director.update());          // instead of rig.update(dt)
- */
-
 type Shot =
   | { kind: "follow" }
   | { kind: "rail"; curve: CatmullRomCurve3; seconds: number; t: number; lookAt?: Object3D | Vector3; loop: boolean; done?: () => void; ease: (k: number) => number }
@@ -30,14 +15,10 @@ const at = (t: Object3D | Vector3, out: Vector3) => (t instanceof Object3D ? t.g
 
 export class CameraDirector {
   readonly camera: PerspectiveCamera;
-  /** The FollowCamera used by follow() (optional). */
   rig: FollowCamera | null;
-  /** Seconds to blend between shots (default 0.8). */
   blend: number;
-  /** 0..1 shake energy; decays by `traumaDecay` per second. Shake = trauma squared. */
   trauma = 0;
   traumaDecay = 1.4;
-  /** Max shake offset (units) and roll (radians) at trauma 1. */
   maxShake = 0.35;
   maxRoll = 0.06;
   private shot: Shot = { kind: "follow" };
@@ -64,7 +45,6 @@ export class CameraDirector {
     this.baseFov = game.camera.fov;
   }
 
-  /** Current shot kind. */
   get mode() {
     return this.shot.kind;
   }
@@ -82,7 +62,6 @@ export class CameraDirector {
     this.cut({ kind: "follow" }, blend);
   }
 
-  /** Flies along a smooth path through points; looks at lookAt or along the path. */
   rail(points: Vector3[], options: { seconds?: number; lookAt?: Object3D | Vector3; loop?: boolean; blend?: number; onDone?: () => void; ease?: (k: number) => number } = {}) {
     const curve = new CatmullRomCurve3(points, options.loop ?? false, "centripetal");
     this.cut({ kind: "rail", curve, seconds: options.seconds ?? 4, t: 0, lookAt: options.lookAt, loop: options.loop ?? false, done: options.onDone, ease: options.ease ?? smooth }, options.blend ?? 0);
@@ -92,34 +71,28 @@ export class CameraDirector {
     this.cut({ kind: "orbit", target, radius: options.radius ?? 9, height: options.height ?? 3.5, speed: options.speed ?? 0.25, angle: Math.atan2(this.camera.position.x, this.camera.position.z) }, options.blend ?? this.blend);
   }
 
-  /** Holds a fixed camera (cutscene beat, death cam). */
   hold(position: Vector3, lookAt: Vector3, blend = this.blend) {
     this.cut({ kind: "static", position: position.clone(), lookAt: lookAt.clone() }, blend);
   }
 
-  /** Adds shake energy (0.2 small bump, 0.5 hit, 1 explosion). */
   shake(trauma = 0.4) {
     this.trauma = Math.min(1, this.trauma + trauma);
   }
 
-  /** Widens the FOV by degrees, easing back (boost, dash, landing). Negative zooms in. */
   kick(degrees = 8) {
     this.fovKick += degrees;
   }
 
-  /** Quick zoom-in punch for impacts. */
   punch(amount = 0.6) {
     this.kick(-6 * amount);
     this.shake(0.25 * amount);
   }
 
-  /** Slow motion: game.timeScale drops to `scale`, holds, then eases back to 1 (real seconds). */
   slowMo(scale = 0.3, seconds = 0.5) {
     this.slow = { scale, hold: seconds, t: 0 };
     this.game.timeScale = scale;
   }
 
-  /** Call once per frame (uses real time, so it works during slow motion). */
   update(realDt = this.game.rawDelta) {
     const dt = realDt;
     this.time += dt;
@@ -127,7 +100,6 @@ export class CameraDirector {
     const shot = this.shot;
     switch (shot.kind) {
       case "follow":
-        // The rig follows the game world, so it runs on scaled time.
         this.rig?.update(dt * this.game.timeScale);
         break;
       case "rail": {
@@ -167,7 +139,6 @@ export class CameraDirector {
       this.look.quaternion.copy(cam.quaternion);
       cam.quaternion.slerpQuaternions(this.fromQ, this.look.quaternion, k);
     }
-    // Trauma shake: smooth noise, not random jitter.
     if (this.trauma > 0) {
       const s = this.trauma * this.trauma;
       const t = this.time * 22;

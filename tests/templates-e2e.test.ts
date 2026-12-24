@@ -3,7 +3,6 @@ import { dirname, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Server env is read once per test file, so the platform key is set before anything loads.
 vi.hoisted(() => {
   process.env.PLATFORM_ANTHROPIC_API_KEY = "sk-platform-test";
 });
@@ -22,13 +21,6 @@ import { getWallet } from "@/lib/server/billing/wallet";
 
 import { call, fakeSandbox, finish, scriptedModel, text } from "./support/agent";
 import { createGame, createUser } from "./support/factories";
-
-/**
- * End to end with a scripted model: a runner idea is briefed, approved, the
- * runner template is copied in at build start, and Smith re-themes it
- * (neon cyberpunk rooftops, robot cat) with edits to theme.ts.
- * Set DUMP_WORKSPACE=/some/dir to write the resulting files (to run them).
- */
 
 const brief = {
   title: "Neon Rooftop Run",
@@ -113,14 +105,12 @@ describe("runner template end to end (scripted model)", () => {
     const game = await createGame("user_a");
     await getWallet("user_a");
 
-    // Turn 1: Smith proposes the brief.
     const first = scriptedModel([[call("b1", "propose_brief", { brief }), finish("tool-calls")]]);
     useModel(first.model);
     await createRun("user_a", game.id, { kind: "prompt", text: "neon cyberpunk rooftop runner with a robot cat" });
     await Promise.all(running);
     running = [];
 
-    // Turn 2: approved. The template is copied in before the model's first step.
     const second = scriptedModel([
       [call("s1", "search_assets", { query: "cat", animated: true }), finish("tool-calls")],
       [...text("t1", "Re-theming the runner for neon rooftops."), call("e1", "edit_file", { path: "src/game/theme.ts", edits: edits.slice(0, 16) }), finish("tool-calls")],
@@ -139,17 +129,14 @@ describe("runner template end to end (scripted model)", () => {
     const theme = files.get("src/game/theme.ts")!;
     expect(theme).toContain('title: "Neon Rooftop Run"');
     expect(theme).toContain('"kenney-cube-pets/animal-cat"');
-    // v1 is saved automatically once the re-theme lands; the model's checkpoint after more edits is v2.
     expect(sandbox.snapshots).toEqual(["v1", "v2"]);
     const afterFirstEdit = JSON.stringify(second.model.doStreamCalls[2]!.prompt);
     expect(afterFirstEdit).toContain("saved v1 automatically");
     expect(afterFirstEdit).toMatch(/Tasks 2\/3/);
 
-    // The template contract and the asset docs were in the instructions; the search returned the cat.
     const prompt = JSON.stringify(second.model.doStreamCalls[0]!.prompt);
     expect(prompt).toContain("Runner template: how to make it THIS game");
     expect(prompt).toContain("Do NOT rewrite it");
-    // The editable files ride in the instructions, and the template-owned modules as an outline.
     expect(prompt).toContain("### src/game/theme.ts (current");
     expect(prompt).toContain("src/game/player.ts");
     expect(prompt).toContain("jump(): boolean");

@@ -18,12 +18,6 @@ import { MemoryRateLimitStore, setRateLimitStoreForTests } from "@/lib/server/ra
 
 import { createGame, createUser } from "./support/factories";
 
-/**
- * Every endpoint that runs a sandbox build, snapshots a workspace, decodes
- * images or copies files is rate limited per user. The limit is checked
- * before the work starts, so a flood never reaches the sandbox.
- */
-
 beforeEach(() => setRateLimitStoreForTests(new MemoryRateLimitStore()));
 afterEach(() => {
   setRateLimitStoreForTests(null);
@@ -55,7 +49,6 @@ describe("expensive endpoints", () => {
     ];
     for (const [name, limit, call] of cases) {
       const seen = await statuses(limit + 1, call);
-      // Whatever the work answered (no sandbox here), it ran; the next call is refused.
       expect(seen.slice(0, limit).includes(429), name).toBe(false);
       expect(seen.at(-1), name).toBe(429);
     }

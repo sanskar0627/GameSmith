@@ -7,8 +7,6 @@ import { Spark } from "@/components/brand/spark";
 import type { CheckpointPart, ErrorPart, NoticePart, PlanPart, PlaytestPart, ReasoningPart, TextPart, ToolPart } from "@/lib/workspace/types";
 import { cn } from "@/lib/utils";
 
-/* --- Text ---------------------------------------------------------------- */
-
 export function TextBlock({ part }: { part: TextPart }) {
   return (
     <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-foreground">
@@ -19,8 +17,6 @@ export function TextBlock({ part }: { part: TextPart }) {
     </p>
   );
 }
-
-/* --- Reasoning ----------------------------------------------------------- */
 
 export function ReasoningBlock({ part }: { part: ReasoningPart }) {
   const [open, setOpen] = useState(false);
@@ -50,8 +46,6 @@ export function ReasoningBlock({ part }: { part: ReasoningPart }) {
   );
 }
 
-/* --- Tool log ------------------------------------------------------------ */
-
 const TOOL = {
   list_files: { icon: FolderTree, label: "List" },
   read_file: { icon: FileSearch, label: "Read" },
@@ -72,13 +66,11 @@ function summarize(all: ToolPart[]) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** A run of file operations, shown as one compact, collapsible work log. */
 export function ToolLog({ parts }: { parts: ToolPart[] }) {
   const running = parts.some((p) => p.state === "running");
   const failed = parts.some((p) => p.state === "error");
   const [openOverride, setOpenOverride] = useState<boolean | null>(null);
   const open = openOverride ?? running;
-  // Only completed operations count toward totals.
   const added = parts.reduce((n, p) => n + (p.state === "done" ? (p.added ?? 0) : 0), 0);
   const removed = parts.reduce((n, p) => n + (p.state === "done" ? (p.removed ?? 0) : 0), 0);
 
@@ -140,8 +132,6 @@ export function ToolLog({ parts }: { parts: ToolPart[] }) {
   );
 }
 
-/* --- Checkpoint ---------------------------------------------------------- */
-
 export function Checkpoint({ part }: { part: CheckpointPart }) {
   return (
     <div className="flex items-center gap-3 py-1" role="note">
@@ -155,8 +145,6 @@ export function Checkpoint({ part }: { part: CheckpointPart }) {
     </div>
   );
 }
-
-/* --- Error / notice ------------------------------------------------------ */
 
 export function ErrorBlock({ part, onRetry }: { part: ErrorPart; onRetry?: () => void }) {
   return (
@@ -190,9 +178,6 @@ export function Notice({ part }: { part: NoticePart }) {
   return <p className="text-[13px] text-muted-foreground italic">{part.text}</p>;
 }
 
-/* --- Build plan ------------------------------------------------------------ */
-
-/** The plan Smith builds from: collapsed to one line, expandable. */
 export function PlanBlock({ part }: { part: PlanPart }) {
   const [open, setOpen] = useState(false);
   const { plan } = part;
@@ -241,8 +226,6 @@ export function PlanBlock({ part }: { part: PlanPart }) {
   );
 }
 
-/* --- Playtest -------------------------------------------------------------- */
-
 const PLAYTEST_TITLE: Record<PlaytestPart["state"], string> = {
   running: "Playtesting",
   passed: "Playtest passed",
@@ -251,7 +234,6 @@ const PLAYTEST_TITLE: Record<PlaytestPart["state"], string> = {
   skipped: "Playtest skipped",
 };
 
-/** Automatic check before saving: type check, real browser run, input test. */
 export function PlaytestBlock({ part }: { part: PlaytestPart }) {
   const [openOverride, setOpenOverride] = useState<boolean | null>(null);
   const open = openOverride ?? part.state === "failed";

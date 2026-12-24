@@ -1,15 +1,3 @@
-/**
- * End-to-end game generation through the real agent runner: real Postgres,
- * real sandbox manager + preview proxy, real headless-Chrome playtests, and
- * either a real model (OpenRouter BYOK key from PLATFORM_OPENROUTER_API_KEY)
- * or a scripted fake model that writes a reference game through the tools.
- *
- *   DATABASE_URL=postgres://.../gamesmith_test_a \
- *   npx tsx --conditions=react-server scripts/brain/generate.mts <name> "<prompt>" [--model openrouter/x-ai/grok-4.7] [--edit "<follow-up>"] [--fake <fixture>] [--game <id> (continue an existing game: prompt is the edit)]
- *
- * Writes results/<name>.json and screenshots under PLAYTEST_SHOTS_DIR.
- * Dev tool only: never point it at a production database.
- */
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -59,7 +47,6 @@ if (!existing) {
 const key = process.env.PLATFORM_OPENROUTER_API_KEY;
 if (!fake && !existing) {
   if (!key) throw new Error("PLATFORM_OPENROUTER_API_KEY is not set");
-  // BYOK: the run uses the key as the player's own (0 sparks), exercising the BYOK path.
   await saveProviderKey(userId, "openrouter", key, { verify: async () => ({ ok: true }) });
 }
 const [game] = existing
@@ -70,7 +57,6 @@ if (!existing) await db().insert(messages).values({ gameId: game!.id, role: "use
 const bus = new MemoryBus();
 const usages: { runId: string; usage: RunUsage }[] = [];
 
-/* --- Scripted fake model: writes a fixture game through the real tools --- */
 let fakeModel: import("ai").LanguageModel | undefined;
 if (fake) {
   const { MockLanguageModelV4 } = await import("ai/test");
@@ -84,7 +70,6 @@ if (fake) {
   const step = (chunks: Chunk[]): Chunk[] => [...chunks, { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage: usage(1000, 100) }];
   const call = (id: string, tool: string, input: unknown): Chunk => ({ type: "tool-call", toolCallId: id, toolName: tool, input: JSON.stringify(input) });
   const steps: Chunk[][] = [
-    // The kit in the shared image may be older than this branch: ship the current one.
     step(kit.map(([p, c], i) => call(`k${i}`, "write_file", { path: p, content: c }))),
     step(files.map(([p, c], i) => call(`f${i}`, "write_file", { path: p, content: c }))),
     step([call("cp", "checkpoint", { label: `${fake} reference` })]),
@@ -116,7 +101,6 @@ const log: Record<string, unknown>[] = [];
 async function turn(input: Parameters<typeof createRun>[2], label: string) {
   const started = Date.now();
   const { runId } = await createRun(userId, game!.id, input);
-  // Inline runs execute in the background: wait for the run row to settle.
   for (;;) {
     await new Promise((r) => setTimeout(r, 1000));
     const [row] = await db().select().from(agentRuns).where(eq(agentRuns.id, runId));
@@ -170,7 +154,6 @@ const totalCost = log.reduce((n, e) => n + (e.estCostUsd as number), 0);
 writeFileSync(join(outDir, `${name}.json`), JSON.stringify({ name, prompt, modelId, gameId: game!.id, versions: versions.map((v) => ({ n: v.number, label: v.label })), totalCostUsd: Number(totalCost.toFixed(4)), runs: log }, null, 2));
 console.log(`[${name}] done: ${versions.length} version(s), ~$${totalCost.toFixed(3)} total, game ${game!.id}`);
 
-// Free the box: stop the sandbox (snapshot kept for inspection).
 await runSandbox().stop(game!.id, true).catch(() => null);
 setAgentRuntimeForTests(null);
 await db().$client.end();

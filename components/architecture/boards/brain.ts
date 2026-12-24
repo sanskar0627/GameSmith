@@ -1,10 +1,5 @@
 import type { Board, Story } from "../types";
 
-/**
- * Board 3: what Smith sees on each model call, and what keeps it cheap.
- * Facts from lib/server/agent/{prompt,context,memory,filemap,compaction,
- * router,planner,tools,edits,review,usage,runner}.ts and playtest/**.
- */
 export const brainBoard: Board = {
   id: "brain",
   title: "AI brain",

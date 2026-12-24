@@ -1,5 +1,4 @@
 #!/bin/sh
-# Type-checks a reference game: template + kit + the fixture's files, strict tsc.
 set -eu
 name="$1"
 root="$(cd "$(dirname "$0")/../.." && pwd)"

@@ -1,13 +1,3 @@
-/**
- * Generated game assets: what can be made, with which Fal endpoint, and what
- * it costs. Safe to import from client components (no secrets).
- *
- * Prices are Fal list prices in integer micro-USD, checked on each model's
- * fal.ai page on 2026-12-24 (see the source link on each entry). Fal bills
- * images per megapixel; we round megapixels up so an estimate is never
- * lower than the bill. Review these in every PR that edits this file.
- */
-
 export const ASSET_KINDS = ["model", "texture", "skybox", "icon", "sfx", "music"] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
 
@@ -17,26 +7,18 @@ export function isAssetKind(value: unknown): value is AssetKind {
 
 export type AssetStatus = "queued" | "generating" | "processing" | "ready" | "failed";
 
-/** How a kind's price scales: per request, per image megapixel, per audio second or minute. */
 export type AssetUnit = "model" | "megapixel" | "second" | "minute";
 
 export type AssetSpec = {
   kind: AssetKind;
   label: string;
-  /** Plain description for the panel and the tool docs. */
   blurb: string;
-  /** Fal endpoint id (queue.fal.run/<endpoint>). */
   endpoint: string;
   unit: AssetUnit;
-  /** micro-USD per unit. */
   unitPrice: number;
-  /** Where the price comes from. */
   source: string;
-  /** Workspace folder the playable file goes to (served by Vite from public/). */
   folder: string;
-  /** File extension of the playable file. */
   ext: string;
-  /** Upload formats accepted for "use your own" (lower-case extensions). */
   uploads: readonly string[];
 };
 
@@ -49,7 +31,6 @@ export const ASSET_SPECS: Record<AssetKind, AssetSpec> = {
     blurb: "A textured 3D object or character, cleaned up and compressed for the web.",
     endpoint: "tripo3d/h3.1/text-to-3d",
     unit: "model",
-    // Standard textures with PBR: $0.20 per model.
     unitPrice: usd(0.2),
     source: "fal.ai/models/tripo3d/h3.1/text-to-3d",
     folder: "public/assets/gen/models",
@@ -110,7 +91,6 @@ export const ASSET_SPECS: Record<AssetKind, AssetSpec> = {
     blurb: "An instrumental background track that loops.",
     endpoint: "elevenlabs/music/v2",
     unit: "minute",
-    // $0.60 per output minute, rounded up to the next minute.
     unitPrice: usd(0.6),
     source: "fal.ai/models/elevenlabs/music/v2",
     folder: "public/assets/gen/audio",
@@ -119,20 +99,17 @@ export const ASSET_SPECS: Record<AssetKind, AssetSpec> = {
   },
 };
 
-/** Generation sizes (pixels) per image kind. Flux 2 accepts 512 to 2048 per side. */
 export const IMAGE_SIZES: Record<"texture" | "skybox" | "icon", { width: number; height: number }> = {
   texture: { width: 1024, height: 1024 },
   skybox: { width: 2048, height: 1024 },
   icon: { width: 1024, height: 1024 },
 };
 
-/** Audio lengths in seconds: default and hard cap per kind. */
 export const AUDIO_SECONDS = {
   sfx: { default: 2, min: 0.5, max: 10 },
   music: { default: 45, min: 10, max: 60 },
 } as const;
 
-/** Billed units for one asset of this kind (rounded up, never zero). */
 export function assetUnits(kind: AssetKind, options: { seconds?: number } = {}): number {
   const spec = ASSET_SPECS[kind];
   switch (spec.unit) {
@@ -159,28 +136,20 @@ function clampSeconds(value: number, min: number, max: number): number {
   return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;
 }
 
-/** List price of one asset in micro-USD. */
 export function assetCostMicroUsd(kind: AssetKind, options: { seconds?: number } = {}): number {
   return assetUnits(kind, options) * ASSET_SPECS[kind].unitPrice;
 }
 
-/** Limits for one agent run (the panel has its own rate limit). */
 export const ASSET_RUN_LIMITS = {
-  /** Assets one agent run may generate. */
   maxAssets: 8,
-  /** 3D models one agent run may generate (the most expensive kind). */
   maxModels: 4,
-  /** List-price spend one agent run may put into assets. */
   maxCostMicroUsd: usd(2),
 } as const;
 
-/** Biggest file that fits in a game workspace (sandbox manager limit). */
 export const WORKSPACE_FILE_LIMIT = 2 * 1024 * 1024;
 
-/** Biggest upload accepted for "use your own". */
 export const UPLOAD_LIMIT = 25 * 1024 * 1024;
 
-/** A safe file stem from a name: "Red Fox!" -> "red-fox". */
 export function assetSlug(name: string): string {
   const slug = name
     .toLowerCase()

@@ -8,12 +8,6 @@ import { customModels, type CustomModelRow } from "@/lib/db/schema";
 
 import { cachedOpenRouterModel, findOpenRouterModel } from "./openrouter";
 
-/**
- * Custom OpenRouter models: any model id from OpenRouter's catalog, added by
- * the user. Always paid with the user's own OpenRouter key (never sparks),
- * because their price is set by OpenRouter, not by us.
- */
-
 export const MAX_CUSTOM_MODELS = 20;
 
 export class CustomModelError extends Error {
@@ -24,7 +18,6 @@ export class CustomModelError extends Error {
 }
 
 export function specFromCustomModel(row: CustomModelRow): ModelSpec {
-  // Prefer today's price when we have it cached; the stored snapshot otherwise.
   const live = cachedOpenRouterModel(row.apiId);
   const pricing = live?.pricing ?? row.pricing;
   const { longContext, ...price } = pricing;
@@ -52,7 +45,6 @@ export async function listCustomModels(userId: string, database: Executor = db()
     .orderBy(asc(customModels.createdAt));
 }
 
-/** The user's custom model behind a catalog id, or undefined. */
 export async function findCustomModel(userId: string, modelId: string, database: Executor = db()) {
   const apiId = openRouterApiId(modelId);
   if (!apiId) return undefined;

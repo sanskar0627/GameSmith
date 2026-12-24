@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-// Downloads the CC0 packs listed in sources.json into a work folder (outside
-// the repo), extracts each into its own empty folder and checks its license.
-//
-//   node scripts/assets/fetch.mjs [--work /tmp/gs-assets] [--only id,id]
-//
-// Writes <work>/fetched.json: per pack the source URL, sha256 of the archive,
-// the license file found and the CC0 evidence. A pack whose license is not
-// CC0 / public domain is refused (exit 1), never silently included.
-//
-// Downloads go through curl so the usual HTTPS_PROXY settings apply.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -33,7 +23,6 @@ function curl(url, out, extra = []) {
   return execFileSync("curl", argv, { encoding: out ? undefined : "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
 
-/** Kenney's download button: page -> /download-link/<hex id> -> signed URL. */
 function kenneyUrl(slug) {
   const page = `https://kenney.nl/assets/${slug}`;
   const jar = path.join(WORK, ".kenney-cookies");
@@ -97,7 +86,6 @@ for (const pack of packs) {
     mkdirSync(dir, { recursive: true });
     execFileSync("unzip", ["-q", "-o", zip, "-d", dir]);
     let license = licenseOf(dir);
-    // OpenGameArt lists the license on the page; Quaternius' older zips ship none.
     if (!license.evidence && pack.page?.includes("opengameart.org")) {
       const html = curl(pack.page);
       if (/creativecommons\.org\/publicdomain\/zero|license-icon[^>]*cc0|>\s*CC0\s*</i.test(html)) {

@@ -4,40 +4,21 @@ import { portal } from "./portal";
 import { attachInspector } from "./bridge";
 import { trackOverrides } from "./objects";
 
-/**
- * The game loop and renderer, set up the way every game needs it:
- * full-window canvas, resize handling, pixel ratio cap, dt clamp, and a
- * performance guard that lowers resolution when frames get slow.
- *
- *   const game = createGame({ background: "#120424" });
- *   game.onUpdate((dt, t) => { ...move things... });
- *   game.start();
- *
- * It also publishes `window.__gamesmith` (fps, state, score) so the
- * GameSmith playtester can check the game is alive and reacting.
- */
-
 export type GameOptions = {
   background?: string;
   fov?: number;
   near?: number;
   far?: number;
-  /** Upper bound for devicePixelRatio (default 2). */
   maxPixelRatio?: number;
   antialias?: boolean;
   shadows?: boolean;
-  /** Largest dt passed to updates, in seconds (default 0.05). */
   maxDelta?: number;
-  /** Lower pixel ratio, then the quality tier, automatically when frames are slow (default true). */
   autoQuality?: boolean;
-  /** Starting quality tier (default "auto": detected from the device; `?quality=low|med|high` in the URL wins). */
   quality?: QualityTier | "auto";
 };
 
-/** Rendering quality tier. RenderPipeline, shadows and effects read it; auto quality only lowers it. */
 export type QualityTier = "low" | "med" | "high";
 
-/** Best-guess tier for this device: phones and software GL get "low", big desktops "high". */
 export function detectQuality(renderer?: WebGLRenderer): QualityTier {
   const forced = new URLSearchParams(location.search).get("quality");
   if (forced === "low" || forced === "med" || forced === "high") return forced;
@@ -66,7 +47,6 @@ export type Telemetry = {
   score: number;
   pixelRatio: number;
   quality: QualityTier;
-  /** Free-form values a game wants the playtester to see. */
   data: Record<string, number | string | boolean>;
 };
 
@@ -86,21 +66,14 @@ export type Game = {
   scene: Scene;
   camera: PerspectiveCamera;
   timer: Timer;
-  /** Runs every frame with the clamped dt (seconds) and elapsed time. */
   onUpdate(fn: UpdateFn): () => void;
-  /** Replace the final draw (for post-processing). Default: renderer.render(scene, camera). */
   setRender(fn: (dt: number) => void): void;
   onResize(fn: (width: number, height: number) => void): () => void;
-  /** Pause updates (rendering continues so overlays stay visible). */
   paused: boolean;
-  /** Multiplies dt (slow motion: 0.3, normal: 1). */
   timeScale: number;
-  /** Last frame's real (unscaled, clamped) dt in seconds. */
   rawDelta: number;
-  /** Current quality tier (see QualityTier). */
   quality: QualityTier;
   setQuality(tier: QualityTier): void;
-  /** Called when the tier changes (auto quality or setQuality). Returns an unsubscribe. */
   onQuality(fn: (tier: QualityTier) => void): () => void;
   start(): void;
   stop(): void;
@@ -118,7 +91,7 @@ export function createGame(options: GameOptions = {}): Game {
   renderer.setSize(window.innerWidth, window.innerHeight);
   if (options.shadows !== false) {
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = PCFShadowMap; // soft via light.shadow.radius (PCFSoft was removed in r18x)
+    renderer.shadowMap.type = PCFShadowMap;
   }
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = "none";
@@ -211,7 +184,6 @@ export function createGame(options: GameOptions = {}): Game {
     });
   }
 
-  // Performance guard: average frame time over ~2 s windows.
   let windowTime = 0;
   let windowFrames = 0;
   let slowWindows = 0;
@@ -258,7 +230,6 @@ export function createGame(options: GameOptions = {}): Game {
   return game;
 }
 
-/** Fixed-timestep accumulator for physics: calls step(h) as often as needed. */
 export function fixedStep(step: (h: number) => void, hz = 60, maxSteps = 5) {
   const h = 1 / hz;
   let acc = 0;
@@ -268,6 +239,6 @@ export function fixedStep(step: (h: number) => void, hz = 60, maxSteps = 5) {
       step(h);
       acc -= h;
     }
-    return acc / h; // interpolation alpha
+    return acc / h;
   };
 }

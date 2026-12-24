@@ -19,10 +19,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { type ThemeChoice, useTheme } from "@/components/theme/theme";
 import { SITE } from "@/lib/site";
 
-/**
- * Account row at the foot of the sidebar. Opens a menu with profile,
- * theme, the creator's links and sign out. Uses Clerk for identity, our menu for the look.
- */
 export function AccountMenu() {
   const { user, isLoaded } = useUser();
   const { openUserProfile, signOut } = useClerk();
@@ -49,7 +45,6 @@ export function AccountMenu() {
             )}
             <span className="grid flex-1 text-left leading-tight">
               <span className="truncate text-[13px] font-medium">{isLoaded ? name : "Loading"}</span>
-              {/* Muted grey is 4.3:1 on the accent fill, so darken it while hovered or open. */}
               <span className="truncate text-xs text-muted-foreground group-hover/account:text-foreground/75 group-data-popup-open/account:text-foreground/75">
                 {email}
               </span>

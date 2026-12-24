@@ -29,13 +29,6 @@ import {
 import type { GameVersion } from "@/lib/games/types";
 import { cn } from "@/lib/utils";
 
-/**
- * Version history. Every build is a version. Restoring never rewrites
- * history: it brings the old files back as a NEW version (and keeps any
- * unsaved edits as their own version first). Each version can be opened to
- * see what changed and read its files. The review route (/g/demo) restores
- * locally.
- */
 export function VersionHistory({
   open,
   onOpenChange,
@@ -49,11 +42,8 @@ export function VersionHistory({
   onOpenChange: (o: boolean) => void;
   title: string;
   versions: GameVersion[];
-  /** A saved game (omit for the review fixtures). */
   gameId?: string;
-  /** The agent is working: restoring and saving wait until it's done. */
   busy?: boolean;
-  /** A version was restored; the sandbox restarted with its files. */
   onRestored?: (version: GameVersion) => void;
 }) {
   const [versions, setVersions] = useState(initial);
@@ -64,7 +54,6 @@ export function VersionHistory({
   const current = versions[0]?.version;
   const live = Boolean(gameId);
 
-  // The agent may have saved versions since the page loaded.
   useEffect(() => {
     if (!open || !gameId) return;
     let cancelled = false;
@@ -142,7 +131,6 @@ export function VersionHistory({
                 const isCurrent = v.version === current;
                 return (
                   <li key={`${v.version}-${v.createdAt}`} className="relative flex gap-3.5 pb-5 last:pb-0">
-                    {/* Timeline rail */}
                     {i < versions.length - 1 && (
                       <span aria-hidden className="absolute top-6 bottom-0 left-[11px] w-px bg-border" />
                     )}
@@ -290,7 +278,6 @@ const STATUS_STYLE: Record<FileDiff["status"], string> = {
 };
 const STATUS_MARK: Record<FileDiff["status"], string> = { added: "+", changed: "~", removed: "−" };
 
-/** What changed in a version, and its files (each opens read-only). */
 function VersionChanges({ gameId, version, onView }: { gameId: string; version: number; onView: (path: string) => void }) {
   const [detail, setDetail] = useState<VersionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);

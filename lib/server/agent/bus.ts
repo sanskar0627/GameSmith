@@ -5,27 +5,14 @@ import type { Redis } from "ioredis";
 import { serverEnv } from "@/lib/env";
 import type { RunEvent, RunEventEnvelope } from "@/lib/workspace/events";
 
-/**
- * Where a run's events go between the worker and the browser.
- *
- * Production: one Redis Stream per run (`gs:run:<id>:events`). The worker
- * XADDs, every SSE connection XREADs from its own `Last-Event-ID`, so a
- * dropped connection resumes without losing anything. Cancel is a flag key.
- *
- * Local development without Redis: the same contract in this process's
- * memory (the inline queue runs the agent in the Next server).
- */
 export interface RunBus {
   publish(runId: string, event: RunEvent): Promise<string>;
-  /** Events after `after` (or from the start), until `done` or the signal aborts. */
   read(runId: string, after: string | null, signal: AbortSignal): AsyncGenerator<RunEventEnvelope>;
   cancel(runId: string): Promise<void>;
   isCanceled(runId: string): Promise<boolean>;
 }
 
 const KEEP_AFTER_DONE_MS = 60 * 60_000;
-
-/* --- In memory ------------------------------------------------------------ */
 
 type Log = { events: RunEventEnvelope[]; waiters: Set<() => void>; canceled: boolean; seq: number };
 
@@ -84,8 +71,6 @@ export class MemoryBus implements RunBus {
   }
 }
 
-/* --- Redis Streams -------------------------------------------------------- */
-
 const key = (runId: string) => `${serverEnv().REDIS_KEY_PREFIX}run:${runId}:events`;
 const cancelKey = (runId: string) => `${serverEnv().REDIS_KEY_PREFIX}run:${runId}:cancel`;
 
@@ -94,13 +79,11 @@ export class RedisBus implements RunBus {
 
   async publish(runId: string, event: RunEvent): Promise<string> {
     const id = await this.redis.xadd(key(runId), "MAXLEN", "~", "20000", "*", "e", JSON.stringify(event));
-    // Streams outlive a crashed worker by a few hours at most.
     await this.redis.expire(key(runId), event.type === "done" ? KEEP_AFTER_DONE_MS / 1000 : 6 * 3600);
     return id as string;
   }
 
   async *read(runId: string, after: string | null, signal: AbortSignal): AsyncGenerator<RunEventEnvelope> {
-    // XREAD BLOCK holds its connection, so each reader gets its own.
     const conn = this.redis.duplicate();
     const stop = () => conn.disconnect();
     signal.addEventListener("abort", stop, { once: true });

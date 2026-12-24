@@ -11,7 +11,6 @@ type Props = { params: Promise<{ token: string }> };
 
 export const metadata: Metadata = { title: "Install test build", robots: { index: false, follow: false } };
 
-/** Where the QR code on the Ship page leads: download and install the test APK on an Android phone. */
 export default async function InstallPage({ params }: Props) {
   const { token } = await params;
   const row = await buildByInstallToken(token);

@@ -4,7 +4,6 @@ import { noStore, sandboxErrorResponse } from "@/lib/server/sandbox/http";
 
 type Ctx = { params: Promise<{ gameId: string; version: string; path: string[] }> };
 
-/** One file of an old version, as bytes (read-only preview). Owner only. */
 export async function GET(_request: Request, { params }: Ctx) {
   try {
     const { userId } = await requireApiUser();

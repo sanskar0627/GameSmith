@@ -11,18 +11,12 @@ import type { AgentActivity, Attachment, RuntimeError } from "@/lib/workspace/ty
 type ComposerProps = {
   activity: AgentActivity;
   hasMessages: boolean;
-  /** Present while the current build is crashed; offered as an attachment. */
   crash?: RuntimeError;
   onSend: (text: string, attachments?: Attachment[]) => void;
   onStop: () => void;
-  /** Extra controls beside Attach, e.g. the model picker. */
   tools?: ReactNode;
 };
 
-/**
- * Workspace composer. Enter sends, Shift+Enter adds a line. While the agent
- * works, Send becomes Stop. A crash is attached automatically (removable).
- */
 export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function Composer(
   { activity, hasMessages, crash, onSend, onStop, tools },
   ref,

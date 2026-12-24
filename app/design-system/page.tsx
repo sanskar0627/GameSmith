@@ -27,10 +27,6 @@ import { BriefCard } from "@/components/workspace/chat/brief-card";
 import { Checkpoint, PlanBlock, PlaytestBlock, ToolLog } from "@/components/workspace/chat/parts";
 import { DEMO_BRIEF } from "@/lib/workspace/mock";
 
-/**
- * Living style guide for the GameSmith design system (Stage 1).
- * Internal: hidden in production builds.
- */
 export const metadata: Metadata = { title: "Design system" };
 
 const BONE = [
@@ -194,8 +190,6 @@ export default function DesignSystemPage() {
   );
 }
 
-/* ------------------------------------------------------------------------ */
-
 function Hero() {
   return (
     <section className="dark relative isolate h-[min(78vh,720px)] min-h-[520px] overflow-hidden bg-background text-foreground">
@@ -282,8 +276,6 @@ function Panel({
     </div>
   );
 }
-
-/* --- 01 Brand ------------------------------------------------------------ */
 
 function BrandSection() {
   return (
@@ -393,8 +385,6 @@ function BrandSection() {
     </div>
   );
 }
-
-/* --- 02 Color ------------------------------------------------------------ */
 
 function Ramp({
   name,
@@ -510,8 +500,6 @@ function ColorSection() {
   );
 }
 
-/* --- 03 Type ------------------------------------------------------------- */
-
 function TypeSection() {
   const scale = [
     ["display-2xl", "72 / 0.95", "text-display-2xl"],
@@ -582,8 +570,6 @@ function TypeSection() {
   );
 }
 
-/* --- 04 Space & shape ---------------------------------------------------- */
-
 function ShapeSection() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -649,8 +635,6 @@ function ShapeSection() {
     </div>
   );
 }
-
-/* --- 05 Dither ----------------------------------------------------------- */
 
 function DitherSection() {
   return (
@@ -733,8 +717,6 @@ function DitherSection() {
     </div>
   );
 }
-
-/* --- 06 Controls --------------------------------------------------------- */
 
 function ControlsSection() {
   return (
@@ -837,8 +819,6 @@ function ControlsSection() {
     </div>
   );
 }
-
-/* --- 07 States ----------------------------------------------------------- */
 
 function StatesSection() {
   return (
@@ -944,8 +924,6 @@ function StatesSection() {
   );
 }
 
-/* --- 08 Night ------------------------------------------------------------ */
-
 function NightSection() {
   return (
     <div className="dark overflow-hidden rounded-xl border border-border bg-background text-foreground">
@@ -991,8 +969,6 @@ function NightSection() {
     </div>
   );
 }
-
-/* --- 09 Product ---------------------------------------------------------- */
 
 function ProductSection() {
   return (

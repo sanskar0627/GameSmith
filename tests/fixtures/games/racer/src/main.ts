@@ -1,6 +1,3 @@
-/**
- * Dune Drift: three laps around a sunset desert circuit. Drift to fill the boost, Shift to fire it.
- */
 import { Color, Mesh, MeshStandardMaterial, TorusGeometry, Vector3 } from "three";
 
 import { Car } from "./game/car";

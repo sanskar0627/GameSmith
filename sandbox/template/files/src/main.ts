@@ -2,10 +2,6 @@ import { IcosahedronGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3
 
 import { addLightingRig, Bursts, createGame, FollowCamera, GameFlow, Hud, Input, juice, PRESETS, sfx } from "./kit";
 
-/**
- * Starter scene: roll the gem around and touch the others. The agent
- * replaces this with the real game; the kit in ./kit stays available.
- */
 const palette = PRESETS.sunsetIslands;
 const game = createGame();
 addLightingRig(game.scene, palette);

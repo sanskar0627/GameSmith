@@ -1,9 +1,3 @@
-/**
- * Dither engine: tiny, dependency-free ordered dithering.
- * Shared by <DitherField> (procedural scenes) and <DitherImage> (bitmaps).
- */
-
-/** 8x8 Bayer matrix, normalized to [0, 1). */
 export const BAYER8: Float32Array = (() => {
   const m = [
     0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54,
@@ -15,7 +9,6 @@ export const BAYER8: Float32Array = (() => {
 
 export type RGBA = [number, number, number, number];
 
-/** Resolve any CSS color (hex, rgb, oklch, var()) to RGBA via the canvas. */
 export function resolveColor(value: string, el: Element): RGBA {
   const v = value.trim();
   if (v === "transparent") return [0, 0, 0, 0];
@@ -31,15 +24,12 @@ export function resolveColor(value: string, el: Element): RGBA {
   return [d[0], d[1], d[2], d[3]];
 }
 
-/** Map a value in [0,1] to a palette index with ordered dithering. */
 export function ditherIndex(v: number, x: number, y: number, levels: number): number {
   const t = BAYER8[(y & 7) * 8 + (x & 7)];
   const s = Math.max(0, Math.min(1, v)) * (levels - 1);
   const base = Math.floor(s);
   return Math.min(levels - 1, base + (s - base > t ? 1 : 0));
 }
-
-/* --- Value noise ---------------------------------------------------------- */
 
 function hash(x: number, y: number, seed: number): number {
   let h = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0;

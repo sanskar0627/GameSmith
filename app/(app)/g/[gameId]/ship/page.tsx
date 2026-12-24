@@ -13,7 +13,6 @@ type Props = {
 
 export const metadata: Metadata = { title: "Ship to app stores" };
 
-/** Ship wizard: package the published game for Google Play and the App Store. Owner only (404 otherwise). */
 export default async function ShipPage({ params, searchParams }: Props) {
   const { gameId } = await params;
   const { step } = await searchParams;

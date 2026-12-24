@@ -1,14 +1,3 @@
-/**
- * Token benchmark: replays one realistic 10-turn session (question, brief,
- * first build of 6 files, tweaks, a crash fix, a new feature, more edits)
- * through the agent runner with a scripted model that records every prompt
- * it is sent. Runs only when BENCH_OUT is set; written so the same file also
- * runs against the pre-brain runner (it adapts to the tools it is offered).
- *
- *   BENCH_OUT=/tmp/new.json npx vitest run tests/agent-token-bench.test.ts
- *
- * scripts/brain/bench-report.mts turns two recordings into numbers.
- */
 import { readFileSync, writeFileSync } from "node:fs";
 
 import type { LanguageModelV4CallOptions, LanguageModelV4StreamPart } from "@ai-sdk/provider";
@@ -53,7 +42,6 @@ const say = (text: string): Chunk[] => [
 ];
 const end = (reason: "stop" | "tool-calls"): Chunk => ({ type: "finish", finishReason: { unified: reason, raw: undefined }, usage: usage(1, 1) });
 
-/** One agent step, given which edit tool this runner offers. */
 type Step = (edit: "edit_file" | "replace_text") => Chunk[];
 
 const editCall = (id: string, path: string, find: string, replace: string): Step => (edit) => [
@@ -82,7 +70,6 @@ const LEVEL = fixture("platformer/src/game/level.ts");
 const PLAYER = fixture("platformer/src/game/player.ts");
 const MAIN = fixture("platformer/src/main.ts");
 
-/** The session: each entry is one player turn and the agent's scripted steps. */
 const SESSION: { input: Parameters<typeof createRun>[2] | "answer" | "approve"; steps: Step[] }[] = [
   {
     input: { kind: "prompt", text: "A cozy platformer about hopping across floating islands collecting crystals" },
@@ -186,7 +173,6 @@ const SESSION: { input: Parameters<typeof createRun>[2] | "answer" | "approve"; 
   },
 ];
 
-/** BENCH_REPEAT=n replays the small-edit turns n more times (long-session scaling). */
 const REPEAT = Number(process.env.BENCH_REPEAT ?? 0);
 for (let r = 0; r < REPEAT; r++) SESSION.push(...SESSION.slice(3, 10).map((t) => ({ ...t })));
 
@@ -235,7 +221,6 @@ describe.skipIf(!OUT)("token benchmark session", () => {
       if (spec === "answer") input = { kind: "answer", askId: "ask1", value: "Third person" };
       else if (spec === "approve") input = { kind: "approve" };
       else input = spec;
-      // Long sessions would hit the per-user start limit (30 per 10 min): hand the game to a fresh owner.
       if (turn > 0 && turn % 25 === 0) {
         owner = `user_bench_${turn}`;
         await createUser(owner);

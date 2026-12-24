@@ -1,17 +1,3 @@
-# GameSmith Android builder: turns a generated Capacitor project into a
-# signed AAB (Play upload) and APK (install on a phone to test).
-#
-# Build context is the repo root (Dockerfile.dockerignore keeps it small):
-#   docker build -f builders/android/Dockerfile -t gamesmith-android-builder .
-#
-# Everything Gradle needs (SDK platform, build tools, AGP, AndroidX, the
-# Gradle distribution) is fetched here, once, by building the template
-# project. Jobs then run with --offline and the container needs no network.
-#
-# Behind an HTTP proxy, pass JAVA_PROXY_OPTS (Java ignores HTTPS_PROXY):
-#   --build-arg HTTPS_PROXY=http://host:port
-#   --build-arg JAVA_PROXY_OPTS="-Dhttps.proxyHost=host -Dhttps.proxyPort=port"
-
 FROM node:24-bookworm-slim AS deps
 WORKDIR /opt/native
 COPY native/package.json native/package-lock.json ./
@@ -19,9 +5,7 @@ RUN npm ci --no-audit --no-fund && npm cache clean --force
 
 FROM node:24-bookworm-slim
 ARG JAVA_PROXY_OPTS=""
-# Optional Maven Central mirror (some networks block repo.maven.apache.org).
 ARG MAVEN_CENTRAL_MIRROR=""
-# Pinned versions. Capacitor 9: compileSdk/targetSdk 37, minSdk 26, AGP 9.4.1, Gradle 9.8.2, JDK 21.
 ARG CMDLINE_TOOLS_VERSION=17093898
 ARG ANDROID_PLATFORM=platforms;android-37.0
 ARG BUILD_TOOLS=37.0.0
@@ -47,13 +31,10 @@ RUN curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-
 
 RUN yes | JAVA_TOOL_OPTIONS="${JAVA_PROXY_OPTS}" sdkmanager --licenses > /dev/null \
   && JAVA_TOOL_OPTIONS="${JAVA_PROXY_OPTS}" sdkmanager "platform-tools" "${ANDROID_PLATFORM}" "build-tools;${BUILD_TOOLS}" > /dev/null \
-  # sdkmanager unpacks tools as owner-only executables; the builder runs as a non-root user.
   && chmod -R a+rX "${ANDROID_HOME}"
 
 COPY --from=deps /opt/native/node_modules /opt/native/node_modules
 
-# Redirect Maven Central to the mirror for image build AND offline job time
-# (the Gradle cache is keyed by repository URL, so both must agree).
 RUN if [ -n "${MAVEN_CENTRAL_MIRROR}" ]; then mkdir -p "${GRADLE_USER_HOME}/init.d" && printf '%s\n' \
   "def mirror = '${MAVEN_CENTRAL_MIRROR}'" \
   "def fix = { RepositoryHandler repos -> repos.withType(MavenArtifactRepository).configureEach { r -> if (r.url.toString().startsWith('https://repo.maven.apache.org/maven2')) { r.url = mirror } } }" \
@@ -61,9 +42,6 @@ RUN if [ -n "${MAVEN_CENTRAL_MIRROR}" ]; then mkdir -p "${GRADLE_USER_HOME}/init
   "gradle.beforeProject { p -> fix(p.buildscript.repositories); fix(p.repositories) }" \
   > "${GRADLE_USER_HOME}/init.d/maven-mirror.gradle"; fi
 
-# Pre-warm the Gradle caches (dependencies and the build cache) by building
-# the template once, laid out exactly like a job, then throw the project away.
-# Jobs run offline from these caches.
 COPY native/template/android /opt/native/warm/android
 RUN cd /opt/native/warm \
   && mkdir -p node_modules/@capacitor && cp -r /opt/native/node_modules/@capacitor/android node_modules/@capacitor/ \

@@ -6,11 +6,6 @@ import { ensureUser } from "@/lib/server/users";
 
 import { createCheckoutUrl, createPortalUrl, PaymentsNotConfiguredError } from "./polar";
 
-/**
- * Billing actions return a Polar-hosted URL for the browser to open. They
- * never change sparks: only the verified webhook does that.
- */
-
 export type BillingActionResult = { ok: true; url: string } | { ok: false; error: string };
 
 const offer = z.enum(["forge", "studio", "pack_5k", "pack_25k"], { error: "Unknown offer" });

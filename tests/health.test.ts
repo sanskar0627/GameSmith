@@ -3,13 +3,11 @@ import type { AddressInfo } from "node:net";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// `connection()` needs a live Next.js request scope; outside one it is a no-op here.
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
   connection: async () => {},
 }));
 
-/** Fresh modules per case: serverEnv() and the health cache are per process. */
 async function load() {
   const health = await import("@/lib/server/health");
   await health.resetHealthForTests();
@@ -21,7 +19,6 @@ async function load() {
   };
 }
 
-/** A fake sandbox manager: /healthz answers with `status`, or never when `hang`. */
 async function manager(behaviour: { status?: number; hang?: boolean }): Promise<{ url: string; server: Server }> {
   const server = createServer((req, res) => {
     if (behaviour.hang) return;

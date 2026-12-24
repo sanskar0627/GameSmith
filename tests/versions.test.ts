@@ -93,7 +93,6 @@ describe("saving versions", () => {
     const [row] = await db().select().from(games).where(eq(games.id, game.id));
     expect(row).toMatchObject({ currentVersion: 1, status: "ready" });
 
-    // Nothing changed since v1: no empty versions.
     const again = await saveRoute(post({ label: "again" }), ctx(game.id));
     expect(again.status).toBe(409);
     expect(await again.json()).toEqual({ error: "Nothing changed since v1." });
@@ -144,7 +143,6 @@ describe("restoring versions", () => {
     const body = (await res.json()) as { version: { version: number; label: string; prompt: string }; kept: unknown };
     expect(body.kept).toBeNull();
     expect(body.version).toMatchObject({ version: 3, label: "Restored v1", prompt: "Restore v1: One" });
-    // The sandbox restarted from v1's snapshot (new preview link) and has its files.
     expect(manager.calls).toContain(`POST /v1/sandboxes/${game.id}/start`);
     expect(manager.state.starts).toBeGreaterThan(startsBefore);
     expect(manager.state.files.get("src/main.ts")).toBe("version one");
@@ -174,7 +172,6 @@ describe("restoring versions", () => {
     expect(noSnapshot.status).toBe(409);
     expect((await restoreRoute(new Request("http://x"), vctx(game.id, 99))).status).toBe(404);
     expect((await restoreRoute(new Request("http://x"), vctx(game.id, "abc"))).status).toBe(404);
-    // A snapshot that went missing (e.g. a copied game) is a clear 409, not a crash.
     manager.state.snapshots.delete("v1");
     const missing = await restoreRoute(new Request("http://x"), vctx(game.id, 1));
     expect(missing.status).toBe(409);
@@ -189,7 +186,6 @@ describe("restoring versions", () => {
     expect(await res.json()).toMatchObject({ code: "busy", error: expect.stringContaining("Smith is working") });
     expect(manager.state.files.get("src/main.ts")).toBe("version two");
 
-    // Same for saving a version and for hand edits in the editor.
     expect((await saveRoute(post(), ctx(game.id))).status).toBe(409);
     const write = await writeRoute(new Request("http://x", { method: "PUT", body: "edit" }), {
       params: Promise.resolve({ gameId: game.id, path: ["src", "main.ts"] }),
@@ -197,7 +193,6 @@ describe("restoring versions", () => {
     expect(write.status).toBe(409);
     expect(manager.state.files.get("src/main.ts")).toBe("version two");
 
-    // A run whose worker stopped sending heartbeats doesn't block anything.
     await db().update(agentRuns).set({ heartbeatAt: new Date(Date.now() - STALE_MS - 1000) }).where(eq(agentRuns.id, run.id));
     expect((await restoreRoute(new Request("http://x"), vctx(game.id, 1))).status).toBe(201);
   });
@@ -218,7 +213,6 @@ describe("restoring versions", () => {
       return run;
     });
     await new Promise((r) => setTimeout(r, 300));
-    // The agent_runs insert is blocked by the lock on the game row.
     expect(inserted).toBe(false);
     release();
     const result = await restoring;

@@ -6,10 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import type { BriefPart } from "@/lib/workspace/types";
 
-/**
- * The game brief: the agent's plan before it writes code. Approve to build,
- * or keep talking to change it. Approved briefs stay as a compact record.
- */
 export function BriefCard({
   part,
   onApprove,

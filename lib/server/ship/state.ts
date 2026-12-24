@@ -33,10 +33,6 @@ import { chromePath, listNativeBuilds, sweepStaleBuilds } from "./jobs";
 import { getOrCreateProject, publishedBuildFor, ShipError } from "./projects";
 import { listReleases } from "./releases";
 
-/**
- * Everything the ship page shows, in one client-safe object. No storage
- * keys, no keystore, no credentials: art is referenced by owner-only URLs.
- */
 export type ShipState = {
   gameId: string;
   gameTitle: string;
@@ -103,7 +99,6 @@ export function buildInfo(build: NativeBuild): NativeBuildInfo {
       ? {
           targetSdk: report.targetSdk,
           minSdk: report.minSdk,
-          // AndroidX declares an app-private permission for its own receivers; it isn't a user-facing permission.
           permissions: report.permissions?.filter((p) => !p.startsWith(`${build.packageId}.`)), hasIndexHtml: report.hasIndexHtml, signer: report.signer }
       : null,
   };
@@ -160,7 +155,7 @@ export async function shipState(ownerId: string, gameId: string, database: Execu
         versionCode: project.versionCode,
         lastBuiltCode: project.lastBuiltCode,
         listing: project.listing,
-        hasIcon: true, // Always available: generated on demand from gameplay or the emblem.
+        hasIcon: true,
         screenshots: project.screenshots,
         hasPrivacyContact: Boolean(project.privacy.contactEmail),
         keystoreBackedUp: Boolean(project.keystoreBackedUpAt),
@@ -169,7 +164,6 @@ export async function shipState(ownerId: string, gameId: string, database: Execu
       latestBuild: store === "google_play" ? latestSucceeded : null,
       dataWarnings: warnings.map((w) => w.message),
     }).map((item) =>
-      // Without Chrome on this server the playtest can't block: say so, and point at the phone test.
       !playtestAvailable && (item.id === "playtest" || item.id === "console") && !item.ok
         ? { ...item, blocking: false, hint: "Automatic playtests aren't set up on this server. Install the test build on your phone and play it start to finish." }
         : item,
@@ -226,7 +220,6 @@ export async function shipState(ownerId: string, gameId: string, database: Execu
   };
 }
 
-/** Refuses an upload while the store's checklist has blocking problems (same list the owner sees). */
 export function assertReady(state: ShipState, store: StoreKind) {
   const blocking = state.stores[store].checklist.filter((i) => i.blocking && !i.ok);
   if (blocking.length) throw new ShipError(422, `Not ready yet: ${blocking.map((i) => i.label.toLowerCase()).join("; ")}.`);

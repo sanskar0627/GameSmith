@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// File operations for the GameSmith sandbox manager. Runs INSIDE the sandbox
-// (as the unprivileged `node` user, under gVisor in production), so it can
-// only ever touch this game's own /workspace, whatever paths or symlinks the
-// game contains. The manager talks to it through `docker exec`.
-//
-//   fsop.mjs list               -> JSON [{ path, size, mtime }]
-//   fsop.mjs read <path>        -> file bytes on stdout
-//   fsop.mjs write <path>       <- file bytes on stdin
-//   fsop.mjs delete <path>
-//
-// Exit codes: 0 ok, 2 bad request, 3 not found, 4 too large.
 import { constants } from "node:fs";
 import { lstat, mkdir, open, readdir, rm } from "node:fs/promises";
 import path from "node:path";
@@ -17,7 +6,6 @@ import path from "node:path";
 const ROOT = process.env.GS_WORKSPACE ?? "/workspace";
 const MAX_FILE = Number(process.env.GS_MAX_FILE_BYTES ?? 2 * 1024 * 1024);
 const MAX_FILES = 5000;
-// Not part of the game's source: dependencies, caches and build output.
 const SKIP = new Set(["node_modules", ".vite", "dist", ".git"]);
 
 class Fail extends Error {
@@ -27,7 +15,6 @@ class Fail extends Error {
   }
 }
 
-/** A clean relative path inside the workspace, or a Fail(2). */
 export function clean(input) {
   if (typeof input !== "string" || input.length === 0 || input.length > 512) throw new Fail(2, "bad path");
   if (input.startsWith("/") || input.includes("\0") || input.includes("\\")) throw new Fail(2, "bad path");
@@ -40,7 +27,6 @@ export function clean(input) {
   return parts.join("/");
 }
 
-/** Refuses any symlink on the way to `rel` (the game may have created some). */
 async function noSymlinks(rel, { last = true } = {}) {
   const parts = rel.split("/");
   let current = ROOT;

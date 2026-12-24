@@ -8,11 +8,6 @@ import { profileFromUserJSON, softDeleteUser, upsertUser } from "@/lib/server/us
 
 export type ClerkWebhookResult = "processed" | "duplicate" | "ignored";
 
-/**
- * Applies a verified Clerk event exactly once. The delivery id and the
- * change are written in one transaction, so a failure leaves nothing
- * recorded and Clerk's retry processes the event again.
- */
 export async function handleClerkEvent(
   deliveryId: string,
   event: WebhookEvent,

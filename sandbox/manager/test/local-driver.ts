@@ -7,16 +7,8 @@ import { fileURLToPath } from "node:url";
 
 import type { Driver, ExecResult, StartSpec } from "../src/driver.js";
 
-/**
- * Test double for DockerDriver that runs the real sandbox pieces as local
- * processes: the template's Vite dev server (with the same flags as the
- * container entrypoint) and fsop.mjs. Only Docker itself (isolation,
- * networks, gVisor) is missing; the smoke test covers that on a real host.
- */
-
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const TEMPLATE = path.resolve(here, "../../template");
-/** node_modules with the template's dependencies (installed by the test setup). */
 export const TEMPLATE_MODULES = process.env.TEMPLATE_NODE_MODULES ?? path.join(TEMPLATE, "files/node_modules");
 
 async function freePort(): Promise<number> {
@@ -56,7 +48,6 @@ export class LocalDriver implements Driver {
       const res = spawnSync("tar", ["-x", "-C", ws], { input: Buffer.concat(chunks) });
       if (res.status !== 0) throw new Error(`restore failed: ${res.stderr}`);
     }
-    // Same steps as sandbox/template/entrypoint.sh.
     if (!existsSync(path.join(ws, "package.json"))) {
       for (const entry of readdirSync(path.join(TEMPLATE, "files"))) {
         if (entry === "node_modules" || entry === ".vite" || entry === "dist") continue;
@@ -99,7 +90,6 @@ export class LocalDriver implements Driver {
 
   async exec(gameId: string, cmd: string[], stdin?: Buffer): Promise<ExecResult> {
     if (cmd[0] === "env" && cmd[2] === "/opt/template/node_modules/.bin/vite") {
-      // The production build (BUILD_COMMAND), with the same flags.
       const res = spawnSync(path.join(TEMPLATE_MODULES, ".bin/vite"), cmd.slice(3), {
         cwd: this.workspace(gameId),
         env: { ...process.env, NODE_ENV: "production" },
@@ -117,7 +107,6 @@ export class LocalDriver implements Driver {
   }
 
   async exportWorkspace(gameId: string) {
-    // Docker's getArchive puts entries under the directory's own name.
     const res = spawnSync("tar", ["-c", "-C", path.join(this.root, gameId), "workspace"], { maxBuffer: 1 << 28 });
     if (res.status !== 0) throw new Error(res.stderr.toString());
     return Readable.from([res.stdout]);

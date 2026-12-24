@@ -15,20 +15,14 @@ const STEPS = [
   { title: "Play and iterate", body: "Every change is a new version. Roll back anytime." },
 ];
 
-/**
- * First-run welcome. Shown once per browser.
- * TODO(data): store "welcomed" on the user (Clerk metadata) so it is once per account.
- */
 export function WelcomeDialog() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    // From a timer, not the effect body: a short beat after the shell paints.
     const t = setTimeout(() => {
       try {
         if (!localStorage.getItem(KEY)) setOpen(true);
       } catch {
-        /* storage blocked: skip onboarding rather than nag */
       }
     }, 600);
     return () => clearTimeout(t);
@@ -38,7 +32,6 @@ export function WelcomeDialog() {
     try {
       localStorage.setItem(KEY, "1");
     } catch {
-      /* ignore */
     }
     setOpen(false);
   };

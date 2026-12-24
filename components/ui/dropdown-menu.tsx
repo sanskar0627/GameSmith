@@ -95,7 +95,6 @@ function DropdownMenuItem({
   )
 }
 
-/** A menu row that is a real link (`<a>`), e.g. to an external profile. */
 function DropdownMenuLinkItem({ className, ...props }: MenuPrimitive.LinkItem.Props) {
   return (
     <MenuPrimitive.LinkItem

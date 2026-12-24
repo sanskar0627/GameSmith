@@ -7,7 +7,6 @@ import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import type { GameSummary } from "@/lib/games/types";
 import { cn } from "@/lib/utils";
 
-/** One game in the sidebar's Recent list: dithered thumb, title, status. */
 export function GameNavItem({ game, active }: { game: GameSummary; active: boolean }) {
   return (
     <SidebarMenuItem>
@@ -36,7 +35,6 @@ function GameThumb({ game }: { game: GameSummary }) {
       />
     );
   }
-  // No screenshot yet: a dithered swatch stands in.
   return (
     <span className="relative size-4 shrink-0 overflow-hidden rounded-[3px] bg-sidebar-accent ring-1 ring-sidebar-border">
       <span className="absolute inset-0 bg-ember/70 dither-25 [--dither-cell:4px]" />

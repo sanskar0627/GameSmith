@@ -28,7 +28,6 @@ const NAV = [
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
-/** Active marker: a 2px ember bar on the left edge, nothing else. */
 const navItemClass =
   "relative data-active:bg-sidebar-accent data-active:font-medium before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-ember before:opacity-0 data-active:before:opacity-100 group-data-[collapsible=icon]:before:hidden";
 
@@ -37,7 +36,6 @@ export function AppSidebar({ games, sparks }: { games: GameSummary[]; sparks: { 
 
   return (
     <Sidebar collapsible="icon" className="border-sidebar-border">
-      {/* A landmark for screen readers; `contents` keeps the sidebar's flex layout. */}
       <nav aria-label="Main" className="contents">
         <SidebarHeader className="gap-3 px-3 pt-4 pb-2 group-data-[collapsible=icon]:px-2">
           <Link
@@ -50,7 +48,6 @@ export function AppSidebar({ games, sparks }: { games: GameSummary[]; sparks: { 
           </Link>
           <SidebarMenu>
             <SidebarMenuItem>
-              {/* Quiet on purpose: ember belongs to the one forge action in the content. */}
               <SidebarMenuButton
                 tooltip="New game"
                 isActive={pathname === "/new"}

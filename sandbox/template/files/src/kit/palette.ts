@@ -1,9 +1,5 @@
 import { Color } from "three";
 
-/**
- * Vivid, harmonious palettes. Games should pick one and commit to it.
- * Never use the GameSmith interface colours (bone, ink, ember) in a game.
- */
 export type Palette = {
   sky: Color;
   ground: Color;
@@ -15,7 +11,6 @@ export type Palette = {
 
 export type Harmony = "complementary" | "triadic" | "analogous" | "split";
 
-/** Deterministic palette from a seed, so a game keeps its colours across reloads. */
 export function makePalette(seed: number, harmony: Harmony = "triadic"): Palette {
   const base = ((seed * 137.508) % 360 + 360) % 360;
   const offsets: Record<Harmony, [number, number, number]> = {
@@ -36,7 +31,6 @@ export function makePalette(seed: number, harmony: Harmony = "triadic"): Palette
   };
 }
 
-/** Palette from exact hex colours (art direction presets give these). */
 export function paletteFrom(hex: { sky: string; ground: string; primary: string; secondary: string; accent: string; glow: string }): Palette {
   return {
     sky: new Color(hex.sky),
@@ -48,7 +42,6 @@ export function paletteFrom(hex: { sky: string; ground: string; primary: string;
   };
 }
 
-/** Named palettes for quick starts. */
 export const PRESETS = {
   sunsetIslands: makePalette(7, "split"),
   neonNight: makePalette(3, "triadic"),

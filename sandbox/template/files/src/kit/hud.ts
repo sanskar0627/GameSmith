@@ -1,15 +1,5 @@
 import { telemetry } from "./engine";
 
-/**
- * HTML heads-up display over the canvas. Crisp text at any size, cheap to
- * update, easy to style per game.
- *
- *   const hud = new Hud({ font: "'Courier New', monospace", color: "#19e3ff" });
- *   const score = hud.stat("score", "Score", 0);
- *   const health = hud.bar("health", "#ff2fd6");
- *   score.set(120); health.set(0.6); hud.toast("Wave 2!");
- *   hud.controls(["WASD move", "Click shoot"]);  // fades after a few seconds
- */
 export type HudTheme = { font?: string; color?: string; accent?: string; shadow?: string; panel?: string };
 
 export class Hud {
@@ -22,7 +12,6 @@ export class Hud {
     this.root = document.createElement("div");
     this.root.className = "gs-hud";
     this.root.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:10;font-family:${theme.font ?? "system-ui, sans-serif"};color:${theme.color ?? "#fff"};text-shadow:${theme.shadow ?? "0 2px 6px rgba(0,0,0,.45)"}`;
-    // Corners are shared with ui.chip() (same ids), so chips and stats stack instead of overlapping.
     const corner = (css: string, id?: string) => {
       const existing = id ? (document.getElementById(id) as HTMLDivElement | null) : null;
       if (existing) return existing;
@@ -41,7 +30,6 @@ export class Hud {
     document.body.appendChild(this.root);
   }
 
-  /** A labelled number. Returns a setter. `score` also feeds the playtester. */
   stat(id: string, label: string, initial: number | string = 0, side: "left" | "right" = "left") {
     const el = document.createElement("div");
     el.dataset.hud = id;
@@ -57,7 +45,6 @@ export class Hud {
     return { set, el };
   }
 
-  /** A 0..1 bar (health, boost, progress). */
   bar(id: string, color = this.theme.accent ?? "#ffd23f", width = 180, side: "left" | "right" = "left") {
     const outer = document.createElement("div");
     outer.dataset.hud = id;
@@ -78,7 +65,6 @@ export class Hud {
     };
   }
 
-  /** Big centred message that fades out. */
   toast(text: string, seconds = 1.6) {
     const el = document.createElement("div");
     el.textContent = text;
@@ -88,7 +74,6 @@ export class Hud {
     setTimeout(() => el.remove(), seconds * 1000);
   }
 
-  /** Controls hint at the bottom, fades after `seconds`. */
   controls(lines: string[], seconds = 6) {
     const el = document.createElement("div");
     el.className = "gs-hud-controls";

@@ -5,11 +5,6 @@ import { createUpload, toAssetView } from "@/lib/server/assets/service";
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-/**
- * "Use your own": multipart form with `file`, `kind`, optional `name` and
- * `replaceId`. The file is checked by its bytes (not its name), then
- * processed in the background like a generated asset. 202 with the asset.
- */
 export async function POST(request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();

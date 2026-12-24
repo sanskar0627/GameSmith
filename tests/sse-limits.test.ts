@@ -14,11 +14,6 @@ import { setAgentRuntimeForTests } from "@/lib/server/agent/queue";
 
 import { createGame, createUser } from "./support/factories";
 
-/**
- * Each live event stream holds its own Redis connection (XREAD BLOCK), so
- * one account can't keep an unbounded number open.
- */
-
 beforeEach(() => setAgentRuntimeForTests({ bus: new MemoryBus(), inline: async () => {} }));
 afterEach(() => {
   setAgentRuntimeForTests(null);
@@ -51,12 +46,10 @@ describe("run event streams", () => {
     expect(refused.status).toBe(429);
     expect(refused.headers.get("retry-after")).toBe("10");
 
-    // Another user is unaffected.
     clerk.userId = "user_b";
     const other = new AbortController();
     expect((await open(b, other.signal)).status).toBe(200);
 
-    // Closing a stream (tab closed) frees its slot.
     clerk.userId = "user_a";
     await streams[0].body!.cancel();
     const again = new AbortController();

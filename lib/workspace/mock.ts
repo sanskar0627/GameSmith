@@ -1,9 +1,5 @@
 import type { AskPart, BuildStep, ChatMessage, GameBrief, ToolPart, WorkspaceSnapshot } from "./types";
 
-/**
- * DEMO DATA. Stands in for the agent until the backend lands.
- * Scenarios let every workspace state be reviewed at /g/demo?demo=<name>.
- */
 export type DemoScenario = "fresh" | "ask" | "building" | "thread" | "crash";
 
 export const DEMO_TITLE = "Floating Islands";

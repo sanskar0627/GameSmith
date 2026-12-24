@@ -6,8 +6,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { POST } from "@/app/api/webhooks/clerk/route";
 import { getUserById } from "@/lib/server/users";
 
-// A real Standard Webhooks secret and signature, so the route's actual
-// `verifyWebhook` runs (no mocking of signature checks).
 const SECRET = `whsec_${randomBytes(24).toString("base64")}`;
 
 function signedRequest(event: object, opts: { id?: string; secret?: string; tamper?: boolean } = {}) {

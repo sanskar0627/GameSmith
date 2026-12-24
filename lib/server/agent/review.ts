@@ -7,14 +7,6 @@ import type { GamePlan } from "@/lib/workspace/plan";
 
 import type { SdkUsage } from "./usage";
 
-/**
- * Visual quality review: a vision model looks at two playtest screenshots
- * and the plan's art direction and reports concrete visual problems (blank
- * areas, unreadable HUD, generic grey look, wrong palette). Advisory: its
- * findings go to the agent as suggestions, never block a save on their own.
- */
-
-/** The written rubric every build is held to (1 = bad, 5 = excellent). */
 export const RUBRIC = {
   readability: "Player, goal and threats are easy to see; HUD text is legible, inside the screen, not overlapping.",
   distinctiveness: "Looks like THIS game: the art direction's palette and materials, a visible signature idea; not grey boxes, not a generic template.",
@@ -32,7 +24,6 @@ const reviewSchema = z.object({
 
 export type VisualReview = z.infer<typeof reviewSchema> & { score: number; usage?: SdkUsage };
 
-/** Passing bar: no rubric item below 3 and an average of at least 3.5. Pure. */
 export function reviewPasses(review: Pick<VisualReview, "scores">): boolean {
   const values = Object.values(review.scores);
   return Math.min(...values) >= 3 && values.reduce((a, b) => a + b, 0) / values.length >= 3.5;

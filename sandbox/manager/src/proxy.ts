@@ -1,20 +1,10 @@
 import http from "node:http";
 import net from "node:net";
 
-/** Who may see a preview. The manager in tests; a remote check in production. */
 export interface PreviewAuth {
   check(gameId: string, secret: string): Promise<boolean>;
   touch(gameId: string): void;
 }
-
-/**
- * Preview proxy: `/p/<gameId>-<secret>/...` -> that game's Vite dev server.
- *
- * The URL itself is the capability (an unguessable secret, new on every
- * sandbox start), so previews work inside the app's iframe without
- * third-party cookies, which browsers block. Unknown or stale links get a
- * plain 404. WebSocket upgrades (Vite HMR) are proxied the same way.
- */
 
 const PREFIX = /^\/p\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-([A-Za-z0-9_-]{16,64})\//;
 
@@ -42,7 +32,6 @@ function forwardHeaders(req: http.IncomingMessage, keepUpgrade = false): http.Ou
   for (const [key, value] of Object.entries(req.headers)) {
     if (value === undefined) continue;
     if (!keepUpgrade && HOP_BY_HOP.has(key)) continue;
-    // Previews never need the visitor's cookies or credentials.
     if (key === "cookie" || key === "authorization") continue;
     headers[key] = value;
   }
@@ -60,7 +49,6 @@ export function createPreviewServer(
   upstream: Upstream,
   options: { frameAncestors?: string } = {},
 ): http.Server {
-  // Only the GameSmith app may embed previews.
   const csp = `frame-ancestors ${options.frameAncestors ?? "'self'"}`;
   const server = http.createServer(async (req, res) => {
     const hit = await match(auth, req.url).catch(() => null);
@@ -113,7 +101,6 @@ export function createPreviewServer(
     };
     upstreamSocket.on("error", close);
     socket.on("error", close);
-    // HMR traffic counts as activity too.
     socket.on("data", () => auth.touch(hit.gameId));
   });
 

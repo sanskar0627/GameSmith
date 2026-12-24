@@ -16,7 +16,6 @@ import { copyGameFiles, setSandboxClientForTests } from "@/lib/server/sandbox/se
 
 import { createGame, createUser } from "./support/factories";
 
-/** A stand-in for the sandbox manager API, recording every call. */
 function fakeManager() {
   const calls: string[] = [];
   const files = new Map<string, string>([["src/main.ts", "console.log('hi')"]]);

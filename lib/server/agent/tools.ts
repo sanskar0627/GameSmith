@@ -15,16 +15,8 @@ import { contentHash } from "./filemap";
 import { assetTools } from "./assets-tool";
 import { ASK_TOOL, BRIEF_TOOL } from "./history";
 
-/**
- * The agent's tools. File tools run against the game's sandbox (the run
- * already checked ownership). ask_player and propose_brief have no execute:
- * calling one ends the turn and the player's response comes back as the tool
- * result in the next run. checkpoint verifies and saves a playable version.
- */
-
 const MAX_READ_CHARS = 40_000;
 const MAX_WRITE_CHARS = 200_000;
-/** The sandbox needs them to start (see sandbox/template/entrypoint.sh). */
 const LOCKED = new Set(["package.json", "vite.config.ts", "package-lock.json"]);
 const PROTECTED = /^(node_modules|\.vite|dist|\.git)(\/|$)/;
 
@@ -37,15 +29,11 @@ export type CheckpointResult =
 export type ToolDeps = {
   gameId: string;
   sandbox: SandboxClient;
-  /** Verifies, then saves a version (snapshot + game_versions row) or returns problems. */
   checkpoint: (label: string) => Promise<CheckpointResult>;
-  /** Called after every successful write/edit/delete with the new content (null when deleted). */
   onChange?: (path: string, content: string | null) => void;
   updatePlan?: (changes: Partial<GamePlan>) => Promise<GamePlan>;
   remember?: (notes: { decisions?: string[]; preferences?: string[]; issues?: string[]; fixed?: string[] }) => Promise<void>;
-  /** The current step number (for the read cache; see compaction.ts). */
   step?: () => number;
-  /** Generated assets (generate_asset). Without it the tool isn't offered. */
   assets?: AssetToolDeps;
   fastCheck?: boolean;
   readGuard?: (path: string) => { note: string; outline?: string } | null;
@@ -58,7 +46,6 @@ const CODE_FILE = /\.(ts|tsx|js|mjs)$/;
 
 export type FileChange = { added: number; removed: number };
 
-/** Lines added and removed, by multiset difference (cheap, good enough for a badge). */
 export function lineChange(before: string, after: string): FileChange {
   const count = new Map<string, number>();
   for (const line of before.split("\n")) count.set(line, (count.get(line) ?? 0) + 1);
@@ -92,7 +79,6 @@ function clean(file: string): string {
 export function agentTools(deps: ToolDeps) {
   const { gameId, sandbox } = deps;
   const step = deps.step ?? (() => 0);
-  /** What the model has seen in this run: path -> { hash, step, how }. Reads stay in context; written bodies get elided. */
   const seen = new Map<string, { hash: string; step: number; how: "read" | "write"; reads: number }>();
   const stillVisible = (atStep: number) => {
     const elided = Math.max(0, Math.floor((step() - KEEP_STEPS) / ELIDE_CHUNK) * ELIDE_CHUNK);
@@ -275,7 +261,6 @@ export function agentTools(deps: ToolDeps) {
         const result = applyEdits(before, edits);
         if (!result.ok) throw editFailure(file, before, JSON.stringify([file, edits]), result.error, result.reason);
         const saved = await save(file, before, result.content);
-        // The edited regions come back numbered: no need to re-read the file to check them.
         return {
           ...saved,
           replaced: result.replaced,
@@ -328,8 +313,6 @@ export function agentTools(deps: ToolDeps) {
     update_plan: tool({
       description:
         "Change the build plan before a big change (new mechanic, new controls, different art direction). Give only the fields that change; lists replace the old ones.",
-      // A lean schema keeps the tool definition small (it is sent with every call);
-      // the merged plan is validated against the full schema in updatePlan.
       inputSchema: z.object({
         hook: z.string().optional(),
         coreLoop: z.string().optional(),

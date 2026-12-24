@@ -12,10 +12,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: policy ? `${policy.appName} · Privacy and support` : "Not found", robots: { index: false, follow: false } };
 }
 
-/**
- * Privacy policy and support page for a game's app, hosted by GameSmith so
- * the owner has the public URL both stores require. Plain and printable.
- */
 export default async function LegalPage({ params }: Props) {
   const policy = await load((await params).slug);
   if (!policy) notFound();

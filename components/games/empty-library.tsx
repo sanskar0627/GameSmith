@@ -18,7 +18,6 @@ const STARTERS = [
   },
 ];
 
-/** First-run library: no games yet. */
 export function EmptyLibrary() {
   return (
     <>

@@ -1,14 +1,4 @@
 #!/bin/sh
-# Takes a pgBackRest backup of the production database (run from cron on the VM).
-#
-#   deploy/backup.sh full     weekly
-#   deploy/backup.sh diff     daily
-#   deploy/backup.sh info     list backups and the WAL archive range
-#   deploy/backup.sh check    verify archiving works end to end
-#
-# WAL is archived continuously by Postgres itself; these backups bound how
-# much WAL a restore has to replay. Expired backups are removed by pgBackRest
-# (PGBACKREST_REPO1_RETENTION_FULL in .env.backup).
 set -eu
 cd "$(dirname "$0")/.."
 ENV_FILE=${GS_ENV_FILE:-.env.production}

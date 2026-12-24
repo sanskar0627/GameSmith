@@ -6,13 +6,6 @@ import { PACKS, PLANS } from "@/lib/billing/pricing";
 import type { OfferId } from "@/lib/billing/types";
 import { serverEnv } from "@/lib/env";
 
-/**
- * Polar is the merchant of record: it hosts checkout, charges tax and pays
- * out (Stripe is invite-only in India). Each offer is a Polar product whose
- * id comes from the environment. Sparks are granted only by the verified
- * order.paid webhook, never by the checkout redirect.
- */
-
 export class PaymentsNotConfiguredError extends Error {
   constructor() {
     super("Payments are not configured");
@@ -41,7 +34,6 @@ export function productIds(): Record<OfferId, string | undefined> {
   };
 }
 
-/** Which offer a Polar product is, or null for products GameSmith doesn't sell. */
 export function offerForProduct(productId: string | null | undefined): OfferInfo | null {
   if (!productId) return null;
   const ids = productIds();
@@ -63,7 +55,6 @@ export function polar(): Polar {
   return client.polar;
 }
 
-/** Hosted checkout for one offer. The user is linked by external customer id. */
 export async function createCheckoutUrl(input: { userId: string; email: string | null; offer: OfferId }) {
   const productId = productIds()[input.offer];
   if (!productId) throw new PaymentsNotConfiguredError();
@@ -79,7 +70,6 @@ export async function createCheckoutUrl(input: { userId: string; email: string |
   return checkout.url;
 }
 
-/** Polar's customer portal: invoices, payment method, cancel or change plan. */
 export async function createPortalUrl(userId: string) {
   const base = serverEnv().NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
   const session = await polar().customerSessions.create({

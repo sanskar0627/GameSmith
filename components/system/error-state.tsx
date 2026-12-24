@@ -5,10 +5,6 @@ import { RotateCw } from "lucide-react";
 import { Spark } from "@/components/brand/spark";
 import { Button, buttonVariants } from "@/components/ui/button";
 
-/**
- * Shared error UI for route error boundaries. Shows the digest (a server
- * error id) so a user can quote it, never the raw message or stack.
- */
 export function ErrorState({ digest, retry, homeHref = "/" }: { digest?: string; retry: () => void; homeHref?: string }) {
   return (
     <div className="spanned-right flex flex-1 flex-col items-center justify-center px-6 py-24 text-center">

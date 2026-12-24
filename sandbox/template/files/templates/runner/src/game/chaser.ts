@@ -7,18 +7,12 @@ import { tintModel } from "./models";
 import { blobShadow } from "./player";
 import { THEME } from "./theme";
 
-/**
- * The chaser: runs close behind at the start of every run, drops back,
- * closes in again after a stumble, and catches the player on a second one.
- */
 export class Chaser {
   readonly root = named(new Group(), "chaser");
   private animator: Animator | null = null;
   private shadow = blobShadow(1.4);
-  /** Meters behind the player. */
   private gap = 2.6;
   private target = 2.6;
-  /** Seconds the chaser stays close (after a stumble or at the start). */
   alert = 0;
   private caught = false;
 
@@ -38,7 +32,6 @@ export class Chaser {
     return this.alert > 0;
   }
 
-  /** Start of a run: right behind, then falls back. */
   start() {
     this.caught = false;
     this.gap = 2.1;
@@ -46,7 +39,6 @@ export class Chaser {
     this.animator?.play("run", { fade: 0.1 });
   }
 
-  /** After a stumble. Returns true if this one is a catch (already close). */
   stumble(): boolean {
     const wasClose = this.alert > 0;
     this.alert = CONFIG.stumble.chaserTime;
@@ -64,7 +56,6 @@ export class Chaser {
     this.target = this.caught ? 1.6 : this.alert > 0 ? 2.4 : 18;
     this.gap += (this.target - this.gap) * Math.min(1, dt * (this.target > this.gap ? 0.8 : 2.5));
     const r = this.root.position;
-    // A little to the side so it never blocks the view of the runner.
     const side = this.caught ? 0 : px <= 0 ? 0.9 : -0.9;
     r.x += (px + side - r.x) * Math.min(1, dt * 5);
     r.y += (Math.max(ground, py * 0.6) - r.y) * Math.min(1, dt * 6);

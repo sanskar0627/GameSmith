@@ -7,7 +7,6 @@ import { sql } from "drizzle-orm";
 
 describe("explainDbError", () => {
   it("explains a refused connection", async () => {
-    // Port 1 is never a Postgres server.
     const db = createDb("postgres://u:p@127.0.0.1:1/none", { max: 1 });
     const error = await db.execute(sql`select 1`).catch((e: unknown) => e);
     await db.$client.end();

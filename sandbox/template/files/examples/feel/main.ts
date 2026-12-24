@@ -21,11 +21,6 @@ import {
 } from "../../src/kit";
 import { exampleGame, showcaseLabel } from "../shared";
 
-/**
- * Game feel and UI: an arena where a hero bops crystals. Title screen orbits
- * the arena, a rail flies in on start, hits shake, kick the FOV, slow time,
- * and pop floating numbers. Every screen uses the UI theme (?theme=arcade|glass|neon|storybook|minimal|candy).
- */
 const params = new URLSearchParams(location.search);
 const themeName = (params.get("theme") ?? "arcade") as keyof typeof UI_THEMES;
 const game = exampleGame({ fov: 55 });
@@ -46,7 +41,6 @@ const combo = hud.bar("combo", undefined, 160, "right");
 const pops = new FloatingText(game.camera);
 const bursts = new Bursts(game.scene, new Color("#ffe27a"), 300);
 
-// Arena.
 const arena = new Mesh(new CylinderGeometry(12, 12.4, 0.6, 64), new MeshStandardMaterial({ map: makeStripeTexture("#f6d6ff", "#e8c2f7", 24, 1), roughness: 0.7 }));
 arena.position.y = -0.3;
 arena.receiveShadow = true;
@@ -65,7 +59,7 @@ const crystals = Array.from({ length: 9 }, (_, i) => {
 });
 const place = (m: Mesh) => m.position.set((rand() - 0.5) * 18, 0.9, (rand() - 0.5) * 18);
 crystals.forEach(place);
-crystals[0]!.position.set(1.6, 0.9, 0.4); // first bop comes quickly
+crystals[0]!.position.set(1.6, 0.9, 0.4);
 
 const rig = new FollowCamera(game.camera, hero, { offset: new Vector3(0, 9, 11), damping: 5 });
 const director = new CameraDirector(game, { follow: rig });
@@ -80,7 +74,6 @@ flow.on("start", () => {
   director.rail([new Vector3(16, 9, 16), new Vector3(10, 6, 14), new Vector3(0, 9, 11)], { seconds: 1.6, lookAt: hero, onDone: () => director.follow(0.4) });
 });
 
-// Demo bot when nobody plays: walks to the nearest crystal and bops it.
 const demo = !params.has("manual");
 const target = new Vector3();
 let simTime = 0;
@@ -140,7 +133,6 @@ game.onUpdate((rawDt) => {
   bursts.update(dt);
   director.update(rawDt);
   pops.update(rawDt);
-  // ?cycle shows every UI theme in turn.
   if (params.has("cycle") && simTime - lastTheme > 4) {
     lastTheme = simTime;
     ui.theme(themeOrder[(themeOrder.indexOf(themeName) + Math.floor(simTime / 4)) % themeOrder.length]!);

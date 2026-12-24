@@ -1,12 +1,5 @@
 import "server-only";
 
-/**
- * Files for building the iOS app on GitHub Actions (macOS runners), since
- * Apple builds need Xcode on a Mac and GameSmith's servers run Linux.
- * Signing uses an App Store Connect API key with Xcode's automatic (cloud
- * managed) signing, and the export step uploads straight to TestFlight.
- */
-
 export function iosWorkflow(appName: string): string {
   return `# Builds ${appName.replace(/[^\w .-]/g, "")} for iOS and uploads it to TestFlight.
 #
@@ -86,7 +79,6 @@ jobs:
 `;
 }
 
-/** Export options: App Store Connect distribution, uploaded by xcodebuild itself. */
 export const EXPORT_OPTIONS = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">

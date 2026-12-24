@@ -4,8 +4,6 @@ import { Button } from "@/components/ui/button";
 
 import type { BoardNode, StoryStep } from "./types";
 
-/** Narration for the current step, and notes for a clicked box. */
-
 function FileChip({ file }: { file: string }) {
   return (
     <p className="mt-5 flex items-start gap-2 text-[13px] text-muted-foreground">

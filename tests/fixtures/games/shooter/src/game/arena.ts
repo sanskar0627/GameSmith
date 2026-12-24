@@ -1,6 +1,3 @@
-/**
- * Neon Swarm arena: a glowing grid floor with pulsing walls.
- */
 import { BoxGeometry, FogExp2, HemisphereLight, Mesh, MeshStandardMaterial, PlaneGeometry, type Scene } from "three";
 
 import { makeGridTexture, named } from "../kit";

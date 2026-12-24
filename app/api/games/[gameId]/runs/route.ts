@@ -28,7 +28,6 @@ const body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("resume") }),
 ]);
 
-/** The game's running run, if any (the workspace reattaches to it). */
 export async function GET(_request: Request, { params }: Ctx) {
   try {
     const { userId } = await requireApiUser();
@@ -38,7 +37,6 @@ export async function GET(_request: Request, { params }: Ctx) {
   }
 }
 
-/** Starts the agent: a prompt, an answer, approving the brief, or answering the saved first prompt. */
 export async function POST(request: Request, { params }: Ctx) {
   try {
     const { userId } = await requireApiUser();

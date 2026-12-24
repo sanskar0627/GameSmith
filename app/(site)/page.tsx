@@ -16,13 +16,11 @@ const NIGHT_PALETTE = ["--dither-ink", "--color-ember-900", "--ember", "--color-
 
 export default async function Home() {
   const user = await currentUser();
-  // Curated showcase (fixtures in lib/games/mock.ts), not users' games.
   const showcase = SHOWCASE_GAMES;
   const snippet = DEMO_FILES[0].content.split("\n").slice(6, 23).join("\n");
 
   return (
     <main id="main" className="flex flex-1 flex-col">
-      {/* Hero */}
       <section className="dark relative isolate overflow-hidden bg-background text-foreground">
         <div className="absolute inset-0 -z-10">
           <DitherField scene="dawn" seed={4} pixel={3} palette={NIGHT_PALETTE} />
@@ -47,7 +45,6 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* How it works */}
       <section id="how" className="scroll-mt-16 border-b border-hairline">
         <div className="mx-auto w-full max-w-6xl px-4 py-24 sm:px-8">
           <p className="label-pixel text-ember-text">How it works</p>
@@ -99,7 +96,6 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Real code */}
       <section className="border-b border-hairline bg-surface">
         <div className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-24 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center">
           <div>
@@ -132,7 +128,6 @@ export default async function Home() {
               <span className="font-mono text-[12.5px]">src/main.ts</span>
               <span className="label-pixel ml-auto text-muted-foreground">Written by Smith</span>
             </figcaption>
-            {/* Focusable so keyboard users can scroll the code sideways on small screens. */}
             <pre
               tabIndex={0}
               role="region"
@@ -145,7 +140,6 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Showcase */}
       {showcase.length > 0 && (
         <section className="border-b border-hairline">
           <div className="mx-auto w-full max-w-6xl px-4 py-24 sm:px-8">
@@ -179,7 +173,6 @@ export default async function Home() {
         </section>
       )}
 
-      {/* Closing CTA + footer */}
       <section className="dark relative isolate overflow-hidden bg-background text-foreground">
         <div className="absolute inset-0 -z-10">
           <DitherField scene="horizon" seed={3} pixel={3} palette={["--dither-ink", "--dither-mid", "--dither-paper"]} />

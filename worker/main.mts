@@ -1,12 +1,3 @@
-/**
- * GameSmith agent worker: runs agent jobs from the BullMQ queue.
- *
- *   npm run worker        (needs AGENT_QUEUE=redis and Redis: npm run redis:up)
- *
- * Runs with the `react-server` export condition so server-only modules load
- * outside Next. One process handles AGENT_CONCURRENCY runs at a time; start
- * more processes to scale out.
- */
 import { writeFile } from "node:fs/promises";
 
 import nextEnv from "@next/env";
@@ -19,14 +10,10 @@ const { QUEUE_NAME, closeAgentConnections, redisOptions, runBus } = await import
 const { executeRun } = await import("@/lib/server/agent/runner");
 const { sweepStaleRuns } = await import("@/lib/server/agent/service");
 const { reportError } = await import("@/lib/observability/report");
-// stores: app store shipping jobs (Android builds, mobile playtests, store screenshots).
 const { SHIP_QUEUE, executeShipJob, sweepStaleBuilds, closeShipQueue } = await import("@/lib/server/ship/jobs");
-// assets: panel generations/uploads, and the Blender step every generated model goes through.
 const { ASSET_QUEUE, BLENDER_QUEUE, executeBlenderJob, closeAssetQueues } = await import("@/lib/server/assets/jobs");
 const { runAssetJob, sweepStaleAssets } = await import("@/lib/server/assets/service");
 
-// A stray rejected promise (a Redis or network blip in a background callback) is
-// reported, not fatal: crashing would kill every run this process is executing.
 process.on("unhandledRejection", (reason) => void reportError(reason, { source: "worker", tags: { kind: "unhandledRejection" } }));
 
 const env = serverEnv();
@@ -49,17 +36,13 @@ const worker = new Worker<{ runId: string }>(
   {
     connection: redisOptions(),
     concurrency: env.AGENT_CONCURRENCY,
-    // Playtests (headless Chrome, tsc, PNG diffs) can starve the event loop on a busy box;
-    // with the 30 s default a live run lost its lock and was reported as a stalled failure.
     lockDuration: 120_000,
-    // A job whose worker died is not retried: the sweeper fails the run and releases its sparks.
     maxStalledCount: 0,
   },
 );
 
 worker.on("failed", (job, error) => void reportError(error, { source: "worker", tags: { runId: job?.data.runId } }));
 
-// One ship job at a time: Gradle and headless Chrome are heavy, and the builder takes one build at a time.
 const shipWorker = new Worker(SHIP_QUEUE, async (job) => executeShipJob(job.data), {
   connection: redisOptions(),
   concurrency: 1,
@@ -67,7 +50,6 @@ const shipWorker = new Worker(SHIP_QUEUE, async (job) => executeShipJob(job.data
   maxStalledCount: 0,
 });
 shipWorker.on("failed", (job, error) => void reportError(error, { source: "worker", tags: { shipJob: job?.name } }));
-// Fal calls mostly wait on the network: two at a time. Blender is CPU and memory heavy: one at a time.
 const assetWorker = new Worker(ASSET_QUEUE, async (job) => void (await runAssetJob(job.data.assetId)), {
   connection: redisOptions(),
   concurrency: 2,
@@ -92,7 +74,6 @@ const sweep = () =>
 await sweep();
 const sweeper = setInterval(sweep, 60_000);
 
-// Liveness for the container healthcheck (Dockerfile): touched while the event loop runs.
 const heartbeatFile = process.env.WORKER_HEARTBEAT_FILE;
 const beat = () => heartbeatFile && writeFile(heartbeatFile, String(Date.now())).catch(() => {});
 void beat();
@@ -103,11 +84,6 @@ async function shutdown(signal: string) {
   if (closing) return;
   closing = true;
   clearInterval(sweeper);
-  // Deploys start the new worker first, then stop this one: it takes no new
-  // runs and lets running ones finish for up to WORKER_DRAIN_SECONDS (0 = stop
-  // them now). Whatever is still running then is asked to stop; each run
-  // saves what it has and settles its sparks. Keep the container's stop grace
-  // period longer than the drain.
   const drainMs = drainSeconds() * 1000;
   console.log(`[worker] ${signal}: ${active.size} run(s) active, draining for up to ${drainMs / 1000}s`);
   const closed = worker.close();

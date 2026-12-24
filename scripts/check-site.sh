@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Opens the live site's readiness check (database, Redis, sandbox manager)
-# up to three times and, if it stays down, reports the outage to Sentry.
-#
-#   SENTRY_DSN=https://<key>@<host>/<project> scripts/check-site.sh https://gamesmith.sanskarshukla.com
-#
-# Run every ten minutes by .github/workflows/check-site.yml. Without
-# SENTRY_DSN it only prints and exits 1, which fails the workflow run.
 set -uo pipefail
 
 site="${1:?Give the address of the site}"

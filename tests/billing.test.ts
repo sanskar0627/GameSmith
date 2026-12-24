@@ -13,7 +13,6 @@ const sonnet = getModel("anthropic/claude-sonnet-5-5")!;
 const haiku = getModel("anthropic/claude-haiku-5-5")!;
 const ok = async (): Promise<VerifyResult> => ({ ok: true });
 
-// Platform keys are read through serverEnv(), which caches: load fresh modules per test.
 async function load() {
   vi.resetModules();
   vi.stubEnv("PLATFORM_ANTHROPIC_API_KEY", "platform-anthropic");
@@ -34,7 +33,6 @@ async function walletOf(userId: string) {
   return w;
 }
 
-/** Sets balances through an "adjust" ledger row, as an admin correction would. */
 async function setBalance(userId: string, granted: number, purchased = 0) {
   const before = await walletOf(userId);
   await db().update(wallets).set({ granted, purchased }).where(eq(wallets.userId, userId));
@@ -51,10 +49,8 @@ async function setBalance(userId: string, granted: number, purchased = 0) {
 
 describe("pricing", () => {
   it("charges list price, with long-context rates over the threshold", () => {
-    // Sonnet: $2 in / $10 out per million.
     expect(costMicroUsd(sonnet, { inputTokens: 1_000_000, outputTokens: 0 })).toBe(2_000_000);
     expect(costMicroUsd(sonnet, { inputTokens: 0, outputTokens: 100_000 })).toBe(1_000_000);
-    // Haiku: $0.10 / $0.50 up to 100K prompt tokens, $0.50 / $2.50 above.
     expect(costMicroUsd(haiku, { inputTokens: 100_000, outputTokens: 0 })).toBe(10_000);
     expect(costMicroUsd(haiku, { inputTokens: 100_001, outputTokens: 0 })).toBe(50_001);
   });
@@ -102,7 +98,6 @@ describe("wallet periods", () => {
     await expect(
       runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 300 }),
     ).rejects.toThrow();
-    // The refused run held nothing.
     expect(await walletOf("user_a")).toMatchObject({ granted: 4_700 });
     await runs.finishRun({ runId: first.run.id, spec: sonnet, usage: { inputTokens: 0, outputTokens: 0 }, outcome: "canceled" });
     await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 300 });
@@ -155,7 +150,6 @@ describe("runs on sparks", () => {
     expect(run).toMatchObject({ billingMode: "credits", reservedGranted: Math.min(2000, runBudgetSparks(sonnet)) });
     expect((await walletOf("user_a")).granted).toBe(2000 - run.reservedGranted);
 
-    // 100K in + 10K out on Sonnet = $0.20 + $0.10 = 600 sparks.
     const done = await runs.finishRun({
       runId: run.id,
       spec: sonnet,
@@ -166,7 +160,6 @@ describe("runs on sparks", () => {
     expect((await walletOf("user_a")).granted).toBe(1400);
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
 
-    // Finishing twice changes nothing.
     await runs.finishRun({ runId: run.id, spec: sonnet, usage: { inputTokens: 9e6, outputTokens: 9e6 }, outcome: "failed" });
     expect((await walletOf("user_a")).granted).toBe(1400);
   });
@@ -197,7 +190,6 @@ describe("runs on sparks", () => {
     const { run } = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 500 });
     expect(run).toMatchObject({ reservedGranted: 50, reservedPurchased: 450 });
     await runs.finishRun({ runId: run.id, spec: sonnet, usage: { inputTokens: 50_000, outputTokens: 0 }, outcome: "canceled" });
-    // 200 sparks used: 50 allowance + 150 pack.
     expect(await walletOf("user_a")).toMatchObject({ granted: 0, purchased: 850 });
   });
 
@@ -208,24 +200,20 @@ describe("runs on sparks", () => {
     await wallet.getWallet("user_a");
     await setBalance("user_a", 300, 100);
     const { run } = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 150 });
-    // 30K in on Sonnet = 120 sparks: nearly the whole hold.
     expect(runs.runAllowance(run, sonnet, { inputTokens: 30_000, outputTokens: 0 })).toBe(30);
 
     const first = await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 200 });
     expect(first.added).toBe(200);
     expect(first.run).toMatchObject({ reservedGranted: 300, reservedPurchased: 50 });
     expect(runs.runAllowance(first.run, sonnet, { inputTokens: 30_000, outputTokens: 0 })).toBe(230);
-    // The rest of the wallet, then nothing.
     expect((await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 200 })).added).toBe(50);
     expect((await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 200 })).added).toBe(0);
     expect(await walletOf("user_a")).toMatchObject({ granted: 0, purchased: 0 });
 
-    // Settling charges usage across the whole hold and returns the rest to each bucket.
     const done = await runs.finishRun({ runId: run.id, spec: sonnet, usage: { inputTokens: 50_000, outputTokens: 0 }, outcome: "settled" });
     expect(done).toMatchObject({ sparksCharged: 200, sparksOverage: 0 });
     expect(await walletOf("user_a")).toMatchObject({ granted: 100, purchased: 100 });
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
-    // A settled run can't hold more.
     expect((await runs.extendRun({ runId: run.id, spec: sonnet })).added).toBe(0);
   });
 
@@ -256,7 +244,6 @@ describe("runs on sparks", () => {
       outcome: "settled",
       now: new Date("2026-11-01T01:00:00Z"),
     });
-    // November's allowance only: October's held 1000 did not come back on top.
     expect((await walletOf("user_a")).granted).toBe(2000);
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
@@ -294,12 +281,9 @@ describe("concurrency", () => {
   it("parallel runs can never overspend the wallet", async () => {
     const { runs, wallet } = await load();
     await createUser("user_a");
-    // One game per run: a game only ever has one running agent (see below).
     const games = await Promise.all(Array.from({ length: 12 }, () => createGame("user_a")));
     await wallet.getWallet("user_a");
     await setBalance("user_a", 500, 500);
-    // Each run asks for 300. Only 3 fit (900); the 4th gets the last 100; the rest fail.
-    // Split across both buckets, so a stale read would pick a wrong split and fail.
     const attempts = await Promise.allSettled(
       games.map((game) =>
         runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 300 }),
@@ -312,7 +296,6 @@ describe("concurrency", () => {
     expect(attempts.filter((a) => a.status === "rejected")).toHaveLength(8);
     expect(await walletOf("user_a")).toMatchObject({ granted: 0, purchased: 0 });
 
-    // Settle them all in parallel too.
     await Promise.all(
       started.map((r) =>
         runs.finishRun({ runId: r.id, spec: sonnet, usage: { inputTokens: 25_000, outputTokens: 0 }, outcome: "settled" }),

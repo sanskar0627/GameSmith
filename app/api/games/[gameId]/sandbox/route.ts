@@ -4,7 +4,6 @@ import { getSandbox, startSandbox, stopSandbox } from "@/lib/server/sandbox/serv
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-/** Sandbox status for the owner: running or not, and the private preview URL. */
 export async function GET(_request: Request, { params }: Ctx) {
   try {
     const { userId } = await requireApiUser();
@@ -14,7 +13,6 @@ export async function GET(_request: Request, { params }: Ctx) {
   }
 }
 
-/** Starts (or wakes) the game's sandbox. */
 export async function POST(_request: Request, { params }: Ctx) {
   try {
     const { userId } = await requireApiUser();
@@ -24,7 +22,6 @@ export async function POST(_request: Request, { params }: Ctx) {
   }
 }
 
-/** Stops the sandbox after saving a snapshot. */
 export async function DELETE(_request: Request, { params }: Ctx) {
   try {
     const { userId } = await requireApiUser();

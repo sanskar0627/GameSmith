@@ -78,10 +78,8 @@ describe("softDeleteUser (Clerk user.deleted webhook)", () => {
     await softDeleteUser("user_a");
     await softDeleteUser("user_a");
     await expectOffline("user_a");
-    // A game already in the bin keeps its original deletion date.
     const [bin] = await db().select().from(games).where(eq(games.id, binned.id));
     expect(bin.deletedAt?.toISOString()).toBe("2026-12-01T00:00:00.000Z");
-    // Spending history stays until the cleanup job.
     expect(await db().select().from(runUsage).where(eq(runUsage.userId, "user_a"))).toHaveLength(1);
   });
 
@@ -125,7 +123,6 @@ describe("deleteAccountAction", () => {
     expect(await deleteAccountAction(" Delete My Account ")).toEqual({ ok: true });
     expect(clerk.deleteUser).toHaveBeenCalledWith("user_a");
     await expectOffline("user_a");
-    // A session that outlives the account is never served again.
     await expect(ensureUser()).rejects.toThrow("REDIRECT:/");
   });
 

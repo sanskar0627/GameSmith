@@ -1,6 +1,3 @@
-/**
- * Crate Courier rules: a pure Sokoban board with undo. No rendering here.
- */
 export type Cell = "wall" | "floor" | "pad";
 export type Pos = { x: number; y: number };
 export type State = { player: Pos; crates: Pos[] };

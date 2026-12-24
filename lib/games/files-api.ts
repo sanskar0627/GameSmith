@@ -1,11 +1,5 @@
 import type { GameVersion } from "./types";
 
-/**
- * Browser-side calls to the game file and sandbox routes
- * (app/api/games/[gameId]/...). Every route checks ownership on the server;
- * these helpers only shape requests and turn error bodies into messages.
- */
-
 export type FileEntry = { path: string; size: number; mtime: number };
 
 export type SandboxView = { running: false } | { running: true; previewUrl: string; startedAt: string };
@@ -14,7 +8,6 @@ export class FilesApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
-    /** Machine-readable reason, e.g. "busy" while the agent is working on the game. */
     public readonly code?: string,
   ) {
     super(message);
@@ -22,7 +15,6 @@ export class FilesApiError extends Error {
   }
 }
 
-/** Encodes each path segment, keeping the slashes. */
 function encodePath(path: string): string {
   return path.split("/").map(encodeURIComponent).join("/");
 }
@@ -80,7 +72,6 @@ export function downloadUrl(gameId: string): string {
   return `${base(gameId)}/download`;
 }
 
-/** UTF-8 text, or null for binary files (images, audio) the editor can't show. */
 export function decodeText(bytes: Uint8Array): string | null {
   if (bytes.includes(0)) return null;
   try {
@@ -90,11 +81,7 @@ export function decodeText(bytes: Uint8Array): string | null {
   }
 }
 
-/** Same limit as the server (lib/server/sandbox/service.ts). */
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
-
-/* --- Versions, publishing and runs (owner-only routes) -------------------- */
-
 
 export type FileDiff = { path: string; status: "added" | "removed" | "changed"; added: number; removed: number };
 export type VersionDetail = {
@@ -152,7 +139,6 @@ export function playableDownloadUrl(gameId: string): string {
   return `${base(gameId)}/download?kind=build`;
 }
 
-/** The game's running agent run, if any. */
 export async function activeRunId(gameId: string): Promise<string | null> {
   return ((await (await call(`${base(gameId)}/runs`)).json()) as { runId: string | null }).runId;
 }

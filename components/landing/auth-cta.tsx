@@ -3,7 +3,6 @@ import { Show, SignUpButton } from "@clerk/nextjs";
 import { ArrowRight } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 
-/** The page's forge action: sign up when signed out, open the app when signed in. */
 export function AuthCta({ size = "lg" }: { size?: "default" | "lg" }) {
   return (
     <>

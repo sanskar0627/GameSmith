@@ -2,11 +2,6 @@ import "server-only";
 
 import { serverEnv } from "@/lib/env";
 
-/**
- * Talks to the Blender worker (builders/blender/server.mjs) over its internal
- * network: bearer token, one job at a time (409 while busy), JSON result.
- */
-
 export class BlenderUnavailableError extends Error {
   constructor(message = "3D model processing isn't set up on this server.") {
     super(message);
@@ -24,17 +19,11 @@ export class BlenderJobError extends Error {
 export type ModelInputFormat = "glb" | "gltf" | "obj" | "fbx";
 
 export type BlenderOptions = {
-  /** Height of the finished model in meters (three.js units). */
   targetHeight: number;
-  /** Triangle budget of the main (LOD0) mesh. */
   triangleBudget: number;
-  /** LOD ratios of LOD0's triangles, e.g. [0.5, 0.2]. */
   lods: number[];
-  /** Longest side of every texture after baking. */
   textureSize: number;
-  /** Retarget the animation library onto a rigged humanoid when the skeleton matches. */
   animations: boolean;
-  /** Render a 256 px preview. */
   thumbnail: boolean;
 };
 
@@ -59,10 +48,8 @@ export type BlenderReport = {
   textures: { name: string; width: number; height: number }[];
   dimensions: [number, number, number];
   rigged: boolean;
-  /** Why rigging was skipped, when it was. */
   rigNote?: string;
   animations: string[];
-  /** What gltf-transform did (draco/meshopt, texture format). */
   compression: string;
   seconds: number;
   warnings: string[];
@@ -87,15 +74,10 @@ export function blenderConfigured(): boolean {
 
 const b64 = (value: unknown) => (typeof value === "string" && value ? new Uint8Array(Buffer.from(value, "base64")) : null);
 
-/** Encodes options for the `x-gs-options` header (base64url JSON, no spaces to escape). */
 export function encodeOptions(options: BlenderOptions): string {
   return Buffer.from(JSON.stringify(options)).toString("base64url");
 }
 
-/**
- * Sends one model to the worker and waits for the result. Retries while the
- * worker is busy (another process's job), up to `busyWaitMs`.
- */
 export async function blenderProcess(
   model: Uint8Array,
   format: ModelInputFormat,

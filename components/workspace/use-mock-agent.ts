@@ -13,12 +13,6 @@ import type {
   WorkspaceSnapshot,
 } from "@/lib/workspace/types";
 
-/**
- * DEMO AGENT. A scripted stand-in for the real agent so every workspace state
- * can be designed and reviewed. Same return shape the real hook will have:
- * { messages, build, activity, send, answer, approveBrief, stop }.
- */
-
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let seq = 0;
 const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(seq++).toString(36)}`;
@@ -46,8 +40,6 @@ export function useMockAgent(initial: WorkspaceSnapshot, { autoPrompt, resumeBui
     buildRef.current = build;
   }, [build]);
 
-  /* --- message helpers -------------------------------------------------- */
-
   const push = useCallback((m: ChatMessage) => setMessages((ms) => [...ms, m]), []);
 
   const patchMessage = useCallback((id: string, fn: (parts: MessagePart[]) => MessagePart[]) => {
@@ -64,7 +56,6 @@ export function useMockAgent(initial: WorkspaceSnapshot, { autoPrompt, resumeBui
     [patchMessage],
   );
 
-  /** Starts a cancellable run. `alive()` turns false when stopped or superseded. */
   const begin = useCallback(() => {
     const id = ++runRef.current;
     return () => runRef.current === id;
@@ -96,7 +87,6 @@ export function useMockAgent(initial: WorkspaceSnapshot, { autoPrompt, resumeBui
     [addPart, setLastPart],
   );
 
-  /** Runs tool calls one by one while advancing build steps. */
   const runTools = useCallback(
     async (
       msgId: string,
@@ -134,8 +124,6 @@ export function useMockAgent(initial: WorkspaceSnapshot, { autoPrompt, resumeBui
     },
     [addPart, setLastPart],
   );
-
-  /* --- flows ------------------------------------------------------------- */
 
   const firstPrompt = useCallback(
     async (text: string) => {
@@ -240,7 +228,6 @@ export function useMockAgent(initial: WorkspaceSnapshot, { autoPrompt, resumeBui
     (text: string, attachments?: Attachment[]) => {
       const hasHistory = messages.length > 0;
       if (!hasHistory) return void firstPrompt(text);
-      // While a question or brief is pending, free text counts as the answer/changes.
       const pendingAsk = [...messages].reverse().flatMap((m) => m.parts).find((p) => p.type === "ask" && !p.answer);
       if (pendingAsk && pendingAsk.type === "ask") return void answer(pendingAsk.id, text);
       return void iterate(text, attachments);
@@ -261,7 +248,6 @@ export function useMockAgent(initial: WorkspaceSnapshot, { autoPrompt, resumeBui
         if ((p.type === "text" || p.type === "reasoning") && p.streaming) return { ...p, streaming: false };
         return p;
       });
-      // Say exactly what is true: what is live, and where partial edits went.
       const text = live
         ? `Stopped. v${live} is still live${edited ? "; edits made so far will go into the next build." : "."}`
         : `Stopped before the first build${edited ? ". Edits made so far are kept for the next run." : "."}`;
@@ -273,13 +259,10 @@ export function useMockAgent(initial: WorkspaceSnapshot, { autoPrompt, resumeBui
     setActivity({ state: "idle" });
   }, []);
 
-  // Runs once. No cleanup cancel: under StrictMode the effect mounts twice and
-  // a cancel would kill the first run while the guard blocks a restart.
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    // Start from a timer (a beat before the agent "picks up"), not the effect body.
     setTimeout(() => {
       if (autoPrompt) {
         void firstPrompt(autoPrompt);
@@ -287,12 +270,10 @@ export function useMockAgent(initial: WorkspaceSnapshot, { autoPrompt, resumeBui
         const last = initial.messages[initial.messages.length - 1];
         if (!last) return;
         const done = last.parts.filter((p) => p.type === "tool" && p.state === "done").length;
-        // Drop the in-flight row; the resumed run re-adds it.
         patchMessage(last.id, (parts) => parts.filter((p) => !(p.type === "tool" && p.state === "running")));
         void finishFirstBuild(last.id, FIRST_BUILD_TOOLS.slice(done), begin());
       }
     }, 350);
-    // Demo bootstrap runs once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

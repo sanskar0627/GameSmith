@@ -1,12 +1,3 @@
-/**
- * Turns two token-benchmark recordings (tests/agent-token-bench.test.ts run
- * against the old and the new runner) into numbers: input tokens per turn,
- * totals, and the effective (cache-priced) input under Anthropic prompt
- * caching rules (reads 0.1x, writes 1.25x, 1024-token minimum, prefixes
- * must match byte for byte up to a breakpoint).
- *
- *   npx tsx scripts/brain/bench-report.mts /tmp/old.json /tmp/new.json
- */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -35,11 +26,8 @@ function analyze(file: string, label: string) {
     const sizes = elements.map(tokens);
     const input = sizes.reduce((a, b) => a + b, 0);
     max = Math.max(max, input);
-    // Breakpoints: index into elements (tools = 0, prompt[i] = i + 1).
     const marks = c.prompt.map((m, i) => (isBreakpoint(m) ? i + 1 : -1)).filter((i) => i >= 0);
     const price = (cache: Set<string>) => {
-      // Anthropic checks for hits at earlier block boundaries (up to 20 back) before each breakpoint,
-      // and writes at the breakpoints. Messages stand in for blocks here (conservative).
       let read = 0;
       let cum = 0;
       const boundaries: { hash: string; upTo: number; index: number }[] = [];

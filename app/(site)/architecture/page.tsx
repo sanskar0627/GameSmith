@@ -19,7 +19,6 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: SOCIAL_TITLE, description: DESCRIPTION },
 };
 
-// The data model board is read from lib/db/schema.ts at build time.
 const BOARDS = [...DRAWN_BOARDS, buildDataBoard(readSchema(), TABLE_NOTES)];
 
 const STRUCTURED_DATA = {
@@ -37,7 +36,6 @@ export default function ArchitecturePage() {
       <Explorer title={TITLE} boards={BOARDS} stories={STORIES} />
       <script
         type="application/ld+json"
-        // Static, server-built JSON: no user input.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c") }}
       />
     </main>

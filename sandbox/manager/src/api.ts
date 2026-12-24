@@ -6,27 +6,6 @@ import { isGameId } from "./ids.js";
 import { BUILD_FOLDER, ManagerError, type SandboxManager } from "./manager.js";
 import { isSnapshotName, sanitizeTar, SnapshotError } from "./snapshots.js";
 
-/**
- * Internal API for the GameSmith app. Never exposed publicly: it listens on
- * the app network only and every call needs the shared bearer token. The
- * app checks game ownership before calling; this service trusts the app.
- *
- *   GET    /healthz
- *   POST   /v1/preview/check                      { gameId, secret } (preview proxy)
- *   GET    /v1/sandboxes/:gameId                  status
- *   POST   /v1/sandboxes/:gameId/start            { restore?: snapshot name }
- *   POST   /v1/sandboxes/:gameId/stop             { snapshot?: boolean }
- *   POST   /v1/sandboxes/:gameId/snapshots        { name }
- *   GET    /v1/sandboxes/:gameId/snapshots/<name> tar.gz of a saved snapshot
- *   GET    /v1/sandboxes/:gameId/archive          tar.gz of the source
- *   POST   /v1/sandboxes/:gameId/build            tar.gz of a production build (422 + error on failure)
- *   POST   /v1/snapshots/copy                     { from, to, names? }
- *   GET    /v1/sandboxes/:gameId/files            list
- *   GET    /v1/sandboxes/:gameId/files/<path>     read (bytes)
- *   PUT    /v1/sandboxes/:gameId/files/<path>     write (bytes)
- *   DELETE /v1/sandboxes/:gameId/files/<path>
- */
-
 const JSON_LIMIT = 16 * 1024;
 
 function send(res: http.ServerResponse, status: number, body: unknown) {
@@ -72,7 +51,6 @@ export function createApiServer(manager: SandboxManager, options: { token: strin
       if (url.pathname === "/healthz" && method === "GET") return send(res, 200, { ok: true });
       if (!authorized(req, options.token)) return send(res, 401, { error: "Unauthorized" });
 
-      // Called by the preview proxy for every new preview connection (cached there).
       if (url.pathname === "/v1/preview/check" && method === "POST") {
         const body = await readJson(req);
         const ok =
@@ -123,7 +101,6 @@ export function createApiServer(manager: SandboxManager, options: { token: strin
       }
       if (action === "/build" && method === "POST") {
         const raw = await manager.build(gameId);
-        // Checked before any byte is sent, so a broken build is still a JSON error.
         const tar = sanitizeTar(raw, BUILD_FOLDER);
         res.writeHead(200, { "content-type": "application/gzip", "cache-control": "no-store" });
         tar.on("error", () => res.destroy());
@@ -140,7 +117,6 @@ export function createApiServer(manager: SandboxManager, options: { token: strin
         if (!running && !(await manager.snapshots.exists(gameId))) throw new ManagerError(404, "No files yet");
         res.writeHead(200, { "content-type": "application/gzip", "cache-control": "no-store" });
         if (running) {
-          // Live workspace, sanitized like a snapshot.
           const tar = sanitizeTar(await manager.exportLive(gameId), "workspace");
           tar.pipe(createGzip()).pipe(res);
         } else {

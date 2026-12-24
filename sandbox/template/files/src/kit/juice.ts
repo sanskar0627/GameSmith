@@ -1,9 +1,5 @@
 import type { Camera, Object3D } from "three";
 
-/**
- * "Juice": small motions that make every action feel good.
- * Call `juice.update(dt)` once per frame.
- */
 type Tween = { t: number; duration: number; step: (k: number) => void; done?: () => void };
 
 const tweens: Tween[] = [];
@@ -19,17 +15,14 @@ export const ease = {
 };
 
 export const juice = {
-  /** Calls step(k) with k going 0..1 over `duration` seconds (pass an ease to shape it). */
   tween(duration: number, step: (k: number) => void, done?: () => void, easing: (k: number) => number = (k) => k) {
     tweens.push({ t: 0, duration, step: (k) => step(easing(k)), done });
   },
-  /** Removes all running tweens (level reset). */
   clear() {
     tweens.length = 0;
     shake = 0;
     hitStop = 0;
   },
-  /** Squash on impact, then spring back. */
   squash(object: Object3D, amount = 0.3, duration = 0.25) {
     const base = object.scale.clone();
     juice.tween(duration, (k) => {
@@ -37,7 +30,6 @@ export const juice = {
       object.scale.set(base.x * (1 + s), base.y * (1 - s), base.z * (1 + s));
     }, () => object.scale.copy(base));
   },
-  /** Pop in from nothing. */
   popIn(object: Object3D, duration = 0.35) {
     const target = object.scale.clone();
     object.scale.setScalar(0.001);
@@ -46,19 +38,12 @@ export const juice = {
   shake(strength = 0.3) {
     shake = Math.max(shake, strength);
   },
-  /** Freeze the game for a few frames on big hits. */
   hitStop(seconds = 0.06) {
     hitStop = Math.max(hitStop, seconds);
   },
-  /** Current shake strength (FollowCamera applies it on its own). */
   shakeAmount(): number {
     return shake;
   },
-  /**
-   * Advances tweens, shake decay and hit-stop. Returns the dt the game should
-   * use (0 during hit-stop). Pass the camera only when NOT using FollowCamera
-   * (the rig applies shake itself, after smoothing).
-   */
   update(dt: number, camera?: Camera): number {
     for (let i = tweens.length - 1; i >= 0; i--) {
       const tw = tweens[i]!;

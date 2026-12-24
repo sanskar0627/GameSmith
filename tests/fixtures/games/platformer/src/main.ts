@@ -1,6 +1,3 @@
-/**
- * Sky Garden: hop across floating pastel islands, grab every crystal, light the beacon.
- */
 import { Vector3 } from "three";
 
 import { Level } from "./game/level";
@@ -58,7 +55,6 @@ game.onUpdate((raw, t) => {
       if (body.grounded) sfx.jump();
     }
     if (input.released("jump")) body.cutJump();
-    // Ride moving platforms.
     const carry = body.ground ? moved.get(body.ground) : undefined;
     if (carry) {
       body.position.x += carry.x;

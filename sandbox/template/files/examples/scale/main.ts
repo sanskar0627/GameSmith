@@ -18,11 +18,6 @@ import {
 import { addSky, batchMeshes, cellSeed, ChunkManager, createRenderPipeline, InstancedPool, makeLOD, range, rng, telemetry, tuneShadows } from "../../src/kit";
 import { exampleGame, showcaseLabel } from "../shared";
 
-/**
- * Endless forest road: the world streams in 40 m chunks ahead of the camera.
- * Trees and coins are instanced pools (one draw call each), each chunk's
- * rocks are batched, and lanterns switch detail by distance.
- */
 const params = new URLSearchParams(location.search);
 const game = exampleGame({ fov: 60, far: 260 });
 const key = new DirectionalLight("#fff0d8", 2.3);
@@ -35,7 +30,7 @@ createRenderPipeline(game, { grade: "golden", bloom: { strength: 0.4 }, vignette
 const SIZE = 40;
 const TREES_PER_CHUNK = 70;
 const COINS_PER_CHUNK = 12;
-const RADIUS = 6; // chunks ahead and behind
+const RADIUS = 6;
 
 const trunkMat = new MeshStandardMaterial({ color: "#6b4a32", roughness: 0.9 });
 const leafMat = new MeshStandardMaterial({ color: "#ffffff", roughness: 0.8, flatShading: true });
@@ -48,7 +43,6 @@ const groundMat = new MeshStandardMaterial({ color: "#6f9a4c", roughness: 1 });
 const roadMat = new MeshStandardMaterial({ color: "#3a3a44", roughness: 0.85 });
 const lineMat = new MeshStandardMaterial({ color: "#f4f1e8", roughness: 0.6 });
 const rockMat = new MeshStandardMaterial({ color: "#ffffff", roughness: 0.85, flatShading: true });
-// Only their colours are read: batchMeshes turns them into per-instance colours.
 const rockTints = ["#9a9488", "#b3aa98", "#7f7a70"].map((color) => new MeshStandardMaterial({ color }));
 const rockGeos = [new DodecahedronGeometry(0.7, 0), new IcosahedronGeometry(0.6, 0), new BoxGeometry(1, 0.7, 0.9)];
 const lanternHi = new SphereGeometry(0.35, 24, 16);
@@ -77,7 +71,6 @@ const world = new ChunkManager<Chunk>(game.scene, {
       line.position.set(0, 0.03, i * (SIZE / 6) + 2);
       group.add(line);
     }
-    // One batched draw for all rocks of the chunk.
     const rocks: Mesh[] = [];
     for (let i = 0; i < 14; i++) {
       const side = rand() < 0.5 ? -1 : 1;
@@ -88,9 +81,8 @@ const world = new ChunkManager<Chunk>(game.scene, {
       rocks.push(m);
     }
     const batch = batchMeshes(rocks, rockMat);
-    batch.position.set(-cx * SIZE, 0, -cz * SIZE); // instance matrices are world space
+    batch.position.set(-cx * SIZE, 0, -cz * SIZE);
     group.add(batch);
-    // Lanterns along the road: detailed up close, a cube far away.
     for (let z = 5; z < SIZE; z += 20)
       for (const side of [-1, 1]) {
         const lod = makeLOD([[new Mesh(lanternHi, lanternMat), 0], [new Mesh(lanternLo, lanternMat), 45]]);
@@ -120,7 +112,6 @@ const world = new ChunkManager<Chunk>(game.scene, {
     return data;
   },
   dispose(data) {
-    // Trees and trunks are spawned in step, so the ids match.
     for (const id of data.trees) {
       trees.release(id);
       trunks.release(id);

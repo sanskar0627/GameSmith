@@ -10,17 +10,10 @@ import { pwaEntries } from "@/lib/server/ship/pwa";
 import { getOrCreateProject, publishedBuildFor, ShipError } from "@/lib/server/ship/projects";
 import { RateLimiter } from "@/lib/server/rate-limit";
 
-// Each download renders icons and zips the whole published build.
 const downloads = new RateLimiter({ name: "ship-project-download", limit: 20, windowMs: 10 * 60_000 });
 
 type Ctx = { params: Promise<{ gameId: string; platform: string }> };
 
-/**
- * "Download Android Studio project" / "Download Xcode project": a complete
- * Capacitor project with the published build, icons, splash, app id,
- * version and orientation. Never includes signing keys. `pwa`: the
- * published build as an installable, offline web app. Owner only.
- */
 export async function GET(_request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();

@@ -11,7 +11,6 @@ export default async function BillingPage() {
   const user = await ensureUser();
   const [usage, payments] = await Promise.all([getUsageSummary(user.id), listPayments(user.id)]);
   return (
-    // useSearchParams (checkout return) needs a Suspense boundary.
     <Suspense>
       <BillingSettings usage={usage} plans={PLANS} packs={PACKS} payments={payments} />
     </Suspense>

@@ -15,7 +15,6 @@ const hud = new Hud(theme.hud);
 const stateStat = hud.stat("state", "State", "idle");
 const speedStat = hud.stat("speed", "Speed", "0.0 m/s");
 
-// Stage: a round plaza with a glowing track ring.
 const floor = new Mesh(new CircleGeometry(16, 64), new MeshStandardMaterial({ map: makeGridTexture("#8d9bb8", "#6f7f9f", 4, 8), roughness: 0.9 }));
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
@@ -25,7 +24,6 @@ track.position.y = 0.01;
 track.receiveShadow = true;
 game.scene.add(floor, track);
 
-// Hero: speed cycles 0 -> 6 -> 0 m/s around the ring; locomotion blends idle/walk/run.
 const hero = makeMannequin({ shirt: "#ff6b4a", pants: "#2d3a5a", skin: "#f0c8a0", shoes: "#f5f5f5" });
 const heroRoot = new Group();
 heroRoot.add(hero.mesh);
@@ -36,7 +34,6 @@ const anim = new AnimationController(hero.mesh, hero.clips, {
 anim.locomotion([["idle", 0], ["walk", 1.6], ["run", 5]]);
 const head = hero.mesh.skeleton.getBoneByName("head") as Bone;
 
-// A crowd of clones (shared geometry, own skeletons), each at its own pace.
 const crowd: { root: Group; anim: AnimationController; speed: number; angle: number; radius: number }[] = [];
 for (let i = 0; i < 8; i++) {
   const root = new Group();
@@ -51,7 +48,6 @@ for (let i = 0; i < 8; i++) {
   crowd.push({ root, anim: a, speed: [0, 1.2, 2.2, 3.5, 5, 6][i % 6]!, angle: (i / 8) * Math.PI * 2, radius: 9 + (i % 2) * 1.6 });
 }
 
-// The orb the hero's head tracks.
 const orb = new Mesh(new SphereGeometry(0.18, 24, 16), new MeshStandardMaterial({ color: "#ffffff", emissive: "#ffcf5a", emissiveIntensity: 4 }));
 game.scene.add(orb);
 

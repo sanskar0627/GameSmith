@@ -1,43 +1,22 @@
 import { Vector3, type Camera } from "three";
 
-/**
- * Menus and HUD that look designed, not like default HTML: themes with
- * system font stacks, weights, tracking, glass/solid panels, pressable
- * buttons, SVG icons, keyboard-navigable menus, and floating damage/score
- * text. ui.theme() also restyles the kit's Hud and GameFlow screens.
- *
- *   const theme = ui.theme("arcade", { accent: "#ffcf3a" });
- *   const hud = new Hud(theme.hud);
- *   const flow = new GameFlow(input, { title: "Sky Rush", theme: theme.flow });
- *   const coins = ui.chip("coin", 0);  coins.set(12);
- *   ui.menu({ title: "Paused", items: [{ label: "Resume", icon: "play", onSelect: resume }] });
- *   const pops = new FloatingText(game.camera);  pops.pop("+50", enemy.position, { crit: true });
- */
-
 export type UiTheme = {
-  /** Body font stack (system fonts only). */
   font: string;
-  /** Headline font stack. */
   display: string;
   color: string;
   muted: string;
   accent: string;
-  /** Text colour on accent buttons. */
   onAccent: string;
   panel: string;
   border: string;
   radius: string;
-  /** Panel shadow. */
   shadow: string;
   textShadow: string;
-  /** Backdrop blur in px (glass). */
   blur: number;
   weight: number;
   titleWeight: number;
-  /** Letter-spacing for headings, e.g. "0.04em". */
   tracking: string;
   uppercase: boolean;
-  /** Outline around headline letters (chunky arcade look), e.g. "3px #1a1030" or "". */
   stroke: string;
 };
 
@@ -49,23 +28,16 @@ const SERIF = `"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times
 const CONDENSED = `"Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", "Helvetica Neue", system-ui, sans-serif`;
 
 export const UI_THEMES = {
-  /** Bold mobile-arcade: chunky outlined titles, thick bordered panels, bright accent buttons. */
   arcade: { font: ROUNDED, display: CHUNKY, color: "#ffffff", muted: "rgba(255,255,255,.72)", accent: "#ffc53d", onAccent: "#2a1606", panel: "linear-gradient(180deg, rgba(40,22,84,.92), rgba(22,12,50,.92))", border: "3px solid rgba(255,255,255,.14)", radius: "22px", shadow: "0 10px 0 rgba(0,0,0,.28), 0 24px 50px rgba(0,0,0,.35)", textShadow: "0 3px 0 rgba(0,0,0,.35)", blur: 0, weight: 800, titleWeight: 900, tracking: "0.02em", uppercase: true, stroke: "4px #1b0f3a" },
-  /** Modern frosted glass: clean sans, thin borders, soft depth. */
   glass: { font: SANS, display: SANS, color: "#f7f8ff", muted: "rgba(240,244,255,.7)", accent: "#7cf0ff", onAccent: "#06222a", panel: "rgba(255,255,255,.10)", border: "1px solid rgba(255,255,255,.22)", radius: "20px", shadow: "0 20px 60px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.25)", textShadow: "0 1px 12px rgba(0,0,0,.3)", blur: 18, weight: 600, titleWeight: 800, tracking: "-0.01em", uppercase: false, stroke: "" },
-  /** Synthwave neon: mono type, glowing edges, deep panels. */
   neon: { font: MONO, display: CONDENSED, color: "#e9fbff", muted: "rgba(200,240,255,.65)", accent: "#ff3df2", onAccent: "#1a0020", panel: "rgba(8,4,26,.78)", border: "1px solid rgba(95,247,255,.55)", radius: "6px", shadow: "0 0 0 1px rgba(255,61,242,.25), 0 0 28px rgba(95,247,255,.25), inset 0 0 24px rgba(95,247,255,.08)", textShadow: "0 0 8px rgba(95,247,255,.85), 0 0 22px rgba(255,61,242,.45)", blur: 6, weight: 600, titleWeight: 800, tracking: "0.12em", uppercase: true, stroke: "" },
-  /** Storybook: warm parchment panels, serif type, ink text. */
   storybook: { font: SERIF, display: SERIF, color: "#3b2715", muted: "rgba(59,39,21,.7)", accent: "#c2462e", onAccent: "#fff7ea", panel: "linear-gradient(180deg, #fbf2de, #f1e0bd)", border: "2px solid #c9a978", radius: "14px", shadow: "0 2px 0 #b8935e, 0 18px 40px rgba(40,20,0,.35)", textShadow: "none", blur: 0, weight: 600, titleWeight: 700, tracking: "0.01em", uppercase: false, stroke: "" },
-  /** Minimal: quiet, airy, tracked caps (puzzles, zen games). */
   minimal: { font: SANS, display: SANS, color: "#ffffff", muted: "rgba(255,255,255,.6)", accent: "#ffffff", onAccent: "#111111", panel: "rgba(10,10,14,.55)", border: "1px solid rgba(255,255,255,.12)", radius: "12px", shadow: "0 10px 40px rgba(0,0,0,.25)", textShadow: "none", blur: 10, weight: 500, titleWeight: 300, tracking: "0.18em", uppercase: true, stroke: "" },
-  /** Candy: rounded, pastel, bouncy (casual, kids, cosy). */
   candy: { font: ROUNDED, display: ROUNDED, color: "#4a2a5e", muted: "rgba(74,42,94,.7)", accent: "#ff5fa2", onAccent: "#ffffff", panel: "linear-gradient(180deg, #fff7fd, #ffe3f3)", border: "3px solid #ffffff", radius: "28px", shadow: "0 8px 0 #f3a6cf, 0 22px 40px rgba(120,30,90,.25)", textShadow: "none", blur: 0, weight: 700, titleWeight: 900, tracking: "0.01em", uppercase: false, stroke: "" },
 } satisfies Record<string, UiTheme>;
 
 export type IconName = keyof typeof ICONS;
 
-// 24x24 glyphs. "f:" = filled, otherwise stroked.
 const ICONS = {
   play: "f:M7 4.5v15l13-7.5z",
   pause: "f:M6.5 5h4v14h-4zM13.5 5h4v14h-4z",
@@ -158,10 +130,6 @@ const el = (tag: string, cls: string, html = "") => {
 export type MenuItem = { label: string; icon?: IconName; hint?: string; ghost?: boolean; onSelect: () => void };
 
 export const ui = {
-  /**
-   * Applies a theme (name, overrides, or both) and returns ready-made themes for
-   * Hud and GameFlow. Call once at start (again to switch).
-   */
   theme(name: keyof typeof UI_THEMES | Partial<UiTheme> = "glass", overrides: Partial<UiTheme> = {}) {
     const base = typeof name === "string" ? UI_THEMES[name] : { ...UI_THEMES.glass, ...name };
     active = { ...base, ...overrides };
@@ -173,9 +141,7 @@ export const ui = {
       flow: { font: active.font, color: active.color, accent: active.accent, panel: "transparent" },
     };
   },
-  /** SVG markup for an icon (inherits colour and font size). */
   icon: (name: IconName) => iconSvg(name),
-  /** A pressable button element (not attached). */
   button(label: string, onClick: () => void, options: { icon?: IconName; ghost?: boolean; hint?: string } = {}) {
     const b = el("button", `gs-btn${options.ghost ? " ghost" : ""}${label ? "" : " icon"}`) as HTMLButtonElement;
     b.innerHTML = `${options.icon ? iconSvg(options.icon) : ""}${label ? `<span>${label}</span>` : ""}${options.hint ? `<span class="gs-hint">${options.hint}</span>` : ""}`;
@@ -186,7 +152,6 @@ export const ui = {
     });
     return b;
   },
-  /** A themed panel; position it with css, e.g. ui.panel("<b>Wave 3</b>", "position:fixed;top:16px;left:50%;translate:-50% 0"). */
   panel(html: string, style = "") {
     if (!styleEl) ui.theme();
     const p = el("div", "gs-panel gs-ui", html);
@@ -194,7 +159,6 @@ export const ui = {
     document.body.appendChild(p);
     return p;
   },
-  /** Full-screen menu with keyboard (arrows/WASD + Enter), mouse and touch. close() removes it. */
   menu(options: { title: string; subtitle?: string; items: MenuItem[]; footer?: string; onClose?: () => void }) {
     if (!styleEl) ui.theme();
     const root = el("div", "gs-menu gs-ui");
@@ -236,7 +200,6 @@ export const ui = {
     focus(0);
     return { root, close, focus };
   },
-  /** Icon + number pill for the HUD; set() bumps it. Placed top-left/right in a column, or pass a parent. */
   chip(iconName: IconName, initial: number | string = 0, options: { corner?: "left" | "right"; parent?: HTMLElement; id?: string } = {}) {
     if (!styleEl) ui.theme();
     const c = el("div", "gs-chip gs-ui", `${iconSvg(iconName)}<span></span>`);
@@ -269,11 +232,6 @@ export const ui = {
 
 type Float = { el: HTMLDivElement; pos: Vector3; t: number; life: number; rise: number; drift: number; scale: number; shake: number; half: number };
 
-/**
- * Screen-space numbers and words that pop out of the world (damage, +score,
- * combo, "PERFECT!"). Pooled DOM, follows the world point, fades out.
- * Call update(dt) every frame.
- */
 export class FloatingText {
   private readonly items: Float[] = [];
   private readonly pool: HTMLDivElement[] = [];
@@ -296,7 +254,6 @@ export class FloatingText {
     node.style.opacity = "0";
     document.body.appendChild(node);
     const scale = o.crit ? 1.35 : 1;
-    // Half the popped width, so text near the screen edge stays readable.
     const half = (node.offsetWidth * scale * 1.2) / 2;
     this.items.push({ el: node, pos: new Vector3(at.x, at.y, at.z), t: 0, life: o.seconds ?? (o.crit ? 1.1 : 0.85), rise: o.rise ?? 70, drift: (Math.random() - 0.5) * 40, scale, shake: o.crit ? 6 : 0, half });
   }

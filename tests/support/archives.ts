@@ -1,6 +1,5 @@
 import { inflateRawSync } from "node:zlib";
 
-/** A minimal ustar writer for tests (the manager uses tar-stream in production). */
 export type TarInput = { name: string; type?: "0" | "5" | "2" | "x"; data?: string | Buffer; prefix?: string; mtime?: number };
 
 function header(entry: TarInput, size: number): Buffer {
@@ -39,7 +38,6 @@ export function paxRecord(key: string, value: string): string {
   return `${length}${body}`;
 }
 
-/** Reads a zip back through its central directory. */
 export function readZip(zip: Buffer): { name: string; data: Buffer }[] {
   const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   const count = zip.readUInt16LE(end + 10);

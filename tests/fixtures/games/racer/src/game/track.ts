@@ -1,6 +1,3 @@
-/**
- * Dune Drift track: a closed spline road across sunset dunes, with checkpoints.
- */
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, Mesh, MeshStandardMaterial, Vector3, type Scene } from "three";
 
 import { makeTerrain, named } from "../kit";
@@ -24,7 +21,6 @@ export class Track {
     for (let i = 0; i < n; i++) this.samples.push(this.curve.getPointAt(i / n));
     for (let i = 0; i < 8; i++) this.checkpoints.push(this.curve.getPointAt(i / 8));
 
-    // Road ribbon.
     const pos: number[] = [];
     const uv: number[] = [];
     const index: number[] = [];
@@ -46,7 +42,6 @@ export class Track {
     road.receiveShadow = true;
     scene.add(road);
 
-    // Dunes, flattened under the road.
     const { mesh } = makeTerrain({ size: 260, segments: 110, height: 7, scale: 0.02, seed: 3, color: "#e8b07a" });
     const p = mesh.geometry.attributes.position as BufferAttribute;
     for (let i = 0; i < p.count; i++) {
@@ -58,7 +53,6 @@ export class Track {
     scene.add(mesh);
   }
 
-  /** Distance from a point to the road centre line (sampled). */
   distance(at: Vector3): number {
     let best = Infinity;
     for (const s of this.samples) best = Math.min(best, (s.x - at.x) ** 2 + (s.z - at.z) ** 2);

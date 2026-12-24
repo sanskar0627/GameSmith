@@ -3,15 +3,6 @@ import { resolve } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * Engine-layer kit modules (Rapier physics, animation, scale helpers). They
- * import three and Rapier from the sandbox template's own node_modules, so
- * they run where the template is installed (`npm ci` in sandbox/template/files).
- */
-/**
- * Loaded by path at runtime (not typed imports) so the app's typecheck and CI
- * don't need the template's node_modules.
- */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const load = (path: string): Promise<any> => import(/* @vite-ignore */ resolve(path));
 const kit = (name: string) => load(`sandbox/template/files/src/kit/${name}.ts`);
@@ -19,7 +10,6 @@ const T = "sandbox/template/files/node_modules/three/build/three.module.js";
 const templateInstalled = existsSync("sandbox/template/files/node_modules/@dimforge/rapier3d-compat") && existsSync("sandbox/template/files/node_modules/three");
 
 describe.skipIf(!templateInstalled)("kit physics3d (Rapier)", { timeout: 60_000 }, () => {
-  // Vitest transforms Rapier's 4 MB module (inlined WASM) on first import: slow on a busy machine.
   beforeAll(async () => {
     await (await kit("physics3d")).loadRapier();
   }, 300_000);
@@ -52,7 +42,6 @@ describe.skipIf(!templateInstalled)("kit physics3d (Rapier)", { timeout: 60_000 
     const { createPhysics } = await kit("physics3d");
     const physics = await createPhysics();
     physics.add(null, { type: "fixed", shape: { box: [50, 0.5, 50] }, position: { x: 0, y: -0.5, z: 0 } });
-    // A 0.3 m step from x = 3 to 7.
     physics.add(null, { type: "fixed", shape: { box: [2, 0.15, 5] }, position: { x: 5, y: 0.15, z: 0 } });
     const hero = new THREE.Object3D();
     let landed = 0;
@@ -68,7 +57,6 @@ describe.skipIf(!templateInstalled)("kit physics3d (Rapier)", { timeout: 60_000 
     expect(hero.position.x).toBeGreaterThan(4);
     expect(hero.position.x).toBeLessThan(6.5);
     expect(hero.position.y).toBeCloseTo(0.3, 1);
-    // Off the far edge: snaps back down to the floor.
     for (let i = 0; i < 40; i++) {
       ch.move(1, 0);
       physics.step(1 / 60);
@@ -96,7 +84,6 @@ describe.skipIf(!templateInstalled)("kit physics3d (Rapier)", { timeout: 60_000 
     const rows = 4;
     const cols = 4;
     const heights = new Float32Array((rows + 1) * (cols + 1));
-    // Raise the last column (largest x) to height 1.
     for (let r = 0; r <= rows; r++) heights[(rows + 1) * cols + r] = 1;
     physics.add(null, { type: "fixed", shape: { heightfield: { heights, rows, cols, size: [8, 2, 8] } } });
     const high = physics.raycast({ x: 3.9, y: 10, z: 0.5 }, { x: 0, y: -1, z: 0 });
@@ -106,7 +93,6 @@ describe.skipIf(!templateInstalled)("kit physics3d (Rapier)", { timeout: 60_000 
     physics.dispose();
   });
 });
-
 
 describe.skipIf(!templateInstalled)("kit animation", () => {
   async function rig() {

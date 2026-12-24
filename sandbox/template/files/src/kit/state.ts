@@ -2,28 +2,14 @@ import { telemetry } from "./engine";
 import type { Input } from "./input";
 import { portal } from "./portal";
 
-/**
- * Game flow: title -> playing <-> paused -> over/won -> (restart) playing.
- * Draws simple, styleable HTML screens over the canvas and handles the
- * usual keys: any key/click starts, Esc/P pauses, R or click restarts.
- *
- *   const flow = new GameFlow(input, { title: "Neon Drift", subtitle: "Beat 3 laps" });
- *   flow.on("start", () => level.reset());
- *   game.onUpdate((dt) => { flow.update(); if (flow.state !== "playing") return; ... });
- *   flow.gameOver("Score 120");   // or flow.win("New best!")
- */
 export type FlowState = "title" | "playing" | "paused" | "over" | "won";
 
 export type FlowOptions = {
   title: string;
   subtitle?: string;
-  /** Lines like "WASD move", "Space jump" shown on the title screen. */
   controls?: string[];
-  /** CSS for the overlay panel (match the game's art direction). */
   theme?: { font?: string; color?: string; accent?: string; panel?: string };
-  /** Skip the title screen (start playing immediately). */
   autoStart?: boolean;
-  /** R restarts the whole game while playing (default true). Turn off when R means "retry level". */
   restartInPlay?: boolean;
 };
 
@@ -64,7 +50,6 @@ export class GameFlow {
     panel.append(this.heading, this.body, this.hint);
     this.root.append(style, panel);
     document.body.appendChild(this.root);
-    // Deferred so flow.on("start", ...) registered right after the constructor still fires.
     portal.on("pause", () => this.pause());
     queueMicrotask(() => portal.ready());
     if (options.autoStart) queueMicrotask(() => this.state === "title" && this.start());
@@ -86,7 +71,6 @@ export class GameFlow {
     this.body.innerHTML = html;
     this.hint.textContent = hint;
     this.root.style.display = "grid";
-    // Ignore the input that opened this screen.
     this.armed = 2;
   }
 
@@ -158,7 +142,6 @@ export class GameFlow {
     });
   }
 
-  /** Call every frame BEFORE input.endFrame(). */
   update() {
     if (this.breaking) return;
     if (this.armed > 0) {

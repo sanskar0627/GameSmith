@@ -1,6 +1,3 @@
-/**
- * Pooled plasma bolts.
- */
 import { Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type Scene } from "three";
 
 import { named, Pool } from "../kit";

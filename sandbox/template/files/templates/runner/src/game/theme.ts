@@ -1,47 +1,32 @@
 import type { Pattern } from "../kit";
 
-/**
- * Everything that makes this runner look and sound like ITS world: names,
- * colors, light, models, scenery, music. Re-theming the game is mostly
- * editing this file. Model ids come from the asset library (search_assets);
- * write them as full string literals so the publish build includes them.
- */
-
 export type Skin = {
   id: string;
   name: string;
-  /** Asset library model (rigged characters with run/jump/roll clips work best). */
   model: string;
-  /** Coins to unlock; 0 = owned from the start. */
   price: number;
-  /** Optional color multiplied into the model's materials. */
   tint?: string;
 };
 
 export type MusicSection = { bars: number; pattern: Pattern };
 
 export const THEME = {
-  /** Used for the save slot; change it when the game becomes a different game. */
   id: "rail-rush",
   title: "Rail Rush",
   tagline: "Dodge the trains. Grab the coins. Don't get caught.",
-  /** Names used in the UI. */
   words: { coin: "Coins", chaser: "the Guard", board: "Hoverboard", run: "Run", score: "Score" },
 
   ui: {
     font: '"Arial Black", "Avenir Next", "Trebuchet MS", system-ui, sans-serif',
     bodyFont: '"Avenir Next", "Trebuchet MS", system-ui, sans-serif',
     text: "#ffffff",
-    /** Buttons, highlights. */
     accent: "#ffcf33",
     accentText: "#2a1600",
-    /** Secondary buttons and panels. */
     panel: "rgba(18, 34, 64, 0.82)",
     panelEdge: "rgba(255, 255, 255, 0.16)",
     coin: "#ffd23f",
     danger: "#ff4d5e",
     good: "#4dff9a",
-    /** Title logo gradient. */
     logo: ["#fff6c9", "#ffcf33", "#ff8a1f"] as [string, string, string],
     logoStroke: "#3a1d00",
   },
@@ -51,10 +36,8 @@ export const THEME = {
     horizon: "#bfe3ff",
     bottom: "#e9d6b8",
     sun: "#fff1c4",
-    /** Direction the sun shines from (also the key light). */
     sunDirection: [0.45, 0.6, -0.65] as [number, number, number],
     sunSize: 0.035,
-    /** Soft clouds drawn in the sky dome (0 = clear). */
     clouds: 0.55,
   },
   fog: { color: "#c9e4f7", near: 45, far: 165 },
@@ -66,28 +49,22 @@ export const THEME = {
     sunIntensity: 2.4,
     exposure: 1.05,
   },
-  /** Color grading after tone mapping. */
   grade: {
     saturation: 1.14,
     contrast: 1.08,
-    /** -1 cool .. 1 warm */
     warmth: 0.12,
     vignette: 0.32,
-    /** Bloom is skipped on phones for frame rate unless forced. */
     bloom: { strength: 0.35, radius: 0.5, threshold: 0.82, onPhones: false },
   },
 
   track: {
-    /** "rails": gravel bed with rails and sleepers. "road": asphalt with lane paint. */
     style: "rails" as "rails" | "road",
     ground: "#8f8271",
     groundDetail: "#6f6353",
     rail: "#c9ced6",
     sleeper: "#6b4a33",
-    /** Sidewalk strips beside the track. */
     side: "#b9b2a6",
     sideEdge: "#e8e1d4",
-    /** Overhead barrier stripes (roll under) and ramp color. */
     stripeA: "#ffd23f",
     stripeB: "#2b2b2b",
     ramp: "#d2c2a4",
@@ -114,20 +91,16 @@ export const THEME = {
   },
 
   obstacles: {
-    /** Train cars: first is the front car facing the player, then middles, last is the tail. */
     trainFront: "kenney-train/train-electric-subway-a",
     trainMiddle: ["kenney-train/train-electric-subway-b"],
     trainTail: "kenney-train/train-electric-subway-c",
-    /** Oncoming trains (they move toward the player). */
     movingFront: "kenney-train/train-electric-subway-a",
     trainWidth: 2.05,
-    /** Low barrier: jump over it. */
     low: "kenney-city-roads/construction-barrier",
     lowHeight: 1.05,
   },
 
   scenery: {
-    /** Buildings lining both sides of the track. */
     buildings: [
       "kenney-city-commercial/building-a",
       "kenney-city-commercial/building-b",
@@ -141,14 +114,10 @@ export const THEME = {
       "kenney-city-commercial/building-skyscraper-b",
       "kenney-city-commercial/building-skyscraper-d",
     ],
-    /** World units per model unit for buildings. */
     buildingScale: 7.5,
-    /** Distance from the track center to the building fronts. */
     setback: 10,
-    /** Street furniture on the sidewalks (spaced along the track). */
     props: ["kenney-city-roads/light-curved", "kenney-city-roads/construction-cone", "kenney-city-roads/dumpster"],
     propScale: 4.2,
-    /** Far skyline: low-detail blocks fading into the fog. */
     skyline: ["kenney-city-commercial/low-detail-building-a", "kenney-city-commercial/low-detail-building-c", "kenney-city-commercial/low-detail-building-h", "kenney-city-commercial/low-detail-building-wide-a"],
     skylineScale: 14,
   },
@@ -156,7 +125,6 @@ export const THEME = {
   coin: {
     model: "kenney-platformer/coin-gold",
     size: 0.75,
-    /** Glow added to the coin's own colors. */
     emissive: "#ffb300",
     emissiveIntensity: 0.35,
   },
@@ -171,7 +139,6 @@ export const THEME = {
 
   particles: { coin: "#ffe07a", dust: "#d8cbb5", spark: "#ffd23f", jet: "#ffb347" },
 
-  /** Music: sections play in order and loop (16 steps per bar; bass/lead are MIDI notes, 0 = rest). */
   music: {
     bpm: 128,
     volume: 0.42,
@@ -208,7 +175,6 @@ export const THEME = {
   },
 };
 
-/** Every model the game uses (preloaded behind the title screen). */
 export function themeModels(): string[] {
   const o = THEME.obstacles;
   const s = THEME.scenery;

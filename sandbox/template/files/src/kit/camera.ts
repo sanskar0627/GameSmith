@@ -2,23 +2,11 @@ import { MathUtils, Vector3, type Object3D, type PerspectiveCamera } from "three
 
 import { juice } from "./juice";
 
-/**
- * Smooth follow camera. Frame-rate independent damping, look-ahead in the
- * direction of travel, optional FOV kick. Pair with juice.shake for impacts.
- *
- *   const rig = new FollowCamera(game.camera, player.mesh, { offset: new Vector3(0, 4, 8) });
- *   game.onUpdate((dt) => rig.update(dt));
- */
 export type FollowOptions = {
-  /** Camera position relative to the target (world space unless `relative`). */
   offset?: Vector3;
-  /** Rotate the offset with the target's yaw (chase cams for cars/ships). */
   relative?: boolean;
-  /** Higher = snappier (per second). */
   damping?: number;
-  /** Seconds of target velocity to look ahead. */
   lookAhead?: number;
-  /** Extra height for the look-at point. */
   lookHeight?: number;
 };
 
@@ -28,7 +16,6 @@ export class FollowCamera {
   damping: number;
   lookAhead: number;
   lookHeight: number;
-  /** Added to the base FOV, eased back to 0 (boosts, speed). */
   fovKick = 0;
   private readonly baseFov: number;
   private readonly last = new Vector3();
@@ -36,7 +23,6 @@ export class FollowCamera {
   private readonly look = new Vector3();
   private readonly desired = new Vector3();
   private readonly tmp = new Vector3();
-  /** Smoothed position before shake. */
   private readonly base = new Vector3();
 
   constructor(
@@ -54,7 +40,6 @@ export class FollowCamera {
     this.snap();
   }
 
-  /** Jump straight to the desired pose (level start, respawn). */
   snap() {
     this.computeDesired();
     this.camera.position.copy(this.desired);
@@ -91,7 +76,6 @@ export class FollowCamera {
   }
 }
 
-/** Places the camera so a box of `size` around `center` fills the view (puzzles, boards). */
 export function frameArea(camera: PerspectiveCamera, center: Vector3, size: number, direction = new Vector3(0, 1, 0.8)) {
   const fov = MathUtils.degToRad(camera.fov);
   const fit = size / 2 / Math.tan(fov / 2) / Math.min(1, camera.aspect);

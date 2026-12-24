@@ -3,13 +3,8 @@
 import { useEffect } from "react";
 import "./globals.css";
 
-/**
- * Last-resort boundary: replaces the root layout, so it brings its own
- * document and styles. Kept dependency-light on purpose.
- */
 export default function GlobalError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
-    // Server-side errors are already reported by instrumentation.ts (onRequestError, by digest); browser-only errors stay in the console.
     console.error(error);
   }, [error]);
 

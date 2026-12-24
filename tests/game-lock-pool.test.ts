@@ -6,12 +6,6 @@ import { GameBusyError, withGameLock } from "@/lib/server/games/lock";
 
 import { createGame, createUser } from "./support/factories";
 
-/**
- * withGameLock keeps a transaction open while the sandbox builds or restores
- * (minutes). Those transactions must never take the main pool's connections,
- * and only a few may be open at once.
- */
-
 const pid = async (executor: Executor) => Number(((await executor.execute(sql`select pg_backend_pid() as pid`)) as unknown as { pid: number }[])[0].pid);
 
 describe("game locks", () => {
@@ -32,10 +26,8 @@ describe("game locks", () => {
     );
     await expect.poll(() => lockPids.length).toBe(3);
 
-    // A fourth whole-workspace operation is refused at once, not queued.
     await expect(withGameLock("user_a", games[3].id, async () => "x")).rejects.toBeInstanceOf(GameBusyError);
 
-    // The main pool still has every one of its connections, none shared with the locks.
     const mainPids = await Promise.all(Array.from({ length: 10 }, () => db().transaction(async (tx) => {
       const p = await pid(tx);
       await new Promise((r) => setTimeout(r, 50));

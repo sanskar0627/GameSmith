@@ -9,13 +9,6 @@ import { numberHops } from "./playback";
 import { Packets } from "./packets";
 import type { Board, BoardNode, BoardZone, Hop, RoutedEdge } from "./types";
 
-/**
- * Draws one board as SVG in the Ember on Bone style: card boxes with a
- * pixel kind tag, hairline edges, ember dither on whatever the current step
- * lights, and pixel-spark packets travelling the lit edges. Colors are theme
- * tokens, so Paper and Night both work without extra code.
- */
-
 const KIND_LABEL: Record<BoardNode["kind"], string> = {
   client: "browser",
   service: "service",
@@ -32,7 +25,6 @@ const STRIP = 26;
 export function DitherDefs() {
   return (
     <defs>
-      {/* 25% ordered dither in ember: the brand texture for "lit". */}
       <pattern id="arch-dither-25" width="4" height="4" patternUnits="userSpaceOnUse">
         <rect width="1" height="1" className="fill-ember" />
         <rect x="2" y="2" width="1" height="1" className="fill-ember" />
@@ -96,8 +88,6 @@ const NodeBox = memo(function NodeBox({ node, lit, dim, selected, onSelect }: No
       select();
     }
   };
-  // The name comes from the box's own text (kind, title, lines), so what a
-  // screen reader says matches what is on screen; the longer note is the description.
   const descId = `node-about-${node.id}`;
   return (
     <g
@@ -114,7 +104,6 @@ const NodeBox = memo(function NodeBox({ node, lit, dim, selected, onSelect }: No
       )}
     >
       <desc id={descId}>{node.about}</desc>
-      {/* Focus and selection ring */}
       <rect
         x={x - 5}
         y={y - 5}
@@ -260,12 +249,10 @@ export type BoardViewProps = {
   playing: boolean;
   still: boolean;
   speed: number;
-  /** Changes whenever the step changes, to restart packets. */
   stepKey: string;
   selected: string | null;
   onSelect: (id: string) => void;
   label: string;
-  /** Number the trips (when the narration lists matching moves). */
   numbered: boolean;
   onTrip?: (hop: number | null) => void;
 };
@@ -274,7 +261,6 @@ export function BoardView({ board, edges, hops, lit, camera, view, playing, stil
   const focused = lit.nodes.size > 0;
   const numbers = numberHops(hops);
   const showNumbers = numbered && numbers.at(-1)! > 1;
-  // A packet's tag says more than the edge's own label; show one, not both.
   const tagged = new Set(hops.filter((h) => h.label).map((h) => h.edge));
   const byId = useMemo(() => new Map(edges.map((edge) => [edge.id, edge])), [edges]);
   const obstacles = useMemo(() => tagObstacles(board.nodes), [board.nodes]);

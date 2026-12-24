@@ -1,10 +1,5 @@
 import type { Board, Story } from "../types";
 
-/**
- * Board 1: every running part of GameSmith and how they talk.
- * Facts come from compose.yml, proxy.ts, lib/server/**, worker/main.mts and
- * sandbox/manager/src/**.
- */
 export const systemBoard: Board = {
   id: "system",
   title: "System",

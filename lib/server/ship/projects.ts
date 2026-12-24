@@ -34,13 +34,6 @@ import {
 } from "@/lib/ship/types";
 import type { BriefPart, GameBrief } from "@/lib/workspace/types";
 
-/**
- * The ship wizard's saved state (app_projects). Every function takes the
- * acting user and enforces ownership in the same statement, like the games
- * queries. The upload keystore is sealed here and only opened by the build
- * job and the owner's backup download.
- */
-
 export class ShipError extends Error {
   constructor(
     readonly status: 400 | 404 | 409 | 422 | 429 | 503,
@@ -52,7 +45,6 @@ export class ShipError extends Error {
   }
 }
 
-/** AAD for the upload keystore: a copied ciphertext won't open for another owner or game. */
 export function keystoreContext(ownerId: string, gameId: string) {
   return `gamesmith/upload-keystore/v1|${ownerId}|${gameId}`;
 }
@@ -88,10 +80,6 @@ export function guessCategory(text: string): GameCategory {
 
 const clip = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`);
 
-/**
- * Store copy drafted from the game's approved brief (or its first idea).
- * Plain, specific and editable: the wizard asks the owner to make it theirs.
- */
 export function draftListing(game: Pick<Game, "title" | "pitch">, brief: GameBrief | null, email: string): AppListing {
   const title = clip(brief?.title || game.title, 30);
   const pitch = (brief?.pitch || game.pitch || "").replace(/\s+/g, " ").trim();
@@ -150,7 +138,6 @@ async function ownedGame(ownerId: string, gameId: string, database: Executor): P
   return requireGameAccessFor(gameId, ownerId, "write", database);
 }
 
-/** The project for a game, created with drafted defaults on first visit. Owner only. */
 export async function getOrCreateProject(ownerId: string, gameId: string, database: Executor = db()): Promise<AppProject> {
   const game = await ownedGame(ownerId, gameId, database);
   const [existing] = await database.select().from(appProjects).where(eq(appProjects.gameId, game.id)).limit(1);
@@ -169,7 +156,6 @@ export async function getOrCreateProject(ownerId: string, gameId: string, databa
   const email = owner?.email ?? "";
   const ownerName = owner?.name || email.split("@")[0] || "studio";
 
-  // Unique per owner: add a number when another of their games already has the suggestion.
   const base = suggestPackageId(ownerName, brief?.title || game.title);
   let packageId = base;
   for (let n = 2; n < 50; n++) {
@@ -198,13 +184,11 @@ export async function getOrCreateProject(ownerId: string, gameId: string, databa
     .onConflictDoNothing({ target: appProjects.gameId })
     .returning();
   if (created) return created;
-  // Two first visits raced: return the winner's row.
   const [row] = await database.select().from(appProjects).where(eq(appProjects.gameId, game.id)).limit(1);
   if (!row || row.ownerId !== ownerId) throw new GameNotFoundError();
   return row;
 }
 
-/** Updates the owner's project in one statement (ownership in the WHERE). */
 async function updateProject(ownerId: string, gameId: string, set: Partial<typeof appProjects.$inferInsert>, database: Executor) {
   if (!isUuid(gameId)) throw new GameNotFoundError();
   await getOrCreateProject(ownerId, gameId, database);
@@ -229,7 +213,6 @@ function withStep(project: AppProject, step: WizardStep): WizardStep[] {
   return WIZARD_STEPS.filter((s) => set.has(s));
 }
 
-/** Where people play it. Lives on the game (it changes what Smith builds). */
 export async function savePlatforms(
   ownerId: string,
   gameId: string,
@@ -260,7 +243,6 @@ export async function saveIdentity(
   const packageId = input.packageId.trim();
   const idProblem = packageIdProblem(packageId);
   if (idProblem) throw new ShipError(400, idProblem, "packageId");
-  // The id is permanent once a build went out: stores tie the listing to it.
   if (project.lastBuiltCode > 0 && packageId !== project.packageId) {
     throw new ShipError(409, "The app id can't change after the first build. Stores tie your listing to it.", "packageId");
   }
@@ -281,7 +263,6 @@ export async function saveIdentity(
   );
 }
 
-/** Next version: bumps the version name and moves the build number past the last build. */
 export async function bumpVersion(ownerId: string, gameId: string, kind: BumpKind, database: Executor = db()) {
   const project = await getOrCreateProject(ownerId, gameId, database);
   const versionCode = Math.min(MAX_VERSION_CODE, Math.max(project.versionCode, project.lastBuiltCode) + 1);
@@ -303,7 +284,6 @@ export async function saveListing(
     keywords: input.listing.keywords.trim(),
     contactEmail: input.listing.contactEmail.trim(),
     website: input.listing.website.trim(),
-    // Still "drafted" only if the owner saved it without changing a word.
     drafted:
       project.listing.drafted &&
       project.listing.fullDescription.trim() === input.listing.fullDescription.trim() &&
@@ -363,8 +343,6 @@ export async function setPlayFirstUpload(ownerId: string, gameId: string, done: 
   return updateProject(ownerId, gameId, { playFirstUploadDone: done }, database);
 }
 
-/* --- Upload keystore -------------------------------------------------------- */
-
 export async function storeKeystore(
   ownerId: string,
   gameId: string,
@@ -372,7 +350,6 @@ export async function storeKeystore(
   database: Executor = db(),
 ) {
   const sealed = seal(keyring(), JSON.stringify({ p12: keystore.p12, password: keystore.password, alias: keystore.alias }), keystoreContext(ownerId, gameId));
-  // Never overwrite an existing key: losing it means losing the ability to update the app.
   const [row] = await database
     .update(appProjects)
     .set({
@@ -387,7 +364,6 @@ export async function storeKeystore(
   return row ?? null;
 }
 
-/** The decrypted upload keystore, or null when none exists yet. Callers must have checked ownership. */
 export function openKeystore(project: AppProject): UploadKeystore | null {
   if (!project.keystoreCiphertext || !project.keystoreIv || !project.keystoreTag || project.keystoreKeyVersion == null) return null;
   try {
@@ -403,7 +379,6 @@ export function openKeystore(project: AppProject): UploadKeystore | null {
   }
 }
 
-/** Owner's backup download: the .p12 plus a text file with the passwords. Marks the backup as taken. */
 export async function keystoreBackup(ownerId: string, gameId: string, database: Executor = db()) {
   const project = await getOrCreateProject(ownerId, gameId, database);
   const keystore = openKeystore(project);
@@ -415,9 +390,6 @@ export async function keystoreBackup(ownerId: string, gameId: string, database: 
   return { project, keystore };
 }
 
-/* --- Published build --------------------------------------------------------- */
-
-/** The build /play serves (the one apps are made from), or null. */
 export { publishedBuildFor } from "@/lib/server/games/publish";
 
 export { isValidPackageId };

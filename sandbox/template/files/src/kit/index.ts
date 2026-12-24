@@ -1,8 +1,3 @@
-/**
- * The GameSmith kit. Import from "./kit" (or "../kit" inside src/game/).
- * Docs for every export are in each file; the agent's prompt mirrors them.
- */
-// First: makes localStorage safe in sandboxed iframes before any game code reads it.
 import "./storage";
 
 export { createGame, detectQuality, fixedStep, telemetry, type Game, type GameOptions, type QualityTier, type Telemetry } from "./engine";

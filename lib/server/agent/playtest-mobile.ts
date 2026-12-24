@@ -3,51 +3,25 @@ import "server-only";
 import { launchLockedChrome } from "@/lib/server/chrome";
 import type { MobilePlaytestCheck, MobilePlaytestResult } from "@/lib/ship/types";
 
-/**
- * Automated mobile playtest: loads a game in a phone-sized viewport with
- * touch emulation, taps it, hides it, and checks what a store reviewer (and
- * a player) would notice. Two parts:
- *
- * - `PROBE_SCRIPT` runs in the page before the game and records facts
- *   (listeners, errors, frames, viewport meta, audio contexts).
- * - `evaluateMobilePlaytest(observation)` is a pure function from those facts
- *   to pass/fail checks. Unit tested in tests/playtest-mobile.test.ts.
- *
- * `runMobilePlaytest` drives Chrome (playwright-core) and returns the result;
- * the playtester and the ship jobs call it.
- */
-
 export type MobileObservation = {
   viewport: { width: number; height: number };
   errors: string[];
-  /** Event types the game registered listeners for (window, document, canvas, elements). */
   listeners: string[];
   viewportMeta: string | null;
-  /** Page uses env(safe-area-inset-*) in any style. */
   usesSafeArea: boolean;
-  /** Frames rendered per second over the sample window. */
   fps: number;
-  /** Scroll size vs viewport (overflow means the page scrolls or zooms). */
   scrollWidth: number;
   scrollHeight: number;
-  /** Largest canvas as a fraction of the viewport area. */
   canvasCoverage: number;
-  /** The screen changed after tapping the middle (pixels or DOM). */
   respondedToTap: boolean;
-  /** visibilitychange fired a pause (frames stopped or a listener existed). */
   pausesWhenHidden: boolean;
-  /** Smallest font size (px) of visible text. Null when there is no visible text. */
   minFontPx: number | null;
-  /** Interactive elements smaller than 44x44 CSS px. */
   smallTargets: string[];
-  /** Visible text at load. */
   visibleText: string;
-  /** Text anywhere in the DOM or in the game's own scripts (to find restart/pause screens that aren't open yet). */
   sourceText: string;
   audioContexts: number;
 };
 
-/** Injected with addInitScript before any game code runs. Plain ES2020, no imports. */
 export const PROBE_SCRIPT = `(() => {
   const probe = (window.__gsProbe = { listeners: [], errors: [], frames: 0, audio: 0 });
   const record = (type) => { if (!probe.listeners.includes(type)) probe.listeners.push(type); };
@@ -69,7 +43,6 @@ export const PROBE_SCRIPT = `(() => {
   if (A) window.AudioContext = class extends A { constructor(o) { super(o); probe.audio++; } };
 })();`;
 
-/** Collected in the page after load (passed to page.evaluate). */
 export const COLLECT_SCRIPT = `(() => {
   const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && Number(s.opacity) > 0.05; };
   let minFont = null; let text = "";
@@ -112,7 +85,6 @@ export const COLLECT_SCRIPT = `(() => {
 const TOUCH_EVENTS = ["pointerdown", "pointerup", "touchstart", "touchend", "click"];
 const HOVER_EVENTS = ["mouseover", "mouseenter", "mousemove", "mouseout", "mouseleave"];
 
-/** Pure: facts in, checks out. Blocking checks decide `ok`. */
 export function evaluateMobilePlaytest(o: MobileObservation, gameVersion = 0, at = new Date()): MobilePlaytestResult {
   const checks: MobilePlaytestCheck[] = [];
   const add = (id: string, label: string, ok: boolean, blocking: boolean, detail?: string) => checks.push({ id, label, ok, blocking, detail });
@@ -137,7 +109,6 @@ export function evaluateMobilePlaytest(o: MobileObservation, gameVersion = 0, at
   const safe = o.usesSafeArea || Boolean(o.viewportMeta?.includes("viewport-fit=cover"));
   add("safe-area", "Keeps the HUD clear of notches", safe, false, safe ? undefined : "No safe-area insets used.");
   add("pause-hidden", "Pauses when the app goes to the background", o.pausesWhenHidden, true, o.pausesWhenHidden ? undefined : "The game keeps running when hidden (battery drain, lost progress).");
-  // Headless Chrome renders on the CPU, so this threshold is a floor, not the phone's real frame rate.
   add("frame-rate", "Runs smoothly", o.fps >= 24, false, `${Math.round(o.fps)} fps in the test browser (software rendering).`);
   const readable = o.minFontPx === null || o.minFontPx >= 12;
   add("readable-text", "HUD text is readable on a phone", readable, false, readable ? undefined : `Smallest text is ${o.minFontPx}px; use 12px or more.`);
@@ -151,22 +122,16 @@ export function evaluateMobilePlaytest(o: MobileObservation, gameVersion = 0, at
   return { ok, at: at.toISOString(), gameVersion, viewport: o.viewport, checks };
 }
 
-/* --- Driving Chrome ------------------------------------------------------- */
-
 export type RunOptions = {
-  /** Chrome or Chromium binary (PLAYTEST_CHROME_PATH). */
   executablePath: string;
   orientation?: "portrait" | "landscape" | "both";
-  /** Extra text from the game's scripts, for restart/pause detection. */
   sourceText?: string;
   timeoutMs?: number;
 };
 
-/** Loads `url` as a phone (touch, 3x), plays it briefly and evaluates. */
 export async function runMobilePlaytest(url: string, gameVersion: number, options: RunOptions): Promise<MobilePlaytestResult> {
   const landscape = options.orientation === "landscape";
   const viewport = landscape ? { width: 640, height: 360 } : { width: 360, height: 640 };
-  // The page may only reach the build server it was loaded from (lib/server/chrome.ts).
   const browser = await launchLockedChrome({
     executablePath: options.executablePath,
     url,
@@ -177,7 +142,6 @@ export async function runMobilePlaytest(url: string, gameVersion: number, option
     const context = await browser.newContext({ viewport, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
     await context.addInitScript(PROBE_SCRIPT);
     const page = await context.newPage();
-    // Scripts go to the page as strings: bundlers rewrite functions (helpers like __name) that don't exist there.
     const consoleErrors: string[] = [];
     page.on("console", (message) => {
       if (message.type() === "error") consoleErrors.push(message.text().slice(0, 300));
@@ -205,7 +169,6 @@ export async function runMobilePlaytest(url: string, gameVersion: number, option
     const collected = (await page.evaluate(COLLECT_SCRIPT)) as Omit<MobileObservation, "fps" | "respondedToTap" | "pausesWhenHidden" | "sourceText"> & { domText: string };
     collected.errors = [...new Set([...collected.errors, ...consoleErrors])].slice(0, 20);
 
-    // Hide the page: a game that pauses listens for visibilitychange (or pagehide).
     await page.evaluate(`(() => {
       Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
       Object.defineProperty(document, "hidden", { configurable: true, get: () => true });

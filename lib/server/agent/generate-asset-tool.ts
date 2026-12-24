@@ -18,31 +18,15 @@ import {
 } from "@/lib/server/assets/service";
 import type { AssetPart } from "@/lib/workspace/types";
 
-/**
- * `generate_asset`: Smith asks for a unique model, texture, skybox, icon or
- * sound for the game it is building. The cost estimate shows in the chat
- * (an `asset` part) before Fal is called; the finished file lands in the
- * workspace and the tool returns its path and how to load it.
- *
- * Per-run caps keep one turn from running up a bill. When generation is not
- * available (no Fal key, no Blender worker for 3D), the tool says so and
- * Smith uses the bundled asset library or procedural art instead. Problems
- * are returned as results, not thrown, so they don't count as tool failures.
- */
-
 export type AssetToolDeps = {
   ownerId: string;
   gameId: string;
   runId: string;
-  /** The plan's art direction, appended to every prompt so assets match. */
   artDirection: () => string;
   signal?: AbortSignal;
-  /** Adds a part to the assistant message; returns its index. */
   pushPart: (part: AssetPart) => number;
   setPart: (index: number, part: AssetPart) => void;
-  /** Sparks moved from the run's hold to an asset (the run lowers its budget). */
   onHoldMoved?: (granted: number, purchased: number) => void;
-  /** Tests inject transports. */
   pipeline?: Omit<PipelineDeps, "onStatus" | "onHold" | "signal">;
 };
 
@@ -163,7 +147,6 @@ export function generateAssetTool(deps: AssetToolDeps) {
       });
 
       if (done.status !== "ready" || !done.path) {
-        // Unbilled failures don't count against the turn's spend.
         if (done.costMicroUsd === 0) spent -= estimate.costMicroUsd;
         set({ state: "error", step: undefined, error: done.error ?? "The asset failed.", charged: done.sparksCharged });
         return {

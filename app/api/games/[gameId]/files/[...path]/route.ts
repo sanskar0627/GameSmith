@@ -5,19 +5,15 @@ import { RateLimiter, tooManyRequests } from "@/lib/server/rate-limit";
 import { noStore, sandboxErrorResponse } from "@/lib/server/sandbox/http";
 import { deleteGameFile, MAX_FILE_BYTES, readGameFile, renameGameFile, writeGameFile } from "@/lib/server/sandbox/service";
 
-// Editor autosave writes a file at most every 700 ms; this leaves room for
-// fast typing across several files and stops scripted floods.
 const fileWrites = new RateLimiter({ name: "file-write", limit: 240, windowMs: 60_000 });
 
 type Ctx = { params: Promise<{ gameId: string; path: string[] }> };
 
 async function target(ctx: Ctx) {
   const { gameId, path } = await ctx.params;
-  // Path checks happen inside the sandbox too (sandbox/template/fsop.mjs).
   return { gameId, path: path.join("/") };
 }
 
-/** Reads one file. Sent as an attachment so a browser never renders it on this origin. */
 export async function GET(_request: Request, ctx: Ctx) {
   try {
     const { userId } = await requireApiUser();
@@ -36,7 +32,6 @@ export async function GET(_request: Request, ctx: Ctx) {
   }
 }
 
-/** Writes one file (raw body, up to 2 MB). The preview hot-reloads. */
 export async function PUT(request: Request, ctx: Ctx) {
   try {
     const { userId } = await requireApiUser();
@@ -68,7 +63,6 @@ export async function DELETE(_request: Request, ctx: Ctx) {
 
 const renameBody = z.object({ to: z.string().min(1).max(512) });
 
-/** Renames (moves) one file: `{ "to": "src/new-name.ts" }`. */
 export async function PATCH(request: Request, ctx: Ctx) {
   try {
     const { userId } = await requireApiUser();

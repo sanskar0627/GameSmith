@@ -43,7 +43,6 @@ beforeEach(() => {
   const { model } = scriptedModel([[...text("t", "Hello from Smith."), finish("stop")]]);
   setAgentRuntimeForTests({
     bus,
-    // Runs wait for the test to open the gate, so "running" states are observable.
     inline: (runId) => {
       const p = gate.then(() => executeRun(runId, { bus, modelFor: () => model, sandbox: () => sandbox.client }));
       running.push(p);
@@ -96,7 +95,6 @@ describe("run routes", () => {
     expect(events.at(-1)).toEqual({ type: "done", status: "settled" });
     expect(await (await activeRoute(new Request("http://x"), ctx(game.id))).json()).toEqual({ runId: null });
 
-    // Reconnecting after the end replays what is buffered, still ending in done.
     const replay = parseSse(await (await eventsRoute(new Request("http://x"), runCtx(game.id, runId))).text());
     expect(replay.at(-1)).toEqual({ type: "done", status: "settled" });
   });

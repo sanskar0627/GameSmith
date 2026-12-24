@@ -5,7 +5,6 @@ import { getOrCreateProject } from "@/lib/server/ship/projects";
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-/** The app icon (generated from gameplay on first request). ?size=512 for the Play Store icon. Owner only. */
 export async function GET(request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();

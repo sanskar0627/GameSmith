@@ -12,14 +12,6 @@ import { listProviderKeys, readProviderKey } from "@/lib/server/keys";
 import { findCustomModel, listCustomModels, specFromCustomModel } from "./custom-models";
 import { openRouterCatalog } from "./openrouter";
 
-/**
- * Who pays for a model call. The rule (docs/architecture.md 2.4):
- * 1. The user's own enabled key for that provider: BYOK, 0 sparks.
- * 2. Otherwise platform keys and sparks, only for catalog models marked
- *    `credits` and only when the platform key for that provider is set.
- * 3. Otherwise the model is locked until the user adds a key.
- */
-
 export function platformKey(provider: ProviderId): string | undefined {
   const env = serverEnv();
   switch (provider) {
@@ -34,7 +26,6 @@ export function platformKey(provider: ProviderId): string | undefined {
   }
 }
 
-/** Pure decision, shared by the picker and the run resolver. */
 export function decideAccess(
   spec: ModelSpec,
   savedKey: ProviderKeySummary | undefined,
@@ -45,10 +36,6 @@ export function decideAccess(
   return { kind: "locked", reason: spec.credits ? "platform-unavailable" : "needs-key" };
 }
 
-/**
- * Every model this user can see: the catalog plus their custom OpenRouter
- * models, each with its access and a cost estimate for one message.
- */
 export async function listModelOptions(userId: string, database: Executor = db()): Promise<ModelOption[]> {
   const [keyList, custom, profiles] = await Promise.all([
     listProviderKeys(userId, database),
@@ -68,11 +55,6 @@ export async function listModelOptions(userId: string, database: Executor = db()
   }));
 }
 
-/**
- * The spec behind a stored model id: catalog (aliases included), or one of
- * this user's custom OpenRouter models, re-priced from OpenRouter's live
- * catalog when it can be fetched.
- */
 export async function resolveModelSpec(
   userId: string,
   modelId: string,
@@ -82,7 +64,7 @@ export async function resolveModelSpec(
   if (spec) return spec;
   const row = await findCustomModel(userId, modelId, database);
   if (!row) return undefined;
-  await openRouterCatalog(); // warms the price cache; falls back to the stored snapshot
+  await openRouterCatalog();
   return specFromCustomModel(row);
 }
 
@@ -92,10 +74,6 @@ export type RunCredentials =
   | { mode: "locked"; spec: ModelSpec; reason: "needs-key" | "platform-unavailable" }
   | { mode: "unknown-model" };
 
-/**
- * Credentials for one agent run (used by the worker, Phase 9). The user's key
- * is decrypted here and handed straight to lib/ai/providers.ts.
- */
 export async function resolveRunCredentials(
   userId: string,
   modelId: string,

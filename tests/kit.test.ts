@@ -28,7 +28,6 @@ describe("kit physics", () => {
     body.jump();
     body.step(1 / 60, [floor]);
     expect(body.velocity.y).toBeGreaterThan(10);
-    // Walk off a ledge, then jump within coyote time.
     const ledge = aabb(0, -0.5, 0, 2, 1, 2);
     const walker = new PlatformerBody(0, 0.6, 0);
     walker.step(1 / 60, [ledge]);
@@ -95,7 +94,6 @@ describe("kit docs stay in sync with the kit", () => {
       }
     }
     expect([...exported].sort()).toEqual([...KIT_EXPORTS].sort());
-    // Every runtime export is mentioned in the prompt's kit reference.
     const types = new Set(["Game", "GameOptions", "Telemetry", "TouchLayout", "FlowState", "FlowOptions", "HudTheme", "FollowOptions", "AABB", "Body", "Contact", "Vec3", "Post", "PostOptions", "TerrainOptions", "Harmony", "Palette", "Pattern", "Model", "ModelOptions", "QualityTier", "BodyOptions", "Character", "CharacterOptions", "JointOptions", "Physics", "PhysicsBody", "RayHit", "ShapeSpec", "AnimationOptions", "Grade", "PipelineOptions", "RenderPipeline", "SkyOptions", "ChunkOptions", "InstanceSpec", "IconName", "MenuItem", "UiTheme"]);
     for (const name of KIT_EXPORTS) if (!types.has(name)) expect(KIT_DOCS, name).toContain(name);
   });
@@ -105,14 +103,12 @@ describe("kit sync", () => {
   it("ships a version marker that matches the kit", async () => {
     const { localKit } = await import("@/lib/server/agent/kit-sync");
     const marker = JSON.parse(readFileSync("sandbox/template/files/src/kit/version.json", "utf8")) as { version: string };
-    // Run `npx tsx --conditions=react-server scripts/brain/kit-version.mts` after editing the kit.
     expect(marker.version).toBe(localKit()!.version);
   });
 
   it("bundles the kit for servers without the sandbox folder", async () => {
     const { localKit } = await import("@/lib/server/agent/kit-sync");
     const bundle = JSON.parse(readFileSync("lib/server/agent/kit.generated.json", "utf8")) as { version: string; files: unknown[] };
-    // Run `npx tsx --conditions=react-server scripts/brain/kit-version.mts` after editing the kit.
     expect(bundle).toEqual(localKit());
   });
 
@@ -151,8 +147,6 @@ describe("kit storage in sandboxed iframes", () => {
   });
 
   it("replaces a localStorage that throws (opaque origin) with one in memory", async () => {
-    // The workspace preview and the play page run games with an opaque origin,
-    // where even reading window.localStorage throws a SecurityError.
     const win: Record<string, unknown> = {};
     for (const name of ["localStorage", "sessionStorage"]) {
       Object.defineProperty(win, name, {

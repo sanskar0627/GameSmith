@@ -14,14 +14,8 @@ import { ensureUser } from "@/lib/server/users";
 
 export const metadata: Metadata = { title: "Files" };
 
-/**
- * Owner-only code view. Real games get the live editor (files from the
- * game's sandbox, preview beside them). `/g/demo/files` shows the read-only
- * review fixtures.
- */
 export default async function GameFilesPage({ params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = await params;
-  // Design-review fixture, not served in production (unknown ids are 404 there).
   const isDemo = gameId === "demo" && process.env.NODE_ENV !== "production";
 
   let game: { id: string; title: string };

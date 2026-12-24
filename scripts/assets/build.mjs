@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-// Converts the fetched CC0 packs into the asset library baked into the
-// sandbox image (sandbox/template/assets/library) and its searchable manifest.
-//
-//   node scripts/assets/build.mjs [--work /tmp/gs-assets] [--blender /path/to/blender]
-//
-// Every model becomes one GLB: deduplicated, pruned, animations resampled,
-// geometry meshopt-compressed (EXT_meshopt_compression; three's GLTFLoader
-// decodes it with the MeshoptDecoder that ships inside the three package, so
-// nothing is fetched at runtime). Textures stay PNG: the packs use tiny
-// palette textures that lossy formats would smear.
-//
-// Quaternius .blend files are exported through Blender when it is available
-// (their FBX exports miss the run/jump/roll actions); FBX2glTF is the fallback.
-// Run thumbs.mjs afterwards for the preview images.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -99,11 +85,10 @@ function primitiveTriangles(prim) {
   const idx = prim.getIndices();
   const pos = prim.getAttribute("POSITION");
   const mode = prim.getMode();
-  if (mode !== 4) return 0; // triangles only
+  if (mode !== 4) return 0;
   return Math.round((idx ? idx.getCount() : pos ? pos.getCount() : 0) / 3);
 }
 
-/** Exports a pack's .blend files to GLB with Blender, or its FBX with FBX2glTF. */
 function convertCharacters(pack, srcDir) {
   const outDir = path.join(WORK, "converted", pack.id);
   rmSync(outDir, { recursive: true, force: true });
@@ -129,12 +114,10 @@ function convertCharacters(pack, srcDir) {
     .map((f) => path.join(outDir, f));
 }
 
-/** Quaternius' 2019 characters export a near-black "Skin" material from Blender's old shader setup. */
 function fixMaterials(doc) {
   for (const mat of doc.getRoot().listMaterials()) {
     const [r, g, b, a] = mat.getBaseColorFactor();
     if (/^skin$/i.test(mat.getName()) && r + g + b < 0.06) mat.setBaseColorFactor([0.8, 0.56, 0.42, a]);
-    // Unlit-looking metallic defaults from converters read as black in three.
     if (!mat.getMetallicRoughnessTexture() && mat.getMetallicFactor() > 0.5 && !mat.getBaseColorTexture()) mat.setMetallicFactor(0);
   }
 }
@@ -202,7 +185,6 @@ for (const pack of packs) {
     });
     count++;
   }
-  // Keep each pack's own license file next to its models.
   if (info.licenseFile) copyFileSync(path.join(srcDir, info.licenseFile), path.join(packOut, "License.txt"));
   packMeta.push({
     id: pack.id,
@@ -224,7 +206,6 @@ assets.sort((a, b) => a.id.localeCompare(b.id));
 const totalBytes = assets.reduce((n, a) => n + a.bytes, 0);
 const manifest = { version: 1, license: "CC0-1.0", root: "/assets/", totalBytes, packs: packMeta, assets };
 writeFileSync(path.join(OUT, "manifest.json"), `${JSON.stringify(manifest, null, 1)}\n`);
-// The app's copy (sandbox/ is outside the app's Docker context).
 const lean = {
   version: 1,
   totalBytes,

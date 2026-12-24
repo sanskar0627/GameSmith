@@ -1,14 +1,6 @@
-/**
- * Art direction presets. Each one is a concrete, buildable look with the
- * kit and three.js only (no textures from the network): exact colours,
- * lights, materials, post-processing and motion rules. Only the chosen
- * preset is sent to the model (see context.ts), so these can be specific.
- */
-
 export type StylePreset = {
   id: string;
   name: string;
-  /** One line used in the catalog the model picks from. */
   pitch: string;
   palette: { sky: string; ground: string; primary: string; secondary: string; accent: string; glow: string };
   lighting: string;

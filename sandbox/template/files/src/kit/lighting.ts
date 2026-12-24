@@ -2,7 +2,6 @@ import { AmbientLight, Color, DirectionalLight, Fog, HemisphereLight, Scene } fr
 
 import type { Palette } from "./palette";
 
-/** Three-point-ish rig tinted by the palette: warm key, coloured sky bounce, soft fog for depth. */
 export function addLightingRig(scene: Scene, palette: Palette, options: { fog?: boolean } = {}) {
   scene.background = palette.sky.clone();
   const hemi = new HemisphereLight(palette.sky.clone().offsetHSL(0, 0, 0.35), palette.ground, 1.1);

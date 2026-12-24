@@ -4,12 +4,6 @@ import type { MissionView } from "./missions";
 import type { Save } from "./save";
 import { THEME } from "./theme";
 
-/**
- * Every screen over the 3D view, in plain DOM: HUD, title, pause, game over,
- * shop and missions, plus toasts. Styled from THEME.ui; safe-area aware;
- * sized with clamp() so it reads on a 360 px phone and a 4K monitor.
- */
-
 export type UiHandlers = {
   start(): void;
   pause(): void;
@@ -21,7 +15,6 @@ export type UiHandlers = {
   buyBoard(): void;
   buyMagnet(): void;
   toggleMute(): boolean;
-  /** Plays the click sound. */
   click(): void;
 };
 
@@ -145,7 +138,6 @@ export class Ui {
     this.root.id = "rr";
     document.body.appendChild(this.root);
 
-    // Title.
     const touch = isTouchDevice();
     const [first, ...rest] = THEME.title.split(" ");
     this.title.append(el("div", "logo", rest.length ? `<span>${esc(first!)}</span><br>${esc(rest.join(" "))}` : esc(THEME.title)), el("div", "tagline", esc(THEME.tagline)), el("div", "spacer"), this.titleChips);
@@ -165,14 +157,12 @@ export class Ui {
         touch ? "Swipe left, right, up to jump, down to roll. Double tap for a hoverboard." : "Arrows or WASD to move, jump and roll. B for a hoverboard. P to pause.",
       ),
     );
-    // Tapping anywhere that isn't a button starts the run.
     this.title.style.pointerEvents = "auto";
     this.title.addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest("button") || !this.ready) return;
       h.start();
     });
 
-    // HUD.
     const pause = el("button", "pause");
     pause.setAttribute("aria-label", "Pause");
     pause.addEventListener("click", (e) => {
@@ -334,7 +324,6 @@ export class Ui {
     this.show(this.modal);
   }
 
-  /** Per-frame HUD values (cheap: only touches the DOM when numbers change). */
   updateHud(score: number, coins: number, multiplier: number) {
     const sc = Math.floor(score);
     if (sc !== this.lastScore) {
@@ -349,7 +338,6 @@ export class Ui {
     if (this.multEl.textContent !== m) this.multEl.textContent = m;
   }
 
-  /** Power-up chips with time bars; remaining <= 0 removes one. */
   setPower(kind: PowerupKind | "board", remaining: number, total: number) {
     let chip = this.powerEls.get(kind);
     if (remaining <= 0) {

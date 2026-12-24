@@ -8,11 +8,6 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
-/**
- * Full screen game host: edge to edge, system bars hidden (swipe to show
- * them for a moment), screen kept on while playing. The game reads safe
- * area insets with CSS env(safe-area-inset-*).
- */
 public class MainActivity extends BridgeActivity {
 
     @Override

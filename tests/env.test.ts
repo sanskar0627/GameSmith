@@ -2,8 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-
-// serverEnv() caches its result, so each case loads a fresh copy of the module.
 async function loadEnv() {
   vi.resetModules();
   return (await import("@/lib/env")).serverEnv;
@@ -148,10 +146,8 @@ describe("serverEnv", () => {
       stubProduction();
       vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "https://gamesmith.app");
       expect(await loadEnv()).toThrow(/different host/);
-      // Cookies ignore ports: another port on the app's host is the same jar.
       vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "https://gamesmith.app:8443");
       expect(await loadEnv()).toThrow(/different host/);
-      // Under the app's host, game code gets the app's domain cookies and Clerk's FAPI trusts it.
       vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "https://play.gamesmith.app");
       expect(await loadEnv()).toThrow(/must not be a subdomain of the app/);
     });
@@ -204,7 +200,6 @@ describe("siteOf", () => {
   });
 });
 
-/** A complete production environment; tests then break one thing. */
 function stubProduction() {
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("DATABASE_URL", "postgres://u:p@postgres:5432/app");

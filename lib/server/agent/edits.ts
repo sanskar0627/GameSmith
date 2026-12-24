@@ -1,13 +1,3 @@
-/**
- * Exact-match multi-edit, the agent's main way to change code. Pure.
- *
- * All edits apply to the file in order, against the result of the previous
- * edit, and either all succeed or nothing is written. Errors say exactly
- * what went wrong and, when the text only differs in whitespace or is
- * nearby, show the current text so the model can retry without re-reading
- * the whole file.
- */
-
 export type Edit = { find: string; replace: string; all?: boolean };
 
 const MAX_HINT_LINES = 12;
@@ -22,10 +12,6 @@ function squash(line: string): string {
   return line.replace(/\s+/g, " ").trim();
 }
 
-/**
- * Finds where `find` would match if whitespace were ignored, line by line.
- * Returns 1-based line numbers of the best window, or null.
- */
 export function closestMatch(content: string, find: string): { from: number; to: number; exactLines: number } | null {
   const lines = content.split("\n");
   const needle = find.split("\n").map(squash);
@@ -40,7 +26,6 @@ export function closestMatch(content: string, find: string): { from: number; to:
     if (same > 0 && (!best || same > best.exactLines)) best = { from: i + 1, to: i + needle.length, exactLines: same };
     if (same === needle.length) break;
   }
-  // Only worth showing when at least half the lines agree.
   if (!best || best.exactLines * 2 < needle.length) return null;
   return best;
 }
@@ -161,7 +146,6 @@ function locate(content: string, find: string, replace: string): Match {
 
 export function applyEdits(original: string, edits: Edit[]): EditOutcome {
   if (edits.length === 0) return { ok: false, error: "No edits given.", editIndex: 0, reason: "empty" };
-  // Models sometimes copy CRLF files with LF; match on the file's own line endings.
   const crlf = original.includes("\r\n");
   let content = crlf ? original.replace(/\r\n/g, "\n") : original;
   let replaced = 0;
@@ -208,7 +192,6 @@ export function applyEdits(original: string, edits: Edit[]): EditOutcome {
   return { ok: true, content: crlf ? content.replace(/\n/g, "\r\n") : content, replaced, fuzzy };
 }
 
-/** Lines `from..to` (1-based, inclusive) with line numbers, for ranged reads. */
 export function sliceLines(content: string, from?: number, to?: number): { text: string; from: number; to: number; total: number } {
   const lines = content.split("\n");
   const start = Math.max(1, Math.min(from ?? 1, lines.length));
@@ -216,10 +199,6 @@ export function sliceLines(content: string, from?: number, to?: number): { text:
   return { text: lines.slice(start - 1, end).join("\n"), from: start, to: end, total: lines.length };
 }
 
-/**
- * Numbered excerpts of the edited regions (a few lines of context each), so
- * the agent can check its edit without re-reading the whole file.
- */
 export function editPreview(content: string, edits: Edit[], context = 2, maxLines = 60): string {
   const lines = content.split("\n");
   const ranges: [number, number][] = [];

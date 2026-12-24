@@ -34,7 +34,6 @@ describe("key format checks", () => {
     expect(() => normalizeKey("sk-ant-api03-xxxxxxxxxxxxxxxx", "openai")).toThrow("looks like an Anthropic key");
     expect(() => normalizeKey("sk-or-v1-xxxxxxxxxxxxxxxx", "anthropic")).toThrow("looks like an OpenRouter key");
     expect(normalizeKey("sk-ant-api03-xxxxxxxxxxxxxxxx", "anthropic")).toBe("sk-ant-api03-xxxxxxxxxxxxxxxx");
-    // Unknown shapes are left to the provider to judge.
     expect(normalizeKey("0b1c2d3e-aaaa-bbbb-cccc-1234567890ab:secret", "fal")).toContain(":secret");
   });
 });

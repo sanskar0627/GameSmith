@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Renders a 128px preview PNG of every model in the asset library with
-// headless Chrome + three.js (the same three the sandbox ships), so the
-// manifest's `thumb` paths exist. Run after build.mjs.
-//
-//   node scripts/assets/thumbs.mjs [--chrome /usr/bin/google-chrome] [--only <id prefix>]
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";

@@ -8,7 +8,6 @@ import { shipState } from "@/lib/server/ship/state";
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-/** One of the project's screenshots, by its key (only keys the project lists). Owner only. */
 export async function GET(request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();
@@ -31,10 +30,8 @@ export async function GET(request: Request, { params }: Ctx) {
 }
 
 const kind = z.enum(["icon", "phone", "tablet", "iphone", "ipad"]);
-// Each upload is decoded and re-encoded (seconds of CPU for a big image) and stored.
 const uploads = new RateLimiter({ name: "ship-asset-upload", limit: 30, windowMs: 10 * 60_000 });
 
-/** Owner uploads: their own icon, or a screenshot for one device. multipart/form-data with `kind` and `file`. */
 export async function POST(request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();

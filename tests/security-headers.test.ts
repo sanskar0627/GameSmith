@@ -55,14 +55,10 @@ describe("security headers", () => {
     expect(get(all, "Permissions-Policy")).toContain("camera=()");
     expect(get(demo, "X-Frame-Options")).toBe("SAMEORIGIN");
     expect(directive(get(demo, "Content-Security-Policy")!, "frame-ancestors")).toEqual(["'self'"]);
-    // The demo rule comes last so it wins for that path.
     expect(rules.indexOf(demo)).toBeGreaterThan(rules.indexOf(all));
   });
 
   it("leaves published game files to their own sandboxed CSP", () => {
-    // Same matcher Next.js uses for next.config headers. A header from next.config
-    // replaces the route's header of the same name, so the app CSP (frame-ancestors
-    // 'none', no sandbox) must never apply to game content.
     const matches = getPathMatch(APP_PAGES, { removeUnnamedParams: true, strict: true });
     for (const path of ["/", "/games", "/g/abc/ship", "/api/games/x/files", "/play/abc", "/legal/slug", "/install/token"]) {
       expect(matches(path), path).toBeTruthy();

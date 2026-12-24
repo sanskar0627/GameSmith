@@ -1,6 +1,3 @@
-/**
- * Crate Courier: push every crate onto a pad. Three hand-made levels, undo with Z.
- */
 import { Color, DirectionalLight, HemisphereLight, Vector3 } from "three";
 
 import { Board, LEVELS } from "./game/board";
@@ -73,7 +70,6 @@ game.onUpdate((raw, t) => {
       else if (input.pressed("up") || swipe === "up") dy = -1;
       else if (input.pressed("down") || swipe === "down") dy = 1;
       else if (cooldown <= 0 && stick.length() > 0.6) {
-        // Holding a direction repeats moves.
         if (Math.abs(stick.x) > Math.abs(stick.y)) dx = Math.sign(stick.x);
         else dy = -Math.sign(stick.y);
       }

@@ -7,21 +7,9 @@ import { launchLockedChrome } from "@/lib/server/chrome";
 import type { Observation, TelemetrySnapshot } from "./analysis";
 import { decodePng, imageDiff, imageStats } from "./png";
 
-/**
- * Plays a game headlessly in Chrome and records what happened: errors,
- * failed and blocked requests, frame timing, screenshots before and while
- * holding the plan's controls, and the kit's window.__gamesmith telemetry.
- *
- * Generated code runs here, outside the sandbox, so the browser may only
- * talk to the preview URL: every other request is aborted, other-origin
- * WebSockets are closed, and Chrome itself is pointed at a dead proxy with
- * only the preview host bypassed (defence in depth).
- */
-
 export type BrowserPlaytestOptions = {
   url: string;
   chromePath: string;
-  /** Playwright key codes, or "pointer" for mouse aim/click. */
   inputs: string[];
   timeoutMs?: number;
   viewport?: { width: number; height: number };
@@ -29,9 +17,7 @@ export type BrowserPlaytestOptions = {
 
 export type BrowserPlaytestResult = {
   observation: Omit<Observation, "typecheck">;
-  /** PNG after the game started, and while holding inputs. */
   screenshots: { started: Buffer | null; input: Buffer | null };
-  /** Small JPEG data URL for the chat. */
   thumbnail: string | null;
   durationMs: number;
 };
@@ -139,7 +125,6 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     });
     page.on("requestfailed", (r) => {
       const failure = r.failure()?.errorText ?? "";
-      // Aborts come from navigations (Vite reloads after optimizing a new dependency), not missing files; 404s are caught below.
       if (failure.includes("BLOCKED_BY_CLIENT") || failure.includes("ERR_ABORTED")) return;
       obs.failedRequests.push(`${r.url().replace(origin, "")} (${failure})`);
     });
@@ -148,14 +133,12 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     });
 
     try {
-      // First load compiles three.js in Vite: allow time.
       await page.goto(options.url, { waitUntil: "load", timeout: 45_000 });
       obs.loaded = true;
     } catch (error) {
       obs.loadError = (error as Error).message.split("\n")[0];
       return;
     }
-    // Vite reloads the page once when it discovers a dependency it hasn't pre-bundled yet.
     let navigations = 0;
     page.on("framenavigated", (frame) => {
       if (frame === page.mainFrame()) navigations++;
@@ -177,7 +160,6 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
       })
       .catch(() => false);
 
-    // Frame timing over ~1.5 s.
     const f0 = await page.evaluate(() => (window as unknown as { __gsPlaytest: { frames: number[] } }).__gsPlaytest.frames.length).catch(() => 0);
     await sleep(1500);
     const frames = await page
@@ -186,7 +168,6 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     obs.rafFrames = frames.length;
     obs.frameMs = frameStats(frames);
 
-    // Title screen: kit GameFlow state, or any visible text over the canvas before play.
     const visibleText = () =>
       page
         .evaluate(() => {
@@ -203,7 +184,6 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     const bootTelemetry = await telemetry(page);
     obs.boot = { state: typeof bootTelemetry?.state === "string" ? bootTelemetry.state : null, overlayChars: await visibleText() };
 
-    // Start the game (title screens start on any key or click).
     const box = (await page.$("canvas").then((c) => c?.boundingBox())) ?? { x: 0, y: 0, width: viewport.width, height: viewport.height };
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
@@ -217,11 +197,9 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     screenshots.started = idleB;
     obs.before = await telemetry(page);
 
-    // Hold the plan's controls for ~1.2 s, moving the pointer if it aims.
     const keys = options.inputs.filter((k) => k !== "pointer");
     const pointer = options.inputs.includes("pointer");
     obs.inputsTried = options.inputs.slice(0, 6);
-    // Taps first (turn-based games move one tile per press), then a hold (real-time games).
     for (let round = 0; round < 2; round++) {
       for (const k of keys) {
         await page.keyboard.press(k, { delay: 60 }).catch(() => null);

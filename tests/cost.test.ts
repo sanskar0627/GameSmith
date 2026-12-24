@@ -17,7 +17,6 @@ describe("requestCostMicroUsd", () => {
   });
 
   it("bills cache reads and writes at their own rates, as part of the prompt", () => {
-    // 1M prompt: 600K cache reads ($0.10), 100K writes ($2.50), 300K plain ($2).
     const cost = requestCostMicroUsd(sonnet, {
       inputTokens: 1_000_000,
       outputTokens: 0,
@@ -33,7 +32,7 @@ describe("requestCostMicroUsd", () => {
 
   it("caps cache counts at the prompt size and never goes negative", () => {
     const cost = requestCostMicroUsd(sonnet, { inputTokens: 1_000, outputTokens: -5, cacheReadTokens: 5_000 });
-    expect(cost).toBe(100); // all 1,000 tokens as cache reads at $0.10/MTok
+    expect(cost).toBe(100);
   });
 
   it("switches the whole request to long-context rates above the threshold", () => {
@@ -52,9 +51,7 @@ describe("accumulateUsage", () => {
     }
     expect(total.inputTokens).toBe(300_000);
     expect(total.cacheReadTokens).toBe(200_000);
-    // 5 x (20K plain at $0.10 + 40K cached at $0.01 + 2K out at $0.50)
     expect(total.costMicroUsd).toBe(5 * (2_000 + 400 + 1_000));
-    // Pricing the totals instead would have hit Haiku's long-context rate.
     expect(costMicroUsd(haiku, { ...total, costMicroUsd: undefined })).toBeGreaterThan(total.costMicroUsd!);
     expect(costMicroUsd(haiku, total)).toBe(total.costMicroUsd);
   });

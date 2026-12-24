@@ -3,11 +3,6 @@ import type { NextRequest } from "next/server";
 
 import { handleClerkEvent } from "@/lib/server/webhooks/clerk";
 
-/**
- * Clerk -> GameSmith user sync.
- * Configure in Clerk Dashboard -> Webhooks with events user.created,
- * user.updated and user.deleted, then set CLERK_WEBHOOK_SIGNING_SECRET.
- */
 export async function POST(request: NextRequest) {
   if (!process.env.CLERK_WEBHOOK_SIGNING_SECRET) {
     console.error("[clerk-webhook] CLERK_WEBHOOK_SIGNING_SECRET is not set");
@@ -31,7 +26,6 @@ export async function POST(request: NextRequest) {
     return Response.json({ ok: true, result });
   } catch (error) {
     console.error("[clerk-webhook] failed to process", event.type, deliveryId, error);
-    // 500 makes Clerk retry with backoff.
     return Response.json({ error: "Processing failed" }, { status: 500 });
   }
 }

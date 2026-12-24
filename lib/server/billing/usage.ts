@@ -10,15 +10,9 @@ import { SPARK_COST_MICRO_USD, type TokenUsage } from "@/lib/billing/pricing";
 import { db, type Executor } from "@/lib/db";
 import { customModels, games, runUsage } from "@/lib/db/schema";
 
-/**
- * Per-run usage: written when a run settles, read by Settings > Usage and by
- * the cost estimate next to the model picker.
- */
-
 const whole = (n: number | undefined) => Math.max(0, Math.min(2_147_483_647, Math.floor(n ?? 0)));
 
 export type RunUsageInput = {
-  /** Null for assets made outside an agent run (the Assets panel). */
   runId: string | null;
   userId: string;
   gameId: string;
@@ -27,22 +21,15 @@ export type RunUsageInput = {
   paidWith: "byok" | "credits";
   outcome: "settled" | "failed" | "canceled";
   usage: TokenUsage;
-  /** List-price cost already computed by the caller (the same figure that was charged). */
   costMicroUsd: number;
   sparksCharged: number;
   steps?: number;
   errorCode?: ProviderErrorCode | null;
-  /** Non-token usage (generated assets, lib/server/assets/billing.ts). */
   units?: number;
   unit?: string;
   runMode?: RunKind | null;
 };
 
-/**
- * Records (or adds to) a run's usage for one model. Idempotent per call site
- * only in the sense that finishRun calls it once per run; a second model used
- * in the same run (e.g. a cheaper helper model) adds its own row.
- */
 export async function recordRunUsage(input: RunUsageInput, database: Executor = db()): Promise<void> {
   const u = input.usage;
   const values = {
@@ -89,8 +76,6 @@ export async function recordRunUsage(input: RunUsageInput, database: Executor = 
       },
     });
 }
-
-/* --- Typical run size (for estimates) ------------------------------------ */
 
 const MIN_SAMPLES = 20;
 const PROFILE_TTL_MS = 10 * 60_000;
@@ -142,17 +127,13 @@ export function resetRunProfileCache() {
   profileCache = null;
 }
 
-/* --- Report (Settings > Usage) ------------------------------------------- */
-
 export type UsageTotals = {
   runs: number;
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;
-  /** Your own keys: estimated provider bill (provider-reported where available). */
   byokCostMicroUsd: number;
   byokRuns: number;
-  /** Sparks runs: sparks charged, and what that work costs at list price. */
   sparks: number;
   sparksCostMicroUsd: number;
   sparksRuns: number;
@@ -190,7 +171,6 @@ export type UsageReport = {
   byGame: UsageByGame[];
 };
 
-/** "Fal 3D models" for an asset row (`fal/<endpoint>`). */
 function assetLabel(modelId: string): string | null {
   if (!modelId.startsWith("fal/")) return null;
   const endpoint = modelId.slice(4);
@@ -201,7 +181,6 @@ function assetLabel(modelId: string): string | null {
 export const USAGE_RANGES = [7, 30, 90] as const;
 export type UsageRange = (typeof USAGE_RANGES)[number];
 
-/** What the user paid their provider for this row: OpenRouter's own figure when it sent one. */
 const BYOK_COST = sql<number>`case when ${runUsage.paidWith} = 'byok' then coalesce(${runUsage.reportedCostMicroUsd}, ${runUsage.costMicroUsd}) else 0 end`;
 
 function utcDay(date: Date): string {
@@ -214,7 +193,6 @@ export async function getUsageReport(
   database: Executor = db(),
   now = new Date(),
 ): Promise<UsageReport> {
-  // Whole UTC days: today plus the days before it.
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (days - 1)));
   const scope = and(eq(runUsage.userId, userId), gte(runUsage.createdAt, start));
   const num = (expr: ReturnType<typeof sql>) => sql<number>`coalesce(${expr}, 0)::float8`;

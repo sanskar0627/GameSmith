@@ -42,7 +42,6 @@ with sync_playwright() as pw:
         page.evaluate(args.eval)
     time.sleep(args.wait)
     tele = page.evaluate("() => window.__gamesmith ?? null")
-    # Freeze the loop so the screenshot doesn't wait on a slow software-GL frame.
     page.evaluate("() => window.__game?.stop()")
     time.sleep(0.5)
     page.screenshot(path=f"{args.out}.png", timeout=90000)

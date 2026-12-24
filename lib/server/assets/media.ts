@@ -4,12 +4,6 @@ import sharp from "sharp";
 
 import { WORKSPACE_FILE_LIMIT, type AssetKind } from "@/lib/assets/catalog";
 
-/**
- * Image and audio handling for assets: format sniffing (never trust a file
- * name or a content-type header), web-ready image encoding, thumbnails, and
- * MP3 duration. Models are handled by the Blender worker.
- */
-
 export class MediaError extends Error {
   constructor(message: string) {
     super(message);
@@ -21,7 +15,6 @@ export type Sniffed = "png" | "jpeg" | "webp" | "glb" | "gltf" | "obj" | "fbx" |
 
 const ascii = (bytes: Uint8Array, start: number, length: number) => String.fromCharCode(...bytes.subarray(start, start + length));
 
-/** The real format of a file, from its first bytes. */
 export function sniff(bytes: Uint8Array, nameHint = ""): Sniffed {
   if (bytes.length >= 8 && bytes[0] === 0x89 && ascii(bytes, 1, 3) === "PNG") return "png";
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpeg";
@@ -44,24 +37,20 @@ export const IMAGE_FORMATS = new Set<Sniffed>(["png", "jpeg", "webp"]);
 export const AUDIO_FORMATS = new Set<Sniffed>(["mp3", "ogg", "wav"]);
 export const MODEL_FORMATS = new Set<Sniffed>(["glb", "gltf", "obj", "fbx"]);
 
-/** Formats accepted per kind. */
 export function acceptsFormat(kind: AssetKind, format: Sniffed): boolean {
   if (kind === "model") return MODEL_FORMATS.has(format);
   if (kind === "sfx" || kind === "music") return AUDIO_FORMATS.has(format);
   return IMAGE_FORMATS.has(format);
 }
 
-/** Longest side of the playable image, per kind. */
 const IMAGE_TARGET: Record<"texture" | "skybox" | "icon", { width: number; height: number; fit: "cover" | "fill" }> = {
   texture: { width: 1024, height: 1024, fit: "cover" },
-  // Equirectangular panoramas are 2:1; a wrong aspect is stretched rather than cropped so the seam stays a seam.
   skybox: { width: 2048, height: 1024, fit: "fill" },
   icon: { width: 512, height: 512, fit: "cover" },
 };
 
 export type ProcessedImage = { bytes: Uint8Array; width: number; height: number; thumbnail: Uint8Array; sourceWidth: number; sourceHeight: number };
 
-/** Re-encodes an image as WebP at the kind's size (strips metadata), plus a 256 px thumbnail. */
 export async function processImage(kind: "texture" | "skybox" | "icon", input: Uint8Array): Promise<ProcessedImage> {
   const format = sniff(input);
   if (!IMAGE_FORMATS.has(format)) throw new MediaError("That file isn't a PNG, JPEG or WebP image.");
@@ -95,7 +84,6 @@ export async function processImage(kind: "texture" | "skybox" | "icon", input: U
   return { bytes: out, width: info.width ?? width, height: info.height ?? height, thumbnail, sourceWidth: meta.width, sourceHeight: meta.height };
 }
 
-/** A 256 px WebP thumbnail of any image (used for 3D preview renders). */
 export async function thumbnailOf(input: Uint8Array): Promise<Uint8Array | null> {
   try {
     return new Uint8Array(await sharp(input, { limitInputPixels: 64_000_000 }).resize(256, 256, { fit: "cover" }).webp({ quality: 75 }).toBuffer());
@@ -104,19 +92,12 @@ export async function thumbnailOf(input: Uint8Array): Promise<Uint8Array | null>
   }
 }
 
-/* --- Audio --------------------------------------------------------------------- */
-
 const MP3_BITRATES: Record<string, number[]> = {
-  // MPEG-1 Layer III, MPEG-2/2.5 Layer III (kbps), index 1..14.
   v1: [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
   v2: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
 };
 const MP3_RATES: Record<number, number[]> = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
 
-/**
- * Duration of an MP3 in seconds by walking its frame headers (exact for CBR
- * and VBR). Null when no frames are found.
- */
 export function mp3Duration(bytes: Uint8Array): number | null {
   let i = 0;
   if (bytes.length > 10 && ascii(bytes, 0, 3) === "ID3") {
@@ -130,8 +111,8 @@ export function mp3Duration(bytes: Uint8Array): number | null {
       i++;
       continue;
     }
-    const version = (bytes[i + 1]! >> 3) & 0x03; // 3 = MPEG1, 2 = MPEG2, 0 = MPEG2.5
-    const layer = (bytes[i + 1]! >> 1) & 0x03; // 1 = Layer III
+    const version = (bytes[i + 1]! >> 3) & 0x03;
+    const layer = (bytes[i + 1]! >> 1) & 0x03;
     const bitrateIndex = (bytes[i + 2]! >> 4) & 0x0f;
     const rateIndex = (bytes[i + 2]! >> 2) & 0x03;
     const padding = (bytes[i + 2]! >> 1) & 0x01;
@@ -154,7 +135,6 @@ export function mp3Duration(bytes: Uint8Array): number | null {
   return frames > 0 ? Math.round(seconds * 100) / 100 : null;
 }
 
-/** Checks an audio file and reports what we know about it. */
 export function inspectAudio(bytes: Uint8Array): { format: "mp3" | "ogg" | "wav"; seconds: number | null } {
   const format = sniff(bytes);
   if (format !== "mp3" && format !== "ogg" && format !== "wav") throw new MediaError("That file isn't an MP3, OGG or WAV sound.");

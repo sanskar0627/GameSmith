@@ -4,24 +4,9 @@ import { Redis } from "ioredis";
 
 import { serverEnv } from "@/lib/env";
 
-/**
- * Sliding-window rate limits shared by every app and worker process.
- *
- * Production keeps the hit log in Redis (one sorted set per bucket, updated
- * by a Lua script so the check and the hit are one atomic step, and timed by
- * the Redis clock so app instances agree). Development and tests use the
- * in-memory store unless RATE_LIMIT_STORE=redis.
- *
- * If Redis is unreachable the limiter falls back to this process's memory
- * instead of failing the request: limits get looser (per instance), never
- * absent.
- */
-
 export type RateLimitResult = {
   ok: boolean;
-  /** Hits left in the current window after this one. */
   remaining: number;
-  /** When `ok` is false: how long until the next hit would be allowed. */
   retryAfterMs: number;
 };
 
@@ -29,7 +14,6 @@ export interface RateLimitStore {
   hit(bucket: string, limit: number, windowMs: number): Promise<RateLimitResult>;
 }
 
-/** Sliding-window log in this process's memory. */
 export class MemoryRateLimitStore implements RateLimitStore {
   private buckets = new Map<string, { windowMs: number; log: number[] }>();
   private lastSweep = 0;
@@ -51,7 +35,6 @@ export class MemoryRateLimitStore implements RateLimitStore {
     return result;
   }
 
-  /** Drops buckets whose newest hit has left their window, at most once a minute. */
   private sweep(now: number) {
     if (this.buckets.size < 1000 || now - this.lastSweep < 60_000) return;
     this.lastSweep = now;
@@ -61,10 +44,6 @@ export class MemoryRateLimitStore implements RateLimitStore {
   }
 }
 
-/**
- * KEYS[1] bucket, ARGV[1] limit, ARGV[2] window ms, ARGV[3] unique member.
- * Returns { allowed (0/1), remaining, retryAfterMs }.
- */
 const SLIDING_WINDOW = `
 local t = redis.call('TIME')
 local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
@@ -88,7 +67,6 @@ type SlidingWindowRedis = Redis & {
   gsSlidingWindow(key: string, limit: number, windowMs: number, member: string): Promise<[number, number, number]>;
 };
 
-/** Sliding-window log in Redis. Atomic per bucket. */
 export class RedisRateLimitStore implements RateLimitStore {
   private readonly redis: SlidingWindowRedis;
   private seq = 0;
@@ -100,7 +78,6 @@ export class RedisRateLimitStore implements RateLimitStore {
   }
 
   async hit(bucket: string, limit: number, windowMs: number): Promise<RateLimitResult> {
-    // Unique per hit so two hits in the same millisecond both count.
     const member = `${this.instance}:${process.pid}:${++this.seq}`;
     const [allowed, remaining, retryAfterMs] = await this.redis.gsSlidingWindow(
       `${this.prefix}${bucket}`,
@@ -112,7 +89,6 @@ export class RedisRateLimitStore implements RateLimitStore {
   }
 }
 
-/** Tries Redis; on any Redis error answers from memory (and says so in the log, at most once a minute). */
 class FallbackStore implements RateLimitStore {
   private lastWarning = 0;
 
@@ -136,10 +112,6 @@ class FallbackStore implements RateLimitStore {
 
 const globalForRateLimit = globalThis as unknown as { __gsRateLimitStore?: RateLimitStore; __gsRateLimitRedis?: Redis };
 
-/**
- * A Redis connection for limits only. Commands give up after 500 ms (one
- * retry) so a Redis outage costs a request half a second, not a hang.
- */
 function limitRedis(url: string): Redis {
   globalForRateLimit.__gsRateLimitRedis ??= new Redis(url, {
     maxRetriesPerRequest: 1,
@@ -147,7 +119,6 @@ function limitRedis(url: string): Redis {
     connectTimeout: 2_000,
     lazyConnect: false,
   }).on("error", () => {
-    // Reported by FallbackStore when a hit actually fails; ioredis reconnects by itself.
   });
   return globalForRateLimit.__gsRateLimitRedis;
 }
@@ -163,12 +134,10 @@ function defaultStore(): RateLimitStore {
   return globalForRateLimit.__gsRateLimitStore;
 }
 
-/** Tests swap the store (null restores the default). */
 export function setRateLimitStoreForTests(store: RateLimitStore | null) {
   globalForRateLimit.__gsRateLimitStore = store ?? undefined;
 }
 
-/** Closes the limiter's Redis connection (worker shutdown, tests). */
 export async function closeRateLimitConnections() {
   const redis = globalForRateLimit.__gsRateLimitRedis;
   globalForRateLimit.__gsRateLimitRedis = undefined;
@@ -177,41 +146,31 @@ export async function closeRateLimitConnections() {
 }
 
 export type RateLimiterOptions = {
-  /** Bucket namespace, e.g. "sandbox-start". Keys from different limiters never collide. */
   name: string;
   limit: number;
   windowMs: number;
-  /** Defaults to the shared store (Redis in production). */
   store?: RateLimitStore;
 };
 
 export class RateLimiter {
   constructor(private readonly options: RateLimiterOptions) {}
 
-  /** Records a hit for `key` (a user id, or `ip:<address>`). */
   check(key: string): Promise<RateLimitResult> {
     const { name, limit, windowMs, store } = this.options;
     return (store ?? defaultStore()).hit(`${name}:${key}`, limit, windowMs);
   }
 
-  /** Records a hit. Resolves false when the caller is over the limit. */
   async take(key: string): Promise<boolean> {
     return (await this.check(key)).ok;
   }
 }
 
-/**
- * The client's address as seen by our reverse proxy. Caddy replaces any
- * X-Forwarded-For sent by an untrusted client and appends the real peer, so
- * the last entry is the one we can trust. Never use this for authentication.
- */
 export function clientIp(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for");
   const last = forwarded?.split(",").map((s) => s.trim()).filter(Boolean).at(-1);
   return last || headers.get("x-real-ip")?.trim() || "unknown";
 }
 
-/** A 429 with Retry-After, for route handlers. */
 export function tooManyRequests(result: RateLimitResult, message = "Too many requests. Give it a minute."): Response {
   return Response.json(
     { error: message },

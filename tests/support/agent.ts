@@ -4,7 +4,6 @@ import { MockLanguageModelV4 } from "ai/test";
 
 import { SandboxClient } from "@/lib/server/sandbox/client";
 
-/** Sandbox manager stand-in: files in memory, running state, snapshots. */
 export function fakeSandbox(seed: Record<string, string> = { "package.json": "{}", "src/main.ts": "start()" }) {
   const files = new Map(Object.entries(seed));
   const snapshots: string[] = [];
@@ -73,7 +72,6 @@ export const finish = (reason: "stop" | "tool-calls", input = 1000, output = 200
   usage: usage(input, output),
 });
 
-/** A model that plays back one scripted step per call. */
 export function scriptedModel(steps: Chunk[][], options: { delayMs?: number } = {}) {
   let call = 0;
   const model = new MockLanguageModelV4({

@@ -1,14 +1,6 @@
-/**
- * Brand and creator details. The single source of truth for attribution
- * and personal links, used by the landing footer, the play page and the
- * account menu. Change a link here and every placement follows.
- */
-
 export type CreatorLink = {
   id: "x" | "github" | "linkedin";
-  /** Short visible label. */
   label: string;
-  /** Full accessible description, read by screen readers. */
   description: string;
   href: string;
 };
@@ -18,7 +10,6 @@ export const SITE = {
   attribution: "Made by GameSmith · @sanskarshukla",
   creator: {
     name: "Sanskar Shukla",
-    /** X handle, used for `twitter:creator` on share cards. */
     xHandle: "@sanskar0627",
   },
   links: [

@@ -3,10 +3,6 @@ import { buildByInstallToken } from "@/lib/server/ship/jobs";
 
 type Ctx = { params: Promise<{ token: string }> };
 
-/**
- * The test APK behind an install link (QR code). The token is the
- * capability; it only resolves for a succeeded build of a live game.
- */
 export async function GET(_request: Request, { params }: Ctx) {
   const row = await buildByInstallToken((await params).token);
   const data = row?.build.apkKey ? await buildStorage().get(row.build.apkKey) : null;

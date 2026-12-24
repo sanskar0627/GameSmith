@@ -4,16 +4,9 @@ import { RateLimiter, tooManyRequests } from "@/lib/server/rate-limit";
 import { noStore, sandboxErrorResponse } from "@/lib/server/sandbox/http";
 import { downloadGameZip } from "@/lib/server/sandbox/service";
 
-// A playable download runs a full production build; a source download zips the workspace.
 const builds = new RateLimiter({ name: "download-build", limit: 10, windowMs: 10 * 60_000 });
 const sources = new RateLimiter({ name: "download-source", limit: 30, windowMs: 10 * 60_000 });
 
-/**
- * Downloads for the owner:
- *   (default)     the game's source as a zip (no dependencies or build output),
- *                 from the live workspace or the last snapshot when the sandbox sleeps.
- *   ?kind=build   a fresh production build as a zip that runs from any static host.
- */
 export async function GET(request: Request, { params }: { params: Promise<{ gameId: string }> }) {
   try {
     const { userId } = await requireApiUser();

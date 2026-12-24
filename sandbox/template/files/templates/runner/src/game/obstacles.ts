@@ -17,14 +17,6 @@ import { CONFIG, LANE_X } from "./config";
 import { Props, safeModel } from "./models";
 import { THEME } from "./theme";
 
-/**
- * Trains, barriers and ramps: spawning rows of them ahead of the player,
- * moving oncoming trains, recycling, and the collision shapes.
- *
- * Coordinates: the player runs toward -z. An obstacle spans z from `back`
- * (most negative) to `front` (the face the player meets first).
- */
-
 export type Kind = "free" | "train" | "moving" | "low" | "high";
 
 export type Obstacle = {
@@ -32,14 +24,10 @@ export type Obstacle = {
   lane: number;
   front: number;
   back: number;
-  /** Top surface height (trains can be run on). */
   top: number;
-  /** Ramp length in front of a train (0 = none). */
   ramp: number;
-  /** Moving trains travel toward the player (m/s). */
   speed: number;
   parts: { props: Props; slot: number; offset: number }[];
-  /** Already hit (so one obstacle can only hurt once). */
   spent: boolean;
 };
 
@@ -69,7 +57,6 @@ function stripeTexture(a: string, b: string): CanvasTexture {
   return t;
 }
 
-/** A Model-shaped wrapper around procedural meshes, so Props can instance them. */
 function procedural(build: (root: Group) => void, size: Vector3): Model {
   const root = new Group();
   build(root);
@@ -78,7 +65,6 @@ function procedural(build: (root: Group) => void, size: Vector3): Model {
 
 export class Obstacles {
   readonly active: Obstacle[] = [];
-  /** Height of a train roof (all trains share it). */
   trainTop = 3;
   rampLength = 7;
   private carLength = 4;
@@ -94,7 +80,6 @@ export class Obstacles {
   private lowScale = 1;
   private nextRow = 0;
   private rand = rng(1);
-  /** Called for each new row (coins and power-ups use it). */
   onRow: ((row: Row) => void) | null = null;
 
   constructor(private scene: Scene) {}
@@ -116,13 +101,11 @@ export class Obstacles {
     this.tail = new Props(this.scene, tail!, 14, { name: "train-tail" });
     this.moving = new Props(this.scene, moving!, 6, { dynamic: true, name: "moving-train" });
     this.middles = middles.map((m) => new Props(this.scene, m, 24, { name: "train-car" }));
-    // Low barrier: its long side spans the lane.
     const lowModel = low!;
     this.lowScale = o.lowHeight / Math.max(lowModel.size.y, 0.01);
     this.lowDepth = lowModel.size.x * this.lowScale;
     this.low = new Props(this.scene, lowModel, 16, { name: "low-barrier" });
 
-    // Overhead barrier (roll under): two posts and a striped beam with a sign.
     const t = THEME.track;
     const stripes = stripeTexture(t.stripeA, t.stripeB);
     const beamMat = new MeshStandardMaterial({ map: stripes, roughness: 0.5 });
@@ -145,12 +128,10 @@ export class Obstacles {
       { name: "overhead-barrier" },
     );
 
-    // Ramp up to the train roof: a striped wedge.
     const len = this.rampLength;
     const h = this.trainTop;
     const w = o.trainWidth * 0.95;
     const wedge = new BufferGeometry();
-    // Slope (two triangles) from (z=0, y=0) up to (z=-len, y=h), plus the back wall.
     const p = [
       -w / 2, 0, 0, w / 2, 0, 0, w / 2, h, -len,
       -w / 2, 0, 0, w / 2, h, -len, -w / 2, h, -len,
@@ -180,7 +161,6 @@ export class Obstacles {
     this.rand = rng(seed >>> 0);
   }
 
-  /** Spawns rows ahead, moves oncoming trains, removes what is behind. */
   update(dt: number, playerZ: number, distance: number, speedFactor: number) {
     while (this.nextRow > playerZ - CONFIG.spawn.ahead) {
       this.spawnRow(this.nextRow, distance + (playerZ - this.nextRow), speedFactor);
@@ -203,7 +183,6 @@ export class Obstacles {
     for (const p of [this.front, this.tail, this.moving, this.low, this.high, this.ramps, ...this.middles]) p.commit();
   }
 
-  /** Height of the walkable surface under (x, z): ground 0, ramps and train roofs. */
   groundAt(x: number, z: number): number {
     let y = 0;
     for (const ob of this.active) {
@@ -215,10 +194,6 @@ export class Obstacles {
     return y;
   }
 
-  /**
-   * What the player's box touches. `fromFront` tells a head-on hit (crash)
-   * from a sideways one (stumble).
-   */
   hitTest(x: number, y: number, z: number, height: number, prevZ: number, halfWidth = 0.35, halfDepth = 0.4): { ob: Obstacle; fromFront: boolean } | null {
     for (const ob of this.active) {
       if (ob.spent) continue;
@@ -231,7 +206,6 @@ export class Obstacles {
         bottom = 1.22;
         top = 2.4;
       }
-      // Standing on it (train roofs) or clear above/below.
       if (y >= top - 0.35 || y + height <= bottom) continue;
       const fromFront = prevZ - halfDepth >= ob.front - 0.05 || ob.speed > 0;
       return { ob, fromFront: fromFront && Math.abs(x - lx) < LANE_HALF };
@@ -251,9 +225,7 @@ export class Obstacles {
       if (r < (acc += s.highChance * busy)) return "high";
       return "free";
     });
-    // Always leave a way through on the ground: at least one lane that is free, low or high.
     if (!lanes.some((k) => k === "free" || k === "low" || k === "high")) lanes[Math.floor(this.rand() * lanes.length)] = "free";
-    // Moving trains need their lane clear all the way to the player.
     lanes.forEach((k, lane) => {
       if (k === "moving" && this.active.some((ob) => ob.lane === lane && ob.back > z - 2)) lanes[lane] = "train";
     });
@@ -274,7 +246,6 @@ export class Obstacles {
       ob.back = z - cars * (this.carLength + gap);
       ob.top = this.trainTop;
       if (kind === "moving") {
-        // Starts further out and comes toward the player.
         ob.speed = CONFIG.spawn.movingTrainSpeed;
       } else if (this.rand() < CONFIG.spawn.rampChance) {
         ob.ramp = this.rampLength;

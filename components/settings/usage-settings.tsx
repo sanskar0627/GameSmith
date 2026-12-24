@@ -10,14 +10,12 @@ import { SettingsSection } from "./settings-nav";
 
 import { compact, fmt, type Metric } from "./usage-format";
 
-// recharts is about a quarter of this page's JavaScript: load it after the page, in its own chunk.
 const DailyChart = dynamic(() => import("./usage-chart").then((m) => m.DailyChart), {
   ssr: false,
   loading: () => <div className="mt-4 h-52 w-full" aria-hidden />,
 });
 
 const RANGES: UsageRange[] = [7, 30, 90];
-
 
 export function UsageSettings({ report, hasKeys }: { report: UsageReport; hasKeys: boolean }) {
   const t = report.totals;
@@ -171,7 +169,6 @@ function Tile({ label, value, hint, accent }: { label: string; value: string; hi
 }
 
 function ByGame({ rows }: { rows: UsageReport["byGame"] }) {
-  // Rank by an approximate dollar value so key spend and sparks share one bar scale.
   const value = (r: UsageReport["byGame"][number]) => r.byokCostMicroUsd + r.sparks * 500;
   const max = Math.max(...rows.map(value), 1);
   return (

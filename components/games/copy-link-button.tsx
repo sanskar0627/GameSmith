@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Check, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/** Copies a link (relative paths become absolute on this origin). */
 export function CopyLinkButton({ path, label = "Copy link" }: { path: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -13,7 +12,6 @@ export function CopyLinkButton({ path, label = "Copy link" }: { path: string; la
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      /* clipboard blocked: the address bar still has the link */
     }
   };
   return (

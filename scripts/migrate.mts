@@ -1,17 +1,8 @@
-/**
- * Applies pending database migrations (./drizzle) and exits.
- *
- *   node dist/migrate.mjs            (production image, DATABASE_URL set)
- *   npm run db:migrate               (development, uses drizzle-kit instead)
- *
- * Holds a Postgres advisory lock while migrating, so two deploys started at
- * once can't apply the same migration twice.
- */
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-const LOCK_ID = 727_001; // arbitrary, constant: "gamesmith migrations"
+const LOCK_ID = 727_001;
 
 const url = process.env.DATABASE_URL;
 if (!url) {

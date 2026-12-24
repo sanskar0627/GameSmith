@@ -3,7 +3,6 @@ import { defineConfig } from "drizzle-kit";
 
 import { devDatabaseUrl } from "./lib/db/dev-url";
 
-// Load .env.local (and friends) the same way Next.js does.
 loadEnvConfig(process.cwd());
 
 let url = process.env.DATABASE_URL;

@@ -4,12 +4,6 @@ import type { Config } from "./config.js";
 import type { Driver } from "./driver.js";
 import { SnapshotStore } from "./snapshots.js";
 
-/**
- * Sandbox lifecycle. One sandbox per game: started on demand, stopped after
- * `idleMinutes` without preview traffic or file operations. Every start
- * gets a fresh preview secret, so old preview links stop working.
- */
-
 export class ManagerError extends Error {
   constructor(
     public readonly status: number,
@@ -25,12 +19,6 @@ export type FileEntry = { path: string; size: number; mtime: number };
 
 const FSOP = ["node", "/opt/gs/fsop.mjs"];
 
-/**
- * Production build of the game, run inside its sandbox (the game's own
- * vite.config.ts is code, so it never runs anywhere else). Relative base so
- * the output works from any folder of any static host; NODE_ENV is
- * production because the image sets development for the dev server.
- */
 export const BUILD_COMMAND = [
   "env",
   "NODE_ENV=production",
@@ -48,7 +36,6 @@ export const BUILD_COMMAND = [
 ];
 export const BUILD_FOLDER = "dist";
 
-/** The last lines of a failed build, without ANSI colors, for the user. */
 export function buildErrorMessage(output: string): string {
   const plain = output.replace(/\u001b\[[0-9;]*m/g, "").trim();
   const tail = plain.split("\n").slice(-25).join("\n").slice(-3000);
@@ -70,7 +57,6 @@ export class SandboxManager {
     this.snapshots = new SnapshotStore(config.snapshotsDir);
   }
 
-  /** One lifecycle operation per game at a time. */
   private async locked<T>(gameId: string, fn: () => Promise<T>): Promise<T> {
     const previous = this.locks.get(gameId) ?? Promise.resolve();
     const run = previous.catch(() => {}).then(fn);
@@ -82,7 +68,6 @@ export class SandboxManager {
     }
   }
 
-  /** Rebuilds sessions from running containers after a manager restart. */
   async recover() {
     for (const { gameId, base } of await this.driver.running()) {
       const match = /^\/p\/[0-9a-f-]{36}-([A-Za-z0-9_-]+)\/$/.exec(base);
@@ -101,7 +86,6 @@ export class SandboxManager {
     if (s) s.lastActive = this.now();
   }
 
-  /** Constant-time check of a preview secret. */
   checkPreview(gameId: string, secret: string): Session | undefined {
     const s = this.sessions.get(gameId);
     if (!s) return undefined;
@@ -110,7 +94,6 @@ export class SandboxManager {
     return a.length === b.length && timingSafeEqual(a, b) ? s : undefined;
   }
 
-  /** Preview access checks for an in-process proxy (tests, single-container dev). */
   previewAuth() {
     return {
       check: async (gameId: string, secret: string) => {
@@ -182,7 +165,6 @@ export class SandboxManager {
     return { running: false as const };
   }
 
-  /** Raw Docker tar of the running workspace (callers sanitize it). */
   async exportLive(gameId: string) {
     this.requireRunning(gameId);
     this.touch(gameId);
@@ -195,11 +177,6 @@ export class SandboxManager {
     return this.snapshots.save(gameId, name, await this.driver.exportWorkspace(gameId));
   }
 
-  /**
-   * Builds the game for publishing and returns the raw Docker tar of the
-   * output folder (callers sanitize it). One lifecycle operation at a time,
-   * so the sandbox can't be stopped or restored halfway through a build.
-   */
   async build(gameId: string) {
     return this.locked(gameId, async () => {
       this.requireRunning(gameId);
@@ -251,7 +228,6 @@ export class SandboxManager {
     await this.fsop(gameId, ["delete", path]);
   }
 
-  /** Stops sandboxes idle for longer than the limit. Returns the ids stopped. */
   async reap(): Promise<string[]> {
     const cutoff = this.now() - this.config.idleMinutes * 60_000;
     const idle = [...this.sessions.values()].filter((s) => s.lastActive < cutoff).map((s) => s.gameId);
@@ -272,10 +248,6 @@ export class SandboxManager {
   }
 }
 
-/**
- * Waits until the dev server answers. The manager is not on the sandbox
- * network, so it asks from inside the sandbox.
- */
 async function defaultWaitReady(driver: Driver, gameId: string, base: string, timeoutMs = 60_000) {
   const probe = `fetch("http://127.0.0.1:5173${base}").then(r=>process.exit(r.status===200?0:1),()=>process.exit(1))`;
   const deadline = Date.now() + timeoutMs;

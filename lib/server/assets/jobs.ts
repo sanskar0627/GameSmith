@@ -7,27 +7,11 @@ import { buildStorage } from "@/lib/server/games/storage";
 
 import { blenderProcess, BlenderJobError, type BlenderDeps, type BlenderOptions, type BlenderReport, type ModelInputFormat } from "./blender-client";
 
-/**
- * Background work for assets, same deployment model as ship jobs:
- *
- * - `asset-jobs`: generations and uploads started from the Assets panel
- *   (the web process answers right away; the panel polls).
- * - `blender-jobs`: one model through the Blender worker at a time. Agent
- *   runs (already in the worker) and asset jobs both wait on it, so the
- *   heavy step is serialized across every process.
- *
- * Model bytes never go through Redis: the job names storage keys and the
- * Blender job writes its outputs next to the input.
- *
- * With AGENT_QUEUE=inline (development) both run in this process.
- */
-
 export const ASSET_QUEUE = "asset-jobs";
 export const BLENDER_QUEUE = "blender-jobs";
 
 export type AssetJob = { assetId: string };
 export type BlenderJob = { key: string; format: ModelInputFormat; options: BlenderOptions };
-/** Storage keys of the outputs, written next to the input. */
 export type BlenderJobResult = { glbKey: string; lods: { ratio: number; triangles: number; key: string }[]; thumbnailKey: string | null; report: BlenderReport };
 
 const g = globalThis as unknown as {
@@ -38,7 +22,6 @@ const g = globalThis as unknown as {
   __gsBlenderDeps?: BlenderDeps;
 };
 
-/** Tests swap the inline executor and the Blender transport. */
 export function setAssetRuntimeForTests(runtime: { inline?: (job: AssetJob) => Promise<void>; blender?: BlenderDeps } | null) {
   g.__gsAssetInline = runtime?.inline;
   g.__gsBlenderDeps = runtime?.blender;
@@ -74,7 +57,6 @@ export function inlineAssetRunner(): ((job: AssetJob) => Promise<void>) | undefi
   return g.__gsAssetInline;
 }
 
-/** Worker side of `blender-jobs`: storage in, Blender worker, storage out. */
 export async function executeBlenderJob(job: BlenderJob, deps: BlenderDeps = g.__gsBlenderDeps ?? {}): Promise<BlenderJobResult> {
   const storage = buildStorage();
   const input = await storage.get(job.key);
@@ -97,7 +79,6 @@ export async function executeBlenderJob(job: BlenderJob, deps: BlenderDeps = g._
   return { glbKey, lods, thumbnailKey, report: result.report };
 }
 
-/** Runs a model through Blender, through the queue in production, and waits for it. */
 export async function optimizeModel(job: BlenderJob, timeoutMs = 8 * 60_000): Promise<BlenderJobResult> {
   if (agentMode() !== "redis") return executeBlenderJob(job);
   const queued = await blenderQueue().add("process", job, { attempts: 1, removeOnComplete: 200, removeOnFail: 200 });

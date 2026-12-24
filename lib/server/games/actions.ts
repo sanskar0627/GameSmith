@@ -27,17 +27,9 @@ import {
   toGameCard,
 } from "./queries";
 
-/**
- * Server actions for games. Each one is a public endpoint, so each one
- * authenticates (`ensureUser`), validates its input and lets the queries
- * enforce ownership. `refresh()` re-renders the current route so the
- * sidebar's recent games stay in sync.
- */
-
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
 class TooMany extends Error {}
-// Duplicating copies every saved snapshot of the game (up to 100 MB each).
 const creates = new RateLimiter({ name: "game-create", limit: 60, windowMs: 10 * 60_000 });
 const duplicates = new RateLimiter({ name: "game-duplicate", limit: 20, windowMs: 10 * 60_000 });
 
@@ -102,7 +94,6 @@ export async function setVisibilityAction(id: string, value: GameVisibility): Pr
 export async function deleteGameAction(id: string): Promise<ActionResult> {
   return run("delete", async (userId) => {
     const game = gameId.parse(id);
-    // A run on a deleted game would keep spending sparks on something nobody sees: stop it.
     const running = await activeRun(userId, game).catch(() => null);
     await softDeleteGame(userId, game);
     if (running) await runBus().cancel(running).catch((error) => console.error("[games] couldn't stop the run", (error as Error)?.message));

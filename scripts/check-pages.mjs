@@ -1,12 +1,3 @@
-// Opens GameSmith's public pages on a running copy and checks what a visitor
-// (and a search engine) gets: status, title and description, share image,
-// security headers, sign-in redirects, health, and that the game host serves
-// nothing of the app.
-//
-//   node scripts/check-pages.mjs https://gamesmith.example https://play-gamesmith.example
-//   node scripts/check-pages.mjs http://localhost:3000 --no-deps   (no database, Redis or sandboxes)
-//
-// Exits 1 and lists every problem when something is off.
 const args = process.argv.slice(2);
 const noDeps = args.includes("--no-deps");
 const [appArg = "http://localhost:3000", playArg] = args.filter((a) => !a.startsWith("--"));
@@ -61,7 +52,6 @@ function readHead(html) {
 
 await waitForServer();
 
-// --- The landing page ---------------------------------------------------------
 const home = await open(`${app}/`);
 check(home.status === 200, `/ answered ${home.status}`);
 const homeHtml = await home.text();
@@ -82,7 +72,6 @@ if (play) {
 }
 if (app.startsWith("https://")) {
   check(/max-age=\d{7,}/.test(home.headers.get("strict-transport-security") ?? ""), "/ has no Strict-Transport-Security");
-  // Session cookies must stay on the app's own host (never Domain=.parent), so game hosts can't receive them.
   const cookies = home.headers.getSetCookie?.() ?? [];
   for (const cookie of cookies) check(!/;\s*domain=/i.test(cookie), `/ sets a cookie for a whole domain: ${cookie.split("=")[0]}`);
 }
@@ -95,14 +84,11 @@ if (image) {
   check(response.status === 200 && type.startsWith("image/"), `${url.pathname} does not open as an image (${response.status} ${type})`);
 }
 
-// --- Sign-in and private pages -----------------------------------------------
 const signIn = await open(`${app}/sign-in`);
 check(signIn.status === 200, `/sign-in answered ${signIn.status}`);
 for (const path of ["/games", "/new", "/settings"]) {
   const response = await open(`${app}${path}`, { headers: { accept: "text/html" } });
   const target = response.headers.get("location") ?? "";
-  // Straight to sign-in, or first through Clerk's handshake (development keys,
-  // or a stale session cookie), which then lands on sign-in.
   const toSignIn = /\/sign-in\b/.test(target) || /\/v1\/client\/handshake\?/.test(target);
   check(response.status >= 300 && response.status < 400 && toSignIn, `${path} does not send signed-out visitors to sign-in (${response.status} ${target})`);
 }
@@ -110,7 +96,6 @@ const api = await open(`${app}/api/games/00000000-0000-4000-8000-000000000000/fi
 check(api.status === 401 || api.status === 404, `the game files API answered ${api.status} to a signed-out visitor`);
 check((await open(`${app}/no-such-page`)).status === 404, "a wrong address is not a 404");
 
-// --- Health ------------------------------------------------------------------
 check((await open(`${app}/api/health/live`)).status === 200, "/api/health/live is not 200");
 const health = await open(`${app}/api/health`);
 const body = await health.json().catch(() => null);
@@ -120,17 +105,14 @@ if (noDeps) {
   check(health.status === 200, `/api/health answered ${health.status}: ${JSON.stringify(body)}`);
 }
 
-// --- The game host -----------------------------------------------------------
 if (play) {
   const root = await open(`${play}/`);
   const html = root.status === 200 ? await root.text() : "";
   check(!/<title>/.test(html) || !html.includes("/_next/"), `${play}/ serves the app`);
   check((await open(`${play}/sign-in`)).status !== 200, `${play}/sign-in serves the app's sign-in page`);
   check((await open(`${play}/api/health`)).status !== 200, `${play}/api/health reaches the app`);
-  // Published builds are routed to the app: an unknown build is a plain 404.
   const build = await open(`${play}/play/00000000-0000-4000-8000-000000000000/b/none/index.html`);
   check(build.status === 404, `${play} published-build route answered ${build.status}`);
-  // A preview link that does not exist is refused by the preview proxy.
   const preview = await open(`${play}/p/00000000-0000-4000-8000-000000000000-nope/`);
   check(preview.status >= 400 && preview.status < 500, `${play} unknown preview answered ${preview.status}`);
   check(!(preview.headers.getSetCookie?.() ?? []).length, `${play} sets cookies`);

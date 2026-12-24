@@ -1,10 +1,5 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, Vector3, type ColorRepresentation, type Scene } from "three";
 
-/**
- * Ribbon trail behind a moving object (neon racers, comets, skid marks).
- *   const trail = new Trail(scene, "#19e3ff", 40, 0.4);
- *   game.onUpdate(() => trail.push(car.position));
- */
 export class Trail {
   private readonly points: Vector3[] = [];
   private readonly geometry = new BufferGeometry();

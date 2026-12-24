@@ -1,6 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Workspace skeleton: thread on the left, dark stage on the right. */
 export default function WorkspaceLoading() {
   return (
     <div aria-busy="true" aria-label="Loading game" className="flex h-dvh flex-col">

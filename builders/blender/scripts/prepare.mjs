@@ -1,8 +1,3 @@
-// Decodes glTF compression Blender's importer can't read (EXT_meshopt_compression,
-// as in Kenney and gltf-transform output) into a plain GLB before Blender runs.
-// Draco, quantization and WebP textures are left alone: Blender reads those.
-//   node /opt/gltf/prepare.mjs <in.glb|in.gltf> <out.glb>
-// Exit 0 with "unchanged" when nothing needed decoding (out is not written).
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import draco3d from "draco3dgltf";

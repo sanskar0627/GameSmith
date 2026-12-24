@@ -10,10 +10,6 @@ import { SandboxNotConfiguredError } from "@/lib/server/sandbox/service";
 
 import { AssetError, assetAvailability, assetTotals, estimateAsset, listAssets, toAssetView, type AssetAvailability, type AssetView } from "./service";
 
-/**
- * Asset routes answer 404 to anyone who isn't the owner, signed out
- * included, so neither the game nor its assets can be probed.
- */
 export class NotFound extends Error {}
 
 export async function ownerId(): Promise<string> {
@@ -43,7 +39,6 @@ export function assetErrorResponse(error: unknown): Response {
   return Response.json({ error: "Something went wrong." }, { status: 500, headers: privateHeaders });
 }
 
-/** Generations and uploads from the panel, per user. Agent runs have their own per-turn caps. */
 export const panelLimiter = new RateLimiter({ name: "asset-panel", limit: 20, windowMs: 10 * 60_000 });
 
 export async function limited(userId: string): Promise<Response | null> {
@@ -51,12 +46,10 @@ export async function limited(userId: string): Promise<Response | null> {
   return result.ok ? null : tooManyRequests(result, "That's a lot of assets at once. Give it a few minutes.");
 }
 
-/** What the Assets panel shows. Client-safe. */
 export type AssetPanelState = {
   assets: AssetView[];
   availability: AssetAvailability;
   totals: { costMicroUsd: number; sparks: number };
-  /** Price of one asset of each kind (default length for audio). */
   estimates: Record<AssetKind, { costMicroUsd: number; sparks: number; label: string }>;
 };
 

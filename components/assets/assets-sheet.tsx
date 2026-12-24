@@ -14,13 +14,6 @@ import type { AssetPanelState } from "@/lib/server/assets/http";
 import type { AssetView } from "@/lib/server/assets/service";
 import { cn } from "@/lib/utils";
 
-/**
- * Assets panel: everything generated or uploaded for this game, with what it
- * cost. Generate a new asset (the view's one ember action), regenerate or
- * replace one in place (same file path, so the game's code keeps working),
- * use your own file, preview, download or remove.
- */
-
 const ICONS: Record<AssetKind, typeof Box> = {
   model: Box,
   texture: Grid3x3,
@@ -111,7 +104,6 @@ export function AssetsSheet({
     };
   }, [open, base]);
 
-  // Follow assets that are still being made.
   const working = state?.assets.some(pending) ?? false;
   useEffect(() => {
     if (!open || !working) return;

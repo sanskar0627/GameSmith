@@ -4,29 +4,9 @@ import type { ChatMessage } from "@/lib/workspace/types";
 
 import { estimateTokens } from "./usage";
 
-/**
- * Keeps what the model sees small without losing what matters.
- *
- * Across runs: only the most recent turns are replayed verbatim; older ones
- * are folded into a running summary in project memory (incrementally, each
- * message is summarized once).
- *
- * Within a run: every step re-sends the whole conversation, so file
- * contents the agent wrote many steps ago are paid for again and again.
- * Older steps drop the bodies of files the agent wrote, and of reads that
- * went stale because the file changed afterwards. Reads of unchanged files
- * are kept: dropping them makes models re-read in a loop (seen with real
- * models), and with prompt caching they cost a tenth anyway. The cut-off
- * moves in chunks so the prefix stays byte-identical for several steps and
- * keeps hitting the provider's prompt cache.
- */
-
 export type HistoryWindow = {
-  /** Messages to replay verbatim (starts at a user message). */
   recent: ChatMessage[];
-  /** Messages that aged out since the last summary, oldest first. */
   toSummarize: ChatMessage[];
-  /** New value for memory.summarizedCount. */
   summarizedCount: number;
 };
 
@@ -53,7 +33,6 @@ function messageText(m: ChatMessage): string {
     .concat(" ", (m.attachments ?? []).map((a) => a.message).join(" "));
 }
 
-/** Pure. `summarizedCount` is how many leading messages are already in the summary. */
 export function selectHistory(thread: ChatMessage[], summarizedCount: number, budget = HISTORY_TOKEN_BUDGET): HistoryWindow {
   let start = thread.length;
   let tokens = 0;
@@ -63,11 +42,9 @@ export function selectHistory(thread: ChatMessage[], summarizedCount: number, bu
     tokens += cost;
     start--;
   }
-  // Never cut below what's already summarized... and start on a user turn.
   start = Math.max(start, Math.min(summarizedCount, thread.length));
   while (start < thread.length && thread[start]!.role !== "user") start++;
   if (start >= thread.length) {
-    // No user message in the window: replay from the last user message.
     const lastUser = thread.findLastIndex((m) => m.role === "user");
     start = Math.max(0, lastUser);
   }
@@ -77,7 +54,6 @@ export function selectHistory(thread: ChatMessage[], summarizedCount: number, bu
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
-/** Extractive summary of aged-out messages (no model call). Pure. */
 export function extractiveSummary(messages: ChatMessage[]): string {
   const lines: string[] = [];
   for (const m of messages) {
@@ -100,18 +76,13 @@ export function extractiveSummary(messages: ChatMessage[]): string {
 
 export const SUMMARY_MAX_CHARS = 2_400;
 
-/** Appends new summary lines and keeps the total bounded (oldest lines go first). Pure. */
 export function mergeSummary(previous: string, addition: string, max = SUMMARY_MAX_CHARS): string {
   const lines = [...previous.split("\n"), ...addition.split("\n")].map((l) => l.trimEnd()).filter(Boolean);
   while (lines.join("\n").length > max && lines.length > 1) lines.shift();
   return lines.join("\n");
 }
 
-/* --- Within a run -------------------------------------------------------- */
-
-/** Steps kept verbatim at the end of the conversation. */
 export const KEEP_STEPS = 3;
-/** The elision boundary moves this many steps at a time (cache friendliness). */
 export const ELIDE_CHUNK = 4;
 const BULKY = 600;
 
@@ -154,7 +125,6 @@ function elideTool(content: ToolContent, staleReads: Set<string>): ToolContent {
   });
 }
 
-/** read_file calls whose file was written or edited later in the run (their content is stale). */
 function staleReadIds(messages: ModelMessage[], initialCount: number): Set<string> {
   const lastRead = new Map<string, string[]>();
   const stale = new Set<string>();
@@ -175,11 +145,6 @@ function staleReadIds(messages: ModelMessage[], initialCount: number): Set<strin
   return stale;
 }
 
-/**
- * Elides bulky payloads in steps older than the boundary. `initialCount` is
- * the number of messages before this run's first step. Pure; returns a new
- * array when anything changed, else the same one.
- */
 export function compactSteps(messages: ModelMessage[], initialCount: number, stepNumber: number): ModelMessage[] {
   const elideSteps = Math.max(0, Math.floor((stepNumber - KEEP_STEPS) / ELIDE_CHUNK) * ELIDE_CHUNK);
   if (elideSteps === 0) return messages;
@@ -205,12 +170,6 @@ export function compactSteps(messages: ModelMessage[], initialCount: number, ste
 
 const CACHE = { anthropic: { cacheControl: { type: "ephemeral" as const } } };
 
-/**
- * Marks the last message as a cache breakpoint so the next step reads the
- * growing prefix from cache, and clears breakpoints from earlier steps (the
- * AI SDK carries prepareStep's messages forward, and Anthropic allows at
- * most 4 breakpoints per request: 2 system + this one).
- */
 export function withCacheBreakpoint(messages: ModelMessage[]): ModelMessage[] {
   if (messages.length === 0) return messages;
   const out = messages.map((m, i) => {

@@ -1,8 +1,3 @@
-/**
- * Response headers for published game files (app/play/[gameId]/b/...).
- * Pure functions, shared by the route and its tests.
- */
-
 const TYPES: Record<string, string> = {
   html: "text/html; charset=utf-8",
   js: "text/javascript; charset=utf-8",
@@ -42,7 +37,6 @@ export function contentType(path: string): string {
   return TYPES[ext] ?? "application/octet-stream";
 }
 
-/** Strict headers for game content. */
 export function contentHeaders(path: string, appOrigin: string): Record<string, string> {
   const csp = [
     "default-src 'self' data: blob:",
@@ -62,9 +56,7 @@ export function contentHeaders(path: string, appOrigin: string): Record<string, 
   return {
     "content-type": contentType(path),
     "content-security-policy": csp,
-    // Hashed assets never change; everything else is checked each time.
     "cache-control": path.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache",
-    // The page has an opaque origin, so its own module scripts are cross-origin requests.
     "access-control-allow-origin": "*",
     "cross-origin-resource-policy": "cross-origin",
     "x-content-type-options": "nosniff",
@@ -73,17 +65,8 @@ export function contentHeaders(path: string, appOrigin: string): Record<string, 
   };
 }
 
-
-/**
- * Published pages have an opaque origin (the CSP sandbox above), where even
- * reading localStorage throws. Games built with an older kit, or that use
- * storage directly, would crash on load. This inline script runs before any
- * game code and swaps in an in-memory Storage when the real one is blocked
- * (same as the kit's src/kit/storage.ts). Plain ES5, no imports.
- */
 export const STORAGE_SHIM = `<script>(function(){function m(){var d={};return{get length(){return Object.keys(d).length},clear:function(){d={}},getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},key:function(i){return Object.keys(d)[i]||null},removeItem:function(k){delete d[String(k)]},setItem:function(k,v){d[String(k)]=String(v)}}}["localStorage","sessionStorage"].forEach(function(n){try{if(window[n])return}catch(e){}try{Object.defineProperty(window,n,{value:m(),configurable:true,enumerable:true})}catch(e){}})})();</script>`;
 
-/** Adds STORAGE_SHIM to a published HTML page, first thing in <head>. Pure. */
 export function withStorageShim(html: string): string {
   if (html.includes(STORAGE_SHIM)) return html;
   const head = /<head(\s[^>]*)?>/i.exec(html);

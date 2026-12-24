@@ -1,9 +1,5 @@
 name: Check the live site
 
-# Opens /api/health about every ten minutes and reports an outage to Sentry
-# (secret SENTRY_DSN; without it a failed run is the alert). Turned off until
-# the site has been released once (repository variable DEPLOY_HOST).
-
 on:
   schedule:
     - cron: "*/10 * * * *"

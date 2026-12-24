@@ -1,42 +1,26 @@
-/**
- * Turns raw playtest observations into a verdict, UI checks and a short
- * problem list the agent can act on. Pure, so it is unit tested and the
- * browser part stays dumb.
- */
-
 export type TelemetrySnapshot = { state?: string; score?: number; frames?: number; fps?: number; data?: Record<string, unknown> } | null;
 
 export type Observation = {
-  /** The page loaded (navigation succeeded). */
   loaded: boolean;
   loadError?: string;
   pageErrors: string[];
   consoleErrors: string[];
-  /** Errors the template's runtime hook reported (incl. Vite compile errors). */
   runtimeErrors: string[];
   failedRequests: string[];
-  /** Requests to other hosts that were blocked (games have no network). */
   blockedRequests: string[];
   hasCanvas: boolean;
-  /** requestAnimationFrame callbacks counted during the frame sample. */
   rafFrames: number;
   frameMs: { median: number; p95: number } | null;
   screen: { mean: number; stddev: number; distinctColors: number } | null;
-  /** Fraction of pixels that changed with no input (animation). */
   idleDiff: number | null;
-  /** Fraction of pixels that changed while inputs were held. */
   inputDiff: number | null;
   inputsTried: string[];
   before: TelemetrySnapshot;
   after: TelemetrySnapshot;
   typecheck: { ok: boolean; errors: string[]; skipped?: string } | null;
-  /** Completeness signals (null when the browser part didn't run). */
   boot?: { state: string | null; overlayChars: number } | null;
-  /** Visible text over the canvas while playing (HUD). */
   hudChars?: number | null;
-  /** AudioContexts the game created by the end of the playtest. */
   audioContexts?: number | null;
-  /** WebGL runs on a software rasterizer (headless without GPU): frame times are pessimistic. */
   softwareGL: boolean;
 };
 
@@ -47,11 +31,9 @@ export type PlaytestCheck = { id: string; label: string; state: CheckState; deta
 export type PlaytestReport = {
   verdict: "pass" | "warn" | "fail";
   checks: PlaytestCheck[];
-  /** What the agent should fix, most important first. Empty when passing. */
   problems: string[];
 };
 
-/** Console noise that isn't the game's fault. */
 const NOISE = [
   /favicon\.ico/i,
   /\[vite\] (connecting|connected)/i,
@@ -74,7 +56,6 @@ export function analyze(o: Observation): PlaytestReport {
     if (problem && (state === "fail" || state === "warn")) problems.push(problem);
   };
 
-  // 1. TypeScript.
   if (!o.typecheck || o.typecheck.skipped) {
     add("types", "TypeScript compiles", "skip", o.typecheck?.skipped ?? "Not checked");
   } else if (o.typecheck.ok) {
@@ -84,7 +65,6 @@ export function analyze(o: Observation): PlaytestReport {
     add("types", "TypeScript compiles", "fail", `${o.typecheck.errors.length} error(s)`, `TypeScript errors:\n${errs.join("\n")}`);
   }
 
-  // 2. Loads and runs without errors.
   if (!o.loaded) {
     add("load", "Game loads", "fail", o.loadError, `The game page did not load: ${o.loadError ?? "unknown error"}`);
     return finish(checks, problems);
@@ -106,7 +86,6 @@ export function analyze(o: Observation): PlaytestReport {
     add("network", "No network use", "fail", blocked[0], `The game tried to load remote resources, which never works in GameSmith (no network). Make them in code instead:\n${blocked.slice(0, 5).join("\n")}`);
   }
 
-  // 3. Something is drawn and the loop runs.
   if (!o.hasCanvas) {
     add("canvas", "Draws to a canvas", "fail", "No <canvas> found", "No canvas element was found on the page. The game must create a WebGL canvas (createGame does).");
   } else if (!o.screen) {
@@ -127,7 +106,6 @@ export function analyze(o: Observation): PlaytestReport {
     add("loop", "Game loop runs", "fail", "No animation frames", "requestAnimationFrame never fired: the game loop is not running (call game.start()).");
   } else if (o.frameMs) {
     const fps = Math.round(1000 / Math.max(1, o.frameMs.median));
-    // Software WebGL on a shared CPU is 5 to 20x slower than any real GPU: only flag extreme cases there.
     const slow = o.frameMs.median > (o.softwareGL ? 200 : 34);
     const detail = `${fps} fps median, p95 ${Math.round(o.frameMs.p95)} ms${o.softwareGL ? " (software rendering)" : ""}`;
     add(
@@ -139,7 +117,6 @@ export function analyze(o: Observation): PlaytestReport {
     );
   }
 
-  // 4. Completeness: title screen, HUD, sound (mandatory for every GameSmith game).
   if (o.boot) {
     const titled = o.boot.state === "title" || o.boot.overlayChars > 0;
     add("title", "Has a title screen", titled ? "pass" : "fail", titled ? undefined : "Nothing on screen before play starts", "There is no title screen: use GameFlow (title, controls, press any key to start) so players know what to do.");
@@ -151,7 +128,6 @@ export function analyze(o: Observation): PlaytestReport {
     add("audio", "Plays sound", o.audioContexts > 0 ? "pass" : "fail", o.audioContexts > 0 ? undefined : "No audio after input", "The game makes no sound. Play kit sfx on every action (jump, hit, pickup, win, lose) and consider a Sequencer loop.");
   }
 
-  // 5. Reacts to the plan's controls.
   if (o.inputsTried.length === 0 || o.inputDiff === null) {
     add("input", "Reacts to controls", "skip", "No controls to try");
   } else {
@@ -181,7 +157,6 @@ function finish(checks: PlaytestCheck[], problems: string[]): PlaytestReport {
   return { verdict, checks, problems };
 }
 
-/** Maps a plan control key label ("WASD", "Arrow keys", "Space", "Click") to Playwright keys or pointer actions. */
 export function keysForControl(label: string): string[] {
   const l = label.trim().toLowerCase();
   if (/^wasd$/.test(l)) return ["KeyW", "KeyD"];
@@ -214,7 +189,6 @@ export function keysForControl(label: string): string[] {
   return [];
 }
 
-/** Inputs to hold during the playtest, from the plan's controls (movement first, never pause/restart/mute). */
 export function inputsFromControls(controls: { keys: string[]; action: string }[] | undefined): string[] {
   const skip = /(pause|restart|reset|mute|menu|quit|undo)/i;
   const out: string[] = [];
@@ -222,7 +196,6 @@ export function inputsFromControls(controls: { keys: string[]; action: string }[
     if (skip.test(c.action)) continue;
     for (const k of c.keys) for (const key of keysForControl(k)) if (!["Escape", "KeyP", "KeyR", "KeyM", "KeyZ"].includes(key)) out.push(key);
   }
-  // Holding opposite directions cancels out: keep one of each pair.
   const opposite: Record<string, string> = { KeyA: "KeyD", ArrowLeft: "ArrowRight", KeyS: "KeyW", ArrowDown: "ArrowUp" };
   const unique = [...new Set(out)].filter((k) => !(opposite[k] && out.includes(opposite[k])));
   return unique.length ? unique.slice(0, 6) : ["KeyW", "KeyD", "ArrowUp", "Space", "pointer"];

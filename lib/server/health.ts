@@ -7,15 +7,6 @@ import { db } from "@/lib/db";
 import { explainDbError } from "@/lib/db/errors";
 import { serverEnv } from "@/lib/env";
 
-/**
- * Readiness: can this instance serve real traffic? Checks Postgres, Redis
- * and the sandbox manager in parallel, each with its own timeout, so one
- * hung dependency cannot hang the probe.
- *
- * Results are cached briefly per process: the endpoint is public, and a
- * flood of probes must not turn into a flood of database/Redis/manager calls.
- */
-
 export type CheckStatus = "ok" | "down" | "skipped";
 export type Check = { status: CheckStatus; ms: number };
 export type Readiness = {
@@ -62,7 +53,6 @@ function healthRedis(url: string): Redis {
     connectTimeout: CHECK_TIMEOUT_MS,
     lazyConnect: true,
   }).on("error", () => {
-    // Reported by the check itself.
   });
   return globalForHealth.__gsHealthRedis;
 }
@@ -75,7 +65,6 @@ async function pingRedis(url: string) {
 }
 
 async function pingManager(baseUrl: string, signal: AbortSignal) {
-  // /healthz needs no token. A short timeout and no keep-alive reuse surprises.
   const res = await fetch(`${baseUrl.replace(/\/$/, "")}/healthz`, { cache: "no-store", signal });
   if (!res.ok) throw new Error(`manager answered ${res.status}`);
 }
@@ -96,7 +85,6 @@ export async function checkReadiness(): Promise<Readiness> {
   return { status: down ? "down" : "ok", checks };
 }
 
-/** checkReadiness(), shared by concurrent callers and reused for 2 s. */
 export function cachedReadiness(now = Date.now()): Promise<Readiness> {
   const cached = globalForHealth.__gsHealthCache;
   if (cached && now - cached.at < CACHE_MS) return cached.value;
@@ -105,7 +93,6 @@ export function cachedReadiness(now = Date.now()): Promise<Readiness> {
   return value;
 }
 
-/** Tests: forget the cached result and close the probe's Redis connection. */
 export async function resetHealthForTests() {
   globalForHealth.__gsHealthCache = undefined;
   const redis = globalForHealth.__gsHealthRedis;

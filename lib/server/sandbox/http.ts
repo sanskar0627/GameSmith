@@ -10,7 +10,6 @@ import { ArchiveError } from "./archive";
 import { SandboxError } from "./client";
 import { SandboxNotConfiguredError } from "./service";
 
-/** Maps sandbox errors to JSON responses. Unknown errors are logged, never leaked. */
 export function sandboxErrorResponse(error: unknown): Response {
   if (error instanceof UnauthorizedError) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (error instanceof GameNotFoundError) return Response.json({ error: "Not found" }, { status: 404 });
@@ -20,8 +19,6 @@ export function sandboxErrorResponse(error: unknown): Response {
     return Response.json({ error: error.message }, { status: error.status });
   }
   if (error instanceof SandboxError) {
-    // Server-side failures (including a misconfigured manager token) stay
-    // vague for the user and are logged; request errors pass through.
     const serverSide = error.status >= 500 || error.status === 401 || error.status === 403;
     if (serverSide) {
       console.error("[sandbox]", error.status, error.message);

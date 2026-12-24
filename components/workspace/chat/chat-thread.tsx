@@ -38,7 +38,6 @@ export function ChatThread({
   ...handlers
 }: { messages: ChatMessage[] } & Handlers) {
   return (
-    // autoScroll: follow the agent while it streams, unless the reader scrolls up.
     <MessageScrollerProvider autoScroll defaultScrollPosition="end">
       <MessageScroller className="min-h-0 flex-1">
         <MessageScrollerViewport>
@@ -99,7 +98,6 @@ function UserMessage({ message }: { message: ChatMessage }) {
   );
 }
 
-/** Groups consecutive tool calls into one work log. */
 function groupParts(parts: MessagePart[]) {
   const out: (MessagePart | { type: "tool-group"; parts: ToolPart[] })[] = [];
   for (const p of parts) {

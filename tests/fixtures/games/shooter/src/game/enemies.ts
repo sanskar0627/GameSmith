@@ -1,6 +1,3 @@
-/**
- * The swarm: chasers (pink cones) and tanks (orange cubes), spawned in waves at the edges.
- */
 import { BoxGeometry, ConeGeometry, Mesh, MeshStandardMaterial, RingGeometry, MeshBasicMaterial, type Scene, type Vector3 } from "three";
 
 import { named, Pool, range, rng } from "../kit";
@@ -70,7 +67,6 @@ export class Swarm {
     e.hp = tank ? 4 : 1;
     e.speed = tank ? T.swarm.tankSpeed : T.swarm.chaserSpeed + range(this.rand, -0.5, 0.5) + this.wave * 0.2;
     e.radius = tank ? 0.8 : 0.55;
-    // Spawn on an edge, away from the player.
     let x = 0;
     let z = 0;
     do {

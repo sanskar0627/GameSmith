@@ -4,12 +4,6 @@ import { z } from "zod";
 
 import type { CustomModelPricing } from "@/lib/db/schema";
 
-/**
- * OpenRouter's public model catalog (https://openrouter.ai/api/v1/models).
- * No key needed. Fetched at most once an hour per process, shared by every
- * caller, and kept on failure so a provider hiccup never blocks a run.
- */
-
 export const OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models";
 const TTL_MS = 60 * 60_000;
 const RETRY_AFTER_FAILURE_MS = 60_000;
@@ -21,12 +15,10 @@ export type OpenRouterModel = {
   contextWindow: number;
   maxOutput: number;
   vision: boolean;
-  /** Tool calling is required: the agent works only through tools. */
   tools: boolean;
   pricing: CustomModelPricing;
 };
 
-// Prices are USD per token, as decimal strings ("0.000002").
 const price = z.union([z.string(), z.number()]).transform((v) => Number(v));
 const priceSet = z.object({
   prompt: price.optional(),
@@ -45,7 +37,6 @@ const modelSchema = z.object({
 });
 const listSchema = z.object({ data: z.array(z.unknown()) });
 
-/** USD per token -> integer micro-USD per million tokens. Rejects negative ("-1" means variable pricing). */
 function perMillion(value: number | undefined): number | undefined {
   if (value === undefined || !Number.isFinite(value) || value < 0) return undefined;
   return Math.round(value * 1e12);
@@ -118,10 +109,6 @@ async function fetchCatalog(fetchImpl: typeof fetch): Promise<Map<string, OpenRo
   }
 }
 
-/**
- * The catalog, fresh within an hour. Returns the last good copy (or null)
- * when OpenRouter can't be reached; retries at most once a minute.
- */
 export async function openRouterCatalog(fetchImpl: typeof fetch = fetch): Promise<Map<string, OpenRouterModel> | null> {
   const now = Date.now();
   if (cache && now - cache.at < TTL_MS) return cache.models;
@@ -132,7 +119,6 @@ export async function openRouterCatalog(fetchImpl: typeof fetch = fetch): Promis
   return inflight;
 }
 
-/** Cached copy only, never waits on the network. */
 export function cachedOpenRouterModel(apiId: string): OpenRouterModel | undefined {
   return cache?.models.get(apiId);
 }
@@ -141,7 +127,6 @@ export async function findOpenRouterModel(apiId: string, fetchImpl?: typeof fetc
   return (await openRouterCatalog(fetchImpl))?.get(apiId);
 }
 
-/** Tests only. */
 export function resetOpenRouterCache() {
   cache = null;
   failedAt = 0;

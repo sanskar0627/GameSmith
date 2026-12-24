@@ -1,7 +1,3 @@
-# Postgres 18 with pgBackRest for continuous WAL archiving and backups to
-# S3-compatible storage (Cloudflare R2 in production). Debian-based, because
-# pgBackRest comes signed from the PostgreSQL apt repository the official
-# image already trusts.
 FROM postgres:18
 
 RUN apt-get update \

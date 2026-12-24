@@ -10,7 +10,6 @@ const ICONS = { model: Box, texture: Grid3x3, skybox: Sunrise, icon: Shapes, sfx
 const LABELS = { model: "3D model", texture: "Texture", skybox: "Skybox", icon: "Icon", sfx: "Sound effect", music: "Music loop" } as const;
 const STEPS = { queued: "Starting", generating: "Generating", processing: "Optimizing" } as const;
 
-/** `generate_asset` in the chat: what Smith is making and what it costs, shown before Fal is called. */
 export function AssetBlock({ part }: { part: AssetPart }) {
   const Icon = ICONS[part.kind];
   const price =

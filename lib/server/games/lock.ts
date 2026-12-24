@@ -7,23 +7,6 @@ import { agentRuns, games, type Game } from "@/lib/db/schema";
 
 import { GameNotFoundError, isUuid } from "./access";
 
-/**
- * Keeps whole-workspace operations (restore a version, save a version,
- * publish) from overlapping with each other or with an agent run.
- *
- * `withGameLock` holds `SELECT ... FOR UPDATE` on the game row for the whole
- * operation. Starting an agent run inserts into agent_runs, whose foreign key
- * takes a KEY SHARE lock on the same row, so a run that starts meanwhile
- * waits until the operation is done instead of editing files under it. A run
- * that is already going makes the operation fail with GameBusyError (409).
- *
- * The transaction stays open while the sandbox works (a production build can
- * take minutes), so it runs on its own small pool (`gameLockDb`), never the
- * main one, and at most that many run at once per process; more are refused
- * with GameBusyError instead of queueing behind them.
- */
-
-/** A run with no heartbeat for this long is dead. lib/server/agent/service.ts uses the same value (STALE_MS). */
 export const RUN_STALE_MS = 3 * 60_000;
 
 export class GameBusyError extends Error {
@@ -34,7 +17,6 @@ export class GameBusyError extends Error {
   }
 }
 
-/** A run with a recent heartbeat. Dead runs (no heartbeat) don't count. */
 function liveRun(gameId: string) {
   return and(
     eq(agentRuns.gameId, gameId),
@@ -43,13 +25,11 @@ function liveRun(gameId: string) {
   );
 }
 
-/** The id of the game's live agent run, if any. Callers must have authorized access. */
 export async function liveRunId(gameId: string, database: Executor = db()): Promise<string | null> {
   const [run] = await database.select({ id: agentRuns.id }).from(agentRuns).where(liveRun(gameId)).limit(1);
   return run?.id ?? null;
 }
 
-/** For hand edits: refuses while the agent is writing files. */
 export async function assertNoLiveRun(gameId: string, database: Executor = db()) {
   if (await liveRunId(gameId, database)) {
     throw new GameBusyError("Smith is editing this game right now. Your changes are kept in the editor; save them when it finishes.");
@@ -70,7 +50,6 @@ export async function withGameLock<T>(
     throw new GameBusyError("Lots of games are building right now. Try again in a minute.");
   }
   globalForLocks.__gsGameLocks = active + 1;
-  // Callers pass the app pool by default; long transactions go to the lock pool instead.
   const pool = database === db() ? gameLockDb() : database;
   try {
     return await locked(pool, userId, gameId, fn);

@@ -1,29 +1,4 @@
 #!/usr/bin/env bash
-# One-time (and safe to re-run) setup of GameSmith on the VM that already runs
-# PokerLLM and M9M. Run as root on the VM from a copy of the repository files:
-#
-#   tar -c deploy/bootstrap.sh deploy/Caddyfile.gamesmith deploy/vm scripts/deploy.sh |
-#     ssh root@<vm> 'rm -rf /root/gamesmith-setup && mkdir -p /root/gamesmith-setup && tar -x -C /root/gamesmith-setup'
-#   ssh root@<vm> bash /root/gamesmith-setup/deploy/bootstrap.sh [options]
-#
-# Options:
-#   --deploy-key "ssh-ed25519 AAAA..."  add GitHub's deploy key to authorized_keys,
-#                                       pinned to /root/gamesmith/deploy.sh
-#   --caddy                             add the GameSmith sites to the PokerLLM
-#                                       Caddyfile and reload Caddy gracefully
-#   --skip-gvisor                       do not install gVisor (sandboxes then
-#                                       refuse to start in production)
-#
-# What it does, each step only if not done already:
-#   1. Installs gVisor (runsc) and registers it with Docker, and turns on
-#      live-restore. Both are applied with a configuration RELOAD (SIGHUP):
-#      Docker is never restarted, so PokerLLM and M9M keep running.
-#   2. Creates /root/gamesmith (settings .env with generated secrets, chmod 600,
-#      backups, logs) and installs deploy.sh.
-#   3. Writes the Caddy site blocks (and with --caddy wires them in).
-#   4. Prints what is left: GitHub settings, DNS, Clerk.
-# It never stops, restarts or edits another project's containers; at the end it
-# checks that every non-GameSmith container is still the same one, still up.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -60,7 +35,6 @@ for f in "$src/scripts/deploy.sh" "$src/deploy/Caddyfile.gamesmith"; do
   [ -f "$f" ] || die "$f is missing: copy deploy/ and scripts/deploy.sh together (see the top of this file)."
 done
 
-# Every other project's containers, to prove at the end that they were not touched.
 others() {
   docker ps -a --format '{{.ID}}' | while read -r id; do
     docker inspect -f '{{.Id}} {{.Name}} {{.State.Status}} {{.State.StartedAt}} {{index .Config.Labels "com.docker.compose.project"}}' "$id"
@@ -72,7 +46,6 @@ say "Docker $(docker version --format '{{.Server.Version}}'), Compose $(docker c
 note "$(free -h 2>/dev/null | awk '/^Mem:/ {print "RAM " $2 " total, " $7 " available"}')"
 note "$(df -h /var/lib/docker 2>/dev/null | awk 'NR==2 {print "Disk for Docker: " $4 " free of " $2}')"
 
-# --- 1. gVisor and live-restore ------------------------------------------------
 if [ -z "$skip_gvisor" ] && ! command -v runsc >/dev/null; then
   say "Installing gVisor (runsc)"
   command -v apt-get >/dev/null || die "no apt-get: install runsc by hand (https://gvisor.dev/docs/user_guide/install/) or pass --skip-gvisor."
@@ -90,7 +63,6 @@ say "Docker settings ($daemon_json)"
 mkdir -p "$(dirname "$daemon_json")"
 [ -f "$daemon_json" ] || echo '{}' > "$daemon_json"
 cp -p "$daemon_json" "$daemon_json.before-gamesmith.$(date -u +%Y%m%d%H%M%S)"
-# Only adds keys; every existing setting stays as it is. Prints "changed" or "same".
 result="$(RUNSC="$runsc_path" python3 - "$daemon_json" <<'PY'
 import json, os, sys
 path = sys.argv[1]
@@ -101,7 +73,6 @@ before = json.dumps(config, sort_keys=True)
 runsc = os.environ.get("RUNSC")
 if runsc:
     config.setdefault("runtimes", {}).setdefault("runsc", {"path": runsc})
-# Keeps containers running while dockerd itself restarts (upgrades, crashes).
 config["live-restore"] = True
 if json.dumps(config, sort_keys=True) == before:
     print("same")
@@ -120,7 +91,6 @@ if [ "$result" = "changed" ]; then
   elif command -v dockerd >/dev/null && grep -q -- '--validate' <<< "$(dockerd --help 2>&1)"; then
     die "dockerd rejects the new $daemon_json; the previous one is saved next to it."
   fi
-  # runtimes and live-restore are reloadable: a reload changes no running container.
   if [ -n "${DOCKERD_RELOAD:-}" ]; then
     sh -c "$DOCKERD_RELOAD"
   elif command -v systemctl >/dev/null && systemctl is-active --quiet docker; then
@@ -150,7 +120,6 @@ note "pools allow about 30 networks in total, so keep SANDBOX_MAX_RUNNING at 20 
 note "(Raising it needs default-address-pools in $daemon_json and a Docker restart; with"
 note "live-restore on, containers keep running through it. Not done automatically.)"
 
-# --- 2. /root/gamesmith ----------------------------------------------------------
 say "Settings in $dir"
 install -d -m 700 "$dir" "$dir/backups" "$dir/logs"
 
@@ -209,7 +178,6 @@ empty CLERK_WEBHOOK_SIGNING_SECRET && note "Still empty: CLERK_WEBHOOK_SIGNING_S
 install -m 700 "$src/scripts/deploy.sh" "$dir/deploy.sh"
 note "Installed $dir/deploy.sh"
 
-# --- 3. Caddy ------------------------------------------------------------------
 say "Caddy sites for $app_host and $play_host"
 block="$dir/Caddyfile.gamesmith"
 sed -e "s|{\$GAMESMITH_APP_HOST:[^}]*}|$app_host|" -e "s|{\$GAMESMITH_PLAY_HOST:[^}]*}|$play_host|" \
@@ -247,8 +215,6 @@ PY
   if cmp -s "$next" "$caddy_file"; then
     note "The PokerLLM Caddyfile already has the current GameSmith sites."
   else
-    # Write in place (same inode): the Caddyfile is bind-mounted as a single
-    # file, and a replaced file would stay invisible inside the container.
     cat "$next" > "$caddy_file"
     if docker exec "$caddy_container" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile > "$dir/logs/caddy-validate.log" 2>&1; then
       docker exec "$caddy_container" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile > "$dir/logs/caddy-reload.log" 2>&1 || {
@@ -269,7 +235,6 @@ else
   note "(Do not use an editor that replaces the file, such as sed -i: Caddy would keep reading the old one.)"
 fi
 
-# --- 4. Deploy key -------------------------------------------------------------
 say "Deploy key"
 options='command="'"$dir"'/deploy.sh",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-user-rc'
 if [ -n "$deploy_key" ]; then
@@ -298,7 +263,6 @@ for key in /etc/ssh/ssh_host_ed25519_key.pub /etc/ssh/ssh_host_ecdsa_key.pub /et
   [ -f "$key" ] && note "  $public_host $(awk '{print $1, $2}' "$key")"
 done
 
-# --- 5. Nothing else was touched ---------------------------------------------------
 say "Other projects"
 after="$(others)"
 if [ "$before" = "$after" ]; then

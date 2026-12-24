@@ -3,12 +3,6 @@ import type { ComponentProps } from "react";
 
 type Appearance = NonNullable<ComponentProps<typeof SignIn>["appearance"]>;
 
-/**
- * Clerk, flattened into the GameSmith page. The shadcn base theme (set on
- * <ClerkProvider>) already maps Clerk onto our tokens; this removes the card
- * chrome and applies our type and states, so the form reads as part of the
- * page rather than an embedded widget.
- */
 export const authAppearance: Appearance = {
   options: {
     logoPlacement: "none",
@@ -45,11 +39,6 @@ export const authAppearance: Appearance = {
 
 type ProfileAppearance = NonNullable<ComponentProps<typeof UserProfile>["appearance"]>;
 
-/**
- * Clerk's <UserProfile /> inside Settings > Account: no floating card, our
- * hairlines and type. The delete section is hidden on purpose: deleting from
- * General > Danger zone also removes games, keys and sandboxes right away.
- */
 export const profileAppearance: ProfileAppearance = {
   variables: {
     borderRadius: "0.375rem",
@@ -57,7 +46,6 @@ export const profileAppearance: ProfileAppearance = {
     fontSize: "0.875rem",
   },
   elements: {
-    // Clerk sizes the card for a modal; let it fill the settings column instead.
     rootBox: "!w-full !max-w-full min-w-0",
     cardBox: "!w-full !max-w-full min-w-0 rounded-xl border border-border !shadow-none",
     navbar: "border-r border-hairline bg-surface",

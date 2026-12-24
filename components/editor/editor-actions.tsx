@@ -23,7 +23,6 @@ import { toast } from "@/components/ui/toast";
 import { downloadUrl, FilesApiError, playableDownloadUrl, saveVersion } from "@/lib/games/files-api";
 import { useEditorSession } from "./editor-session";
 
-/** Editor header actions: save the files as a version, and downloads. */
 export function EditorActions({ gameId }: { gameId: string }) {
   const { agentBusy, flush } = useEditorSession();
   const [open, setOpen] = useState(false);

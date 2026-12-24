@@ -13,11 +13,6 @@ import { cn } from "@/lib/utils";
 
 const TARGET_ICONS: Record<Target, typeof Globe> = { web: Globe, android: Smartphone, ios: Tablet };
 
-/**
- * "Where will people play?" Multi-select platforms plus orientation (only
- * when a phone is involved). Asked up front because it changes how Smith
- * builds the game: touch controls, safe areas, phone performance.
- */
 export function PlatformPicker({
   targets,
   orientation,
@@ -34,7 +29,7 @@ export function PlatformPicker({
   const mobile = targets.includes("android") || targets.includes("ios");
   const toggle = (t: Target) => {
     const has = targets.includes(t);
-    if (has && targets.length === 1) return; // Always at least one.
+    if (has && targets.length === 1) return;
     const next = has ? targets.filter((x) => x !== t) : TARGETS.filter((x) => x === t || targets.includes(x));
     onChange({ targets: next, orientation });
   };

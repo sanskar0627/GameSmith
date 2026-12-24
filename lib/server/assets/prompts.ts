@@ -4,21 +4,9 @@ import { ASSET_SPECS, AUDIO_SECONDS, IMAGE_SIZES, type AssetKind } from "@/lib/a
 
 import { FalError, type FalFile } from "./fal";
 
-/**
- * Per-kind Fal inputs and outputs. Prompts are wrapped with what makes an
- * asset usable in a game (one centered object, seamless textures, a level
- * horizon, no text or watermarks) plus the game's art direction, so assets
- * from one game look like they belong together.
- */
-
 export const MAX_PROMPT_CHARS = 600;
 export const MAX_STYLE_CHARS = 200;
 
-/**
- * Requests we refuse before spending anything. Fal's own safety checkers stay
- * on for every request (enable_safety_checker: true); this catches the
- * obvious cases early with a clear message and no charge.
- */
 const BLOCKED = [
   /\b(nude|nudity|naked|nsfw|porn\w*|hentai|sexual|sex\s*scene|erotic\w*|genitals?|nipples?|topless)\b/i,
   /\b(child|kid|minor|underage|teen|loli|shota)\b[\s\S]{0,40}\b(nude|naked|sexy|sexual|lingerie)\b/i,
@@ -33,7 +21,6 @@ export class PromptRejectedError extends Error {
   }
 }
 
-/** Trims and checks a prompt; throws PromptRejectedError with friendly copy. */
 export function screenPrompt(raw: string, label = "description"): string {
   const text = raw.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
   if (text.length < 3) throw new PromptRejectedError(`The ${label} is too short.`);
@@ -52,7 +39,6 @@ export function cleanStyle(raw: string | undefined): string {
 
 const withStyle = (style: string) => (style ? ` Art direction: ${style}.` : "");
 
-/** The prompt sent to Fal for this kind. */
 export function falPrompt(kind: AssetKind, prompt: string, style: string): string {
   switch (kind) {
     case "model":
@@ -71,13 +57,11 @@ export function falPrompt(kind: AssetKind, prompt: string, style: string): strin
 }
 
 export type GenerateOptions = {
-  /** Audio length in seconds (clamped to the kind's limits). */
   seconds?: number;
 };
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-/** The Fal request body for one asset. Every request keeps Fal's safety checker on. */
 export function falInput(kind: AssetKind, prompt: string, style: string, options: GenerateOptions = {}): Record<string, unknown> {
   const text = falPrompt(kind, prompt, style);
   switch (kind) {
@@ -89,7 +73,6 @@ export function falInput(kind: AssetKind, prompt: string, style: string, options
         pbr: true,
         texture_quality: "standard",
         geometry_quality: "standard",
-        // The Blender worker decimates to the game's budget; asking for less here keeps downloads small.
         face_limit: 30_000,
         enable_safety_checker: true,
       };
@@ -127,16 +110,13 @@ export function falInput(kind: AssetKind, prompt: string, style: string, options
 }
 
 export type FalAssetOutput = {
-  /** The main file to download. */
   url: string;
-  /** A preview render, when the model gives one (3D). */
   previewUrl?: string;
 };
 
 const isFile = (value: unknown): value is FalFile =>
   !!value && typeof value === "object" && typeof (value as { url?: unknown }).url === "string" && (value as FalFile).url.length > 0;
 
-/** Pulls the file URLs out of a Fal result, or throws when there is none (or the safety checker flagged it). */
 export function falOutput(kind: AssetKind, output: unknown): FalAssetOutput {
   const o = (output ?? {}) as Record<string, unknown>;
   switch (kind) {

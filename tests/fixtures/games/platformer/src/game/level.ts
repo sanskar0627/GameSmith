@@ -1,6 +1,3 @@
-/**
- * Sky Garden level: floating pastel islands, crystals and a goal beacon.
- */
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, OctahedronGeometry, type Scene } from "three";
 
 import { aabb, jitterColor, named, rng, type AABB, type Palette } from "../kit";
@@ -9,7 +6,6 @@ import { T } from "./tunables";
 export type Platform = { box: AABB; mesh: Mesh; move?: { axis: "x" | "z"; range: number; speed: number; origin: number; phase: number } };
 
 const LAYOUT: [number, number, number, number, number, number][] = [
-  // x, y, z, width, height, depth
   [0, -0.5, 0, 8, 1, 8],
   [0, 0.5, -9, 4, 1, 4],
   [5, 1.6, -15, 4, 1, 4],
@@ -29,7 +25,6 @@ export class Level {
     const rand = rng(7);
     const top = new MeshStandardMaterial({ color: palette.ground, flatShading: true, roughness: 0.9 });
     for (const [x, y, z, w, h, d] of LAYOUT) this.addPlatform(scene, x, y, z, w, h, d, top, rand);
-    // A moving bridge between islands 3 and 4.
     const mover = this.addPlatform(scene, -3, 3, -23, 2.5, 0.6, 2.5, new MeshStandardMaterial({ color: palette.secondary, flatShading: true }), rand);
     mover.move = { axis: "x", range: 2.5, speed: T.world.bridgeSpeed, origin: -3, phase: 0 };
     named(mover.mesh, "moving-bridge");
@@ -61,7 +56,6 @@ export class Level {
     (mesh.material as MeshStandardMaterial).color = jitterColor(mat.color, 0.06, rand);
     mesh.position.set(x, y, z);
     mesh.castShadow = mesh.receiveShadow = true;
-    // Rocky underside so islands look like islands.
     const rock = named(new Mesh(new CylinderGeometry(Math.min(w, d) * 0.45, 0.2, 2.2, 7), new MeshStandardMaterial({ color: "#b79fc4", flatShading: true })), "island-rock");
     rock.position.y = -h / 2 - 1.1;
     mesh.add(rock);
@@ -71,7 +65,6 @@ export class Level {
     return platform;
   }
 
-  /** Moves platforms; returns how far each moved this frame (to carry the player). */
   update(t: number): Map<AABB, { x: number; z: number }> {
     const deltas = new Map<AABB, { x: number; z: number }>();
     for (const p of this.platforms) {

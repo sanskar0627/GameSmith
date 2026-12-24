@@ -135,7 +135,6 @@ describe("readProviderKey", () => {
   it("re-encrypts rows sealed with an older keyring version", async () => {
     await createUser("user_a");
     await saveProviderKey("user_a", "openai", KEY, { verify: ok });
-    // Re-seal with version 1 of the test keyring (see vitest.config.mts).
     const ring = parseKeyring(process.env.KEY_ENCRYPTION_KEYS!);
     const oldRing = { active: 1, keys: ring.keys };
     await db()

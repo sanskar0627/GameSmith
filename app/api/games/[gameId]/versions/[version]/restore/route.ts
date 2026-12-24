@@ -5,13 +5,8 @@ import { noStore, sandboxErrorResponse } from "@/lib/server/sandbox/http";
 
 type Ctx = { params: Promise<{ gameId: string; version: string }> };
 
-// A restore rewrites the workspace and snapshots it as a new version.
 const restores = new RateLimiter({ name: "version-restore", limit: 20, windowMs: 10 * 60_000 });
 
-/**
- * Restores an old version as a new one ("Restored v2"). History is never
- * rewritten. 409 while the agent is working on the game.
- */
 export async function POST(_request: Request, { params }: Ctx) {
   try {
     const { userId } = await requireApiUser();

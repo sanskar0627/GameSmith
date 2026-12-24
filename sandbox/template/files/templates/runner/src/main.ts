@@ -18,12 +18,6 @@ import { Track } from "./game/track";
 import { BOARD_PRICE, MAGNET_MAX, magnetPrice, Ui } from "./game/ui";
 import { createWorld } from "./game/world";
 
-/**
- * Endless lane runner (GameSmith runner template). This file wires the
- * systems together and owns the run state; the look lives in game/theme.ts
- * and the tuning in game/config.ts.
- */
-
 type State = "loading" | "title" | "playing" | "paused" | "dying" | "over";
 
 const touch = isTouchDevice();
@@ -52,7 +46,7 @@ let startZ = 0;
 let dyingTimer = 0;
 let deathReason = "";
 let titleTime = 0;
-let toPlay = 0; // camera blend from the title shot to the run camera
+let toPlay = 0;
 const power: Record<PowerupKind, number> = { magnet: 0, jetpack: 0, multiplier: 0 };
 let board = 0;
 let jetCoinsUntil = 0;
@@ -139,8 +133,6 @@ const mobile = setupMobile({
   },
 });
 
-/* --- Loading --------------------------------------------------------------- */
-
 async function equip(id: string) {
   if (!THEME.skins.some((s) => s.id === id)) return;
   save.skin = id;
@@ -161,7 +153,6 @@ async function boot() {
   const skin = THEME.skins.find((s) => s.id === save.skin) ?? THEME.skins[0];
   const others = new Set(THEME.skins.map((s) => s.model));
   if (skin) others.delete(skin.model);
-  // Everything except skins the player isn't wearing.
   await preloadModels(themeModels().filter((id) => !others.has(id))).catch(() => undefined);
   await Promise.all([track.build(), obstacles.build(), coins.build()]);
   const [runner, guard] = await Promise.all([
@@ -193,8 +184,6 @@ async function boot() {
   setupTitle();
   ui.setReady();
 }
-
-/* --- States ---------------------------------------------------------------- */
 
 function setupTitle() {
   state = "title";
@@ -293,8 +282,6 @@ function die(reason: string) {
   if (reason.startsWith("Caught")) chaser.catchPlayer();
 }
 
-/* --- Power-ups and the board ------------------------------------------------ */
-
 function activate(kind: PowerupKind, at: Vector3) {
   sound.powerup();
   fx.burst(at, 30);
@@ -309,7 +296,6 @@ function activate(kind: PowerupKind, at: Vector3) {
     player.animator?.play("jump", { fade: 0.2, once: false });
     sound.jetpack(true);
     fx.fovExtra = 6;
-    // A coin trail in the sky for the whole flight.
     jetCoinsUntil = player.position.z - speed * power.jetpack - 30;
     let lane = player.lane;
     for (let z = player.position.z - 14; z > jetCoinsUntil; z -= CONFIG.coins.spacing * 1.3) {
@@ -329,7 +315,6 @@ function startBoard() {
   ui.toast(THEME.words.board);
 }
 
-/** A crash with a board on: the board breaks instead of the run ending. */
 function saveByBoard(): boolean {
   if (board <= 0) return false;
   board = 0;
@@ -341,8 +326,6 @@ function saveByBoard(): boolean {
   ui.setPower("board", 0, 1);
   return true;
 }
-
-/* --- Input ------------------------------------------------------------------ */
 
 let lastTap = 0;
 onTap(window, () => {
@@ -382,8 +365,6 @@ function controls() {
   }
 }
 
-/* --- The loop --------------------------------------------------------------- */
-
 const look = new Vector3();
 const titleCam = new Vector3();
 const runCam = new Vector3();
@@ -396,12 +377,10 @@ game.onUpdate((rawDt, elapsed) => {
 
   if (state === "title" || state === "loading") {
     titleTime += dt;
-    // A slow orbit in front of the runner.
     const a = Math.sin(titleTime * 0.25) * 0.35 - 0.35;
     const p = player.position;
     titleCam.set(p.x + Math.sin(a) * 4.6, 1.9, p.z - Math.cos(a) * 4.6);
     game.camera.position.copy(titleCam);
-    // Landscape: the runner stands in the right third, the title UI on the left.
     const wide = game.camera.aspect > 1.1;
     look.set(p.x + (wide ? Math.cos(a) * 1.6 : 0), wide ? 1.3 : 1.1, p.z + (wide ? Math.sin(a) * 1.6 : 0));
     game.camera.lookAt(look);
@@ -421,7 +400,6 @@ game.onUpdate((rawDt, elapsed) => {
     obstacles.update(dt, player.position.z, distance(), speedFactor);
     for (const ob of obstacles.active) if (ob.speed > 0) coins.clearInside(LANE_X[ob.lane]!, ob.front, ob.back);
 
-    // Collisions.
     if (!player.jetpack && player.grace <= 0) {
       const hit = obstacles.hitTest(player.position.x, player.position.y, player.position.z, player.height, player.prevZ);
       if (hit) {
@@ -443,7 +421,6 @@ game.onUpdate((rawDt, elapsed) => {
         }
       }
     }
-    // Dodges: obstacles passed cleanly.
     for (const ob of obstacles.active) {
       if (!ob.spent && !dodged.has(ob) && ob.back > player.position.z + 0.5 && Math.abs(LANE_X[ob.lane]! - player.position.x) < CONFIG.laneWidth * 1.5) {
         dodged.add(ob);
@@ -451,7 +428,6 @@ game.onUpdate((rawDt, elapsed) => {
       }
     }
 
-    // Timers.
     for (const kind of Object.keys(power) as PowerupKind[]) {
       if (power[kind] <= 0) continue;
       power[kind] -= dt;
@@ -492,7 +468,6 @@ game.onUpdate((rawDt, elapsed) => {
   track.update(p.z);
   fx.update(dt, p, state === "playing" ? speed : 0, game.camera.aspect, state === "playing", player.jetpack);
   if (toPlay > 0) {
-    // Swing from the title shot to the run camera.
     toPlay = Math.max(0, toPlay - dt / 0.8);
     const k = toPlay * toPlay * (3 - 2 * toPlay);
     runCam.copy(game.camera.position);

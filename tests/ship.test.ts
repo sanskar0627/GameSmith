@@ -54,7 +54,6 @@ afterEach(() => {
 
 const INDEX = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Game</title></head><body><script type="module" src="./assets/index.js"></script></body></html>`;
 
-/** A game with a published build in storage. */
 async function publishedGame(ownerId: string, fields: Partial<typeof games.$inferInsert> = {}) {
   const game = await createGame(ownerId, { targets: ["web", "android"], orientation: "landscape", currentVersion: 2, ...fields });
   const files = [
@@ -91,10 +90,8 @@ describe("ship project", () => {
     expect(project.listing).toMatchObject({ title: "Sky Runner", contactEmail: "s@example.com", drafted: true, category: "Adventure" });
     expect(project.listing.fullDescription).toContain("CONTROLS\n• Left thumb: Move");
     expect(project.privacySlug).toMatch(/^[A-Za-z0-9_-]{16}$/);
-    // Second game with the same name gets a different id.
     const twin = await createGame("user_a", { title: "Sky Runner" });
     expect((await getOrCreateProject("user_a", twin.id)).packageId).toBe("com.sanskarshukla.skyrunner2");
-    // Idempotent.
     expect((await getOrCreateProject("user_a", game.id)).privacySlug).toBe(project.privacySlug);
   });
 
@@ -116,7 +113,6 @@ describe("ship project", () => {
     await saveIdentity("user_a", a.id, { ...base, packageId: "com.me.sky" });
     await expect(saveIdentity("user_a", a.id, { ...base, packageId: "com.new.sky" })).rejects.toThrow(/reserved word/);
     await expect(saveIdentity("user_a", b.id, { ...base, packageId: "com.me.sky" })).rejects.toThrow(/already uses this app id/);
-    // Another owner may use the same id (Play enforces global uniqueness at app creation).
     await expect(saveIdentity("user_b", other.id, { ...base, packageId: "com.me.sky" })).resolves.toMatchObject({ packageId: "com.me.sky" });
     await db().update(appProjects).set({ lastBuiltCode: 1 }).where(eq(appProjects.gameId, a.id));
     await expect(saveIdentity("user_a", a.id, { ...base, packageId: "com.me.sky2" })).rejects.toThrow(/can't change after the first build/);
@@ -169,10 +165,8 @@ describe("upload keystore", () => {
     expect(raw).not.toContain("SuperSecretPassword123");
     expect(raw).not.toContain(secret.p12);
     expect(openKeystore(row!)).toEqual({ p12: secret.p12, password: secret.password, alias: "upload" });
-    // The same ciphertext under another game's context does not open.
     const sealed = { ciphertext: row!.keystoreCiphertext!, iv: row!.keystoreIv!, tag: row!.keystoreTag!, keyVersion: row!.keystoreKeyVersion! };
     expect(() => openSealed(keyring(), sealed, keystoreContext("user_a", other.id))).toThrow("could not be decrypted");
-    // A second key never replaces the first.
     expect(await storeKeystore("user_a", game.id, { ...secret, password: "AnotherPassword4567" })).toBeNull();
     const { keystore } = await keystoreBackup("user_a", game.id);
     expect(keystore.password).toBe("SuperSecretPassword123");
@@ -255,7 +249,6 @@ describe("native projects", () => {
   });
 });
 
-/** A scripted builder service: keygen + an NDJSON build stream. Records what it was sent. */
 function fakeBuilder(options: { fail?: string } = {}) {
   const sent: { keygen: unknown[]; archives: Buffer[] } = { keygen: [], archives: [] };
   const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
@@ -309,7 +302,6 @@ describe("android builds", () => {
     expect(done.log).toContain("> Task :app:bundleRelease");
     expect(Buffer.from((await buildStorage().get(done.aabKey!))!).toString()).toBe("AAB-BYTES");
 
-    // The project sent to the builder carries the keystore and the published web build.
     const files = readTar(gunzipSync(builder.sent.archives[0]));
     const names = files.map((f) => f.path);
     expect(names).toEqual(expect.arrayContaining(["android/upload.p12", "android/keystore.properties", "android/app/src/main/assets/public/index.html", "android/app/src/main/assets/public/assets/index.js"]));
@@ -320,7 +312,6 @@ describe("android builds", () => {
     let project = await getOrCreateProject("user_a", game.id);
     expect(project).toMatchObject({ lastBuiltCode: 1, keystoreSha256: "AA:BB:CC" });
 
-    // Second build: same key, next build number, no new keygen.
     const second = await startAndroidBuild("user_a", game.id);
     expect(second.versionCode).toBe(2);
     await executeAndroidBuild(second.id);

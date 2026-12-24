@@ -7,7 +7,6 @@ import { createGeneration, toAssetView } from "@/lib/server/assets/service";
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-/** The Assets panel: this game's assets, what can be generated, and prices. Owner only; everyone else gets 404. */
 export async function GET(_request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();
@@ -27,7 +26,6 @@ const generateSchema = z.object({
   replaceId: z.uuid().optional(),
 });
 
-/** Generates an asset in the background (202). The panel polls GET for the result. */
 export async function POST(request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();

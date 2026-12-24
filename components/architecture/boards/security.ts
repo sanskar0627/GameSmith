@@ -1,11 +1,5 @@
 import type { Board, Story } from "../types";
 
-/**
- * Board 4: trust boundaries. Facts from lib/auth.ts,
- * lib/server/games/{access,queries}.ts, lib/crypto/keyring.ts,
- * lib/server/keys.ts, sandbox/manager/src/{driver,proxy,api}.ts and the
- * webhook routes.
- */
 export const securityBoard: Board = {
   id: "security",
   title: "Security",

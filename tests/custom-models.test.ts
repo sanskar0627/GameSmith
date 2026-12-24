@@ -10,7 +10,6 @@ import { createUser } from "./support/factories";
 
 const ok = async (): Promise<VerifyResult> => ({ ok: true });
 
-// Shapes copied from openrouter.ai/api/v1/models (2026-12-24).
 const QWEN = {
   id: "qwen/qwen3.8-max-0902",
   name: "Qwen: Qwen3.8 Max",
@@ -106,7 +105,7 @@ describe("custom model ids", () => {
   it("accepts OpenRouter-shaped ids for games, and rejects junk", () => {
     expect(isModelId("openrouter/qwen/qwen3.8-max-0902")).toBe(true);
     expect(isModelId("openrouter/z-ai/glm-5.3:free")).toBe(true);
-    expect(isModelId("anthropic/claude-sonnet-5-5")).toBe(true); // retired alias
+    expect(isModelId("anthropic/claude-sonnet-5-5")).toBe(true);
     expect(isModelId("openrouter/../../etc")).toBe(false);
     expect(isModelId("openrouter/UPPER/case")).toBe(false);
     expect(isModelId("openai/made-up")).toBe(false);

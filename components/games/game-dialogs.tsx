@@ -30,8 +30,6 @@ import { cn } from "@/lib/utils";
 
 type Base = { open: boolean; onOpenChange: (open: boolean) => void };
 
-/* --- Rename -------------------------------------------------------------- */
-
 export function RenameDialog({
   open,
   onOpenChange,
@@ -41,7 +39,6 @@ export function RenameDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        {/* Keyed so the field resets to the current title each time it opens. */}
         <RenameForm
           key={open ? title : "closed"}
           title={title}
@@ -99,8 +96,6 @@ function RenameForm({
     </form>
   );
 }
-
-/* --- Delete -------------------------------------------------------------- */
 
 export function DeleteDialog({
   open,
@@ -170,8 +165,6 @@ function DeleteForm({
   );
 }
 
-/* --- Share --------------------------------------------------------------- */
-
 export function ShareDialog({
   open,
   onOpenChange,
@@ -197,7 +190,6 @@ export function ShareDialog({
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      /* clipboard blocked: the field stays selectable */
     }
   };
 
@@ -293,19 +285,12 @@ export function ShareDialog({
   );
 }
 
-/* --- Publish --------------------------------------------------------------- */
-
 type PublishState =
   | { status: "loading" }
   | { status: "ready"; info: PublishInfo }
   | { status: "working"; info: PublishInfo | null; action: "publish" | "unpublish" }
   | { status: "error"; info: PublishInfo | null; message: string };
 
-/**
- * Publish, republish or unpublish. Publishing builds the game in its sandbox
- * and stores the result, so /play works without a running sandbox. The
- * review route (/g/demo) has no real game, so it only explains.
- */
 function PublishPanel({ gameId }: { gameId: string }) {
   const [state, setState] = useState<PublishState>({ status: "loading" });
   const demo = gameId === "demo";

@@ -12,7 +12,6 @@ export default async function ApiKeysPage() {
   const user = await ensureUser();
   const [keyList, custom] = await Promise.all([listProviderKeys(user.id), listCustomModels(user.id)]);
   const keys = new Map(keyList.map((k) => [k.provider, k]));
-  // Only summaries and booleans cross to the browser, never key material.
   const rows: ProviderRow[] = PROVIDERS.map((provider) => ({
     provider,
     key: keys.get(provider) ?? null,

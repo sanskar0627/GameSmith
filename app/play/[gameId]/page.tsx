@@ -25,14 +25,6 @@ type View = {
   build: { src: string; version: number | null; publishedAt: string | null } | null;
 };
 
-/**
- * Who may play: anyone for a link-shared or public game, the owner for a
- * private one, nobody for a deleted one. Every denial is a 404 so private
- * games stay invisible. Landing-page showcase games resolve by slug.
- *
- * The game is the latest PUBLISHED build, served as static files from build
- * storage (see lib/server/games/publish.ts). No sandbox has to be running.
- */
 const loadView = cache(async (gameId: string): Promise<View | null> => {
   const showcase = getShowcaseGame(gameId);
   if (showcase) {
@@ -56,12 +48,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${game.title} · Play`,
     description: game.pitch,
     openGraph: { title: game.title, description: game.pitch },
-    // Only public games belong in search results.
     robots: game.visibility === "public" && game.build ? undefined : { index: false, follow: false },
   };
 }
 
-/** Public play page. Players see the game, never the chat or the source. */
 export default async function PlayPage({ params }: Props) {
   const game = await loadView((await params).gameId);
   if (!game) notFound();

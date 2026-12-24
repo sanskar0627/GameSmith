@@ -3,11 +3,6 @@ import { eq } from "drizzle-orm";
 import { Redis } from "ioredis";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-/**
- * The production path against a real Redis: BullMQ queue, a worker, and
- * Redis Streams for events. Runs only when TEST_REDIS_URL is set, e.g.
- *   TEST_REDIS_URL=redis://:<password>@127.0.0.1:6379/15 npm test
- */
 const redisUrl = vi.hoisted(() => {
   const url = process.env.TEST_REDIS_URL;
   if (url) {
@@ -84,7 +79,6 @@ describe.skipIf(!redisUrl)("agent over Redis", () => {
     expect(events.at(-1)!.event).toEqual({ type: "done", status: "settled" });
     expect(events.map((e) => e.event)).toContainEqual({ type: "build", build: { status: "ready", version: 1 } });
 
-    // A reconnect resumes after the last id it saw.
     const middle = events[Math.floor(events.length / 2)]!;
     const rest: RunEvent[] = [];
     for await (const { event } of runBus().read(runId, middle.id, AbortSignal.timeout(5_000))) rest.push(event);

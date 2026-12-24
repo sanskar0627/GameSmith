@@ -19,13 +19,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { isTouchDevice, type Game } from "../kit";
 import { THEME } from "./theme";
 
-/**
- * The look: gradient sky dome with sun and soft clouds, fog matched to the
- * horizon, hemisphere + sun light, and a post chain (optional bloom, then
- * color grading: saturation, contrast, warmth, vignette).
- */
-
-const SKY_VERTEX = /* glsl */ `
+const SKY_VERTEX =  `
 varying vec3 vDir;
 void main() {
   vDir = normalize(position);
@@ -33,7 +27,7 @@ void main() {
   gl_Position = p.xyww;
 }`;
 
-const SKY_FRAGMENT = /* glsl */ `
+const SKY_FRAGMENT =  `
 uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uBottom; uniform vec3 uSun; uniform vec3 uSunDir;
 uniform float uSunSize; uniform float uClouds; uniform float uTime;
 varying vec3 vDir;
@@ -69,8 +63,8 @@ const GRADE = {
     uFlashColor: { value: new Color("#ffffff") },
     uAspect: { value: new Vector2(1, 1) },
   },
-  vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: /* glsl */ `
+  vertexShader:  `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader:  `
 uniform sampler2D tDiffuse; uniform float uSaturation; uniform float uContrast; uniform float uWarmth; uniform float uVignette;
 uniform float uFlash; uniform vec3 uFlashColor; uniform vec2 uAspect;
 varying vec2 vUv;
@@ -92,9 +86,7 @@ export type World = {
   sun: DirectionalLight;
   hemi: HemisphereLight;
   sky: Mesh;
-  /** Keeps the sky and sun centered on the player. */
   follow(position: Vector3, elapsed: number): void;
-  /** Screen flash (0..1) in a color, e.g. on a crash. */
   flash(amount: number, color?: string): void;
   update(dt: number): void;
   drawCalls(): number;
@@ -139,7 +131,6 @@ export function createWorld(game: Game): World {
   sun.castShadow = false;
   scene.add(sun, sun.target);
 
-  // Post: bloom (desktop, or phones when the theme asks) and grading.
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const wantBloom = THEME.grade.bloom.strength > 0 && (!isTouchDevice() || THEME.grade.bloom.onPhones);
@@ -164,7 +155,6 @@ export function createWorld(game: Game): World {
   };
   resize(game.width, game.height);
   game.onResize(resize);
-  // Count draw calls over the whole post chain (the playtest reads it).
   renderer.info.autoReset = false;
   game.setRender((dt) => {
     renderer.info.reset();

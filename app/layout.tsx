@@ -17,7 +17,6 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// Editorial display face for headlines and poetic moments.
 const instrumentSerif = Instrument_Serif({
   variable: "--font-instrument-serif",
   weight: "400",
@@ -25,13 +24,9 @@ const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
 });
 
-// Pixel face for micro-labels, chips and numerals. Echoes the logo wordmark.
 const geistPixel = Geist_Pixel({
   variable: "--font-geist-pixel",
   subsets: ["latin"],
-  // Next has no metric overrides for this display face, so it cannot build a
-  // size-adjusted fallback (and warns on every compile). Labels are short and
-  // monospaced, so a plain monospace fallback is fine.
   adjustFontFallback: false,
   fallback: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
 });
@@ -39,7 +34,6 @@ const geistPixel = Geist_Pixel({
 const DESCRIPTION = "Describe a game in a sentence. GameSmith's agent designs it, builds it in real code, and hands you something to play.";
 
 export const metadata: Metadata = {
-  // TODO(deploy): set NEXT_PUBLIC_APP_URL so share images get absolute URLs.
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
   title: { default: "GameSmith: describe a world, we'll forge it", template: "%s · GameSmith" },
   description: DESCRIPTION,
@@ -61,7 +55,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      // ThemeScript sets the `dark` class before hydration.
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} ${geistPixel.variable} h-full antialiased`}
     >
@@ -69,7 +62,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeScript />
       </head>
       <body className="min-h-full flex flex-col">
-        {/* First tab stop on every page. Targets the page's <main id="main">. */}
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:text-primary-foreground"

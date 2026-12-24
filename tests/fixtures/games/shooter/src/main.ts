@@ -1,6 +1,3 @@
-/**
- * Neon Swarm: twin-stick survival on a synthwave grid. Waves get bigger; tanks show up from wave 2.
- */
 import { Color, DirectionalLight, Mesh, MeshStandardMaterial, OctahedronGeometry, Plane, Raycaster, Vector3 } from "three";
 
 import { ARENA, buildArena } from "./game/arena";
@@ -137,7 +134,6 @@ game.onUpdate((raw, t) => {
   sparks.update(dt);
   game.camera.position.set(ship.position.x * 0.6 + aim.x * 0.05, 22, ship.position.z * 0.6 + 14 + aim.z * 0.05);
   game.camera.lookAt(ship.position.x * 0.6, 0, ship.position.z * 0.6);
-  // Shake after placing the camera.
   const s = juice.shakeAmount();
   if (s > 0) game.camera.position.x += (Math.random() - 0.5) * s;
   input.endFrame();

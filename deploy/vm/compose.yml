@@ -1,30 +1,3 @@
-# GameSmith on the shared VM (next to PokerLLM and M9M).
-#
-# Installed and run by scripts/deploy.sh as /root/gamesmith/compose.yml; each
-# release carries its own copy inside the worker image, so the topology always
-# matches the code being deployed. Do not edit it on the server: change this
-# file in the repository and deploy.
-#
-#   cd /root/gamesmith && docker compose --env-file .env --env-file release.env ps
-#
-# Differences from compose.prod.yml (a VM of its own):
-# - No Caddy. The PokerLLM Caddy already owns ports 80/443; it serves our two
-#   hosts through deploy/Caddyfile.gamesmith and reaches gamesmith-app and
-#   gamesmith-preview over the network it lives on (EDGE_NETWORK).
-# - Every service name starts with "gamesmith-". Docker resolves a service
-#   name on every network a container joins, and the shared network already
-#   has PokerLLM's "app", "postgres" and "redis": an app joined to it must never
-#   find those when it looks up its own database.
-# - Images come from GHCR (release.env, written by deploy.sh), never built here.
-#
-# Networks:
-#   edge (external, EDGE_NETWORK)  Caddy, gamesmith-app, gamesmith-preview
-#   backend   app, worker, manager, preview          (manager API)
-#   data      app, worker, migrate, postgres, redis  (internal: no egress)
-#   egress    postgres only, outbound to the backup bucket
-#   + one private network per game sandbox, created by the manager, joined
-#     only by gamesmith-preview.
-
 name: gamesmith
 
 x-hardening: &hardening
@@ -48,8 +21,6 @@ x-app-env: &app-env
   SANDBOX_MANAGER_URL: http://gamesmith-manager:4100
   NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Set NEXT_PUBLIC_APP_URL in /root/gamesmith/.env}
   SANDBOX_PREVIEW_ORIGIN: ${SANDBOX_PREVIEW_ORIGIN:?Set SANDBOX_PREVIEW_ORIGIN in /root/gamesmith/.env}
-  # Published games are served by the app on the preview host
-  # (/play/<id>/b/..., routed by deploy/Caddyfile.gamesmith).
   PUBLISH_CONTENT_ORIGIN: ${PUBLISH_CONTENT_ORIGIN:-${SANDBOX_PREVIEW_ORIGIN}}
   PUBLISH_STORAGE_DIR: /data/builds
   APP_VERSION: ${APP_VERSION:-unknown}
@@ -74,7 +45,6 @@ services:
       PGBACKREST_SPOOL_PATH: /var/spool/pgbackrest
       PGBACKREST_LOG_LEVEL_CONSOLE: info
       PGBACKREST_LOG_LEVEL_FILE: "off"
-    # Off-site WAL archiving to R2 starts once this file has a bucket (docs/deploy.md).
     env_file: [{ path: .env.backup, required: false }]
     volumes:
       - pgdata:/var/lib/postgresql
@@ -110,7 +80,6 @@ services:
       timeout: 3s
       retries: 30
 
-  # One-shot, run by deploy.sh before any new code starts (`compose run --rm`).
   gamesmith-migrate:
     <<: *hardening
     image: ${WORKER_IMAGE:?WORKER_IMAGE comes from release.env}
@@ -122,8 +91,6 @@ services:
     networks: [data]
     profiles: [tools]
 
-  # No container_name: deploy.sh starts the new version next to the old one
-  # (two replicas for a moment), so these two are found by their compose labels.
   gamesmith-app:
     <<: *hardening
     image: ${APP_IMAGE:?APP_IMAGE comes from release.env}
@@ -149,21 +116,14 @@ services:
     env_file: [.env]
     environment:
       <<: *app-env
-      # On stop the worker takes no new runs and lets running ones finish for
-      # up to this long, then stops what is left (work is saved, sparks settled).
       WORKER_DRAIN_SECONDS: ${WORKER_DRAIN_SECONDS:-300}
     read_only: true
     tmpfs:
       - /tmp:size=512m,uid=1000,gid=1000
     mem_limit: ${WORKER_MEMORY:-1536m}
-    # Drain time plus room to save and settle.
     stop_grace_period: ${WORKER_STOP_GRACE:-330s}
     networks: [backend, data]
 
-  # Starts/stops game sandboxes. The only container with the Docker socket, so
-  # it publishes nothing and only the backend network reaches it. deploy.sh
-  # recreates it only when its image changes: stopping it snapshots and stops
-  # every running sandbox.
   gamesmith-manager:
     image: ${SANDBOX_MANAGER_IMAGE:-gamesmith-sandbox-manager:live}
     container_name: gamesmith-manager
@@ -174,7 +134,6 @@ services:
       SANDBOX_MANAGER_TOKEN: ${SANDBOX_MANAGER_TOKEN:?Set SANDBOX_MANAGER_TOKEN in /root/gamesmith/.env}
       SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-runsc}
       SANDBOX_REQUIRE_GVISOR: ${SANDBOX_REQUIRE_GVISOR:-true}
-      # Local tag kept current by deploy.sh; running sandboxes keep the image they started with.
       SANDBOX_IMAGE: gamesmith-sandbox:latest
       SANDBOX_MAX_RUNNING: ${SANDBOX_MAX_RUNNING:-6}
       SANDBOX_MEMORY_MB: ${SANDBOX_MEMORY_MB:-768}
@@ -197,8 +156,6 @@ services:
       driver: json-file
       options: { max-size: "20m", max-file: "5" }
 
-  # Serves previews and Vite HMR. Joins each sandbox's private network (the
-  # manager connects it by this exact name); no Docker access.
   gamesmith-preview:
     <<: *hardening
     image: ${SANDBOX_MANAGER_IMAGE:-gamesmith-sandbox-manager:live}
@@ -216,8 +173,6 @@ services:
       edge: {}
       backend: {}
 
-  # Android builds (store publishing). Started by deploy.sh only when the image
-  # exists and ANDROID_BUILDER_TOKEN is set; Gradle needs about 2-3 GB of RAM.
   gamesmith-android-builder:
     <<: *hardening
     image: gamesmith-android-builder:live

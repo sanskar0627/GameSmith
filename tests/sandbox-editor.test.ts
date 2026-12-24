@@ -16,7 +16,6 @@ import { normalizeFilePath, setSandboxClientForTests } from "@/lib/server/sandbo
 import { makeTar, readZip } from "./support/archives";
 import { createGame, createUser } from "./support/factories";
 
-/** Sandbox manager stand-in with files, deletes and source archives. */
 function fakeManager(options: { snapshot?: boolean } = {}) {
   const calls: string[] = [];
   const files = new Map<string, string>([
@@ -157,7 +156,6 @@ describe("downloading source", () => {
       "floating-islands/src/main.ts",
     ]);
     expect(entries[2]!.data.toString()).toBe("start()");
-    // A sleeping sandbox with a snapshot is not woken up.
     expect(manager.calls.some((c) => c.endsWith("/start"))).toBe(false);
   });
 

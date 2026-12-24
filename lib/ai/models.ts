@@ -1,25 +1,13 @@
-/**
- * Model catalog. Safe to import from client components: no secrets here.
- *
- * Prices are list prices in micro-USD per million tokens (integers, so
- * billing math in Phase 6 never touches floats). Review them in every PR
- * that edits this file; sources are noted per provider.
- */
-
 export const PROVIDERS = ["anthropic", "openai", "openrouter", "fal"] as const;
 export type ProviderId = (typeof PROVIDERS)[number];
-/** Providers that run the coding agent. Fal makes game assets, not chat. */
 export type ChatProviderId = Exclude<ProviderId, "fal">;
 
 export type ProviderInfo = {
   id: ProviderId;
   label: string;
   role: "chat" | "assets";
-  /** Where users create a key. */
   keysUrl: string;
-  /** Where users add credit or raise limits. */
   billingUrl: string;
-  /** Usual key prefixes, to catch a key pasted into the wrong provider. */
   keyPrefixes: readonly string[];
 };
 
@@ -58,42 +46,31 @@ export const PROVIDER_INFO: Record<ProviderId, ProviderInfo> = {
   },
 };
 
-/** $ per million tokens, as integer micro-USD. */
 const usd = (dollars: number) => Math.round(dollars * 1_000_000);
 
-/** List prices in micro-USD per million tokens. */
 export type TokenPrices = {
   input: number;
   output: number;
-  /** Cache hits. Missing = the provider does not discount cached input. */
   cacheRead?: number;
-  /** Writing to the prompt cache (Anthropic: 5 minute TTL). Missing = billed as plain input. */
   cacheWrite?: number;
 };
 
 export type ModelSpec = {
-  /** Catalog id stored on games and runs: `<provider>/<provider model id>`. */
   id: string;
   provider: ChatProviderId;
-  /** The id sent to the provider API. */
   apiId: string;
   label: string;
   blurb: string;
   contextWindow: number;
   maxOutput: number;
   price: TokenPrices;
-  /** Higher prices for a whole request once its prompt exceeds `above` input tokens (cache reads and writes count). */
   longContext?: TokenPrices & { above: number };
   vision: boolean;
-  /** Offered on platform keys and paid with sparks. Otherwise BYOK only. */
   credits: boolean;
-  /** A model the user added themselves (OpenRouter), priced from the provider's live catalog. */
   custom?: boolean;
 };
 
 export const MODELS: readonly ModelSpec[] = [
-  // Anthropic. Source: platform.claude.com/docs/en/about-claude/models/overview and
-  // /about-claude/pricing (checked 2026-12-24). Cache writes are the 5 minute rate (1.25x).
   {
     id: "anthropic/claude-sonnet-5-6",
     provider: "anthropic",
@@ -143,9 +120,6 @@ export const MODELS: readonly ModelSpec[] = [
     vision: true,
     credits: false,
   },
-  // OpenAI. Source: developers.openai.com/api/docs/models and /pricing (checked 2026-12-24).
-  // Above 272K input tokens (cached input included) the long rates apply to the whole request.
-  // OpenAI does not charge for cache writes.
   {
     id: "openai/gpt-6.2-sol",
     provider: "openai",
@@ -198,9 +172,6 @@ export const MODELS: readonly ModelSpec[] = [
     vision: true,
     credits: false,
   },
-  // OpenRouter. Source: openrouter.ai/api/v1/models (checked 2026-12-24). Prices vary
-  // by upstream; these are the listed prices. Any other OpenRouter model can be added
-  // as a custom model and is priced live from the same API.
   {
     id: "openrouter/google/gemini-4-neon",
     provider: "openrouter",
@@ -254,10 +225,6 @@ export const MODELS: readonly ModelSpec[] = [
 
 export const DEFAULT_MODEL_ID = "anthropic/claude-sonnet-5-6";
 
-/**
- * Retired catalog ids still stored on games and runs, mapped to the model that
- * replaced them at the same or lower price. They resolve, but are never offered.
- */
 export const MODEL_ALIASES: Readonly<Record<string, string>> = {
   "anthropic/claude-sonnet-5-5": "anthropic/claude-sonnet-5-6",
   "anthropic/claude-opus-5-5": "anthropic/claude-opus-5-6",
@@ -268,44 +235,31 @@ export const MODEL_ALIASES: Readonly<Record<string, string>> = {
 
 const BY_ID = new Map(MODELS.map((m) => [m.id, m]));
 
-/** A catalog model by id (aliases of retired models included). Custom models are resolved on the server. */
 export function getModel(id: string | null | undefined): ModelSpec | undefined {
   if (!id) return undefined;
   return BY_ID.get(id) ?? BY_ID.get(MODEL_ALIASES[id] ?? "");
 }
 
-/**
- * OpenRouter model ids look like `vendor/model` with an optional `:variant`
- * (`:free`, `:nitro`). Checked before any lookup so junk never reaches the API.
- */
 const OPENROUTER_ID = /^[a-z0-9][a-z0-9._-]{0,63}\/[a-z0-9][a-z0-9._-]{0,95}(:[a-z0-9-]{1,32})?$/;
 
 export function isOpenRouterModelId(apiId: unknown): apiId is string {
   return typeof apiId === "string" && OPENROUTER_ID.test(apiId);
 }
 
-/** Catalog id of a custom OpenRouter model. */
 export function customModelId(apiId: string): string {
   return `openrouter/${apiId}`;
 }
 
-/** The OpenRouter model id inside a catalog id, if it has that shape. */
 export function openRouterApiId(id: string): string | null {
   if (!id.startsWith("openrouter/")) return null;
   const apiId = id.slice("openrouter/".length);
   return isOpenRouterModelId(apiId) ? apiId : null;
 }
 
-/**
- * Can be stored on a game: a catalog model, a retired alias, or the shape of a
- * custom OpenRouter model. Whether this user can run it is decided per run on
- * the server (lib/server/ai/access.ts).
- */
 export function isModelId(value: unknown): value is string {
   return typeof value === "string" && (!!getModel(value) || openRouterApiId(value) !== null);
 }
 
-/** A game's model, falling back to the default when unset or retired from the catalog. */
 export function modelOrDefault(id: string | null | undefined): ModelSpec {
   return getModel(id) ?? BY_ID.get(DEFAULT_MODEL_ID)!;
 }
@@ -316,42 +270,31 @@ export function stepClass(spec: Pick<ModelSpec, "price">): "standard" | "light" 
   return spec.price.output <= LIGHT_OUTPUT_PRICE ? "light" : "standard";
 }
 
-/** How a model can be used by a given user right now. */
 export type ModelAccess =
   | { kind: "byok" }
   | { kind: "credits" }
   | { kind: "locked"; reason: "needs-key" | "platform-unavailable" };
 
-/** What the model picker needs. Serializable, computed on the server. */
 export type ModelOption = {
   id: string;
   provider: ChatProviderId;
   label: string;
   blurb: string;
   access: ModelAccess;
-  /** Cost of one message on this model, from typical runs (lib/ai/cost.ts). */
   estimate: RunEstimates;
   custom?: boolean;
 };
 
 export type RunEstimates = { firstBuild: RunEstimate; edit: RunEstimate };
 
-/** Expected cost of one agent message, low to high, from typical token counts. */
 export type RunEstimate = {
-  /** micro-USD at list price. */
   lowMicroUsd: number;
   highMicroUsd: number;
   lowSparks: number;
   highSparks: number;
-  /** "history" once enough real runs exist to measure, else built-in defaults. */
   basis: "history" | "default";
 };
 
-/**
- * The model to preselect: `preferred` when the user can run it, otherwise
- * the default, otherwise the first usable option. Falls back to `preferred`
- * (or the default) when nothing is usable, so the picker still shows a choice.
- */
 export function pickInitialModel(options: ModelOption[], preferred?: string | null): string {
   const canonical = (id: string | null | undefined) => (id ? (getModel(id)?.id ?? id) : id);
   const usable = (id: string | null | undefined) =>

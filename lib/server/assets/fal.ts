@@ -1,19 +1,5 @@
 import "server-only";
 
-/**
- * A small typed client for Fal's queue API (fal.ai/docs/model-endpoints/queue).
- *
- *   POST https://queue.fal.run/<endpoint>        -> { request_id, status_url, response_url, cancel_url }
- *   GET  <status_url>                            -> { status: IN_QUEUE | IN_PROGRESS | COMPLETED, error?, error_type? }
- *   GET  <response_url>                          -> the model's output JSON
- *   PUT  <cancel_url>                            -> best effort cancel
- *
- * Auth is `Authorization: Key <key>`, sent only to the queue host. Output
- * files are downloaded without credentials, only from Fal's media hosts, with
- * a byte cap. Every call has a timeout; transient failures retry with
- * backoff. Nothing here knows about billing or the database.
- */
-
 export type FalErrorCode =
   | "invalid-key"
   | "no-credit"
@@ -40,17 +26,14 @@ export class FalError extends Error {
 
 export type FalDeps = {
   fetch?: typeof fetch;
-  /** Queue origin. Tests point it at a fake. */
   queueUrl?: string;
   sleep?: (ms: number) => Promise<void>;
-  /** First poll delay; later polls back off to 5 s. */
   pollMs?: number;
 };
 
 export type FalRunOptions = {
   key: string;
   signal?: AbortSignal;
-  /** Whole request, queue wait included. */
   timeoutMs?: number;
   deps?: FalDeps;
 };
@@ -67,7 +50,6 @@ function headers(key: string): Record<string, string> {
   return { authorization: `Key ${key}`, "content-type": "application/json", accept: "application/json" };
 }
 
-/** Fal's error bodies are `{ detail: string | [{ msg, type }] }` or `{ error, error_type }`. */
 function detailOf(body: unknown): string {
   if (!body || typeof body !== "object") return "";
   const b = body as { detail?: unknown; error?: unknown; message?: unknown };
@@ -96,7 +78,6 @@ function typeOf(body: unknown): string {
 
 const SAFETY = /(content[_ ]policy|nsfw|safety|unsafe|moderation|inappropriate|not allowed)/i;
 
-/** Maps an HTTP failure from Fal to a code the app can explain. */
 export function classifyFalFailure(status: number, body: unknown): FalError {
   const detail = detailOf(body).slice(0, 300);
   const type = typeOf(body);
@@ -116,7 +97,6 @@ export function classifyFalFailure(status: number, body: unknown): FalError {
 
 const RETRYABLE = new Set([429, 502, 503, 504]);
 
-/** Only Fal's own queue host may receive the key. */
 function assertQueueUrl(raw: unknown, queueOrigin: string): string {
   if (typeof raw !== "string") throw new FalError("bad-output", "Fal returned no queue URL.");
   let url: URL;
@@ -144,11 +124,6 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
-/**
- * One HTTP call with retries for transient failures. `idempotent` calls
- * (GETs) also retry network errors; a submit only retries answers that say
- * the request was not accepted (429, 502 to 504), so nothing is queued twice.
- */
 async function call(
   method: "GET" | "POST" | "PUT",
   url: string,
@@ -196,11 +171,6 @@ function abortError(signal: AbortSignal): FalError {
 
 type QueueStatus = { status?: string; error?: unknown; error_type?: unknown; queue_position?: number };
 
-/**
- * Runs one Fal request through the queue and returns its output. Throws a
- * FalError with a code for every failure. On timeout or abort the request is
- * canceled at Fal (best effort) so it isn't billed when it hasn't started.
- */
 export async function falRun<T>(endpoint: string, input: Record<string, unknown>, options: FalRunOptions): Promise<{ requestId: string; output: T }> {
   if (!options.key) throw new FalError("invalid-key", "No Fal API key.");
   if (!/^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*){1,4}$/i.test(endpoint)) throw new FalError("bad-input", "Invalid Fal endpoint.");
@@ -243,19 +213,16 @@ export async function falRun<T>(endpoint: string, input: Record<string, unknown>
   } catch (error) {
     const fe = error instanceof FalError ? error : new FalError("failed", "The Fal request failed.");
     if ((fe.code === "timeout" || fe.code === "canceled") && cancelUrl) {
-      // Best effort, outside the aborted signal: a request that never started isn't billed.
       try {
         const url = assertQueueUrl(cancelUrl, origin);
         await (deps.fetch ?? fetch)(url, { method: "PUT", headers: headers(options.key), signal: AbortSignal.timeout(5_000) });
       } catch {
-        /* ignore */
       }
     }
     throw fe;
   }
 }
 
-/** Fal's CDN hosts. Downloads go nowhere else (no internal addresses, no key). */
 const MEDIA_HOST = /(^|\.)(fal\.media|fal\.run|fal\.ai)$/i;
 
 export function isFalMediaUrl(raw: string): boolean {
@@ -267,7 +234,6 @@ export function isFalMediaUrl(raw: string): boolean {
   }
 }
 
-/** Downloads an output file, refusing anything over `maxBytes`. */
 export async function falDownload(
   raw: string,
   options: { maxBytes: number; signal?: AbortSignal; timeoutMs?: number; deps?: Pick<FalDeps, "fetch"> & { allowHost?: (url: string) => boolean } },

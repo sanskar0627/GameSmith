@@ -48,12 +48,10 @@ const shadow = <T extends Mesh>(m: T, y = 0) => {
   return m;
 };
 
-// Plinth and floor.
 const floor = shadow(new Mesh(new CylinderGeometry(9, 9, 0.4, 72), new MeshStandardMaterial({ color: "#d8d2c8", roughness: 0.85, map: makeNoiseTexture("#d8d2c8", 0.05, 4, 4) })), -0.2);
 floor.receiveShadow = true;
 const plinth = shadow(new Mesh(new RoundedBoxGeometry(5.6, 0.6, 3.2, 4, 0.12), new MeshStandardMaterial({ color: "#2b2d3a", roughness: 0.35 })), 0.3);
 
-// Materials gallery.
 const gold = new MeshStandardMaterial({ color: "#f5c36b", metalness: 1, roughness: 0.22 });
 const chrome = new MeshStandardMaterial({ color: "#ffffff", metalness: 1, roughness: 0.05 });
 const copper = new MeshStandardMaterial({ color: "#e08a5a", metalness: 1, roughness: 0.4 });
@@ -73,7 +71,6 @@ const gem = shadow(new Mesh(new IcosahedronGeometry(0.55, 0), glass));
 gem.position.set(0.3, 1.2, -0.6);
 const ring = shadow(new Mesh(new TorusGeometry(0.7, 0.07, 16, 96), neon));
 ring.position.set(-1.1, 1.45, -0.75);
-// Stacked blocks for ambient occlusion in the corners.
 for (let i = 0; i < 3; i++) {
   const b = shadow(new Mesh(new BoxGeometry(0.6, 0.6, 0.6), clay));
   b.position.set(3.8 + (i === 2 ? 0.3 : i * 0.62), 0.3 + (i === 2 ? 0.6 : 0), -1);
@@ -83,7 +80,6 @@ const pillar = shadow(new Mesh(new CylinderGeometry(0.35, 0.45, 2.6, 32), new Me
 pillar.position.set(-4.4, 1.3, -1.6);
 
 look.outline([knot]);
-// Pull back on portrait screens so the whole plinth stays in frame.
 const frame = () => {
   const back = game.camera.aspect < 1 ? 1 / game.camera.aspect : 1;
   game.camera.position.set(0.4, 3.1 * back, 7.6 * back);

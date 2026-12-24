@@ -1,10 +1,5 @@
 import type { PreviewAuth } from "./proxy.js";
 
-/**
- * Preview checks for the proxy container: asks the manager API and caches
- * the answer briefly so page loads (dozens of module requests) cost one call.
- * Activity is reported at most every 30 seconds per game.
- */
 export class RemotePreviewAuth implements PreviewAuth {
   private readonly cache = new Map<string, { ok: boolean; until: number }>();
   private readonly lastTouch = new Map<string, number>();
@@ -45,7 +40,6 @@ export class RemotePreviewAuth implements PreviewAuth {
     const last = this.lastTouch.get(gameId) ?? 0;
     if (this.now() - last < 30_000) return;
     this.lastTouch.set(gameId, this.now());
-    // Any check marks the sandbox active; the secret is in the cache key.
     const entry = [...this.cache.entries()].find(([k, v]) => k.startsWith(`${gameId}:`) && v.ok);
     if (entry) void this.ask(gameId, entry[0].slice(gameId.length + 1)).catch(() => {});
   }

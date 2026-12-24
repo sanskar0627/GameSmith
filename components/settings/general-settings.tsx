@@ -106,7 +106,6 @@ function ThemePicker() {
   );
 }
 
-/** Miniature app frame drawn with the real theme classes. */
 function ThemePreview({ kind }: { kind: ThemeChoice }) {
   const frame = (dark: boolean) => (
     <div className={cn(dark ? "dark" : "light", "flex h-full flex-1 gap-1.5 bg-background p-2")}>
@@ -177,8 +176,6 @@ function DeleteAccountForm({ onDone }: { onDone: () => void }) {
           }
           onDone();
           toast.add({ title: "Your account was deleted", description: "Thanks for forging with us." });
-          // The Clerk user is gone, so the session is already dead. Clear it in the
-          // browser, but don't wait on Clerk for long: it can hang once the user is gone.
           await Promise.race([signOut().catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
           router.replace("/");
           router.refresh();

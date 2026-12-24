@@ -35,11 +35,6 @@ describe("blender client", () => {
   });
 });
 
-/**
- * One real run against the Blender worker container (builders/blender), when
- * it's running: BLENDER_IT_URL, BLENDER_IT_TOKEN and BLENDER_IT_SAMPLE (a GLB,
- * e.g. Khronos SciFiHelmet, CC0) must be set. Skipped otherwise.
- */
 const it_ = process.env.BLENDER_IT_URL && process.env.BLENDER_IT_TOKEN && process.env.BLENDER_IT_SAMPLE && existsSync(process.env.BLENDER_IT_SAMPLE) ? it : it.skip;
 
 describe("blender worker container", () => {

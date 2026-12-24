@@ -12,11 +12,6 @@ import {
   type ColorRepresentation,
 } from "three";
 
-/**
- * Procedural textures and material helpers. Everything is made in code:
- * sandboxes have no network and games ship no image files.
- */
-
 function canvas(size: number) {
   const c = document.createElement("canvas");
   c.width = c.height = size;
@@ -32,7 +27,6 @@ function finish(c: HTMLCanvasElement, repeat = 1) {
   return t;
 }
 
-/** Glowing grid lines (synthwave floors, sci-fi arenas). Scroll with texture.offset. */
 export function makeGridTexture(line: ColorRepresentation = "#ff2fd6", background: ColorRepresentation = "#12051f", cells = 8, repeat = 10) {
   const size = 512;
   const { c, g } = canvas(size);
@@ -54,7 +48,6 @@ export function makeGridTexture(line: ColorRepresentation = "#ff2fd6", backgroun
   return finish(c, repeat);
 }
 
-/** Soft value noise (paper grain, sand, snow, stone). */
 export function makeNoiseTexture(base: ColorRepresentation = "#ffffff", contrast = 0.12, repeat = 4, seed = 1) {
   const size = 256;
   const { c, g } = canvas(size);
@@ -73,7 +66,6 @@ export function makeNoiseTexture(base: ColorRepresentation = "#ffffff", contrast
   return finish(c, repeat);
 }
 
-/** Bright caustic web for underwater floors (animate texture.offset slowly). */
 export function makeCausticsTexture(color: ColorRepresentation = "#5ef2ff", background: ColorRepresentation = "#03263d", repeat = 6) {
   const size = 256;
   const { c, g } = canvas(size);
@@ -92,7 +84,6 @@ export function makeCausticsTexture(color: ColorRepresentation = "#5ef2ff", back
   return finish(c, repeat);
 }
 
-/** Stripes (candy, hazard tape, road edges). */
 export function makeStripeTexture(a: ColorRepresentation, b: ColorRepresentation, stripes = 8, repeat = 1) {
   const size = 256;
   const { c, g } = canvas(size);
@@ -103,7 +94,6 @@ export function makeStripeTexture(a: ColorRepresentation, b: ColorRepresentation
   return finish(c, repeat);
 }
 
-/** Gradient map for MeshToonMaterial: `steps` hard bands of light. */
 export function makeToonRamp(steps = 3) {
   const data = new Uint8Array(steps);
   for (let i = 0; i < steps; i++) data[i] = Math.round((i / Math.max(1, steps - 1)) * 255);
@@ -113,12 +103,10 @@ export function makeToonRamp(steps = 3) {
   return t;
 }
 
-/** A colour nudged in hue/lightness, for variety across many instances. */
 export function jitterColor(color: ColorRepresentation, amount = 0.05, rand: () => number = Math.random) {
   return new Color(color).offsetHSL((rand() - 0.5) * amount, (rand() - 0.5) * amount, (rand() - 0.5) * amount * 2);
 }
 
-/** Inverted-hull outline for toon looks. Adds a child mesh and returns it. */
 export function addOutline(mesh: Mesh, thickness = 0.04, color: ColorRepresentation = "#1b1b2f") {
   const outline = new Mesh(mesh.geometry, new MeshBasicMaterial({ color, side: BackSide }));
   outline.scale.setScalar(1 + thickness * 2);

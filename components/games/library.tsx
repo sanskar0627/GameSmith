@@ -41,11 +41,6 @@ type Change =
   | { kind: "patch"; id: string; patch: Partial<GameCardData> }
   | { kind: "remove"; id: string };
 
-/**
- * The library. `games` comes from the server; changes show instantly
- * (useOptimistic) while the server action runs, and the action's refresh
- * replaces them with the saved result. Failures roll back with a toast.
- */
 export function Library({ games: saved }: { games: GameCardData[] }) {
   const [games, apply] = useOptimistic(saved, (current: GameCardData[], change: Change) =>
     change.kind === "remove"
@@ -56,7 +51,6 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("updated");
-  // The game stays set while a dialog animates closed, so its text doesn't blank out.
   const [dialog, setDialog] = useState<{
     kind: "rename" | "delete" | "share";
     game: GameCardData;
@@ -161,8 +155,6 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
         </Link>
       </div>
 
-      {/* Toolbar */}
-      {/* Phones: search + sort, then the filters. Wide screens: one row. */}
       <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-hairline pb-4">
         <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -236,7 +228,6 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
         </DropdownMenu>
       </div>
 
-      {/* Grid */}
       {visible.length > 0 ? (
         <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5">
           {visible.map((g) => (
@@ -266,7 +257,6 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
         </div>
       )}
 
-      {/* Dialogs */}
       <RenameDialog
         open={dialog?.kind === "rename" && dialog.open}
         onOpenChange={(o) => !o && close()}

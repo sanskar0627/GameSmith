@@ -8,17 +8,8 @@ import { purchases, subscriptions, users, webhookEvents } from "@/lib/db/schema"
 import { applyLedger, endPaidPlan, lockWallet, startPaidPeriod } from "@/lib/server/billing/wallet";
 import { offerForProduct } from "@/lib/server/billing/polar";
 
-/**
- * Applies a verified Polar webhook. Runs in one transaction with the
- * webhook_events insert, so a redelivered event changes nothing. Orders are
- * also unique in `purchases`, and every ledger write has its own key.
- *
- * Events for unknown users or products are acknowledged and ignored.
- */
-
 export type PolarWebhookResult = "processed" | "duplicate" | "ignored";
 
-// Only the fields GameSmith relies on. The SDK types are not runtime checks.
 const customer = z.object({ external_id: z.string().nullish() });
 const order = z.object({
   id: z.string(),
@@ -125,11 +116,6 @@ async function onOrderPaid(tx: Transaction, data: z.infer<typeof order>): Promis
   return "processed";
 }
 
-/**
- * A pack refund takes back the refunded share of its sparks, as far as the
- * pack balance allows (sparks already spent can't be taken back). Plan
- * refunds only mark the payment; Polar revokes the subscription separately.
- */
 async function onOrderRefunded(tx: Transaction, data: z.infer<typeof order>): Promise<PolarWebhookResult> {
   const [purchase] = await tx
     .select()
@@ -173,7 +159,6 @@ async function onSubscriptionChanged(
     .insert(subscriptions)
     .values({ id: data.id, userId, ...fields })
     .onConflictDoUpdate({ target: subscriptions.id, set: fields });
-  // Plan changes take effect here; sparks arrive with the paid order.
   if (ACTIVE.includes(data.status)) await tx.update(users).set({ plan: offer.id }).where(eq(users.id, userId));
   return "processed";
 }

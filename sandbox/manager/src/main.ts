@@ -13,8 +13,6 @@ const manager = new SandboxManager(config, driver);
 await manager.recover();
 
 const api = createApiServer(manager, { token: config.token, maxFileBytes: config.maxFileBytes });
-// Longer than any client's idle keep-alive, so the app never reuses a socket
-// the manager is closing ("other side closed" on the next request).
 api.keepAliveTimeout = 65_000;
 api.headersTimeout = 66_000;
 api.listen(config.apiPort, () => console.log(`[manager] api on :${config.apiPort}`));

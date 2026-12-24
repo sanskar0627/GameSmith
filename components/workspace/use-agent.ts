@@ -13,13 +13,6 @@ import type {
   WorkspaceSnapshot,
 } from "@/lib/workspace/types";
 
-/**
- * The real agent for saved games. Same shape as the demo hook
- * (use-mock-agent.ts): { messages, build, activity, send, answer,
- * approveBrief, stop }. Each action starts a run on the server
- * (POST /api/games/:id/runs) and follows its events over SSE.
- */
-
 type StartBody =
   | { kind: "prompt"; text: string; attachments?: Attachment[] }
   | { kind: "answer"; askId: string; value: string }
@@ -27,9 +20,7 @@ type StartBody =
   | { kind: "resume" };
 
 type Options = {
-  /** A run already in progress (page loaded mid-run): follow it. */
   activeRunId?: string | null;
-  /** The saved first prompt has no answer yet: start a run for it. */
   autoResume?: boolean;
 };
 
@@ -86,12 +77,10 @@ export function useAgent(gameId: string, initial: WorkspaceSnapshot, { activeRun
           es.close();
           if (source.current === es) source.current = null;
           runId.current = null;
-          // New versions, sparks used, game status.
           router.refresh();
         }
       };
       es.onerror = () => {
-        // The browser reconnects on its own (with Last-Event-ID); only a refused stream ends here.
         if (es.readyState === EventSource.CLOSED) {
           if (source.current === es) source.current = null;
           runId.current = null;
@@ -181,11 +170,9 @@ export function useAgent(gameId: string, initial: WorkspaceSnapshot, { activeRun
 
   const send = useCallback(
     (text: string, attachments?: Attachment[]) => {
-      // While a question is open, free text answers it.
       const lastAssistant = [...messagesRef.current].reverse().find((m) => m.role === "assistant");
       const pending = lastAssistant?.parts.find((p) => p.type === "ask" && !p.answer);
       if (pending && pending.type === "ask" && !attachments?.length) return void answer(pending.id, text);
-      // Show the message right away; the server's copy replaces it.
       const optimistic: ChatMessage = {
         id: `pending-${Date.now()}`,
         role: "user",
@@ -208,27 +195,22 @@ export function useAgent(gameId: string, initial: WorkspaceSnapshot, { activeRun
     void fetch(`/api/games/${encodeURIComponent(gameId)}/runs/${encodeURIComponent(id)}/cancel`, { method: "POST" });
   }, [gameId]);
 
-  /** The preview reported a crash: offer "Ask Smith to fix it". */
   const reportCrash = useCallback((error: RuntimeError) => {
     setBuild((b) => (b.status === "ready" || b.status === "crashed" ? { status: "crashed", version: b.version, error } : b));
   }, []);
 
-  /** Hot reload succeeded after a crash. */
   const clearCrash = useCallback(() => {
     setBuild((b) => (b.status === "crashed" ? { status: "ready", version: b.version } : b));
   }, []);
 
-  // Attach once: follow the running run, or answer the saved first prompt.
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    // From a timer, not the effect body: starting sets state.
     setTimeout(() => {
       if (activeRunId) follow(activeRunId);
       else if (autoResume) void start({ kind: "resume" });
     }, 0);
-    // Bootstrap runs once per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

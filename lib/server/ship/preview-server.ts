@@ -7,18 +7,12 @@ import type { GameBuild } from "@/lib/db/schema";
 import { contentType } from "@/lib/server/games/content";
 import { buildFileKey, buildStorage } from "@/lib/server/games/storage";
 
-/**
- * Serves one published build from build storage on 127.0.0.1 (random port)
- * for the headless browser that playtests it and takes store screenshots.
- * Loopback only, read only, closed right after.
- */
 export async function servePublishedBuild(build: GameBuild): Promise<{ url: string; close: () => Promise<void> }> {
   const files = new Map(build.files.map((f) => [f.path, f]));
   const server = http.createServer(async (req, res) => {
     try {
       const raw = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname).replace(/^\/+/, "");
       const path = raw === "" ? "index.html" : raw;
-      // Browsers ask for a favicon; a 404 would read as a console error in the playtest.
       if (path === "favicon.ico" && !files.has(path)) {
         res.writeHead(204).end();
         return;
@@ -42,7 +36,6 @@ export async function servePublishedBuild(build: GameBuild): Promise<{ url: stri
   const { port } = server.address() as AddressInfo;
   return {
     url: `http://127.0.0.1:${port}/index.html`,
-    // Drop keep-alive sockets too, or close() waits for the browser's idle connections to time out.
     close: () =>
       new Promise<void>((resolve) => {
         server.close(() => resolve());
@@ -51,7 +44,6 @@ export async function servePublishedBuild(build: GameBuild): Promise<{ url: stri
   };
 }
 
-/** Every file of a published build, read from storage. */
 export async function readBuildFiles(build: GameBuild): Promise<{ path: string; data: Buffer }[]> {
   const out: { path: string; data: Buffer }[] = [];
   for (const file of build.files) {

@@ -79,7 +79,6 @@ describe("writeZip", () => {
     ]);
     expect(files[2]!.data.toString()).toBe("const a = 1;\n".repeat(200));
     expect(files[3]!.data.toString()).toBe("hi");
-    // Repetitive source is deflated.
     expect(zip.length).toBeLessThan(2600);
   });
 

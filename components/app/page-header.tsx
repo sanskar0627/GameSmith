@@ -5,10 +5,6 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-/**
- * Top bar for app pages: sidebar toggle, title (or breadcrumb), actions.
- * Pages own their header so the workspace can carry game-specific controls.
- */
 export function PageHeader({
   title,
   eyebrow,
@@ -28,7 +24,6 @@ export function PageHeader({
       )}
     >
       <SidebarTrigger className="-ml-1 text-muted-foreground hover:text-foreground" />
-      {/* Phones: the sidebar (and its wordmark) lives in a sheet, so keep the mark visible. */}
       <Link href="/games" aria-label="GameSmith home" className="rounded-sm p-[5px] md:hidden">
         <Spark size={14} />
       </Link>

@@ -9,12 +9,6 @@ import { emptyNotes, NOTE_LIMITS, type FileMap, type GamePlan, type MemoryNotes 
 
 import { isSummarizable, summarizeFile } from "./filemap";
 
-/**
- * Per-game project memory (table game_memory). Small and bounded: the plan,
- * a file map, a few lists of notes and a summary of old turns. Runs read it
- * once at the start and write it back at the end.
- */
-
 export type ProjectMemory = {
   plan: GamePlan | null;
   fileMap: FileMap;
@@ -55,7 +49,6 @@ export async function saveMemory(gameId: string, memory: ProjectMemory, database
 
 const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-/** Adds notes, skipping near-duplicates, keeping the newest within the limit. Pure. */
 export function addNotes(notes: MemoryNotes, kind: keyof MemoryNotes, items: string[]): MemoryNotes {
   const list = notes[kind].slice();
   for (const raw of items) {
@@ -69,7 +62,6 @@ export function addNotes(notes: MemoryNotes, kind: keyof MemoryNotes, items: str
   return { ...notes, [kind]: list.slice(-NOTE_LIMITS[kind]) };
 }
 
-/** Removes notes matching any of `items` (issues that got fixed). Pure. */
 export function removeNotes(notes: MemoryNotes, kind: keyof MemoryNotes, items: string[]): MemoryNotes {
   const keys = new Set(items.map(normalize));
   return { ...notes, [kind]: notes[kind].filter((n) => !keys.has(normalize(n))) };
@@ -78,12 +70,6 @@ export function removeNotes(notes: MemoryNotes, kind: keyof MemoryNotes, items: 
 const KIT = "src/kit/";
 const MAX_REFRESH_READS = 30;
 
-/**
- * Brings the file map in line with the sandbox listing: drops deleted files,
- * (re)summarizes files whose size or mtime changed (edited by hand in the
- * editor, for example). Kit files are listed but never read. Returns the new
- * map and how many files were read.
- */
 export async function refreshFileMap(
   map: FileMap,
   listing: SandboxFile[],
@@ -99,7 +85,6 @@ export async function refreshFileMap(
       continue;
     }
     if (known && known.size === file.size && (known.mtime === file.mtime || known.mtime === undefined)) {
-      // Written by the agent (mtime not known yet): adopt the listing's mtime.
       next[file.path] = { ...known, mtime: file.mtime };
       continue;
     }
@@ -115,10 +100,8 @@ export async function refreshFileMap(
   return { map: next, reads };
 }
 
-/** Records a file the agent just wrote (content is known, no read needed). */
 export function noteWrite(map: FileMap, path: string, content: string): FileMap {
   if (!isSummarizable(path)) return map;
-  // mtime is unknown until the next listing; refreshFileMap adopts it when the size matches.
   return { ...map, [path]: { ...summarizeFile(path, content), size: Buffer.byteLength(content) } };
 }
 

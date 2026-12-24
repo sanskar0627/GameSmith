@@ -2,12 +2,6 @@ import { gzipSync } from "node:zlib";
 
 import { makeTar } from "./archives";
 
-/**
- * In-memory stand-in for the sandbox manager API (sandbox/manager/src/api.ts):
- * start/stop/status, files, archives, named snapshots, copies and builds.
- * Every start (with or without restore) hands out a new preview secret, as
- * the real manager does.
- */
 export type FakeManager = ReturnType<typeof fakeManager>;
 
 export function fakeManager() {
@@ -22,7 +16,6 @@ export function fakeManager() {
     ]),
     snapshots: new Map<string, Map<string, string>>(),
     buildError: null as string | null,
-    /** Resolves before `start` answers; tests use it to hold a restore mid-way. */
     gate: null as Promise<void> | null,
     onStart: null as (() => void) | null,
   };

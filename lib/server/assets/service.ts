@@ -27,16 +27,6 @@ import { optimizeModel, testBlenderDeps } from "./jobs";
 import { acceptsFormat, inspectAudio, MediaError, processImage, sniff, thumbnailOf, type Sniffed } from "./media";
 import { cleanStyle, falInput, falOutput, PromptRejectedError, screenPrompt } from "./prompts";
 
-/**
- * The asset pipeline: generate with Fal (or take an upload), process
- * (images to WebP, models through the Blender worker, audio checked), write
- * the playable file into the game's workspace through the sandbox manager,
- * keep the original and a thumbnail in build storage, and bill it.
- *
- * Callers check access first (routes: the owner; agent runs: the run's
- * owner). Everything here re-checks ownership in its queries.
- */
-
 export class AssetError extends Error {
   constructor(
     public readonly status: number,
@@ -48,7 +38,6 @@ export class AssetError extends Error {
   }
 }
 
-/** What can be generated for this user right now, and why not when it can't. */
 export type AssetAvailability = {
   mode: "byok" | "credits" | "unavailable";
   blender: boolean;
@@ -86,7 +75,6 @@ export type AssetView = {
   createdAt: string;
 };
 
-/** Short facts for the panel: "4,812 triangles (from 30,000)", "1024 x 1024", "2.1 s". */
 export function assetFacts(asset: GameAsset): string[] {
   const m = asset.meta as Record<string, unknown>;
   const facts: string[] = [];
@@ -152,10 +140,7 @@ export async function getAsset(ownerId: string, gameId: string, assetId: string,
   return row;
 }
 
-/** Storage prefix of one asset's original, thumbnail and playable copy. */
 export const assetKey = (asset: Pick<GameAsset, "gameId" | "id">, file: string) => `assets/${asset.gameId}/${asset.id}/${file}`;
-
-/* --- Creating ------------------------------------------------------------------- */
 
 function nameFrom(prompt: string): string {
   const words = prompt
@@ -167,7 +152,6 @@ function nameFrom(prompt: string): string {
   return (words || prompt).slice(0, 60).trim() || "Asset";
 }
 
-/** A free workspace path for this name and kind (other assets of the game are checked). */
 async function allocatePath(gameId: string, kind: AssetKind, name: string, ext: string, database: Executor): Promise<string> {
   const spec = ASSET_SPECS[kind];
   const stem = assetSlug(name);
@@ -194,20 +178,12 @@ export type GenerationInput = {
   style?: string;
   name?: string;
   runId?: string | null;
-  /** Audio length in seconds. */
   seconds?: number;
-  /** Model height in meters and triangle budget (models only). */
   height?: number;
   triangles?: number;
-  /** Regenerate this asset: the new file takes its place (same workspace path) once ready. */
   replaceId?: string;
 };
 
-/**
- * Checks a generation request and records it (status queued). Throws
- * AssetError with friendly copy when it can't be made. Nothing is charged
- * until runGeneration holds sparks.
- */
 export async function createGeneration(input: GenerationInput, database: Executor = db()): Promise<GameAsset> {
   await requireGameAccessFor(input.gameId, input.ownerId, "write", database);
   let prompt: string;
@@ -263,25 +239,19 @@ function clampNumber(value: number | undefined, min: number, max: number, fallba
   return typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
 
-/** Cost of an asset request before it runs (list price; sparks when paid with sparks). */
 export function estimateAsset(kind: AssetKind, seconds?: number) {
   const costMicroUsd = assetCostMicroUsd(kind, { seconds });
   return { costMicroUsd, sparks: sparksForCost(costMicroUsd), units: assetUnits(kind, { seconds }), unit: ASSET_SPECS[kind].unit };
 }
-
-/* --- Running ---------------------------------------------------------------------- */
 
 export type PipelineDeps = {
   database?: Executor;
   sandbox?: SandboxClient;
   storage?: BuildStorage;
   fal?: FalDeps;
-  /** Fal download host check (tests serve files from a local fake). */
   allowHost?: (url: string) => boolean;
   signal?: AbortSignal;
-  /** Called when the asset changes state (the agent tool updates its chat card). */
   onStatus?: (asset: GameAsset) => void;
-  /** Called once sparks are held (the agent run lowers its own budget by what came from its hold). */
   onHold?: (hold: AssetHold) => void;
 };
 
@@ -290,7 +260,6 @@ async function update(database: Executor, id: string, fields: Partial<typeof gam
   return row!;
 }
 
-/** Friendly message for anything the pipeline can throw. */
 export function describeAssetError(error: unknown): { message: string; code: string } {
   if (error instanceof AssetError) return { message: error.message, code: error.code ?? "asset" };
   if (error instanceof InsufficientSparksError) return { message: "Not enough sparks for this asset. Top up in Billing or add your own Fal key.", code: "no-sparks" };
@@ -316,7 +285,6 @@ async function awakeSandbox(sandbox: SandboxClient, gameId: string, database: Ex
 }
 
 type Processed = {
-  /** Workspace file and its bytes. */
   path: string;
   bytes: Uint8Array;
   contentType: string;
@@ -337,7 +305,6 @@ function withExt(path: string, ext: string): string {
   return path.replace(/\.[a-z0-9]+$/i, `.${ext}`);
 }
 
-/** Turns a downloaded or uploaded file into what goes into the game. */
 async function processFile(
   asset: GameAsset,
   input: Uint8Array,
@@ -373,7 +340,6 @@ async function processFile(
     };
   }
 
-  // 3D: always through the Blender worker (clean, scale, decimate, LODs, compress).
   const meta = asset.meta as { targetHeight?: number; triangleBudget?: number };
   const options: BlenderOptions = {
     ...DEFAULT_BLENDER_OPTIONS,
@@ -430,7 +396,6 @@ async function processFile(
   };
 }
 
-/** Writes the processed asset into the workspace and storage and marks it ready. */
 async function land(asset: GameAsset, processed: Processed, deps: PipelineDeps, database: Executor, storage: BuildStorage) {
   const sandbox = deps.sandbox ?? runSandbox();
   await awakeSandbox(sandbox, asset.gameId, database);
@@ -441,7 +406,6 @@ async function land(asset: GameAsset, processed: Processed, deps: PipelineDeps, 
   if (processed.thumbnail) await storage.put(assetKey(asset, "thumb.webp"), processed.thumbnail);
 }
 
-/** The replaced asset goes away once its replacement is in place (its usage stays in run_usage). */
 async function retire(asset: GameAsset, database: Executor, storage: BuildStorage, deps: PipelineDeps, newPaths: string[]) {
   const replaces = (asset.meta as { replaces?: string }).replaces;
   if (!replaces) return;
@@ -451,19 +415,12 @@ async function retire(asset: GameAsset, database: Executor, storage: BuildStorag
     .returning();
   if (!old) return;
   await storage.deletePrefix(`assets/${old.gameId}/${old.id}`).catch(() => {});
-  // Old files the new asset didn't overwrite (a different extension, LODs it no longer has).
   const sandbox = deps.sandbox ?? runSandbox();
   for (const file of [old.path, ...old.extraPaths]) {
     if (file && !newPaths.includes(file)) await sandbox.deleteFile(old.gameId, file).catch(() => {});
   }
 }
 
-/**
- * Generates a queued asset end to end. Never throws for asset problems: the
- * row ends `ready` or `failed` (with a friendly error) and is returned.
- * Sparks: held before Fal is called; charged in full once Fal has made the
- * asset (Fal bills it even if processing fails later); released otherwise.
- */
 export async function runGeneration(assetId: string, deps: PipelineDeps = {}): Promise<GameAsset> {
   const database = deps.database ?? db();
   const storage = deps.storage ?? buildStorage();
@@ -573,8 +530,6 @@ function extFromUrl(url: string, kind: AssetKind): string {
   return kind === "model" ? "glb" : kind === "sfx" || kind === "music" ? "mp3" : "png";
 }
 
-/* --- Uploads ---------------------------------------------------------------------- */
-
 export type UploadInput = {
   ownerId: string;
   gameId: string;
@@ -586,11 +541,6 @@ export type UploadInput = {
   height?: number;
 };
 
-/**
- * "Use your own": records the upload and keeps the original in storage. The
- * file is processed by runAssetJob (models need the Blender worker; a GLB
- * under 2 MB goes in as-is when the worker isn't set up).
- */
 export async function createUpload(input: UploadInput, database: Executor = db(), storage: BuildStorage = buildStorage()): Promise<GameAsset> {
   await requireGameAccessFor(input.gameId, input.ownerId, "write", database);
   if (input.bytes.byteLength === 0) throw new AssetError(400, "That file is empty.");
@@ -672,7 +622,6 @@ export async function runUpload(assetId: string, deps: PipelineDeps = {}): Promi
   }
 }
 
-/** The background job: a generation or an upload, whichever the row is. */
 export async function runAssetJob(assetId: string, deps: PipelineDeps = {}): Promise<GameAsset> {
   const database = deps.database ?? db();
   const [row] = await database.select({ source: gameAssets.source }).from(gameAssets).where(eq(gameAssets.id, assetId)).limit(1);
@@ -680,7 +629,6 @@ export async function runAssetJob(assetId: string, deps: PipelineDeps = {}): Pro
   return row.source === "uploaded" ? runUpload(assetId, deps) : runGeneration(assetId, deps);
 }
 
-/** Assets stuck mid-pipeline (a worker died) fail after this long, releasing their holds. */
 export const ASSET_STALE_MS = 20 * 60_000;
 
 export async function sweepStaleAssets(database: Executor = db(), now = new Date()): Promise<number> {
@@ -700,9 +648,6 @@ export async function sweepStaleAssets(database: Executor = db(), now = new Date
   return failed;
 }
 
-/* --- Deleting ---------------------------------------------------------------------- */
-
-/** Removes an asset: its workspace files (best effort), stored files and row. */
 export async function deleteAsset(ownerId: string, gameId: string, assetId: string, deps: PipelineDeps = {}): Promise<void> {
   const database = deps.database ?? db();
   const storage = deps.storage ?? buildStorage();
@@ -724,7 +669,6 @@ export async function deleteAsset(ownerId: string, gameId: string, assetId: stri
   await database.delete(gameAssets).where(and(eq(gameAssets.id, asset.id), eq(gameAssets.ownerId, ownerId)));
 }
 
-/** Bytes of a stored file of a ready asset (thumbnail or playable copy), or null. */
 export async function readAssetFile(asset: GameAsset, which: "thumb" | "file", storage: BuildStorage = buildStorage()): Promise<{ bytes: Uint8Array; type: string } | null> {
   if (which === "thumb") {
     const bytes = await storage.get(assetKey(asset, "thumb.webp"));
@@ -736,7 +680,6 @@ export async function readAssetFile(asset: GameAsset, which: "thumb" | "file", s
   return bytes ? { bytes, type: CONTENT_TYPES[ext] ?? "application/octet-stream" } : null;
 }
 
-/** Totals for the panel header: list price and sparks spent on this game's assets. */
 export function assetTotals(assets: GameAsset[]) {
   return assets.reduce(
     (acc, a) => ({ costMicroUsd: acc.costMicroUsd + a.costMicroUsd, sparks: acc.sparks + a.sparksCharged }),

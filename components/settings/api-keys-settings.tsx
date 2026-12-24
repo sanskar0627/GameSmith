@@ -33,7 +33,6 @@ import { SettingsSection } from "./settings-nav";
 export type ProviderRow = {
   provider: ProviderId;
   key: ProviderKeySummary | null;
-  /** The platform can run this provider's models on sparks. */
   platform: boolean;
 };
 
@@ -329,10 +328,6 @@ function KeyForm({
 
 const perMillion = (micro: number) => `$${(micro / 1_000_000).toFixed(micro < 100_000 ? 3 : 2)}`;
 
-/**
- * Any OpenRouter model, by id. Priced from OpenRouter's live catalog, paid
- * with the user's own OpenRouter key.
- */
 function CustomModels({ initial }: { initial: CustomModelSummary[] }) {
   const [models, setModels] = useState(initial);
   const [value, setValue] = useState("");

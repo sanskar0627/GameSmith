@@ -4,7 +4,6 @@ const state = vi.hoisted(() => ({ userId: null as string | null, headers: new He
 vi.mock("@clerk/nextjs/server", () => ({
   auth: async () => ({ userId: state.userId, orgId: null, redirectToSignIn: () => {} }),
   currentUser: async () => null,
-  // proxy.ts wraps clerkMiddleware; the wrapped handler just says "passed".
   clerkMiddleware: () => async () => new Response("passed"),
 }));
 vi.mock("next/headers", () => ({ headers: async () => state.headers }));
@@ -34,10 +33,8 @@ describe("isCrossOriginRequest", () => {
   it("trusts Sec-Fetch-Site: only same-origin and none pass", () => {
     expect(isCrossOriginRequest(h({ "sec-fetch-site": "same-origin" }), APP)).toBe(false);
     expect(isCrossOriginRequest(h({ "sec-fetch-site": "none" }), APP)).toBe(false);
-    // A game preview on play-gamesmith.sanskarshukla.com is same-site, not same-origin.
     expect(isCrossOriginRequest(h({ "sec-fetch-site": "same-site", origin: "https://play-gamesmith.sanskarshukla.com" }), APP)).toBe(true);
     expect(isCrossOriginRequest(h({ "sec-fetch-site": "cross-site", origin: "https://evil.example" }), APP)).toBe(true);
-    // Sec-Fetch-Site wins over a matching Origin.
     expect(isCrossOriginRequest(h({ "sec-fetch-site": "cross-site", origin: APP }), APP)).toBe(true);
   });
 
@@ -45,7 +42,6 @@ describe("isCrossOriginRequest", () => {
     expect(isCrossOriginRequest(h({ origin: APP }), APP)).toBe(false);
     expect(isCrossOriginRequest(h({ origin: "http://localhost:3108", host: "localhost:3108" }), APP)).toBe(false);
     expect(isCrossOriginRequest(h({ origin: "https://play-gamesmith.sanskarshukla.com", host: "gamesmith.sanskarshukla.com" }), APP)).toBe(true);
-    // Sandboxed frames (published games, previews) send Origin: null.
     expect(isCrossOriginRequest(h({ origin: "null" }), APP)).toBe(true);
   });
 
@@ -86,7 +82,6 @@ describe("cross-origin requests with a valid session", () => {
     expect((await versionsRoute(new Request("http://x"), ctx)).status).toBe(200);
     expect((await shipStateRoute(new Request("http://x"), ctx)).status).toBe(200);
 
-    // A game preview (same-site) or a published game (Origin: null) riding the owner's cookie.
     for (const evil of [h({ "sec-fetch-site": "same-site" }), h({ origin: "null" })]) {
       state.headers = evil;
       expect((await versionsRoute(new Request("http://x"), ctx)).status).toBe(401);

@@ -1,21 +1,3 @@
-# GameSmith production stack (one VM). See docs/deploy.md.
-#
-#   docker compose --env-file .env.production -f compose.prod.yml up -d --wait
-#
-# Everything comes from .env.production (gitignored): domains, passwords,
-# Clerk keys, KEY_ENCRYPTION_KEYS, sandbox token, backups. Only Caddy
-# publishes ports. Postgres and Redis sit on an internal network with no
-# route out; the sandbox manager (the one container with the Docker socket)
-# is reachable only by the app, worker and preview proxy.
-#
-# Networks:
-#   edge     caddy, app, sandbox-proxy             (what the internet reaches)
-#   backend  app, worker, sandbox-manager, proxy   (manager API)
-#   data     app, worker, migrate, postgres, redis (internal: no egress)
-#   egress   postgres only, outbound to the backup bucket
-#   + one private network per game sandbox, created by the manager, joined
-#     only by sandbox-proxy.
-
 name: ${COMPOSE_PROJECT_NAME:-gamesmith}
 
 x-hardening: &hardening
@@ -30,7 +12,6 @@ x-hardening: &hardening
       max-size: "20m"
       max-file: "5"
 
-# Runtime environment shared by the app, the worker and the migration job.
 x-app-env: &app-env
   NODE_ENV: production
   DATABASE_URL: postgres://gamesmith:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (openssl rand -hex 24)}@postgres:5432/gamesmith
@@ -52,12 +33,8 @@ services:
       POSTGRES_USER: gamesmith
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: gamesmith
-      # pgBackRest: fixed settings here; the repository (bucket, endpoint,
-      # keys, cipher pass) comes from .env.backup. Archiving turns on only
-      # when PGBACKREST_REPO1_S3_BUCKET is set (deploy/postgres/entrypoint.sh).
       PGBACKREST_STANZA: gamesmith
       PGBACKREST_PG1_PATH: /var/lib/postgresql/18/docker
-      # The superuser is gamesmith (POSTGRES_USER), not postgres.
       PGBACKREST_PG1_USER: gamesmith
       PGBACKREST_REPO1_TYPE: s3
       PGBACKREST_REPO1_S3_URI_STYLE: path
@@ -68,9 +45,7 @@ services:
       PGBACKREST_LOG_LEVEL_FILE: "off"
     env_file: [{ path: "${GS_BACKUP_ENV_FILE:-.env.backup}", required: false }]
     volumes:
-      # Postgres 18 keeps data under /var/lib/postgresql/18/docker.
       - pgdata:/var/lib/postgresql
-    # data: the app and worker. egress: WAL archiving to the backup bucket.
     networks: [data, egress]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gamesmith -d gamesmith"]
@@ -86,9 +61,6 @@ services:
     image: redis:7-alpine
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
-    # BullMQ needs noeviction: an evicted job key is a lost agent run.
-    # Runs as the image's redis user from the start (the volume inherits the
-    # image's /data ownership), so it needs no capabilities at all.
     user: redis
     command:
       - sh
@@ -103,7 +75,6 @@ services:
       timeout: 3s
       retries: 30
 
-  # One-shot: applies pending migrations, then exits. The app and worker wait for it.
   migrate:
     <<: *hardening
     image: ${WORKER_IMAGE:-gamesmith-worker:latest}
@@ -152,7 +123,6 @@ services:
     tmpfs:
       - /tmp:size=512m,uid=1000,gid=1000
     mem_limit: ${WORKER_MEMORY:-1536m}
-    # On stop, running agents save their work and settle sparks before exiting.
     stop_grace_period: 90s
     networks: [backend, data]
     depends_on:
@@ -160,8 +130,6 @@ services:
       redis: { condition: service_healthy }
       sandbox-manager: { condition: service_healthy }
 
-  # Starts/stops game sandboxes. The only container with the Docker socket
-  # (root-equivalent), so it publishes nothing and only backend reaches it.
   sandbox-manager:
     image: ${SANDBOX_MANAGER_IMAGE:-gamesmith-sandbox-manager:latest}
     build: ./sandbox/manager
@@ -170,13 +138,11 @@ services:
       - no-new-privileges:true
     environment:
       SANDBOX_MANAGER_TOKEN: ${SANDBOX_MANAGER_TOKEN:?Set SANDBOX_MANAGER_TOKEN (openssl rand -hex 32)}
-      # gVisor on the VM. Only a local trial without gVisor may override these.
       SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-runsc}
       SANDBOX_REQUIRE_GVISOR: ${SANDBOX_REQUIRE_GVISOR:-true}
       SANDBOX_IMAGE: ${SANDBOX_IMAGE:-gamesmith-sandbox:latest}
       SANDBOX_MAX_RUNNING: ${SANDBOX_MAX_RUNNING:-20}
       PROXY_CONTAINER: ${COMPOSE_PROJECT_NAME:-gamesmith}-sandbox-proxy
-      # Browsers reach previews (and Vite HMR) through Caddy on 443.
       PREVIEW_PUBLIC_PORT: ${PREVIEW_PUBLIC_PORT:-443}
       APP_ORIGIN: ${NEXT_PUBLIC_APP_URL}
       SNAPSHOTS_DIR: /data/snapshots
@@ -194,11 +160,9 @@ services:
       driver: json-file
       options: { max-size: "20m", max-file: "5" }
 
-  # Serves previews and HMR. Joins each sandbox's private network; no Docker access.
   sandbox-proxy:
     <<: *hardening
     image: ${SANDBOX_MANAGER_IMAGE:-gamesmith-sandbox-manager:latest}
-    # The manager connects this container to sandbox networks by name.
     container_name: ${COMPOSE_PROJECT_NAME:-gamesmith}-sandbox-proxy
     user: node
     command: ["node", "dist/proxy-main.js"]
@@ -243,7 +207,6 @@ networks:
   backend: {}
   data:
     internal: true
-  # Outbound only (nothing publishes on it): Postgres -> backup bucket.
   egress: {}
 
 volumes:

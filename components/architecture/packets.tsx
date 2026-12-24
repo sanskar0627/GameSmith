@@ -6,16 +6,6 @@ import { type Area, placeTag, pointAlong, tagBox } from "./geometry";
 import { hopProgress, restingProgress, timeHops } from "./playback";
 import type { Hop, RoutedEdge } from "./types";
 
-/**
- * Pixel sparks travelling along a step's edges. Positions come from the
- * routed polyline (pure geometry), moved in whole steps like a sprite.
- *
- * - playing: the trips loop until the step changes.
- * - paused: the trips run once, then every packet rests mid-edge with its tag.
- * - reduced motion: no travel at all, packets rest mid-edge from the start.
- */
-
-// The 7x7 spark from components/brand/spark.tsx, centered on 0,0.
 const SPARK = "M-1.5 -1.5h3v3h-3zM-2.5 -0.5h1v1h-1zM1.5 -0.5h1v1h-1zM-0.5 -2.5h1v1h-1zM-0.5 1.5h1v1h-1zM-3.5 -0.5h1v1h-1zM2.5 -0.5h1v1h-1zM-0.5 -3.5h1v1h-1zM-0.5 2.5h1v1h-1z";
 function Tag({ label, tagRef }: { label: string; tagRef: (node: SVGGElement | null) => void }) {
   const { x, y, w: width } = tagBox(label, { x: 0, y: 0 });
@@ -43,9 +33,7 @@ export function Packets({
   playing: boolean;
   still: boolean;
   speed: number;
-  /** Box areas a resting tag should avoid covering (see tagObstacles). */
   obstacles?: Area[];
-  /** Which hop group is travelling (null when packets rest). Used by the phone camera. */
   onTrip?: (hop: number | null) => void;
 }) {
   const refs = useRef<(SVGGElement | null)[]>([]);
@@ -64,7 +52,6 @@ export function Packets({
       const at = pointAlong(edge.points, edge.length * (hops[index].back ? 1 - progress : progress));
       node.setAttribute("transform", `translate(${at.x} ${at.y})`);
       node.style.opacity = "1";
-      // A travelling tag rides above its packet; a resting one moves off any box it would cover.
       const tag = tagRefs.current[index];
       const label = hops[index].label;
       if (tag && label) {
@@ -82,7 +69,7 @@ export function Packets({
     }
 
     const { timed, total } = timeHops(hops, (id) => edges.get(id)?.length ?? 0, speed);
-    const travel = total - 1; // last hop's end, without the rest pause
+    const travel = total - 1;
     let frame = 0;
     let startedAt: number | undefined;
     let trip = -2;

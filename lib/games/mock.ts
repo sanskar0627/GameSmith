@@ -1,11 +1,5 @@
 import type { GameCard, GameFile, GameVersion } from "./types";
 
-/**
- * FIXTURES, not user data. Used by the landing page showcase (and its
- * /play/<slug> pages), the /g/demo design-review workspace and tests.
- * Signed-in users' games always come from the database.
- */
-// Relative to now so "edited 2h ago" always reads true.
 const at = (daysAgo: number, hoursAgo = 0) => new Date(Date.now() - daysAgo * 86_400_000 - hoursAgo * 3_600_000).toISOString();
 
 export const DEMO_GAMES: GameCard[] = [
@@ -19,7 +13,6 @@ export const DEMO_GAMES: GameCard[] = [
   { id: "tidal-maze", title: "Tidal Maze", status: "ready", version: 3, genre: "Puzzle", pitch: "The maze floods every 30 seconds. Learn the tides or swim.", updatedAt: at(9, 0), createdAt: at(20), visibility: "private", coverSeed: 8 },
 ];
 
-/** Public showcase games on the landing page, playable at /play/<slug>. */
 export const SHOWCASE_GAMES = DEMO_GAMES.filter((g) => g.visibility === "link").slice(0, 3);
 
 export function getShowcaseGame(slug: string): GameCard | undefined {
@@ -43,7 +36,6 @@ export function getDemoVersions(game: GameCard): GameVersion[] {
       version: i + 1,
       label,
       prompt,
-      // Spread builds between creation and the last edit; the newest matches "edited …".
       createdAt: new Date(
         Date.parse(game.createdAt) +
           ((Date.parse(game.updatedAt) - Date.parse(game.createdAt)) * (game.version > 1 ? i / (game.version - 1) : 1)),

@@ -31,84 +31,42 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 
 import type { Game, QualityTier } from "./engine";
 
-/**
- * The "shipped game" look in one call: tone mapping, colour grading, bloom,
- * ambient occlusion, outlines, anti-aliasing, vignette and grain, scaled to
- * the device by quality tier (low: grade + vignette only; med: + bloom, FXAA,
- * light AO; high: + full AO, MSAA/SMAA). Auto quality drops tiers when slow.
- *
- *   const look = createRenderPipeline(game, { grade: "golden", bloom: { strength: 0.6 }, ssao: true });
- *   look.outline([enemy]);           // highlight selected objects
- *   look.setGrade({ saturation: 0 }); // e.g. on death
- *
- * Replaces createPost (don't use both). Pair with addSky / addRoomEnvironment
- * so PBR materials get real reflections.
- */
-
 export type Grade = {
-  /** Exposure multiplier before tone mapping (default 1). */
   exposure?: number;
-  /** Lifts the blacks (-0.2..0.2 per channel; number = all channels). */
   lift?: number | [number, number, number];
-  /** Midtones (0.6..1.6, >1 brighter). */
   gamma?: number | [number, number, number];
-  /** Highlights multiplier (0.7..1.3). */
   gain?: number | [number, number, number];
-  /** 0 = grey, 1 = as is, 1.3 = punchy. */
   saturation?: number;
-  /** 1 = as is, 1.2 = crisper. */
   contrast?: number;
-  /** -1 cool/blue .. 1 warm/orange. */
   warmth?: number;
-  /** -1 green .. 1 magenta. */
   tint?: number;
-  /** Hex colours mixed into shadows and highlights (split toning). */
   shadows?: string;
   highlights?: string;
-  /** Strength of split toning (0..1, default 0.25 when colours are set). */
   split?: number;
 };
 
-/** Named looks. Match the game's art direction. */
 export const GRADES = {
   neutral: {},
-  /** Sunny, warm, cosy (golden hour, cartoon adventure). */
   golden: { warmth: 0.45, saturation: 1.12, contrast: 1.06, lift: [0.02, 0.01, 0], highlights: "#ffd7a0", split: 0.2 },
-  /** Night, ice, underwater. */
   moonlit: { warmth: -0.5, saturation: 0.85, contrast: 1.1, gamma: 0.95, shadows: "#1b2a5a", highlights: "#bfe3ff", split: 0.3 },
-  /** Blockbuster teal and orange. */
   cinematic: { contrast: 1.14, saturation: 1.05, shadows: "#0f4c5c", highlights: "#ffb070", split: 0.32 },
-  /** Candy, toy, arcade: loud and clean. */
   vivid: { saturation: 1.3, contrast: 1.08, gain: 1.04 },
-  /** Black and white, hard. */
   noir: { saturation: 0, contrast: 1.35, gamma: 0.92 },
-  /** Soft pastels, lifted blacks (cosy, dreamy, cloud worlds). */
   dreamy: { lift: 0.06, contrast: 0.9, saturation: 0.92, warmth: 0.15, highlights: "#ffe6f2", shadows: "#5b4a8a", split: 0.22 },
-  /** Faded film, warm, slightly green shadows. */
   retro: { lift: [0.05, 0.06, 0.03], contrast: 0.95, saturation: 0.8, warmth: 0.25, tint: -0.15, gamma: 1.05 },
-  /** Neon nights: deep blacks, cyan and magenta. */
   neon: { contrast: 1.2, saturation: 1.25, shadows: "#2a0a5e", highlights: "#5ff7ff", split: 0.28, lift: -0.02 },
-  /** Desaturated, green-grey, grim (horror, war). */
   bleak: { saturation: 0.55, contrast: 1.15, tint: -0.25, gamma: 0.9, shadows: "#16241c" },
 } satisfies Record<string, Grade>;
 
 export type PipelineOptions = {
-  /** Named look (GRADES) or custom values; custom values can extend a preset: { ...GRADES.golden, saturation: 1.3 }. */
   grade?: keyof typeof GRADES | Grade;
-  /** Tone mapping curve (default "aces"; "agx" keeps bright colours from going white; "neutral" for UI-like flat colours). */
   toneMapping?: "aces" | "agx" | "neutral";
   bloom?: { strength?: number; radius?: number; threshold?: number } | false;
-  /** Ambient occlusion (GTAO). Off on low tier, lighter on med. */
   ssao?: boolean | { radius?: number; intensity?: number };
-  /** Outline pass for selected objects (call pipeline.outline(objects)). */
   outline?: { color?: string; hidden?: string; thickness?: number; strength?: number; glow?: number; pulse?: number };
-  /** Anti-aliasing (default "auto": high = MSAA, med = FXAA, low = none). */
   aa?: "auto" | "msaa" | "smaa" | "fxaa" | "none";
-  /** 0..1 corner darkening (default 0.25). */
   vignette?: number;
-  /** 0..0.15 film grain (default 0). */
   grain?: number;
-  /** Force a tier instead of following game.quality. */
   tier?: QualityTier;
 };
 
@@ -118,9 +76,7 @@ export type RenderPipeline = {
   bloom: UnrealBloomPass | null;
   ao: GTAOPass | null;
   outlinePass: OutlinePass | null;
-  /** Objects to outline (needs the outline option). */
   outline(objects: Object3D[]): void;
-  /** A GRADES name switches look; an object merges values (animate them for flashes, death desaturation...). */
   setGrade(grade: keyof typeof GRADES | Grade): void;
   setTier(tier: QualityTier): void;
   setVignette(amount: number): void;
@@ -144,10 +100,10 @@ const GradeShader = {
     uTime: { value: 0 },
     uResolution: { value: new Vector2(1, 1) },
   },
-  vertexShader: /* glsl */ `
+  vertexShader:  `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: /* glsl */ `
+  fragmentShader:  `
     uniform sampler2D tDiffuse;
     uniform vec3 uLift, uGamma, uGain, uWhite, uShadows, uHighlights;
     uniform float uSat, uContrast, uSplit, uVignette, uGrain, uTime;
@@ -304,7 +260,6 @@ export function createRenderPipeline(game: Game, options: PipelineOptions = {}):
   return pipeline;
 }
 
-/** Image-based lighting from a neutral studio (product shots, toys, indoor scenes). Returns the env map. */
 export function addRoomEnvironment(game: Pick<Game, "renderer" | "scene">, intensity = 1): Texture {
   const pmrem = new PMREMGenerator(game.renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -315,36 +270,18 @@ export function addRoomEnvironment(game: Pick<Game, "renderer" | "scene">, inten
 }
 
 export type SkyOptions = {
-  /** Sun height in degrees above the horizon (default 25; 2 = sunset, -4 = dusk). */
   elevation?: number;
-  /** Sun compass direction in degrees (default 140). */
   azimuth?: number;
-  /** Haze (2 clear .. 10 hazy, default 4). */
   turbidity?: number;
-  /** Blue scattering (0.5 .. 3, default 1.5; higher = deeper sunset colours). */
   rayleigh?: number;
-  /** 0..1 procedural clouds (default 0.35). */
   clouds?: number;
-  /** Show the sky as the background (default true). */
   background?: boolean;
-  /**
-   * Bake the sky into a cube texture once instead of shading the dome every
-   * frame (default: on the "low" tier). Much cheaper on phones; clouds stop drifting.
-   */
   baked?: boolean;
-  /** Environment light strength for PBR materials (default 1). */
   envIntensity?: number;
-  /** Sky brightness (default 0.5; the raw sky is very bright and washes scenes out). Kept below 1 (hue preserved) so the sky never blooms. */
   brightness?: number;
-  /** Sets this light's direction (and warmth) from the sun. */
   sunLight?: DirectionalLight;
 };
 
-/**
- * Physically based sky dome plus matching image-based lighting (PMREM), so
- * materials pick up sky colour and the sun direction. Works offline.
- * Returns { sky, sun (unit vector), update(options) } to animate time of day.
- */
 function makeSky(): Sky {
   const sky = new Sky();
   const m = sky.material;
@@ -383,7 +320,7 @@ export function addSky(game: Pick<Game, "renderer" | "scene" | "camera"> & Parti
       u.cloudDensity!.value = (o.clouds ?? 0.35) > 0 ? 0.5 : 0;
       u.skyGain!.value = o.brightness ?? 0.5;
     }
-    envSky.material.uniforms.showSunDisc!.value = 0; // avoid a hot spot in reflections
+    envSky.material.uniforms.showSunDisc!.value = 0;
     env?.dispose();
     env = pmrem.fromScene(envScene, 0, 0.1, 1000);
     game.scene.environment = env.texture;
@@ -416,15 +353,8 @@ export function addSky(game: Pick<Game, "renderer" | "scene" | "camera"> & Parti
 
 const SHADOW_SIZE: Record<QualityTier, number> = { low: 512, med: 1024, high: 2048 };
 
-/**
- * Tunes a directional light's shadow for the tier: map size, soft radius,
- * bias and a box of `radius` metres around `center`. Call
- * shadow.follow(playerPosition) every frame in big worlds so crisp shadows
- * stay around the player (snapped to texels, no shimmering).
- */
 export function tuneShadows(light: DirectionalLight, game: Pick<Game, "quality" | "onQuality" | "renderer">, options: { radius?: number; softness?: number; bias?: number } = {}) {
   const radius = options.radius ?? 20;
-  // The shadow camera sits at the light: its depth range must reach past the target.
   const fitDepth = () => {
     const cam = light.shadow.camera;
     const far = light.position.distanceTo(light.target.position) + radius * 3;
@@ -457,7 +387,6 @@ export function tuneShadows(light: DirectionalLight, game: Pick<Game, "quality" 
   const offset = new Vector3();
   const snap = new Vector3();
   return {
-    /** Keep the shadow box centred on a moving point (player). */
     follow(center: Vector3) {
       const texel = (radius * 2) / light.shadow.mapSize.x;
       snap.set(Math.round(center.x / texel) * texel, Math.round(center.y / texel) * texel, Math.round(center.z / texel) * texel);

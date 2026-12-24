@@ -1,19 +1,5 @@
 #!/bin/sh
-# DRILL_DOCKER_ARGS (extra `docker run` flags, e.g. a CA mount) is split on purpose.
 # shellcheck disable=SC2086
-# Restore drill: proves the backups can actually be restored, without touching
-# production. Restores the latest backup plus all archived WAL into a
-# throwaway Postgres container, then compares row counts with the live
-# database. Run monthly, and after any change to backups.
-#
-#   deploy/restore-drill.sh                 latest state
-#   deploy/restore-drill.sh "2026-12-24 18:00:00+00"   point in time
-#
-# Before restoring, it records live row counts and forces the current WAL
-# segment into the archive (pgbackrest check). The restored copy must hold at
-# least those rows and no more than the live database holds afterwards; exit
-# code 0 only then. (A table that had rows deleted during the drill can fail
-# the check spuriously: rerun.)
 set -eu
 cd "$(dirname "$0")/.."
 ENV_FILE=${GS_ENV_FILE:-.env.production}
@@ -38,8 +24,6 @@ compose exec -T -u postgres postgres pgbackrest --stanza=gamesmith check
 
 started=$(date +%s)
 echo "[drill] restoring into $NAME ($IMAGE)"
-# Same image, same repository settings; GS_ARCHIVE=off so the restored copy
-# never archives into the production repository.
 run() {
   docker run --rm --env-file "$BACKUP_ENV" -e GS_ARCHIVE=off \
     -e PGBACKREST_STANZA=gamesmith -e PGBACKREST_PG1_PATH=/var/lib/postgresql/18/docker -e PGBACKREST_PG1_USER=gamesmith \
@@ -61,7 +45,6 @@ docker run -d --name "$NAME" --env-file "$BACKUP_ENV" -e GS_ARCHIVE=off \
   -e PGBACKREST_REPO1_TYPE=s3 -e PGBACKREST_REPO1_S3_URI_STYLE=path \
   -e POSTGRES_PASSWORD=unused --network "${PROJECT}_egress" ${DRILL_DOCKER_ARGS:-} \
   -v "$VOLUME:/var/lib/postgresql" "$IMAGE" >/dev/null
-# Recovery replays WAL from the repository, then promotes.
 i=0
 until docker exec "$NAME" psql -U gamesmith -d gamesmith -Atc "select not pg_is_in_recovery()" 2>/dev/null | grep -q t; do
   i=$((i + 1)); [ $i -gt 300 ] && { docker logs --tail 50 "$NAME"; echo "[drill] FAILED: recovery did not finish"; exit 1; }

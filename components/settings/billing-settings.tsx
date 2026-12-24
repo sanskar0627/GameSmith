@@ -136,7 +136,6 @@ export function BillingSettings({
                       Your plan
                     </Button>
                   ) : plan.id === "free" || paid ? (
-                    // Downgrades and switches between paid plans happen in Polar's portal.
                     <Button variant="outline" size="sm" className="w-full" onClick={portal} disabled={pending || !paid}>
                       {paid ? "Change in billing portal" : "Included"}
                     </Button>
@@ -217,7 +216,6 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-/** Back from Polar checkout: sparks arrive by webhook, usually within seconds. */
 function useCheckoutReturnToast() {
   const params = useSearchParams();
   const router = useRouter();
@@ -228,7 +226,6 @@ function useCheckoutReturnToast() {
     shown.current = true;
     toast.add({ title: "Payment received", description: "Your sparks will appear in a few seconds." });
     router.replace(pathname);
-    // Pick up the webhook's changes.
     setTimeout(() => router.refresh(), 4000);
   }, [params, router, pathname]);
 }

@@ -12,11 +12,6 @@ import type { ScreenshotAsset, ScreenshotDevice } from "@/lib/ship/types";
 import { featureGraphic, imageSize, masterIcon, normalizeUploadedIcon, storeScreenshot } from "./art";
 import { getOrCreateProject, ShipError } from "./projects";
 
-/**
- * Store art in build storage under `ship/<gameId>/`. The owner sees it
- * through owner-only routes; nothing here is public.
- */
-
 export const shipKey = (gameId: string, name: string) => `ship/${gameId}/${name}`;
 
 export async function readAsset(key: string | null | undefined): Promise<Buffer | null> {
@@ -25,7 +20,6 @@ export async function readAsset(key: string | null | undefined): Promise<Buffer 
   return data ? Buffer.from(data) : null;
 }
 
-/** The master icon, generating (and saving) one from the first gameplay screenshot, or the emblem, if missing. */
 export async function ensureIcon(project: AppProject, database: Executor = db()): Promise<Buffer> {
   const existing = await readAsset(project.iconKey);
   if (existing) return existing;
@@ -40,7 +34,6 @@ export async function ensureIcon(project: AppProject, database: Executor = db())
   return icon;
 }
 
-/** Regenerates the icon from gameplay (or the emblem), replacing an uploaded one only when asked. */
 export async function regenerateIcon(ownerId: string, gameId: string, database: Executor = db()) {
   const project = await getOrCreateProject(ownerId, gameId, database);
   const shot = project.screenshots.find((s) => s.device === "phone") ?? project.screenshots[0];
@@ -76,7 +69,6 @@ export async function uploadIcon(ownerId: string, gameId: string, data: Buffer, 
   return row;
 }
 
-/** An owner's own screenshot for a device slot (replaces captured ones for that device on first upload). */
 export async function uploadScreenshot(ownerId: string, gameId: string, device: ScreenshotDevice, data: Buffer, database: Executor = db()) {
   if (data.length > MAX_UPLOAD) throw new ShipError(400, "Keep images under 8 MB.");
   const project = await getOrCreateProject(ownerId, gameId, database);
@@ -118,7 +110,6 @@ export async function removeScreenshot(ownerId: string, gameId: string, key: str
   return row;
 }
 
-/** The Play feature graphic, made on request from the first landscape-ish screenshot. */
 export async function featureGraphicFor(project: AppProject): Promise<Buffer> {
   const shot =
     project.screenshots.find((s) => s.width > s.height) ?? project.screenshots.find((s) => s.device === "tablet") ?? project.screenshots[0];

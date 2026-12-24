@@ -6,7 +6,6 @@ import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
-  // Platform Fal key (fake: every Fal request goes to the scripted fake below).
   process.env.PLATFORM_FAL_KEY = "fal-platform-test-key";
 });
 
@@ -56,7 +55,6 @@ describe("generating with the platform key (sparks)", () => {
 
     expect(done.status).toBe("ready");
     expect(done.error).toBeNull();
-    // 1024x1024 is 1.05 MP, billed as 2 MP at $0.008: $0.016 = 32 sparks.
     expect(done.costMicroUsd).toBe(16_000);
     expect(done.sparksCharged).toBe(32);
     expect(done.paidWith).toBe("credits");
@@ -87,7 +85,6 @@ describe("generating with the platform key (sparks)", () => {
     const done = await runGeneration(queued.id, { sandbox: sandbox.client, fal: { fetch: fal.fetchImpl, sleep: async () => {} } });
     expect(done.status).toBe("ready");
     expect(fal.submitted[0]!.body).toMatchObject({ duration_seconds: 1.4, output_format: "mp3_44100_128", enable_safety_checker: true });
-    // 2 billed seconds at $0.002.
     expect(done.costMicroUsd).toBe(4_000);
     expect(done.sparksCharged).toBe(8);
     expect((done.meta as { seconds: number }).seconds).toBeCloseTo(1.57, 1);
@@ -108,7 +105,6 @@ describe("generating with the platform key (sparks)", () => {
 
     expect(done.status, done.error ?? "").toBe("ready");
     expect(fal.submitted[0]!.body).toMatchObject({ texture: true, pbr: true, enable_safety_checker: true });
-    // The worker was busy once, then took the job with the requested size and budget.
     expect(blender.requests).toHaveLength(2);
     expect(blender.requests[1]).toMatchObject({ format: "glb", bytes: 400_000, options: { targetHeight: 1.8, triangleBudget: 8000, lods: [0.5, 0.2] } });
     expect(blender.requests[1]!.auth).toBe(`Bearer ${"t".repeat(32)}`);
@@ -157,7 +153,6 @@ describe("generating with the platform key (sparks)", () => {
     const flagged = fakeFal({ outputs: { "fal-ai/flux-2": { images: [{ url: "https://v3.fal.media/files/x.png" }], has_nsfw_concepts: [true] } }, files: {} });
     const q2 = await createGeneration({ ownerId: user.id, gameId: game.id, kind: "icon", prompt: "a shield" });
     const d2 = await runGeneration(q2.id, { sandbox: fakeSandbox().client, fal: { fetch: flagged.fetchImpl, sleep: async () => {} } });
-    // Fal completed (and billed) but its checker flagged the image: charged, nothing lands.
     expect(d2.status).toBe("failed");
     expect(d2.sparksCharged).toBe(48);
 
@@ -198,7 +193,6 @@ describe("generating with the platform key (sparks)", () => {
     const rows = await db().select().from(gameAssets).where(eq(gameAssets.gameId, game.id));
     expect(rows.map((r) => r.id)).toEqual([second.id]);
     expect(await storage.get(`assets/${game.id}/${first.id}/thumb.webp`)).toBeNull();
-    // Both generations stay in the spending history.
     expect(await db().select().from(runUsage).where(eq(runUsage.userId, user.id))).toHaveLength(2);
   });
 
@@ -245,7 +239,6 @@ describe("spark holds", () => {
 
   it("takes what the wallet lacks from the agent run's hold, and never returns it to the run", async () => {
     const { user, game } = await setup();
-    // A credits run needs a chat platform key; insert the run directly as the runner would have.
     await getWallet(user.id);
     await db().update(wallets).set({ granted: 100, purchased: 0 }).where(eq(wallets.userId, user.id));
     const [run] = await db()
@@ -260,10 +253,8 @@ describe("spark holds", () => {
     expect(afterHold!.reservedGranted).toBe(200);
     expect((await getWallet(user.id)).granted).toBe(0);
 
-    // Charge less than held: the unused part goes back to the wallet.
     expect(await settleAssetSparks({ userId: user.id, assetId: asset.id, hold, chargeSparks: 350 })).toBe(350);
     expect((await getWallet(user.id)).granted).toBe(50);
-    // Settling twice changes nothing.
     await settleAssetSparks({ userId: user.id, assetId: asset.id, hold, chargeSparks: 0 });
     expect((await getWallet(user.id)).granted).toBe(50);
   });

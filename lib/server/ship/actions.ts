@@ -26,12 +26,6 @@ import { regenerateIcon, removeScreenshot } from "./assets";
 import { uploadLatestToPlay } from "./releases";
 import { assertReady, shipState, type ShipState } from "./state";
 
-/**
- * Ship wizard actions. Each authenticates, validates with zod, and lets the
- * ship modules enforce ownership. Every action returns the fresh ShipState
- * so the wizard re-renders from the server's truth.
- */
-
 export type ShipResult<T = ShipState> = { ok: true; data: T } | { ok: false; error: string; field?: string };
 
 const gameId = z.string().uuid();
@@ -203,8 +197,6 @@ export async function uploadToPlayAction(id: string, input: { track: "internal" 
     return shipState(userId, id);
   });
 }
-
-/* --- Store connections (account level; the key is sent once and never comes back) --- */
 
 export async function connectGooglePlayAction(id: string, json: string) {
   return run("connect-play", async (userId) => {

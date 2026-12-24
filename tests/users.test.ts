@@ -70,7 +70,6 @@ describe("upsertUser / softDeleteUser", () => {
   it("clears personal fields on delete and never revives the user", async () => {
     await upsertUser({ id: "user_1", email: "a@example.com", name: "A", imageUrl: "x" });
     await softDeleteUser("user_1");
-    // A late `user.updated` delivered after `user.deleted`:
     await upsertUser({ id: "user_1", email: "late@example.com", name: "Late", imageUrl: "y" });
     const row = await getUserById("user_1");
     expect(row?.deletedAt).toBeInstanceOf(Date);

@@ -41,7 +41,6 @@ afterEach(() => {
 
 const req = (url = "http://x/", init?: RequestInit) => new Request(url, init);
 
-/** Owner user_a with a published, link-shared game (so "read" access alone must not be enough), one finished build, a key, a screenshot. */
 async function fixture() {
   await createUser("user_a");
   await createUser("user_b");
@@ -112,7 +111,6 @@ describe("ship routes: access control", () => {
     const res = await call(game.id, extra);
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toContain("no-store");
-    // Malformed ids are 404 too.
     expect((await call("not-a-uuid", extra)).status).toBe(404);
   });
 

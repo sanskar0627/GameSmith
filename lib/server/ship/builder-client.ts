@@ -2,11 +2,6 @@ import "server-only";
 
 import { serverEnv } from "@/lib/env";
 
-/**
- * Talks to the Android builder service (builders/android/server.mjs) over
- * its internal network. Bearer token auth; NDJSON progress for builds.
- */
-
 export class BuilderUnavailableError extends Error {
   constructor(message = "Android builds aren't set up on this server yet. Download the Android Studio project instead.") {
     super(message);
@@ -47,7 +42,6 @@ export function builderConfigured(): boolean {
   return Boolean(env.ANDROID_BUILDER_URL && env.ANDROID_BUILDER_TOKEN);
 }
 
-/** Creates a fresh upload keystore inside the builder (keytool). */
 export async function builderKeygen(
   input: { alias: string; password: string; dname: string },
   deps: BuilderDeps = {},
@@ -65,7 +59,6 @@ export async function builderKeygen(
   return { p12: body.p12, sha256: body.sha256 ?? null };
 }
 
-/** Uploads the project and follows the build, calling onEvent for every phase and log line. */
 export async function builderBuild(
   archive: Buffer,
   onEvent: (event: Exclude<BuilderEvent, { type: "result" }>) => void | Promise<void>,
@@ -109,7 +102,6 @@ export class BuilderBusyError extends Error {
   }
 }
 
-/** Facts from `aapt2 dump badging` (package, versions, SDK levels, permissions). */
 export function parseBadging(text: string) {
   const pkg = /package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'/.exec(text);
   const target = /targetSdkVersion:'(\d+)'/.exec(text);
@@ -127,7 +119,6 @@ export function parseBadging(text: string) {
   };
 }
 
-/** The signer line from `apksigner verify --print-certs`. */
 export function parseSigner(text: string): string | undefined {
   return /certificate DN: (.+)/.exec(text)?.[1]?.trim();
 }

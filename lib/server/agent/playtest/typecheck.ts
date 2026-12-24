@@ -10,14 +10,6 @@ import { safeEntryPath } from "@/lib/server/sandbox/archive";
 import type { SandboxClient } from "@/lib/server/sandbox/client";
 import { readTarGz } from "@/lib/server/sandbox/service";
 
-/**
- * TypeScript check of a game, run by the worker (sandboxes have no exec
- * API): download the source archive, lay it out in a temp folder next to
- * the template's node_modules (same three/vite/typescript versions the
- * sandbox uses), and run tsc with a fixed strict config. tsc only reads
- * code, it never runs it.
- */
-
 export type TypecheckResult = { ok: boolean; errors: string[]; skipped?: string; durationMs: number };
 
 const TSCONFIG = {
@@ -38,7 +30,6 @@ export function templateDir(): string {
   return resolve(process.env.PLAYTEST_TEMPLATE_DIR || join(process.cwd(), "sandbox/template/files"));
 }
 
-/** Parses `file(line,col): error TSxxxx: message` lines. Pure. */
 export function parseTscOutput(output: string, limit = 20): string[] {
   const errors: string[] = [];
   for (const line of output.split("\n")) {
@@ -57,7 +48,6 @@ export async function typecheckGame(sandbox: SandboxClient, gameId: string, opti
 
   let entries;
   try {
-    // Same size caps as downloads (a gzip bomb can't fill the worker's memory).
     entries = await readTarGz(await sandbox.archive(gameId));
   } catch (error) {
     return { ok: true, errors: [], skipped: `Could not read the game's files (${(error as Error).message})`, durationMs: Date.now() - started };
@@ -69,7 +59,6 @@ export async function typecheckGame(sandbox: SandboxClient, gameId: string, opti
     for (const entry of entries) {
       if (entry.dir) continue;
       const path = safeEntryPath(entry.path.replace(/^(\.\/)?(workspace\/)?/, ""));
-      // Only the game's source matters; never anything that could shadow the toolchain.
       if (!path || !path.startsWith("src/") || !/\.(ts|tsx|js|mjs|d\.ts|json|glsl|css)$/.test(path)) continue;
       await mkdir(dirname(join(work, path)), { recursive: true });
       await writeFile(join(work, path), entry.data);

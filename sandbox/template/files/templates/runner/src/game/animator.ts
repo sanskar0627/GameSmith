@@ -2,12 +2,6 @@ import { AnimationAction, AnimationMixer, LoopOnce, LoopRepeat, Object3D } from 
 
 import type { Model } from "../kit";
 
-/**
- * Named animation states over a library model's clips, with crossfades.
- * Clip names differ between packs, so each state lists candidates:
- * Quaternius uses "Run"/"Jump"/"Roll"/"Death", Kenney "sprint"/"jump"/"die".
- */
-
 export type State = "idle" | "run" | "jump" | "roll" | "fall" | "hit" | "death" | "cheer";
 
 export const CLIP_NAMES: Record<State, (string | RegExp)[]> = {
@@ -47,7 +41,6 @@ export class Animator {
     return this.current;
   }
 
-  /** Crossfades to a state. One-shot states (jump, roll, hit) return to `then` when done. */
   play(state: State, { fade = 0.12, timeScale = 1, once, then = "run" as State } = {} as { fade?: number; timeScale?: number; once?: boolean; then?: State }) {
     const next = this.actions.get(state);
     if (!next) return false;
@@ -69,7 +62,6 @@ export class Animator {
     return true;
   }
 
-  /** Speeds up the looping clip (run cadence follows run speed). */
   setSpeed(timeScale: number) {
     const a = this.current ? this.actions.get(this.current) : undefined;
     if (a && a.loop === LoopRepeat) a.timeScale = timeScale;

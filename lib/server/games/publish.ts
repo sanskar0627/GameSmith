@@ -20,17 +20,6 @@ import { GameNotFoundError, isUuid, requireGameAccessFor } from "./access";
 import { withGameLock } from "./lock";
 import { buildFileKey, buildStorage } from "./storage";
 
-/**
- * Publishing (Phase 11). The game is built inside its own sandbox (vite
- * build), the static output is stored in build storage, and /play serves
- * the latest published build without any sandbox running.
- *
- * Builds are served from `/play/<gameId>/b/<contentKey>/...` (on
- * PUBLISH_CONTENT_ORIGIN when set). The content key is random; only people
- * allowed to see the play page learn it. Making a game private rotates it,
- * so old links to the files stop working.
- */
-
 export class PublishError extends Error {
   constructor(
     readonly status: 404 | 409 | 422,
@@ -41,20 +30,16 @@ export class PublishError extends Error {
   }
 }
 
-/** Builds kept per game (the published one and a couple before it). */
 const KEEP_BUILDS = 3;
 const MAX_BUILD_FILES = 2000;
 
 export type PublishInfo = {
   published: boolean;
-  /** Game version that was built (0 = before the first saved version). */
   version: number | null;
   publishedAt: string | null;
-  /** The share link (the play page). */
   playPath: string;
   files: number;
   bytes: number;
-  /** The game's current version, so the UI can say a newer one is waiting. */
   currentVersion: number;
 };
 
@@ -66,7 +51,6 @@ export function contentBase(gameId: string, contentKey: string): string {
   const origin = serverEnv().PUBLISH_CONTENT_ORIGIN?.replace(/\/$/, "") ?? "";
   return `${origin}/play/${gameId}/b/${contentKey}/`;
 }
-
 
 function info(game: Game, build: GameBuild | null): PublishInfo {
   return {
@@ -80,14 +64,12 @@ function info(game: Game, build: GameBuild | null): PublishInfo {
   };
 }
 
-/** The build /play serves for this game, if it is published. */
 export async function publishedBuildFor(game: Game, database: Executor = db()): Promise<GameBuild | null> {
   if (!game.publishedBuildId) return null;
   const [build] = await database.select().from(gameBuilds).where(eq(gameBuilds.id, game.publishedBuildId)).limit(1);
   return build ?? null;
 }
 
-/** Publish state for the owner's share dialog. */
 export async function publishInfo(userId: string, gameId: string, database: Executor = db()): Promise<PublishInfo> {
   const game = await requireGameAccessFor(gameId, userId, "write", database);
   return info(game, await publishedBuildFor(game, database));
@@ -100,10 +82,8 @@ async function ensureRunning(sandbox: SandboxClient, game: Game, database: Execu
   }
 }
 
-/** Runs the production build in the game's sandbox and returns its files. */
 async function buildFiles(sandbox: SandboxClient, game: Game, database: Executor): Promise<ArchiveEntry[]> {
   await ensureRunning(sandbox, game, database);
-  // Games not edited since the kit changed still have the old kit: build with the current one.
   await syncKit(sandbox, game.id).catch((error) => console.error("[publish] kit sync failed", (error as Error)?.message));
   let entries: ArchiveEntry[];
   try {
@@ -127,10 +107,6 @@ function servicesConfigFrom(entries: ArchiveEntry[]): ServicesConfig {
   return parsed.config;
 }
 
-/**
- * Builds the live files and makes that build the one /play serves.
- * Republishing is the same call. Refused while the agent is working.
- */
 export async function publishGame(userId: string, gameId: string, database: Database = db()): Promise<PublishInfo> {
   const storage = buildStorage();
   let written: string | null = null;
@@ -178,12 +154,10 @@ export async function publishGame(userId: string, gameId: string, database: Data
     await pruneBuilds(gameId, database).catch((error) => console.error("[publish] pruning old builds failed", error));
     return result;
   } finally {
-    // The transaction failed after files were stored: don't leave them behind.
     if (written) await storage.deletePrefix(written).catch(() => {});
   }
 }
 
-/** Deletes all but the newest builds (never the published one). */
 async function pruneBuilds(gameId: string, database: Executor) {
   const [game] = await database.select().from(games).where(eq(games.id, gameId)).limit(1);
   if (!game) return;
@@ -199,7 +173,6 @@ async function pruneBuilds(gameId: string, database: Executor) {
   }
 }
 
-/** Takes the game off /play and deletes its stored builds. */
 export async function unpublishGame(userId: string, gameId: string, database: Database = db()): Promise<PublishInfo> {
   if (!isUuid(gameId)) throw new GameNotFoundError();
   const [game] = await database
@@ -213,7 +186,6 @@ export async function unpublishGame(userId: string, gameId: string, database: Da
   return info(game, null);
 }
 
-/** New content keys for a game's builds, so links to the files stop working (going private). */
 export async function rotateContentKeys(gameId: string, database: Executor = db()) {
   const rows = await database.select({ id: gameBuilds.id }).from(gameBuilds).where(eq(gameBuilds.gameId, gameId));
   for (const row of rows) {
@@ -221,19 +193,15 @@ export async function rotateContentKeys(gameId: string, database: Executor = db(
   }
 }
 
-/* --- Play page and content ------------------------------------------------- */
-
 export type Playable = {
   id: string;
   title: string;
   pitch: string;
   visibility: GameVisibility;
   isOwner: boolean;
-  /** Null when the game isn't published. */
   build: { src: string; version: number; publishedAt: string } | null;
 };
 
-/** What /play shows a viewer (null = not found, same as private). */
 export async function playableGame(gameId: string, viewerId: string | null, database: Executor = db()): Promise<Playable | null> {
   let game: Game;
   try {
@@ -244,7 +212,6 @@ export async function playableGame(gameId: string, viewerId: string | null, data
   }
   const [owner] = await database.select({ deletedAt: users.deletedAt }).from(users).where(eq(users.id, game.ownerId)).limit(1);
   const isOwner = viewerId === game.ownerId;
-  // A deleted account's shared games stop being playable.
   if (!owner || (owner.deletedAt && !isOwner)) return null;
   const build = await publishedBuildFor(game, database);
   return {
@@ -262,7 +229,6 @@ export async function playableGame(gameId: string, viewerId: string | null, data
 
 const KEY = /^[A-Za-z0-9_-]{16,64}$/;
 
-/** Cleans a requested file path (route params arrive decoded); null for anything suspicious. */
 export function contentPath(segments: string[] | undefined): string | null {
   if (!segments || segments.length === 0) return "index.html";
   for (const part of segments) {
@@ -271,11 +237,6 @@ export function contentPath(segments: string[] | undefined): string | null {
   return segments.join("/");
 }
 
-/**
- * One file of a game's published build, by content key. No cookies or
- * session: the key is the capability. Only the currently published build of
- * a live game (whose owner still exists) is served.
- */
 export async function buildFile(
   gameId: string,
   contentKey: string,
@@ -305,8 +266,6 @@ export async function buildFile(
   return data ? { data, path: file.path } : null;
 }
 
-/* --- Download a playable build --------------------------------------------- */
-
 const README = `This is a static build of a game made with GameSmith.
 
 Upload everything in this folder to any static web host (Netlify, GitHub
@@ -317,7 +276,6 @@ game's scripts on file:// pages. To try it locally, run a tiny web server in
 this folder, for example:  npx serve .
 `;
 
-/** A zip of a fresh production build of the live files, ready for any static host. Owner only. */
 export async function downloadPlayableZip(
   userId: string,
   gameId: string,

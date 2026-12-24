@@ -3,13 +3,6 @@ import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SITE } from "@/lib/site";
 
-/**
- * "Made by GameSmith · @sanskarshukla" plus the creator's X, GitHub and
- * LinkedIn links. Links open in a new tab and say so to screen readers.
- *
- * `layout="stack"` puts the links under the attribution (footers);
- * `layout="row"` keeps everything on one line (the play page strip).
- */
 export function MadeBy({
   layout = "stack",
   className,

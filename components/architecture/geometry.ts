@@ -1,12 +1,5 @@
 import type { Anchor, Board, BoardEdge, BoardNode, Point, RoutedEdge, Side } from "./types";
 
-/**
- * Pure geometry for the architecture boards: anchors on box sides,
- * right-angle routes with rounded corners, points along a route, and the
- * camera that frames part of a board. No DOM, so it is unit tested and the
- * packets can be placed without measuring SVG paths.
- */
-
 export const DIRECTIONS: Record<Side, Point> = {
   top: { x: 0, y: -1 },
   right: { x: 1, y: 0 },
@@ -14,7 +7,6 @@ export const DIRECTIONS: Record<Side, Point> = {
   left: { x: -1, y: 0 },
 };
 
-/** Lines stop this far from a box so the arrowhead is visible. */
 export const GAP = 6;
 const DEFAULT_PULL = 22;
 const CORNER = 10;
@@ -40,13 +32,11 @@ export function anchorPoint(box: Box, [, side, position = 0.5]: Anchor): Point {
 
 const isHorizontal = (side: Side) => side === "left" || side === "right";
 
-/** Joins two points with right angles, horizontal leg first unless told otherwise. */
 function elbow(a: Point, b: Point, horizontalFirst: boolean): Point[] {
   if (a.x === b.x || a.y === b.y) return [];
   return [horizontalFirst ? { x: b.x, y: a.y } : { x: a.x, y: b.y }];
 }
 
-/** Drops repeated points and points in the middle of a straight run. */
 export function simplify(points: Point[]): Point[] {
   const unique = points.filter((p, i) => i === 0 || p.x !== points[i - 1].x || p.y !== points[i - 1].y);
   return unique.filter((p, i) => {
@@ -57,7 +47,6 @@ export function simplify(points: Point[]): Point[] {
   });
 }
 
-/** Corner points of a right-angle route from one anchor to another. */
 export function routePoints(start: Point, startSide: Side, end: Point, endSide: Side, pull = DEFAULT_PULL, via: Point[] = []): Point[] {
   const out = DIRECTIONS[startSide];
   const back = DIRECTIONS[endSide];
@@ -66,7 +55,6 @@ export function routePoints(start: Point, startSide: Side, end: Point, endSide: 
   const points: Point[] = [start, first];
 
   if (via.length > 0) {
-    // Keep going the way the line already runs, then turn.
     let previous = first;
     let horizontal = isHorizontal(startSide);
     for (const corner of [...via, last]) {
@@ -90,7 +78,6 @@ export function routePoints(start: Point, startSide: Side, end: Point, endSide: 
   return simplify(points.map((p) => ({ x: round(p.x), y: round(p.y) })));
 }
 
-/** SVG path through the points with rounded corners. */
 export function roundedPath(points: Point[], radius = CORNER): string {
   if (points.length === 0) return "";
   let d = `M${points[0].x} ${points[0].y}`;
@@ -118,7 +105,6 @@ export function polylineLength(points: Point[]): number {
   return total;
 }
 
-/** The point `distance` along the polyline (clamped to its ends). */
 export function pointAlong(points: Point[], distance: number): Point {
   if (points.length === 0) return { x: 0, y: 0 };
   let left = Math.max(0, distance);
@@ -135,7 +121,6 @@ export function pointAlong(points: Point[], distance: number): Point {
   return points[points.length - 1];
 }
 
-/** Arrowhead (two short strokes) at the end of the route. */
 function arrowHead(points: Point[]): string {
   const end = points[points.length - 1];
   const before = points[points.length - 2] ?? end;
@@ -163,8 +148,6 @@ export function routeBoard(board: Board): RoutedEdge[] {
   return board.edges.map((edge) => routeEdge(board, edge));
 }
 
-/* --- Camera ---------------------------------------------------------------- */
-
 export type Area = { x: number; y: number; w: number; h: number };
 export type Camera = { x: number; y: number; scale: number };
 
@@ -180,7 +163,6 @@ export function joinAreas(areas: Area[]): Area | null {
   };
 }
 
-/** Centers `area` in the view at the largest scale that fits, up to `maxScale`. */
 export function aimCamera(area: Area, view: { width: number; height: number }, maxScale: number, padding = 20): Camera {
   const scale = Math.max(
     0.01,
@@ -193,10 +175,6 @@ export function aimCamera(area: Area, view: { width: number; height: number }, m
   };
 }
 
-/**
- * Keeps the board covering the view: no empty margin past the board's edge
- * when the board is bigger than the view, centered when it is smaller.
- */
 export function clampCamera(camera: Camera, board: { width: number; height: number }, view: { width: number; height: number }, margin = 16): Camera {
   const axis = (offset: number, size: number, room: number) => {
     const scaled = size * camera.scale;
@@ -206,14 +184,12 @@ export function clampCamera(camera: Camera, board: { width: number; height: numb
   return { scale: camera.scale, x: axis(camera.x, board.width, view.width), y: axis(camera.y, board.height, view.height) };
 }
 
-/** A packet's tag: by default a label box centred 40px above the packet (see packets.tsx). */
 export const TAG_CHAR_WIDTH = 7.9;
 export function tagBox(label: string, at: Point): Area {
   const w = Math.round(label.length * TAG_CHAR_WIDTH + 16);
   return { x: at.x - w / 2, y: at.y - 40, w, h: 22 };
 }
 
-/** What a resting tag must not cover: whole boxes, but only the header strip of a container (its inside holds other boxes). */
 export function tagObstacles(nodes: Pick<BoardNode, "x" | "y" | "w" | "h" | "kind">[]): Area[] {
   return nodes.map((n) => (n.kind === "container" ? { x: n.x, y: n.y, w: n.w, h: Math.min(n.h, 44) } : n));
 }
@@ -224,10 +200,6 @@ export function overlapArea(a: Area, b: Area): number {
   return dx > 0 && dy > 0 ? dx * dy : 0;
 }
 
-/**
- * Where a resting packet's tag goes: above it unless that covers a box, then
- * below, right, left or a step further out, whichever covers the least.
- */
 export function placeTag(label: string, at: Point, obstacles: Area[]): Area {
   const above = tagBox(label, at);
   const { w, h } = above;
@@ -236,7 +208,6 @@ export function placeTag(label: string, at: Point, obstacles: Area[]): Area {
     { x: above.x, y: at.y + 18, w, h },
     { x: at.x + 16, y: at.y - h / 2, w, h },
     { x: at.x - 16 - w, y: at.y - h / 2, w, h },
-    // A little further out, for packets squeezed between two boxes.
     { x: above.x, y: at.y - 62, w, h },
     { x: above.x, y: at.y + 40, w, h },
   ];

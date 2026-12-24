@@ -1,12 +1,5 @@
-/**
- * Small, predictable game physics. No engine to fight: axis-aligned boxes,
- * spheres, a platformer character body, a rigid-body World for toys, and a
- * spatial hash for crowds. Works with three's Vector3 (anything with x/y/z).
- */
-
 export type Vec3 = { x: number; y: number; z: number };
 
-/** Axis-aligned box by centre and half size. */
 export type AABB = { center: Vec3; half: Vec3 };
 
 export function aabb(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number): AABB {
@@ -28,7 +21,6 @@ export function overlapsSphere(a: Vec3, ra: number, b: Vec3, rb: number): boolea
   return dx * dx + dy * dy + dz * dz <= (ra + rb) * (ra + rb);
 }
 
-/** Closest point on a box to p (writes into out). */
 export function closestPointOnAABB(box: AABB, p: Vec3, out: Vec3 = { x: 0, y: 0, z: 0 }): Vec3 {
   out.x = Math.max(box.center.x - box.half.x, Math.min(p.x, box.center.x + box.half.x));
   out.y = Math.max(box.center.y - box.half.y, Math.min(p.y, box.center.y + box.half.y));
@@ -44,10 +36,6 @@ export function sphereVsAABB(c: Vec3, r: number, box: AABB): boolean {
   return dx * dx + dy * dy + dz * dz <= r * r;
 }
 
-/**
- * Smallest push that moves box `a` out of `b`, along one axis, or null if
- * they don't overlap. Add it to a.center to resolve.
- */
 export function penetrationAABB(a: AABB, b: AABB): Vec3 | null {
   const dx = b.center.x - a.center.x;
   const px = a.half.x + b.half.x - Math.abs(dx);
@@ -63,7 +51,6 @@ export function penetrationAABB(a: AABB, b: AABB): Vec3 | null {
   return { x: 0, y: 0, z: dz < 0 ? pz : -pz };
 }
 
-/** Highest box top under (x, z) at or below `fromY`, or null. Ground checks and shadows. */
 export function raycastDown(boxes: readonly AABB[], x: number, z: number, fromY: number): { y: number; box: AABB } | null {
   let best: { y: number; box: AABB } | null = null;
   for (const box of boxes) {
@@ -74,20 +61,10 @@ export function raycastDown(boxes: readonly AABB[], x: number, z: number, fromY:
   return best;
 }
 
-/**
- * Character body for platformers: gravity, ground detection, coyote time,
- * jump buffering, variable jump height and collision against static boxes.
- *
- *   body.move(input.stick(), dt)    // horizontal wish direction (x, z)
- *   if (input.pressed("jump")) body.jump();
- *   if (input.released("jump")) body.cutJump();
- *   body.step(dt, level.boxes);
- */
 export class PlatformerBody {
   readonly box: AABB;
   velocity: Vec3 = { x: 0, y: 0, z: 0 };
   grounded = false;
-  /** Box the body stands on (moving platforms: add its delta to the body). */
   ground: AABB | null = null;
   gravity = -30;
   maxFall = 25;
@@ -99,7 +76,6 @@ export class PlatformerBody {
   bufferTime = 0.12;
   private coyote = 0;
   private buffer = 0;
-  /** Fires on the frame the body lands, with the impact speed. */
   onLand: ((speed: number) => void) | null = null;
 
   constructor(x: number, y: number, z: number, size: Vec3 = { x: 0.8, y: 1.2, z: 0.8 }) {
@@ -110,7 +86,6 @@ export class PlatformerBody {
     return this.box.center;
   }
 
-  /** Desired horizontal direction: x right, y forward (-z). Length <= 1. */
   move(wish: { x: number; y: number }, dt: number) {
     const control = this.grounded ? 1 : this.airControl;
     const tx = wish.x * this.speed;
@@ -124,7 +99,6 @@ export class PlatformerBody {
     this.buffer = this.bufferTime;
   }
 
-  /** Call when jump is released early: shorter hop. */
   cutJump() {
     if (this.velocity.y > 0) this.velocity.y *= 0.45;
   }
@@ -144,7 +118,6 @@ export class PlatformerBody {
     const fallSpeed = -this.velocity.y;
     this.grounded = false;
     this.ground = null;
-    // Move one axis at a time so walls and floors resolve cleanly.
     for (const axis of ["x", "y", "z"] as const) {
       this.box.center[axis] += this.velocity[axis] * dt;
       for (const solid of solids) {
@@ -162,36 +135,25 @@ export class PlatformerBody {
   }
 }
 
-/* --- Rigid bodies for physics toys ------------------------------------------ */
-
 export type Body = {
   shape: "sphere" | "box";
   position: Vec3;
   velocity: Vec3;
-  /** Sphere radius. */
   radius: number;
-  /** Box half size. */
   half: Vec3;
-  /** 0 = static (immovable). */
   mass: number;
   restitution: number;
   friction: number;
   sleeping: boolean;
-  /** Anything you want (the mesh, a game id). */
   userData?: unknown;
 };
 
 export type Contact = { a: Body; b: Body; normal: Vec3; depth: number; speed: number };
 
-/**
- * Impulse-based World with spheres and axis-aligned boxes (no rotation).
- * Fixed timestep with substeps; resting bodies sleep.
- */
 export class World {
   readonly bodies: Body[] = [];
   gravity: Vec3 = { x: 0, y: -20, z: 0 };
   substeps = 4;
-  /** Called for impacts faster than 1.5 m/s (play a sound, spawn dust). */
   onContact: ((contact: Contact) => void) | null = null;
   private sleepTimers = new Map<Body, number>();
 
@@ -259,7 +221,6 @@ export class World {
 
   private resolve(c: Contact, report: boolean) {
     const { a, b, normal: n } = c;
-    // A moving body hitting a sleeping one wakes it.
     const moving = (x: Body) => x.mass > 0 && !x.sleeping;
     if (a.sleeping && moving(b) && c.speed > 0.5) this.wake(a);
     if (b.sleeping && moving(a) && c.speed > 0.5) this.wake(b);
@@ -267,7 +228,6 @@ export class World {
     const wb = moving(b) ? 1 / b.mass : 0;
     const inv = wa + wb;
     if (inv === 0) return;
-    // Positional correction.
     const corr = Math.max(0, c.depth - 0.005) / inv;
     a.position.x -= n.x * corr * wa;
     a.position.y -= n.y * corr * wa;
@@ -275,7 +235,6 @@ export class World {
     b.position.x += n.x * corr * wb;
     b.position.y += n.y * corr * wb;
     b.position.z += n.z * corr * wb;
-    // Velocity impulse along the normal.
     const rvx = b.velocity.x - a.velocity.x;
     const rvy = b.velocity.y - a.velocity.y;
     const rvz = b.velocity.z - a.velocity.z;
@@ -289,7 +248,6 @@ export class World {
     b.velocity.x += n.x * j * wb;
     b.velocity.y += n.y * j * wb;
     b.velocity.z += n.z * j * wb;
-    // Friction on the tangent.
     const tx = rvx - vn * n.x;
     const ty = rvy - vn * n.y;
     const tz = rvz - vn * n.z;
@@ -312,7 +270,6 @@ function boxOf(b: Body): AABB {
   return { center: b.position, half: b.shape === "box" ? b.half : { x: b.radius, y: b.radius, z: b.radius } };
 }
 
-/** Contact between two bodies; normal points from a to b. */
 export function collide(a: Body, b: Body): Contact | null {
   const rel = (n: Vec3) => Math.abs((b.velocity.x - a.velocity.x) * n.x + (b.velocity.y - a.velocity.y) * n.y + (b.velocity.z - a.velocity.z) * n.z);
   if (a.shape === "sphere" && b.shape === "sphere") {
@@ -329,11 +286,9 @@ export function collide(a: Body, b: Body): Contact | null {
     const push = penetrationAABB(boxOf(a), boxOf(b));
     if (!push) return null;
     const depth = Math.abs(push.x + push.y + push.z);
-    // push moves a out of b, so the a->b normal is its opposite.
     const n = { x: -Math.sign(push.x), y: -Math.sign(push.y), z: -Math.sign(push.z) };
     return { a, b, normal: n, depth, speed: rel(n) };
   }
-  // Sphere vs box.
   const sphere = a.shape === "sphere" ? a : b;
   const box = a.shape === "sphere" ? b : a;
   const q = closestPointOnAABB(boxOf(box), sphere.position);
@@ -349,7 +304,6 @@ export function collide(a: Body, b: Body): Contact | null {
     ny /= d;
     nz /= d;
   } else {
-    // Centre inside the box: push out along the shallowest axis.
     const p = penetrationAABB({ center: sphere.position, half: { x: sphere.radius, y: sphere.radius, z: sphere.radius } }, boxOf(box));
     if (!p) return null;
     d = Math.abs(p.x + p.y + p.z);
@@ -358,14 +312,10 @@ export function collide(a: Body, b: Body): Contact | null {
     nz = Math.sign(p.z);
     depth = d;
   }
-  // n points box -> sphere; contact normal must point a -> b.
   const n = a === box ? { x: nx, y: ny, z: nz } : { x: -nx, y: -ny, z: -nz };
   return { a, b, normal: n, depth, speed: rel(n) };
 }
 
-/* --- Spatial hash for many moving things ------------------------------------ */
-
-/** Buckets items by XZ cell so overlap queries cost O(nearby) instead of O(n). */
 export class SpatialHash<T> {
   private cells = new Map<string, T[]>();
   constructor(private readonly cellSize = 2) {}
@@ -385,7 +335,6 @@ export class SpatialHash<T> {
     else this.cells.set(k, [item]);
   }
 
-  /** Items in cells touching the circle (x, z, radius). Check exact distance yourself. */
   query(x: number, z: number, radius: number, out: T[] = []): T[] {
     out.length = 0;
     const r = Math.ceil(radius / this.cellSize);

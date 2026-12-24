@@ -62,7 +62,6 @@ describe("run usage recording", () => {
       sparksCharged: done.sparksCharged,
       costMicroUsd: done.costMicroUsd,
     });
-    // Cache-aware: 30K plain + 80K cached + 10K written + 8K out on Sonnet.
     expect(done.costMicroUsd).toBe(60_000 + 8_000 + 25_000 + 80_000);
     expect(done.sparksCharged).toBe(sparksForCost(done.costMicroUsd));
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
@@ -152,7 +151,7 @@ describe("run usage recording", () => {
     await db().delete(games).where(eq(games.id, game.id));
     const [row] = await db().select().from(runUsage).where(eq(runUsage.userId, "user_a"));
     expect(row.gameId).toBeNull();
-    expect(row.runId).toBeNull(); // agent_runs cascade with the game
+    expect(row.runId).toBeNull();
   });
 });
 
@@ -184,7 +183,6 @@ describe("usage report", () => {
       row({ reportedCostMicroUsd: 150_000, provider: "openrouter", modelId: "openrouter/qwen/qwen3.8-max" }),
       row({ gameId: g2.id, paidWith: "credits", sparksCharged: 400, modelId: haiku.id, createdAt: new Date("2026-12-23T23:59:00Z") }),
       row({ outcome: "failed", inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costMicroUsd: 0, errorCode: "rate-limit" }),
-      // Outside the 7 day window, and another user's run: both excluded.
       row({ createdAt: new Date("2026-12-10T10:00:00Z") }),
       row({ userId: "user_b", gameId: gb.id }),
     ]);

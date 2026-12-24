@@ -11,13 +11,6 @@ import type { StoreConnectionInfo, StoreKind } from "@/lib/ship/types";
 import { AscError, parseAscKey, validateAscKey, type AscKey } from "./app-store";
 import { parseServiceAccount, PlayError, validatePlayCredentials, type ServiceAccount } from "./google-play";
 
-/**
- * Store credentials, BYOK style. Sealed with the keyring (AAD binds them to
- * the user and store); only `label` ever leaves the server. Saving runs a
- * read-only check: rejected credentials are never stored, unreachable
- * stores save them as "unverified".
- */
-
 export function connectionContext(userId: string, store: StoreKind) {
   return `gamesmith/store-connection/v1|${userId}|${store}`;
 }
@@ -51,7 +44,6 @@ async function save(userId: string, store: StoreKind, secret: string, label: str
 
 type Deps = { fetch?: typeof fetch; database?: Executor };
 
-/** Google Play service account JSON. Optionally checks access to one app (dry run). */
 export async function connectGooglePlay(userId: string, json: string, packageName: string | null, deps: Deps = {}) {
   const database = deps.database ?? db();
   let sa: ServiceAccount;
@@ -83,7 +75,6 @@ export async function removeConnection(userId: string, store: StoreKind, databas
   await database.delete(storeConnections).where(and(eq(storeConnections.userId, userId), eq(storeConnections.store, store)));
 }
 
-/** Server-only: the decrypted credentials for an upload. */
 export async function openConnection<T extends StoreKind>(
   userId: string,
   store: T,

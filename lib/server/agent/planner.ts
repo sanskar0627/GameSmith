@@ -9,14 +9,6 @@ import { GENRES, genreCatalog, getGenre, renderGenre, type GenrePlaybook } from 
 import { STYLES, styleCatalog, getStyle } from "./knowledge/styles";
 import type { SdkUsage } from "./usage";
 
-/**
- * Turns an approved brief into a structured build plan: genre playbook,
- * art direction, mechanics, controls, files and an acceptance checklist.
- * A cheap model does it (router task "plan"); if that fails, a
- * deterministic plan from the brief and the playbook is used instead, so
- * a build never waits on the helper.
- */
-
 const KEYWORDS: Record<string, RegExp> = {
   platformer: /platform|jump|mario|collect.*(coin|star)/i,
   "endless-runner": /runner|endless|lane|dodge.*(run|forward)|subway/i,
@@ -45,7 +37,6 @@ export function detectStyle(text: string) {
   return loose;
 }
 
-/** Deterministic plan from a brief (no model). Pure. */
 export function planFromBrief(brief: GameBrief): GamePlan {
   const text = [brief.title, brief.pitch, brief.loop, brief.goal, brief.challenge, brief.world, brief.style, brief.feel].join(" \n");
   const genre = detectGenre(text);
@@ -115,7 +106,6 @@ export async function expandBrief(brief: GameBrief, model: LanguageModel | null,
       abortSignal: abortSignal ?? AbortSignal.timeout(60_000),
     });
     const plan = result.output as GamePlan;
-    // Unknown ids fall back to what the brief implies.
     if (!getGenre(plan.genre)) plan.genre = fallback.genre;
     if (!getStyle(plan.style)) plan.style = fallback.style;
     return { plan: withTunablesFile(plan), source: "model", usage: result.totalUsage as SdkUsage };

@@ -1,7 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Server env is read once per test file, so the platform key is set before anything loads.
 vi.hoisted(() => {
   process.env.PLATFORM_ANTHROPIC_API_KEY = "sk-platform-test";
 });
@@ -138,10 +137,8 @@ describe("agent runs", () => {
 
   it("holds more sparks when a build outgrows one run's budget, and pauses only when the wallet is empty", async () => {
     const game = await setup();
-    // 10,000 pack sparks on top of the 2,000 allowance (adjusted through the ledger).
     await db().update(wallets).set({ purchased: 10_000 }).where(eq(wallets.userId, "user_a"));
     await db().insert(sparkLedger).values({ userId: "user_a", reason: "adjust", grantedDelta: 0, purchasedDelta: 10_000, idempotencyKey: "test:topup" });
-    // Step 1 alone (500K in on Sonnet = 2,000 sparks) eats most of the 2,400 spark hold.
     const { model } = scriptedModel([
       [call("c1", "write_file", { path: "src/main.ts", content: "a" }), finish("tool-calls", 500_000, 100)],
       [call("c2", "checkpoint", { label: "First playable" }), finish("tool-calls", 3000, 50)],
@@ -158,7 +155,6 @@ describe("agent runs", () => {
     expect(run.sparksCharged).toBe(sparksForCost(costMicroUsd(sonnet, { inputTokens: 506_000, outputTokens: 170 })));
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
 
-    // Without sparks left in the wallet, the same build pauses and says so.
     const [before] = await db().select().from(wallets).where(eq(wallets.userId, "user_a"));
     await db().update(wallets).set({ granted: 0, purchased: 2100 }).where(eq(wallets.userId, "user_a"));
     await db().insert(sparkLedger).values({ userId: "user_a", reason: "adjust", grantedDelta: -before!.granted, purchasedDelta: 2100 - before!.purchased, idempotencyKey: "test:drain" });

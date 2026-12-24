@@ -1,11 +1,5 @@
 import "server-only";
 
-/**
- * HTTP client for the sandbox manager (sandbox/manager). Server-side only:
- * it carries the shared token. Callers must check game ownership first
- * (lib/server/sandbox/service.ts does).
- */
-
 export class SandboxError extends Error {
   constructor(
     public readonly status: number,
@@ -22,7 +16,6 @@ export type SandboxStatus =
 
 export type SandboxFile = { path: string; size: number; mtime: number };
 
-/** Encodes each path segment, keeping the slashes. */
 export function encodePath(path: string): string {
   return path
     .split("/")
@@ -55,8 +48,6 @@ export class SandboxClient {
     try {
       res = await send();
     } catch (error) {
-      // A pooled keep-alive socket the manager already closed fails before the
-      // request is sent; that one case is safe to retry once.
       if (!isStaleSocket(error)) throw new SandboxError(503, "The sandbox service is unreachable.");
       try {
         res = await send();
@@ -92,22 +83,16 @@ export class SandboxClient {
     return this.json<{ bytes: number }>("POST", `/v1/sandboxes/${gameId}/snapshots`, { name });
   }
 
-  /** Copies `latest`, or the named snapshots, from one game to another. Missing names are skipped. */
   copySnapshot(from: string, to: string, names?: string[]) {
     return this.json<{ copied: boolean; names?: string[] }>("POST", "/v1/snapshots/copy", names ? { from, to, names } : { from, to });
   }
 
-  /** gzip tar of a saved snapshot (a version's files). 404 when it doesn't exist. */
   async snapshotArchive(gameId: string, name: string): Promise<ReadableStream<Uint8Array>> {
     const res = await this.request("GET", `/v1/sandboxes/${gameId}/snapshots/${encodeURIComponent(name)}`);
     if (!res.body) throw new SandboxError(502, "Empty snapshot");
     return res.body;
   }
 
-  /**
-   * Production build of the running sandbox: gzip tar of the output folder.
-   * A broken build is a 422 with the compiler's error.
-   */
   async build(gameId: string): Promise<ReadableStream<Uint8Array>> {
     const res = await this.request("POST", `/v1/sandboxes/${gameId}/build`, undefined, 240_000);
     if (!res.body) throw new SandboxError(502, "Empty build");
@@ -131,7 +116,6 @@ export class SandboxClient {
     await this.request("DELETE", `/v1/sandboxes/${gameId}/files/${encodePath(path)}`);
   }
 
-  /** gzip tar of the game's source (Phase 8 download). */
   async archive(gameId: string): Promise<ReadableStream<Uint8Array>> {
     const res = await this.request("GET", `/v1/sandboxes/${gameId}/archive`);
     if (!res.body) throw new SandboxError(502, "Empty archive");

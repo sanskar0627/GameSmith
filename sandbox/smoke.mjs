@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// End-to-end check of the sandbox runtime against real Docker.
-// Run after `npm run sandbox:build && npm run sandbox:up`:
-//
-//   npm run sandbox:smoke
-//
-// Starts two throwaway sandboxes, edits a file, checks the preview and HMR
-// path, checks isolation from inside a sandbox, then stops and restores.
-// Exits non-zero on the first failure. Cleans up after itself.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
@@ -38,7 +30,6 @@ async function api(method, path, body) {
   return res;
 }
 
-/** Runs a probe inside the sandbox; returns what it printed. */
 function inside(gameId, script) {
   try {
     return execFileSync("docker", ["exec", `gs-sbx-${gameId}`, "node", "-e", script], {

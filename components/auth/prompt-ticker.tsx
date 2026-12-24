@@ -3,11 +3,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * Types example game prompts in steps, like a terminal, then erases them.
- * Shows what GameSmith does without a word of marketing copy.
- * Decorative: hidden from assistive tech (the list is exposed as text below).
- */
 const PROMPTS = [
   "A knight crossing floating islands, collecting crystals before sunset.",
   "Low-poly racing through a neon canyon at night.",
@@ -45,7 +40,6 @@ export function PromptTicker({ className }: { className?: string }) {
   useEffect(() => {
     const prompt = PROMPTS[index];
 
-    // Reduced motion: show whole prompts, rotate slowly, no typing.
     if (reduce) {
       const t = setTimeout(() => setIndex((i) => (i + 1) % PROMPTS.length), 5000);
       return () => clearTimeout(t);

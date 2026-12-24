@@ -7,22 +7,10 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 
 import type { Game } from "./engine";
 
-/**
- * Post-processing in one call: bloom, vignette, film grain and a CRT look.
- *
- *   const post = createPost(game, { bloom: { strength: 1.1, radius: 0.5, threshold: 0.15 }, vignette: 0.35 });
- *   // createPost takes over game rendering; post.bloom?.strength can be animated.
- *
- * Bloom only makes sense when bright things are emissive. Keep thresholds
- * high enough that the whole scene does not glow.
- */
 export type PostOptions = {
   bloom?: { strength?: number; radius?: number; threshold?: number };
-  /** 0..1 darkening toward the corners. */
   vignette?: number;
-  /** 0..0.2 animated film grain. */
   grain?: number;
-  /** Retro CRT: scanline strength, barrel curvature, chromatic offset. */
   crt?: { scanlines?: number; curvature?: number; chromatic?: number };
 };
 
@@ -37,10 +25,10 @@ const FinishShader = {
     uChroma: { value: 0 },
     uResolution: { value: new Vector2(1, 1) },
   },
-  vertexShader: /* glsl */ `
+  vertexShader:  `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: /* glsl */ `
+  fragmentShader:  `
     uniform sampler2D tDiffuse;
     uniform float uTime, uVignette, uGrain, uScan, uCurve, uChroma;
     uniform vec2 uResolution;

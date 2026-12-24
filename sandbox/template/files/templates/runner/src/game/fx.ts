@@ -14,10 +14,6 @@ import { Bursts } from "../kit";
 import { CONFIG } from "./config";
 import { THEME } from "./theme";
 
-/**
- * Juice: coin sparkles, landing dust, jetpack exhaust, speed streaks and the
- * camera (follow, look-ahead, FOV kick at speed, bob, shake).
- */
 export class Fx {
   private sparks: Bursts;
   private dust: Bursts;
@@ -46,7 +42,6 @@ export class Fx {
     this.streaks.visible = false;
     for (let i = 0; i < 40; i++) this.streakPos.push(new Vector3(0, -999, 0));
     scene.add(this.streaks);
-    // Park every particle off-screen until it is emitted.
     for (const b of [this.sparks, this.dust, this.jet]) b.update(0);
   }
 
@@ -71,7 +66,6 @@ export class Fx {
     this.shakeAmount = Math.max(this.shakeAmount, amount);
   }
 
-  /** Snap the camera behind the player (run start). */
   snap(player: Vector3, aspect: number) {
     this.target(player, aspect, 0);
     this.camPos.copy(this.tmp);
@@ -82,7 +76,6 @@ export class Fx {
 
   private target(player: Vector3, aspect: number, speedFactor: number) {
     const c = CONFIG.camera;
-    // Portrait screens are narrow: back up so all three lanes stay in view.
     const pull = aspect < 1 ? c.portraitPullback * (1 - aspect) * 1.6 : 0;
     this.tmp.set(player.x * 0.55, Math.max(player.y * 0.75, 0) + c.offset.y + pull * 0.45, player.z + c.offset.z + pull + speedFactor * 0.6);
   }
@@ -107,7 +100,6 @@ export class Fx {
     this.look.z = lookTarget.z;
     this.camera.lookAt(this.look);
 
-    // Narrow (portrait) screens get a wider lens so all lanes stay in view.
     const fov = CONFIG.camera.fov + (aspect < 1 ? (1 - aspect) * CONFIG.camera.portraitFov : 0) + Math.max(0, speedFactor) * CONFIG.camera.fovAtMax + (jetpack ? CONFIG.camera.fovJetpack : 0) + this.fovExtra;
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 3);
@@ -115,7 +107,6 @@ export class Fx {
     }
     this.fovExtra = Math.max(0, this.fovExtra - dt * 12);
 
-    // Speed streaks: faint at top speed, strong with the jetpack.
     const streak = running ? Math.max(0, speedFactor - 0.45) * 0.5 + (jetpack ? 0.45 : 0) : 0;
     this.streakMat.opacity += (streak - this.streakMat.opacity) * Math.min(1, dt * 4);
     this.streaks.visible = this.streakMat.opacity > 0.01;

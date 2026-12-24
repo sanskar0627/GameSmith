@@ -6,7 +6,6 @@ import { formatUsd } from "@/lib/ai/cost";
 import type { UsageReport } from "@/lib/server/billing/usage";
 import { CONFIG, compact, fmt, type Metric } from "./usage-format";
 
-/** Daily bars on the usage page. Loaded on its own (next/dynamic), so recharts stays out of the first load. */
 export function DailyChart({ report, metric }: { report: UsageReport; metric: Metric }) {
   const data = report.byDay.map((d) => ({
     date: d.date,

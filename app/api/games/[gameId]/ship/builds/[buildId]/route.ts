@@ -4,10 +4,6 @@ import { buildInfo } from "@/lib/server/ship/state";
 
 type Ctx = { params: Promise<{ gameId: string; buildId: string }> };
 
-/**
- * A build's progress and log. `?since=<chars>` returns only the log after
- * that offset, so the page can follow along cheaply. Owner only.
- */
 export async function GET(request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();

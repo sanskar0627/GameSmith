@@ -25,7 +25,6 @@ export type EstimateKind = keyof ModelOption["estimate"];
 
 const KIND_LABEL: Record<EstimateKind, string> = { firstBuild: "a first build", edit: "an edit" };
 
-/** "$0.02 to $0.30" on your key, "40 to 600 sparks" on credits. Empty when locked. */
 export function estimateText(option: ModelOption, short = false, kind: EstimateKind = "firstBuild"): string {
   const e = option.estimate[kind];
   if (option.access.kind === "locked") return "";
@@ -55,11 +54,9 @@ export function ModelPicker({
   onChange: (id: string) => void;
   disabled?: boolean;
   className?: string;
-  /** Where the menu opens. The workspace composer sits at the bottom, so "top". */
   side?: "top" | "bottom";
   kind?: EstimateKind;
 }) {
-  // Games can still store a retired id; show the model it now maps to.
   const current = options.find((o) => o.id === value) ?? options.find((o) => o.id === getModel(value)?.id);
   const { usable, locked } = pickerSections(options);
   const estimate = current ? estimateText(current, false, kind) : "";

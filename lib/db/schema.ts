@@ -26,35 +26,21 @@ import type { AppListing, ContentRating, DataSafety, MobilePlaytestResult, Priva
 import type { PortalSettings } from "@/lib/portals/types";
 import type { Attachment, MessagePart } from "@/lib/workspace/types";
 
-/**
- * GameSmith database schema (Postgres 18, Drizzle).
- *
- * Phase 2 tables: users, games, game_versions, messages, webhook_events.
- * Phase 5: provider_keys. Phase 6: wallets, spark_ledger, purchases,
- * subscriptions, agent_runs. Phase 7: sandboxes (see docs/architecture.md).
- *
- * Change this file, then run `npm run db:generate` and commit the SQL
- * migration it writes to ./drizzle.
- */
-
-// Enum values mirror lib/games/types.ts and lib/billing/types.ts.
 export const planEnum = pgEnum("plan", ["free", "forge", "studio"]);
 export const gameStatusEnum = pgEnum("game_status", ["draft", "building", "ready", "error"]);
-// private: owner only. link: anyone with the link. public: also listed and indexable.
 export const gameVisibilityEnum = pgEnum("game_visibility", ["private", "link", "public"]);
 export const versionStatusEnum = pgEnum("version_status", ["ready", "error"]);
 export const messageRoleEnum = pgEnum("message_role", ["user", "assistant"]);
-// Mirrors PROVIDERS in lib/ai/models.ts.
 export const providerEnum = pgEnum("provider", ["anthropic", "openai", "openrouter", "fal"]);
 export const keyStatusEnum = pgEnum("key_status", ["valid", "invalid", "unverified"]);
 export const ledgerReasonEnum = pgEnum("ledger_reason", [
-  "grant", // monthly allowance
-  "expire", // allowance left at the end of a period
-  "purchase", // pack bought
-  "refund", // pack refunded
-  "reserve", // held for a run
-  "release", // unused part of a hold returned
-  "adjust", // manual correction
+  "grant",
+  "expire",
+  "purchase",
+  "refund",
+  "reserve",
+  "release",
+  "adjust",
 ]);
 export const runStatusEnum = pgEnum("run_status", ["running", "settled", "failed", "canceled"]);
 export const billingModeEnum = pgEnum("billing_mode", ["byok", "credits"]);
@@ -68,7 +54,6 @@ const updatedAt = () =>
     .defaultNow()
     .$onUpdate(() => new Date());
 
-/** One row per Clerk user. The primary key is the Clerk user id. */
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
   email: text("email"),
@@ -77,7 +62,6 @@ export const users = pgTable("users", {
   plan: planEnum("plan").notNull().default("free"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-  /** Set when the Clerk user is deleted. Personal fields are cleared at the same time. */
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
 
@@ -93,23 +77,17 @@ export const games = pgTable(
     genre: text("genre").notNull().default(""),
     status: gameStatusEnum("status").notNull().default("draft"),
     visibility: gameVisibilityEnum("visibility").notNull().default("private"),
-    /** Seed for the generated cover art until a screenshot exists. */
     coverSeed: integer("cover_seed")
       .notNull()
       .default(sql`floor(random() * 2147483647)::int`),
-    /** Latest playable version number (0 = nothing built yet). */
     currentVersion: integer("current_version").notNull().default(0),
-    /** Model chosen in the composer (catalog id from lib/ai/models.ts). Null = default. */
     modelId: text("model_id"),
-    /** The build /play serves (Phase 11). Null = not published. */
     publishedBuildId: uuid("published_build_id").references((): AnyPgColumn => gameBuilds.id, { onDelete: "set null" }),
     publishedAt: timestamp("published_at", { withTimezone: true }),
-    /** Where people will play it (asked in the composer): web, android, ios. Shapes generation. */
     targets: text("targets").array().$type<Target[]>().notNull().default(sql`'{web}'::text[]`),
     orientation: text("orientation").$type<Orientation>().notNull().default("landscape"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
-    /** Soft delete, so the library can offer "restore". */
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [
@@ -133,7 +111,6 @@ export const gameVersions = pgTable(
     prompt: text("prompt").notNull().default(""),
     status: versionStatusEnum("status").notNull(),
     filesChanged: integer("files_changed").notNull().default(0),
-    /** Object storage key of the workspace snapshot (Phase 7). */
     snapshotKey: text("snapshot_key"),
     createdAt: createdAt(),
   },
@@ -143,15 +120,8 @@ export const gameVersions = pgTable(
   ],
 );
 
-/** One file of a published build (its manifest lives on the build row). */
 export type BuildFile = { path: string; size: number };
 
-/**
- * Static production builds of a game (vite build inside its sandbox), stored
- * in build storage under `<gameId>/<id>/`. `contentKey` is the unguessable
- * path segment the content route serves them under; rotating it revokes
- * every link to the files themselves.
- */
 export const gameBuilds = pgTable(
   "game_builds",
   {
@@ -159,7 +129,6 @@ export const gameBuilds = pgTable(
     gameId: uuid("game_id")
       .notNull()
       .references(() => games.id, { onDelete: "cascade" }),
-    /** The game's version when it was built (0 = before the first version). */
     version: integer("version").notNull(),
     contentKey: text("content_key").notNull(),
     files: jsonb("files").$type<BuildFile[]>().notNull(),
@@ -180,7 +149,6 @@ export const messages = pgTable(
     gameId: uuid("game_id")
       .notNull()
       .references(() => games.id, { onDelete: "cascade" }),
-    /** Agent run that produced (or started) this message. */
     runId: uuid("run_id").references(() => agentRuns.id, { onDelete: "set null" }),
     role: messageRoleEnum("role").notNull(),
     parts: jsonb("parts").$type<MessagePart[]>().notNull(),
@@ -190,7 +158,6 @@ export const messages = pgTable(
   (t) => [index("messages_game_created_idx").on(t.gameId, t.createdAt)],
 );
 
-/** Processed webhook deliveries, for idempotency (Clerk now, Polar in Phase 6). */
 export const webhookEvents = pgTable("webhook_events", {
   id: text("id").primaryKey(),
   source: text("source").notNull(),
@@ -198,11 +165,6 @@ export const webhookEvents = pgTable("webhook_events", {
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/**
- * Bring-your-own provider keys. The key itself is only ever stored
- * encrypted (AES-256-GCM, lib/crypto/keyring.ts) with additional data bound
- * to user + provider, so a ciphertext copied to another row will not decrypt.
- */
 export const providerKeys = pgTable(
   "provider_keys",
   {
@@ -214,13 +176,10 @@ export const providerKeys = pgTable(
     ciphertext: text("ciphertext").notNull(),
     iv: text("iv").notNull(),
     tag: text("tag").notNull(),
-    /** Keyring version that encrypted this row (for rotation). */
     keyVersion: integer("key_version").notNull(),
-    /** Last four characters, the only part ever shown. */
     last4: text("last4").notNull(),
     status: keyStatusEnum("status").notNull().default("unverified"),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
-    /** When off, runs use platform credits even though a key is saved. */
     enabled: boolean("enabled").notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -231,12 +190,6 @@ export const providerKeys = pgTable(
   ],
 );
 
-/**
- * Spendable sparks, in two buckets. `granted` is this period's allowance
- * and expires at `periodEnd`; `purchased` comes from packs and never
- * expires. Spending takes from `granted` first. Every change is mirrored by
- * a spark_ledger row in the same transaction.
- */
 export const wallets = pgTable(
   "wallets",
   {
@@ -245,7 +198,6 @@ export const wallets = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     granted: integer("granted").notNull().default(0),
     purchased: integer("purchased").notNull().default(0),
-    /** Size of the current period's allowance (for "used of allowance"). */
     allowance: integer("allowance").notNull().default(0),
     periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
     periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
@@ -258,7 +210,6 @@ export const wallets = pgTable(
   ],
 );
 
-/** Append-only record of every wallet change. Sums per user equal the wallet. */
 export const sparkLedger = pgTable(
   "spark_ledger",
   {
@@ -269,7 +220,6 @@ export const sparkLedger = pgTable(
     reason: ledgerReasonEnum("reason").notNull(),
     grantedDelta: integer("granted_delta").notNull().default(0),
     purchasedDelta: integer("purchased_delta").notNull().default(0),
-    /** Makes retries harmless: the same change can only be written once. */
     idempotencyKey: text("idempotency_key").notNull(),
     runId: uuid("run_id"),
     purchaseId: uuid("purchase_id"),
@@ -282,7 +232,6 @@ export const sparkLedger = pgTable(
   ],
 );
 
-/** Payments from Polar (packs and subscription orders). */
 export const purchases = pgTable(
   "purchases",
   {
@@ -291,10 +240,8 @@ export const purchases = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     provider: text("provider").notNull().default("polar"),
-    /** The provider's order id. */
     externalId: text("external_id").notNull(),
     kind: purchaseKindEnum("kind").notNull(),
-    /** Offer id from lib/billing/pricing.ts (plan or pack). */
     offer: text("offer").notNull(),
     amount: integer("amount").notNull(),
     currency: text("currency").notNull(),
@@ -309,11 +256,9 @@ export const purchases = pgTable(
   ],
 );
 
-/** Mirror of the user's Polar subscription, kept current by webhooks. */
 export const subscriptions = pgTable(
   "subscriptions",
   {
-    /** Polar subscription id. */
     id: text("id").primaryKey(),
     userId: text("user_id")
       .notNull()
@@ -327,10 +272,6 @@ export const subscriptions = pgTable(
   (t) => [index("subscriptions_user_idx").on(t.userId)],
 );
 
-/**
- * One agent turn. Phase 6 records billing; Phase 9 adds the agent's own
- * fields. Credit runs hold sparks (`reserved*`) while running, then settle.
- */
 export const agentRuns = pgTable(
   "agent_runs",
   {
@@ -345,20 +286,15 @@ export const agentRuns = pgTable(
     provider: providerEnum("provider").notNull(),
     billingMode: billingModeEnum("billing_mode").notNull(),
     status: runStatusEnum("status").notNull().default("running"),
-    /** What the player asked for (becomes the label source for versions). */
     prompt: text("prompt").notNull().default(""),
-    /** Model steps taken so far. */
     steps: integer("steps").notNull().default(0),
-    /** Last sign of life from the worker; stale running runs are failed and released. */
     heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }).notNull().defaultNow(),
     inputTokens: integer("input_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
     costMicroUsd: integer("cost_micro_usd").notNull().default(0),
-    /** Held from each wallet bucket when the run started. */
     reservedGranted: integer("reserved_granted").notNull().default(0),
     reservedPurchased: integer("reserved_purchased").notNull().default(0),
     sparksCharged: integer("sparks_charged").notNull().default(0),
-    /** Usage beyond the hold (the worker stops before this happens; recorded if it does). */
     sparksOverage: integer("sparks_overage").notNull().default(0),
     error: text("error"),
     createdAt: createdAt(),
@@ -367,7 +303,6 @@ export const agentRuns = pgTable(
   (t) => [
     index("agent_runs_user_created_idx").on(t.userId, t.createdAt),
     index("agent_runs_game_idx").on(t.gameId),
-    // One agent at a time per game: two runs would fight over the same files.
     uniqueIndex("agent_runs_one_running_uq").on(t.gameId).where(sql`${t.status} = 'running'`),
     check(
       "agent_runs_nonneg",
@@ -380,11 +315,6 @@ export const agentRuns = pgTable(
   ],
 );
 
-/**
- * Last known state of each game's sandbox, as seen by the app. The sandbox
- * manager is the source of truth for what is running; this row records
- * when it started and stopped for the UI and housekeeping.
- */
 export const sandboxes = pgTable("sandboxes", {
   gameId: uuid("game_id")
     .primaryKey()
@@ -395,12 +325,6 @@ export const sandboxes = pgTable("sandboxes", {
   updatedAt: updatedAt(),
 });
 
-/**
- * Token usage and cost of each agent run, per model. Written in the same
- * transaction that settles the run (lib/server/billing/runs.ts), so it always
- * matches what was charged. Kept when a game is deleted (game_id goes null):
- * it is the user's spending history. Goes with the user.
- */
 export const runUsage = pgTable(
   "run_usage",
   {
@@ -414,24 +338,16 @@ export const runUsage = pgTable(
     modelId: text("model_id").notNull(),
     paidWith: billingModeEnum("paid_with").notNull(),
     outcome: runStatusEnum("outcome").notNull(),
-    /** Whole prompt, cache reads and writes included (AI SDK convention). */
     inputTokens: integer("input_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
     cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
     cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
     reasoningTokens: integer("reasoning_tokens").notNull().default(0),
     steps: integer("steps").notNull().default(0),
-    /** List-price estimate, request by request. */
     costMicroUsd: integer("cost_micro_usd").notNull().default(0),
-    /** The provider's own figure when it reports one (OpenRouter). */
     reportedCostMicroUsd: integer("reported_cost_micro_usd"),
     sparksCharged: integer("sparks_charged").notNull().default(0),
-    /** Why the run failed, as a ProviderErrorCode (lib/ai/errors.ts). */
     errorCode: text("error_code"),
-    /**
-     * Non-token usage (generated assets): how many `unit`s were billed, like
-     * 1 "model", 2 "megapixel" (rounded up) or 12 "second". Zero for chat runs.
-     */
     units: integer("units").notNull().default(0),
     unit: text("unit"),
     runMode: text("run_mode").$type<"template" | "scratch" | "edit">(),
@@ -448,11 +364,6 @@ export const runUsage = pgTable(
   ],
 );
 
-/**
- * Models a user added by id (OpenRouter's catalog is too large to list). The
- * price is a snapshot from OpenRouter's models API at the time it was added;
- * runs re-price from a fresh (cached) copy when it is available.
- */
 export const customModels = pgTable(
   "custom_models",
   {
@@ -461,13 +372,11 @@ export const customModels = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     provider: providerEnum("provider").notNull().default("openrouter"),
-    /** The provider's model id, e.g. "qwen/qwen3.8-max". */
     apiId: text("api_id").notNull(),
     label: text("label").notNull(),
     contextWindow: integer("context_window").notNull(),
     maxOutput: integer("max_output").notNull(),
     vision: boolean("vision").notNull().default(false),
-    /** TokenPrices + optional longContext, micro-USD per million tokens. */
     pricing: jsonb("pricing").$type<CustomModelPricing>().notNull(),
     createdAt: createdAt(),
   },
@@ -499,14 +408,6 @@ export type RunUsageRow = typeof runUsage.$inferSelect;
 export type CustomModelRow = typeof customModels.$inferSelect;
 export type Purchase = typeof purchases.$inferSelect;
 
-/**
- * The agent's durable memory of one game: the build plan, a file map with
- * one-line summaries and content hashes, design notes, and a summary of
- * older chat turns. Injected compactly into each run instead of replaying
- * the whole thread. Lives in the database (not the workspace) so players
- * can't break it by editing files, it never ships in downloads or
- * published games, and updates are transactional.
- */
 export const gameMemory = pgTable("game_memory", {
   gameId: uuid("game_id")
     .primaryKey()
@@ -514,29 +415,18 @@ export const gameMemory = pgTable("game_memory", {
   plan: jsonb("plan").$type<GamePlan | null>(),
   fileMap: jsonb("file_map").$type<FileMap>().notNull().default({}),
   notes: jsonb("notes").$type<MemoryNotes>().notNull().default({ decisions: [], issues: [], preferences: [] }),
-  /** Summary of chat turns older than the ones replayed verbatim. */
   summary: text("summary").notNull().default(""),
-  /** Messages (oldest first) already folded into `summary`. */
   summarizedCount: integer("summarized_count").notNull().default(0),
   updatedAt: updatedAt(),
 });
 
 export type GameMemory = typeof gameMemory.$inferSelect;
 
-/* --- Mobile and app store shipping (stores) ------------------------------- */
-
 export const nativeBuildStatusEnum = pgEnum("native_build_status", ["queued", "building", "succeeded", "failed"]);
 export const storeEnum = pgEnum("store", ["google_play", "app_store"]);
 export const storeReleaseStatusEnum = pgEnum("store_release_status", ["uploading", "uploaded", "failed"]);
-/** Where the owner says the store listing stands (set from the wizard; the APIs can't see review state). */
 export const storeStageEnum = pgEnum("store_stage", ["none", "in_review", "live"]);
 
-/**
- * The ship wizard's saved state, one per game. `packageId` is the Android
- * application id and (by default) the iOS bundle id; unique per owner so two
- * of their games can't claim the same app. The upload keystore is sealed with
- * the keyring (AAD binds it to owner + game) and never sent to the browser.
- */
 export const appProjects = pgTable(
   "app_projects",
   {
@@ -550,26 +440,20 @@ export const appProjects = pgTable(
     packageId: text("package_id").notNull(),
     iosBundleId: text("ios_bundle_id"),
     versionName: text("version_name").notNull().default("1.0.0"),
-    /** Android versionCode and iOS build number. Only ever goes up. */
     versionCode: integer("version_code").notNull().default(1),
-    /** versionCode of the last successful native build (the next build must be higher). */
     lastBuiltCode: integer("last_built_code").notNull().default(0),
     brandColor: text("brand_color").notNull().default("#1a1a2e"),
     listing: jsonb("listing").$type<AppListing>().notNull(),
     contentRating: jsonb("content_rating").$type<ContentRating>().notNull(),
     privacy: jsonb("privacy").$type<PrivacyPolicy>().notNull(),
     dataSafety: jsonb("data_safety").$type<DataSafety>().notNull(),
-    /** Public, unguessable path segment of the hosted privacy policy. */
     privacySlug: text("privacy_slug").notNull(),
-    /** Wizard steps the owner has completed (resume where they left off). */
     completedSteps: text("completed_steps").array().notNull().default(sql`'{}'::text[]`),
-    /** Storage keys of the generated or uploaded art (in build storage under ship/<gameId>/). */
     iconKey: text("icon_key"),
     iconSource: text("icon_source").$type<"generated" | "uploaded">(),
     splashKey: text("splash_key"),
     screenshots: jsonb("screenshots").$type<ScreenshotAsset[]>().notNull().default(sql`'[]'::jsonb`),
     mobilePlaytest: jsonb("mobile_playtest").$type<MobilePlaytestResult>(),
-    /** Last background task (playtest, screenshots) and how it went, for the wizard to follow. */
     activity: jsonb("activity").$type<ShipActivity>(),
     keystoreCiphertext: text("keystore_ciphertext"),
     keystoreIv: text("keystore_iv"),
@@ -579,7 +463,6 @@ export const appProjects = pgTable(
     keystoreBackedUpAt: timestamp("keystore_backed_up_at", { withTimezone: true }),
     playStage: storeStageEnum("play_stage").notNull().default("none"),
     appStoreStage: storeStageEnum("app_store_stage").notNull().default("none"),
-    /** Owner confirmed the first release was uploaded by hand in the Play Console (the API can't create apps). */
     playFirstUploadDone: boolean("play_first_upload_done").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -592,7 +475,6 @@ export const appProjects = pgTable(
   ],
 );
 
-/** Native Android builds (AAB + APK) made by the builder service from a published web build. */
 export const nativeBuilds = pgTable(
   "native_builds",
   {
@@ -605,7 +487,6 @@ export const nativeBuilds = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     platform: text("platform").$type<"android">().notNull().default("android"),
     status: nativeBuildStatusEnum("status").notNull().default("queued"),
-    /** The published web build that was wrapped. */
     gameBuildId: uuid("game_build_id").references(() => gameBuilds.id, { onDelete: "set null" }),
     gameVersion: integer("game_version").notNull(),
     versionName: text("version_name").notNull(),
@@ -618,9 +499,7 @@ export const nativeBuilds = pgTable(
     apkKey: text("apk_key"),
     aabBytes: integer("aab_bytes"),
     apkBytes: integer("apk_bytes"),
-    /** Parsed `aapt2 dump badging` and verification facts. */
     report: jsonb("report").$type<Record<string, unknown>>(),
-    /** Unguessable token for the "install on your phone" link (QR code). */
     installToken: text("install_token"),
     heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
@@ -630,16 +509,10 @@ export const nativeBuilds = pgTable(
   (t) => [
     index("native_builds_game_created_idx").on(t.gameId, t.createdAt.desc()),
     uniqueIndex("native_builds_install_token_uq").on(t.installToken),
-    // One build in flight per game.
     uniqueIndex("native_builds_one_active_uq").on(t.gameId).where(sql`${t.status} in ('queued', 'building')`),
   ],
 );
 
-/**
- * Store credentials (BYOK style): a Google Play service account JSON or an
- * App Store Connect API key. Sealed with the keyring, AAD bound to user +
- * store. Only `label` (service account email / key id) is ever shown.
- */
 export const storeConnections = pgTable(
   "store_connections",
   {
@@ -661,7 +534,6 @@ export const storeConnections = pgTable(
   (t) => [uniqueIndex("store_connections_user_store_uq").on(t.userId, t.store)],
 );
 
-/** Uploads to a store track (Google Play via the Android Publisher API). */
 export const storeReleases = pgTable(
   "store_releases",
   {
@@ -674,7 +546,6 @@ export const storeReleases = pgTable(
     track: text("track").notNull(),
     versionCode: integer("version_code").notNull(),
     status: storeReleaseStatusEnum("status").notNull().default("uploading"),
-    /** Release status sent to the API (completed, or draft for apps not yet published). */
     releaseStatus: text("release_status"),
     error: text("error"),
     createdAt: createdAt(),
@@ -683,21 +554,10 @@ export const storeReleases = pgTable(
   (t) => [index("store_releases_game_created_idx").on(t.gameId, t.createdAt.desc())],
 );
 
-/* --- Game assets (generated art and audio) ------------------------------------ */
-
 export const assetKindEnum = pgEnum("asset_kind", ["model", "texture", "skybox", "icon", "sfx", "music"]);
 export const assetStatusEnum = pgEnum("asset_status", ["queued", "generating", "processing", "ready", "failed"]);
 export const assetSourceEnum = pgEnum("asset_source", ["generated", "uploaded"]);
 
-/**
- * Art and audio made for one game (Fal generation, or the owner's upload).
- * The playable file lives in the game's workspace at `path` (written through
- * the sandbox manager, because sandboxes have no network). The original
- * download and the thumbnail are kept in build storage under
- * `assets/<gameId>/<assetId>/` so an asset can be re-processed or shown while
- * the sandbox sleeps. Billing: `sparks_charged` is what the wallet paid
- * (0 for BYOK); the same figures go to run_usage.
- */
 export const gameAssets = pgTable(
   "game_assets",
   {
@@ -708,28 +568,21 @@ export const gameAssets = pgTable(
     ownerId: text("owner_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    /** The agent run that asked for it (null when made from the Assets panel). */
     runId: uuid("run_id").references(() => agentRuns.id, { onDelete: "set null" }),
     kind: assetKindEnum("kind").notNull(),
     source: assetSourceEnum("source").notNull().default("generated"),
     status: assetStatusEnum("status").notNull().default("queued"),
-    /** Short display name, also the file name stem. */
     name: text("name").notNull(),
     prompt: text("prompt").notNull().default(""),
-    /** Art direction hints the prompt was combined with. */
     style: text("style").notNull().default(""),
-    /** Fal endpoint id that made it (null for uploads). */
     model: text("model"),
-    /** Workspace path of the playable file, like public/assets/gen/fox.glb. */
     path: text("path"),
-    /** Extra files in the workspace (LODs). */
     extraPaths: jsonb("extra_paths").$type<string[]>().notNull().default([]),
     contentType: text("content_type"),
     bytes: integer("bytes"),
     paidWith: billingModeEnum("paid_with"),
     costMicroUsd: integer("cost_micro_usd").notNull().default(0),
     sparksCharged: integer("sparks_charged").notNull().default(0),
-    /** Facts from processing: triangles before/after, LODs, texture sizes, durations, rig. */
     meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
     error: text("error"),
     createdAt: createdAt(),

@@ -4,10 +4,6 @@ import { keystoreBackup } from "@/lib/server/ship/projects";
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-/**
- * Backup of the game's Android upload key: the .p12 and its passwords.
- * POST (not GET) so it can't be triggered by a link or prefetch. Owner only.
- */
 export async function POST(_request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();

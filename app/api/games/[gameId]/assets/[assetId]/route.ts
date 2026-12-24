@@ -4,7 +4,6 @@ import { requireGameAccessFor } from "@/lib/server/games/access";
 
 type Ctx = { params: Promise<{ gameId: string; assetId: string }> };
 
-/** One asset (polled while it generates). Owner only; everyone else gets 404. */
 export async function GET(_request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();
@@ -16,7 +15,6 @@ export async function GET(_request: Request, { params }: Ctx) {
   }
 }
 
-/** Removes the asset and its files from the game. Code that still uses the path needs updating. */
 export async function DELETE(_request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();

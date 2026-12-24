@@ -3,12 +3,6 @@ import type { TokenUsage } from "@/lib/billing/pricing";
 import { requestCostMicroUsd } from "./cost";
 import type { ModelSpec } from "./models";
 
-/**
- * Adds one model step to a run's running total. Feed it each `finish-step`
- * stream part (AI SDK v7). Each step is priced on its own, so long-context
- * rates and cache discounts are applied exactly as the provider bills them.
- */
-
 type StepUsage = {
   inputTokens?: number;
   outputTokens?: number;
@@ -23,7 +17,6 @@ type StepLike = {
 
 const n = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0);
 
-/** OpenRouter reports the real charge (USD) under providerMetadata.openrouter.usage.cost. */
 function reportedCostUsd(metadata: StepLike["providerMetadata"]): number | undefined {
   const usage = (metadata?.openrouter as { usage?: { cost?: unknown } } | undefined)?.usage;
   return typeof usage?.cost === "number" && Number.isFinite(usage.cost) && usage.cost >= 0 ? usage.cost : undefined;

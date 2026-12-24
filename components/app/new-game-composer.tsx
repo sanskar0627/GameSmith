@@ -29,10 +29,6 @@ const IDEA_PROMPTS: Record<string, string> = {
   "Turtle-back farm": "A cozy farm on the back of a giant sleeping turtle.",
 };
 
-/**
- * First-prompt composer. Creates the game (the prompt becomes its first
- * message), then opens its workspace.
- */
 export function NewGameComposer({
   initialPrompt = "",
   models,

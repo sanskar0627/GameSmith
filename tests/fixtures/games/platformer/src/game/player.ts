@@ -1,6 +1,3 @@
-/**
- * The hopper: a round little critter driven by the kit PlatformerBody.
- */
 import { CapsuleGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, type Scene } from "three";
 
 import { juice, named, PlatformerBody, sfx, type Palette } from "../kit";

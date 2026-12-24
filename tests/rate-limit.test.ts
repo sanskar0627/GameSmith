@@ -23,17 +23,17 @@ describe("RateLimiter (memory)", () => {
     ]);
     now = 999;
     expect(await limiter.check("a")).toEqual({ ok: false, remaining: 0, retryAfterMs: 1 });
-    now = 1000; // both t=0 hits have left the window
+    now = 1000;
     expect(await limiter.check("a")).toEqual({ ok: true, remaining: 1, retryAfterMs: 0 });
   });
 
   it("slides instead of resetting at a fixed boundary", async () => {
     let now = 0;
     const limiter = new RateLimiter({ name: "t", limit: 2, windowMs: 1000, store: new MemoryRateLimitStore(() => now) });
-    await limiter.take("a"); // t=0
+    await limiter.take("a");
     now = 600;
-    await limiter.take("a"); // t=600
-    now = 1100; // the t=0 hit left the window, the t=600 one has not
+    await limiter.take("a");
+    now = 1100;
     expect(await limiter.take("a")).toBe(true);
     expect(await limiter.check("a")).toMatchObject({ ok: false, retryAfterMs: 500 });
   });
@@ -69,10 +69,6 @@ describe("tooManyRequests", () => {
   });
 });
 
-/**
- * Against a real Redis. Runs when TEST_REDIS_URL is set, e.g.
- *   TEST_REDIS_URL=redis://:<password>@127.0.0.1:6379/15 npm test
- */
 const redisUrl = process.env.TEST_REDIS_URL;
 
 describe.skipIf(!redisUrl)("RateLimiter (Redis)", () => {
@@ -83,7 +79,6 @@ describe.skipIf(!redisUrl)("RateLimiter (Redis)", () => {
     redis = new Redis(redisUrl!);
   });
 
-  // The default store lives on globalThis (one per process), so each case starts clean.
   beforeEach(() => setRateLimitStoreForTests(null));
 
   afterEach(() => {
@@ -99,7 +94,6 @@ describe.skipIf(!redisUrl)("RateLimiter (Redis)", () => {
   });
 
   it("enforces the limit atomically under concurrent hits from many clients", async () => {
-    // Five separate connections stand in for five app instances.
     const clients = Array.from({ length: 5 }, () => new Redis(redisUrl!));
     try {
       const limiters = clients.map(

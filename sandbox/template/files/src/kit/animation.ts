@@ -12,29 +12,12 @@ import {
 } from "three";
 import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.js";
 
-/**
- * Skeletal animation on top of THREE.AnimationMixer: named states with
- * crossfades, one-shots that return to the loop, a 1D locomotion blend
- * synced to speed, and root motion removed (the game moves the character).
- *
- *   const anim = new AnimationController(model, gltf.animations, {
- *     states: { idle: "Idle", run: "Run", jump: { clip: "Jump", loop: false } },
- *   });
- *   anim.locomotion([["idle", 0], ["walk", 1.6], ["run", 5]]);   // weights by speed
- *   game.onUpdate((dt) => { anim.setSpeed(hero.speed); anim.update(dt); });
- *   anim.oneShot("attack");   // plays once, then back to locomotion
- */
-
 export type StateSpec = string | { clip: string; loop?: boolean; speed?: number };
 
 export type AnimationOptions = {
-  /** State name -> clip name (or spec). Default: every clip is a state with its own name (lower-cased too). */
   states?: Record<string, StateSpec>;
-  /** Crossfade seconds (default 0.2). */
   fade?: number;
-  /** First state to play. */
   initial?: string;
-  /** Keep the clips' root translation (default false: x/z root motion stripped, bob kept). */
   rootMotion?: boolean;
 };
 
@@ -42,7 +25,6 @@ type State = { action: AnimationAction; loop: boolean; speed: number; weight: nu
 
 export class AnimationController {
   readonly mixer: AnimationMixer;
-  /** Current looping state (or the one-shot playing). */
   current = "";
   fade: number;
   private readonly states = new Map<string, State>();
@@ -89,12 +71,10 @@ export class AnimationController {
     return this.states.has(state);
   }
 
-  /** State names available (handy when exploring an asset's clips). */
   get names() {
     return [...this.states.keys()];
   }
 
-  /** Crossfade to a looping state. Leaves locomotion blending until locomotion() is called again. */
   play(state: string, fade = this.fade) {
     if (!this.states.has(state)) return;
     if (this.loco && !this.loco.some((l) => l.name === state)) this.loco = null;
@@ -103,7 +83,6 @@ export class AnimationController {
     this.current = state;
   }
 
-  /** Plays a state once, then returns to `then` (or the locomotion blend / previous loop). */
   oneShot(state: string, options: { fade?: number; then?: string; speed?: number; onDone?: () => void } = {}) {
     const s = this.states.get(state);
     if (!s) return;
@@ -117,15 +96,10 @@ export class AnimationController {
     this.current = state;
   }
 
-  /** True while a one-shot is playing (lock movement during attacks if needed). */
   get busy() {
     return this.shot !== null;
   }
 
-  /**
-   * 1D blend by speed: [["idle", 0], ["walk", 1.6], ["run", 5]] (speeds in m/s
-   * at which each clip looks right). Playback rate follows the speed so feet don't slide.
-   */
   locomotion(points: [state: string, speed: number][]) {
     this.loco = points.filter(([n]) => this.states.has(n)).map(([name, at]) => ({ name, at })).sort((a, b) => a.at - b.at);
     if (!this.shot) this.applyLocomotion(this.fade);
@@ -135,7 +109,6 @@ export class AnimationController {
     this.speed = Math.max(0, speed);
   }
 
-  /** Current blend weight of a state (0..1). */
   weight(state: string) {
     return this.states.get(state)?.weight ?? 0;
   }
@@ -171,7 +144,6 @@ export class AnimationController {
     const k = b === a || b.at === a.at ? 0 : MathUtils.clamp((this.speed - a.at) / (b.at - a.at), 0, 1);
     const weights: [string, number][] = [[a.name, 1 - k]];
     if (b !== a) weights.push([b.name, k]);
-    // Speed sync: moving clips play at speed / their natural speed.
     for (const [name] of weights) {
       const p = pts.find((x) => x.name === name)!;
       const s = this.states.get(name)!;
@@ -199,7 +171,6 @@ export class AnimationController {
   }
 }
 
-/** Removes horizontal root translation from a clip (keeps vertical bob). Works in place, returns the clip. */
 export function stripRootMotion(clip: AnimationClip, rootName?: string): AnimationClip {
   const track = clip.tracks.find((t) => t.name.endsWith(".position") && (rootName ? t.name.startsWith(`${rootName}.`) : /hips|root|pelvis|armature/i.test(t.name)));
   if (!(track instanceof VectorKeyframeTrack)) return clip;
@@ -213,7 +184,6 @@ export function stripRootMotion(clip: AnimationClip, rootName?: string): Animati
   return clip;
 }
 
-/** Deep clone that keeps skinned meshes bound to their own skeleton (many enemies from one GLB). */
 export function cloneModel<T extends Object3D>(source: T): T {
   return skeletonClone(source) as T;
 }
@@ -222,12 +192,7 @@ const tmpV = new Vector3();
 const tmpQ = new Quaternion();
 const UP = new Vector3(0, 1, 0);
 
-/**
- * Procedural animation that layers on top of clips or primitive models.
- * All helpers are frame-rate independent. Call them after anim.update().
- */
 export const procedural = {
-  /** Turns `obj` (e.g. a head bone) toward a world point, limited to maxAngle radians, smoothed by speed (per second). */
   lookAt(obj: Object3D, target: Vector3, dt: number, speed = 8, maxAngle = 1.2) {
     const parent = obj.parent;
     obj.getWorldPosition(tmpV);
@@ -241,7 +206,6 @@ export const procedural = {
     const want = new Quaternion().setFromAxisAngle(UP, yaw).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch));
     obj.quaternion.slerp(want, 1 - Math.exp(-speed * dt));
   },
-  /** Rotates obj's yaw to face a horizontal direction (movement), smoothly. */
   face(obj: Object3D, dx: number, dz: number, dt: number, speed = 12) {
     if (dx * dx + dz * dz < 1e-6) return;
     const want = Math.atan2(dx, dz);
@@ -249,24 +213,20 @@ export const procedural = {
     d = Math.atan2(Math.sin(d), Math.cos(d));
     obj.rotation.y += d * (1 - Math.exp(-speed * dt));
   },
-  /** Idle bob and sway around a remembered base height: call every frame with elapsed time. */
   bob(obj: Object3D, t: number, amplitude = 0.08, frequency = 1.6, sway = 0.04) {
     const base = (obj.userData.bobBase ??= obj.position.y) as number;
     obj.position.y = base + Math.sin(t * frequency * Math.PI * 2) * amplitude;
     obj.rotation.z = Math.sin(t * frequency * Math.PI) * sway;
   },
-  /** Leans (roll) into turns and pitches with acceleration: pass turn rate (rad/s) and forward acceleration. */
   lean(obj: Object3D, turnRate: number, accel: number, dt: number, maxRoll = 0.35, maxPitch = 0.15) {
     const k = 1 - Math.exp(-8 * dt);
     obj.rotation.z += (MathUtils.clamp(-turnRate * 0.12, -maxRoll, maxRoll) - obj.rotation.z) * k;
     obj.rotation.x += (MathUtils.clamp(accel * 0.02, -maxPitch, maxPitch) - obj.rotation.x) * k;
   },
-  /** Breathing scale pulse (chests, idle enemies, pickups). */
   breathe(obj: Object3D, t: number, amount = 0.03, frequency = 0.5) {
     const s = 1 + Math.sin(t * frequency * Math.PI * 2) * amount;
     obj.scale.set(1 + (s - 1) * 0.5, s, 1 + (s - 1) * 0.5);
   },
-  /** Stretch along velocity when moving fast, squash on landing: pass vertical speed. */
   stretch(obj: Object3D, vy: number, amount = 0.04, max = 0.25) {
     const s = MathUtils.clamp(Math.abs(vy) * amount, 0, max);
     obj.scale.set(1 - s * 0.5, 1 + s, 1 - s * 0.5);

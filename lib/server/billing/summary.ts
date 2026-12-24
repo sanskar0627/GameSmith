@@ -9,7 +9,6 @@ import { agentRuns, games, purchases, subscriptions, users } from "@/lib/db/sche
 
 import { getWallet } from "./wallet";
 
-/** The billing page and sidebar meter, from the wallet and this period's runs. */
 export async function getUsageSummary(userId: string, database: Executor = db(), now = new Date()): Promise<UsageSummary> {
   const wallet = await getWallet(userId, database, now);
   const [[user], held, byGame, [sub]] = await Promise.all([

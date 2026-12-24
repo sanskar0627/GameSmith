@@ -11,11 +11,6 @@ import { openConnection } from "./connections";
 import { PlayError, uploadBundle, type PlayTrack } from "./google-play";
 import { getOrCreateProject, ShipError } from "./projects";
 
-/**
- * Sends the latest successful Android build to a Google Play track. The
- * checklist's blocking items are checked by the caller (state.ts) so the
- * owner sees the same list the server enforces.
- */
 export async function uploadLatestToPlay(
   ownerId: string,
   gameId: string,

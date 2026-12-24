@@ -7,10 +7,6 @@ import { Input } from "@/components/ui/input";
 import type { AskPart } from "@/lib/workspace/types";
 import { cn } from "@/lib/utils";
 
-/**
- * `ask_player`: the agent pauses to ask one focused design question.
- * Pick a suggested answer or write your own. Answered questions collapse.
- */
 export function AskCard({ part, onAnswer, disabled }: { part: AskPart; onAnswer: (value: string) => void; disabled?: boolean }) {
   const [choice, setChoice] = useState<string | null>(null);
   const [custom, setCustom] = useState("");

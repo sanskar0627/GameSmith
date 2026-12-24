@@ -17,7 +17,6 @@ export async function createGame(ownerId: string, fields: Partial<NewGame> = {})
   return row;
 }
 
-/** Asserts the billing invariant: ledger sums equal wallet balances. */
 export async function ledgerMatchesWallet(userId: string) {
   const { sql } = await import("drizzle-orm");
   const rows = await db().execute<{ granted: number; purchased: number; wg: number; wp: number }>(sql`

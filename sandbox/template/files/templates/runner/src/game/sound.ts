@@ -1,11 +1,6 @@
 import { blip, engineTone, isMuted, noise, Sequencer, setMuted, sfx } from "../kit";
 import { THEME } from "./theme";
 
-/**
- * Music and sound effects (all synthesized: no files). The music plays the
- * theme's sections in order and loops; coin pickups climb in pitch while a
- * streak lasts.
- */
 export class Sound {
   private music: Sequencer | null = null;
   private section = 0;

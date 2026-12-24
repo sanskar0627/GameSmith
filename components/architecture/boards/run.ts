@@ -1,10 +1,5 @@
 import type { Board, Story } from "../types";
 
-/**
- * Board 2: one agent run, from the prompt to a saved, settled version.
- * Facts from lib/server/agent/{service,queue,bus,runner,tools}.ts,
- * lib/server/billing/runs.ts, worker/main.mts and the SSE route.
- */
 export const runBoard: Board = {
   id: "run",
   title: "Agent run",
@@ -370,7 +365,6 @@ export const runStories: Story[] = [
         file: "lib/server/agent/runner.ts",
         hops: [
           { edge: "loop-model", label: "tool call" },
-          // Mid-edge, the tag would sit on the Model box; rest it on the drop to the sandbox.
           { edge: "loop-sandbox", label: "edit_file", restAt: 0.9 },
           { edge: "loop-stream", label: "part", together: true },
         ],

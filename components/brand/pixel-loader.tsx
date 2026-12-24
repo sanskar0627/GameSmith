@@ -1,10 +1,5 @@
 import { cn } from "@/lib/utils";
 
-/**
- * Pixel loader: a 3x3 grid of cells lit in a spiral, stepped (no easing),
- * like an 8-bit progress glyph. Use for short waits inside controls.
- * For long, generative work (building a game) use <DitherField animated />.
- */
 const ORDER = [0, 1, 2, 5, 8, 7, 6, 3, 4];
 
 type PixelLoaderProps = {
@@ -30,12 +25,8 @@ export function PixelLoader({ size = "md", className, label = "Loading" }: Pixel
   );
 }
 
-/**
- * Dither progress bar. Determinate: solid fill with a dithered leading edge.
- * Indeterminate: a marching dither band.
- */
 type DitherProgressProps = {
-  value?: number; // 0..100, omit for indeterminate
+  value?: number;
   className?: string;
   label?: string;
 };

@@ -10,12 +10,6 @@ import { db, type Executor } from "@/lib/db";
 import { providerKeys, type ProviderKeyRow } from "@/lib/db/schema";
 import { serverEnv } from "@/lib/env";
 
-/**
- * Users' own provider keys (BYOK). Plaintext keys exist only inside this
- * module and the code that makes a provider call. Everything returned to
- * pages and actions is a ProviderKeySummary.
- */
-
 export class KeyFormatError extends Error {
   constructor(message: string) {
     super(message);
@@ -23,7 +17,6 @@ export class KeyFormatError extends Error {
   }
 }
 
-/** The provider rejected the key. Nothing was saved. */
 export class InvalidKeyError extends Error {
   constructor() {
     super("The provider rejected this key");
@@ -46,7 +39,6 @@ export function keyring(): Keyring {
   return cachedKeyring.keyring;
 }
 
-/** Additional authenticated data: binds a ciphertext to its owner and provider. */
 export function keyContext(userId: string, provider: ProviderId): string {
   return `gamesmith/provider-key/v1|${userId}|${provider}`;
 }
@@ -68,11 +60,6 @@ export function normalizeKey(raw: string, provider?: ProviderId): string {
   return key;
 }
 
-/**
- * The provider whose key prefix matches most specifically ("sk-ant-" beats
- * "sk-"), or null. Only used to catch a key pasted under the wrong provider;
- * a key without a known prefix is still checked with the provider.
- */
 export function keyOwner(key: string): ProviderId | null {
   let best: { provider: ProviderId; length: number } | null = null;
   for (const provider of PROVIDERS) {
@@ -101,11 +88,6 @@ export async function listProviderKeys(userId: string, database: Executor = db()
   return rows.map((row) => toKeySummary(row, ring));
 }
 
-/**
- * Verifies, encrypts and stores a key (replacing any previous one for that
- * provider). A key the provider rejects is never stored. When the provider
- * cannot be reached the key is stored as "unverified".
- */
 export async function saveProviderKey(
   userId: string,
   provider: ProviderId,
@@ -160,14 +142,6 @@ export async function setProviderKeyEnabled(
   return toKeySummary(row);
 }
 
-/**
- * The plaintext key for a run, or null when the user has no usable key for
- * this provider (none saved, switched off, rejected, or unreadable).
- * Server-side callers only (the agent worker). Never return this to a client.
- *
- * Rows sealed with an older keyring version are re-encrypted with the active
- * one on the way out (lazy rotation).
- */
 export async function readProviderKey(
   userId: string,
   provider: ProviderId,
@@ -194,8 +168,6 @@ export async function readProviderKey(
   }
 
   if (row.keyVersion !== ring.active) {
-    // Only rewrite if nobody replaced the row in the meantime.
-    // updatedAt is kept: it marks when the user last changed the key (see markKeyRejected).
     await database
       .update(providerKeys)
       .set({ ...seal(ring, key, context), updatedAt: row.updatedAt })
@@ -204,11 +176,6 @@ export async function readProviderKey(
   return key;
 }
 
-/**
- * The provider rejected a saved key during a run: mark it invalid so runs
- * stop using it (they fall back to sparks, or ask for a key). Skipped when the
- * user changed the key after the run started, since the new key may be fine.
- */
 export async function markKeyRejected(
   userId: string,
   provider: ProviderId,
@@ -225,10 +192,6 @@ export async function markKeyRejected(
   return rows.length > 0;
 }
 
-/**
- * Checks a saved key with the provider again ("Check again" in settings).
- * Updates its status; never returns the key.
- */
 export async function reverifyProviderKey(
   userId: string,
   provider: ProviderId,
@@ -251,7 +214,6 @@ export async function reverifyProviderKey(
     throw error;
   }
   const result = await verify(provider, key);
-  // Unreachable: leave the status alone, the key may be fine.
   if (!result.ok && result.reason === "unreachable") return toKeySummary(row, ring);
   const [updated] = await database
     .update(providerKeys)

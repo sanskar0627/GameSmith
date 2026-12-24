@@ -1,11 +1,5 @@
 import { PROVIDER_INFO, type ChatProviderId } from "./models";
 
-/**
- * Maps a failed model call to a short, plain message plus the one thing the
- * user can do about it. Safe on the client. Never echoes the provider's raw
- * response (it can quote the key's last characters or request ids).
- */
-
 export type ProviderErrorCode =
   | "invalid-key"
   | "no-access"
@@ -24,20 +18,17 @@ export type ProviderErrorInfo = {
   code: ProviderErrorCode;
   message: string;
   action?: ErrorAction;
-  /** Trying the same thing again later may work. */
   retryable: boolean;
 };
 
 type Context = {
   provider: ChatProviderId;
   modelLabel: string;
-  /** Who paid: the user's key, or the platform (sparks). Changes the advice. */
   mode: "byok" | "credits";
 };
 
 type Shape = { status?: number; text: string; name: string };
 
-/** Pulls status and a lowercase text blob out of AI SDK errors (APICallError, RetryError, ...). */
 function shape(error: unknown, depth = 0): Shape {
   if (!error || typeof error !== "object" || depth > 3) {
     return { text: String(error ?? "").toLowerCase(), name: "" };
@@ -52,7 +43,6 @@ function shape(error: unknown, depth = 0): Shape {
     cause?: unknown;
     data?: unknown;
   };
-  // RetryError wraps the last attempt; that is the one that explains it.
   if (e.name === "AI_RetryError" && e.lastError) return shape(e.lastError, depth + 1);
   const status = e.statusCode ?? e.status;
   let data = "";

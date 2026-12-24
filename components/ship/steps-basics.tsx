@@ -96,8 +96,6 @@ function CopyButton({ value, label = "Copy" }: { value: string; label?: string }
   );
 }
 
-/* --- 1. Platforms ---------------------------------------------------------- */
-
 export function PlatformsStep() {
   const { state, act } = useShip();
   const next = useNext();
@@ -135,8 +133,6 @@ export function PlatformsStep() {
     </StepFrame>
   );
 }
-
-/* --- 2. Identity --------------------------------------------------------------- */
 
 export function IdentityStep() {
   const { state, act, fieldError, pending } = useShip();
@@ -212,7 +208,6 @@ export function IdentityStep() {
             disabled={pending}
             onClick={async () => {
               if (await act(() => bumpVersionAction(state.gameId, kind))) {
-                // Reflect the server's bump in the form.
                 setVersionName((v) => bumpLocal(v, kind));
               }
             }}
@@ -244,8 +239,6 @@ function bumpLocal(value: string, kind: "patch" | "minor" | "major") {
   const [a, b, c] = parts;
   return kind === "major" ? `${a + 1}.0.0` : kind === "minor" ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`;
 }
-
-/* --- 4. Listing ---------------------------------------------------------------- */
 
 const RATING_QUESTIONS: { key: keyof ContentRating; label: string; hint?: string }[] = [
   { key: "blood", label: "Blood or gore" },
@@ -356,8 +349,6 @@ export function ListingStep() {
     </StepFrame>
   );
 }
-
-/* --- 5. Privacy --------------------------------------------------------------- */
 
 type SafetyKey = "localStorageOnly" | "collectsData" | "sharesData" | "usesAnalytics" | "usesAds";
 

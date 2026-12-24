@@ -1,30 +1,4 @@
 #!/usr/bin/env bash
-# Releases one GameSmith commit on the VM. GitHub Actions runs it over SSH
-# with a key that can run nothing else (deploy/bootstrap.sh installs it as
-# /root/gamesmith/deploy.sh and prints the authorized_keys line):
-#
-#   printf '%s\n' "$GITHUB_TOKEN" | ssh root@vm <40-hex commit sha>
-#   ssh root@vm check            prints "ready" once GameSmith is running
-#
-# The token on stdin (optional) lets the server download the images from
-# GHCR; it is only ever kept in a temporary Docker config for the pulls.
-#
-# Order: download everything, back up the database, migrate, then swap. Each
-# step that fails stops the release with the old version still serving:
-# - The new app and worker start NEXT TO the old ones. Only when the new app
-#   answers /api/health (database, Redis, sandbox manager) does the old one
-#   stop, so a broken release never takes the site down and "rollback" is just
-#   removing the new container. Migrations therefore have to work with the
-#   old code too (add columns and tables; drop in a later release).
-# - The old worker takes no new runs and lets running ones finish
-#   (WORKER_DRAIN_SECONDS), then exits.
-# - The sandbox manager (and its preview proxy) is recreated only when its
-#   image changed, because stopping it snapshots and stops every running game
-#   sandbox. A new sandbox template is just retagged: running sandboxes keep
-#   theirs, new ones get the new one.
-# - Postgres is recreated only when its image changed, after the backup.
-#
-# Nothing here touches containers, networks or images of other projects.
 set -euo pipefail
 
 dir="${GAMESMITH_DIR:-/root/gamesmith}"
@@ -56,7 +30,6 @@ umask 077
 mkdir -p "$backups" "$logs"
 exec 9> "$dir/.deploy.lock"
 flock -w 1800 9 || { echo "Another deploy is still running." >&2; exit 1; }
-# Keep going if the SSH connection drops: a half-done swap is worse than a finished one.
 trap '' HUP PIPE INT TERM
 log="$logs/last-deploy.log"
 date -u > "$log"
@@ -94,7 +67,6 @@ sandbox_image="$repo/sandbox:$version"
 postgres_image="$repo/postgres:$version"
 android_image="$repo/android-builder:$version"
 
-# --- 1. Download -------------------------------------------------------------
 say "Downloading $version"
 login="$(mktemp -d)"
 trap 'rm -rf "$login"' EXIT
@@ -104,7 +76,6 @@ if [ -n "$token" ]; then
 fi
 fetch() {
   DOCKER_CONFIG="$login" docker pull -q "$1" >> "$log" 2>&1 && return 0
-  # A rollback run by hand on the server may have no token: images still here are fine.
   [ -n "$(image_id "$1")" ] && { say "Using the copy of $1 already on the server"; return 0; }
   return 1
 }
@@ -117,7 +88,6 @@ if [ -n "$(setting ANDROID_BUILDER_TOKEN)" ]; then
 fi
 rm -rf "$login"
 
-# Every release carries its compose file (and this script) in the worker image.
 say "Reading the release's compose file"
 docker run --rm --network none --entrypoint cat "$worker_image" /app/deploy/compose.yml > "$dir/compose.next.yml" 2>> "$log" ||
   stop "the worker image has no compose file. Nothing was changed."
@@ -132,14 +102,12 @@ previous_app="$(setting APP_IMAGE)"
 previous_worker="$(setting WORKER_IMAGE)"
 first=""
 [ -n "$previous_app" ] || first=yes
-# Compose needs both names for every command; until the swap they are the live ones.
 export APP_IMAGE="${previous_app:-$app_image}" WORKER_IMAGE="${previous_worker:-$worker_image}"
 export APP_VERSION="${previous_app##*:}"
 
 [ -f "$dir/compose.yml" ] && cp "$dir/compose.yml" "$dir/compose.previous.yml"
 mv "$dir/compose.next.yml" "$dir/compose.yml"
 
-# Local stable tags for images that change rarely. Returns 0 when the content changed.
 changed=()
 adopt() {
   local pulled="$1" local_tag="$2" new old
@@ -169,7 +137,6 @@ give_up() {
 postgres_changed=""
 adopt "$postgres_image" gamesmith-postgres:live && postgres_changed=yes
 
-# --- 2. Database: start, back up, migrate --------------------------------------
 if ! running gamesmith-postgres || ! running gamesmith-redis; then
   say "Starting Postgres and Redis"
   dc up -d --no-deps --wait gamesmith-postgres gamesmith-redis >> "$log" 2>&1 ||
@@ -205,14 +172,11 @@ if [ -n "$postgres_changed" ]; then
     stop "Postgres did not start on its new image; it is back on the old one."
   }
 fi
-# Applies compose changes to Redis (normally nothing to do).
 dc up -d --no-deps --wait gamesmith-redis >> "$log" 2>&1 || give_up "Redis is not healthy (see $log)."
 
 say "Updating the database structure"
 WORKER_IMAGE="$worker_image" dc --profile tools run --rm --no-deps gamesmith-migrate >> "$log" 2>&1 < /dev/null ||
   give_up "the database structure could not be updated. The old version is still running."
-
-# --- 3. Sandboxes --------------------------------------------------------------
 
 adopt "$sandbox_image" gamesmith-sandbox:latest && say "New sandbox template: games started from now on use it"
 
@@ -233,7 +197,6 @@ if [ -n "$manager_new" ] || ! running gamesmith-manager; then
   dc up -d --no-deps --wait --force-recreate gamesmith-manager >> "$log" 2>&1 ||
     manager_back "the sandbox manager did not start; the old one is back. The old app is still running."
 else
-  # Applies compose changes, if any (a changed manager config recreates it).
   dc up -d --no-deps --wait gamesmith-manager >> "$log" 2>&1 ||
     manager_back "the sandbox manager is not healthy (see $log). The old app is still running."
 fi
@@ -244,12 +207,10 @@ else
   dc up -d --no-deps gamesmith-preview >> "$log" 2>&1 ||
     manager_back "the preview proxy did not start (see $log). The old app is still running."
 fi
-# A recreated preview proxy has lost the private networks of running sandboxes.
 for network in $(docker network ls -q --filter label=dev.gamesmith.sandbox); do
   docker network connect "$network" gamesmith-preview >/dev/null 2>&1 || true
 done
 
-# --- 4. App and worker: new next to old, then retire the old -------------------
 answers() {
   local container="$1" script="$2" i
   for ((i = 0; i < tries; i++)); do
@@ -262,7 +223,6 @@ answers() {
 app_ok="fetch('http://127.0.0.1:3000/api/health',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 worker_ok="const s=require('fs').statSync(process.env.WORKER_HEARTBEAT_FILE);process.exit(Date.now()-s.mtimeMs<30000?0:1)"
 
-# Starts one more replica of a service on the new image; prints its id.
 add_replica() {
   local service="$1" variable="$2" image="$3" before after id
   before="$(service_containers "$service")"
@@ -274,7 +234,6 @@ add_replica() {
   done
   return 1
 }
-# Removes the replicas this release added (keeping their logs) and puts the rest back.
 failed() {
   local name="$1" id
   local saved="$logs/failed-$name-${version:0:12}.log"
@@ -303,7 +262,6 @@ say "Starting the new worker next to the old one"
 new_worker="$(add_replica gamesmith-worker WORKER_IMAGE "$worker_image")" || failed worker
 answers "$new_worker" "$worker_ok" || failed worker
 
-# Both new ones are healthy: this is the point of no return.
 remember APP_IMAGE "$app_image"
 remember WORKER_IMAGE "$worker_image"
 remember APP_VERSION "$version"
@@ -329,7 +287,6 @@ if [ -n "$android" ]; then
   fi
 fi
 
-# --- 5. Tidy up ----------------------------------------------------------------
 keep=("$version" "${previous_app##*:}" "${previous_worker##*:}")
 docker images --format '{{.Repository}}:{{.Tag}}' | grep "^$repo/" | while read -r image; do
   case " ${keep[*]} " in *" ${image##*:} "*) ;; *) docker rmi "$image" >/dev/null 2>&1 || true ;; esac

@@ -1,9 +1,5 @@
 import { inflateSync } from "node:zlib";
 
-/**
- * Minimal PNG decoder for playtest screenshots (Chrome writes 8-bit RGB or
- * RGBA, non-interlaced). Returns RGBA pixels. No dependency needed.
- */
 export type Image = { width: number; height: number; data: Uint8Array };
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -85,7 +81,6 @@ export function decodePng(buffer: Uint8Array): Image {
   return { width, height, data: out };
 }
 
-/** Luma statistics on a sampling grid: how "non-blank" the frame is. */
 export function imageStats(img: Image, step = 4): { mean: number; stddev: number; distinctColors: number } {
   let sum = 0;
   let sq = 0;
@@ -108,7 +103,6 @@ export function imageStats(img: Image, step = 4): { mean: number; stddev: number
   return { mean, stddev: Math.sqrt(Math.max(0, n ? sq / n - mean * mean : 0)), distinctColors: colors.size };
 }
 
-/** Fraction (0..1) of sampled pixels that changed by more than `threshold` between two frames. */
 export function imageDiff(a: Image, b: Image, threshold = 24, step = 4): number {
   if (a.width !== b.width || a.height !== b.height) return 1;
   let changed = 0;

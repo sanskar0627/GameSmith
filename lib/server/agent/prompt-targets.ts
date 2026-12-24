@@ -4,12 +4,6 @@ import { isMobileTarget, normalizeTargets, type Orientation, type Target } from 
 
 import { touchTemplates, type GameTemplate } from "./templates";
 
-/**
- * Platform-specific instructions for Smith, appended to the system prompt
- * (lib/server/agent/prompt.ts) based on where the player said the game will
- * be played. Facts here must match sandbox/template/files/src/kit/mobile.ts.
- */
-
 const ORIENTATION_RULES: Record<Orientation, string> = {
   landscape:
     'The game is LANDSCAPE. Design the camera, HUD and controls for a wide screen. Pass orientation: "landscape" to setupMobile (it locks where possible and shows a "turn your device" card otherwise).',
@@ -18,7 +12,6 @@ const ORIENTATION_RULES: Record<Orientation, string> = {
   both: 'The game must work in BOTH orientations. Recompute camera framing and HUD layout on resize; never assume width > height. Pass orientation: "both" to setupMobile.',
 };
 
-/** Extra system prompt section for the game's targets. Empty for web-only games. */
 export function targetInstructions(targets: readonly Target[] | null | undefined, orientation: Orientation | null | undefined): string {
   const list = normalizeTargets(targets);
   if (!isMobileTarget(list)) {
@@ -54,7 +47,6 @@ This game ships as a native app.${web} App reviewers reject games that feel like
 - Never rely on window.alert/confirm/prompt, text selection, or browser chrome like the back button.`;
 }
 
-/** Lines the brief must cover for mobile games (shown to Smith alongside propose_brief). */
 export function briefAdditions(
   targets: readonly Target[] | null | undefined,
   orientation: Orientation | null | undefined,

@@ -19,16 +19,9 @@ import { CONFIG, LANE_X } from "./config";
 import { Props, safeModel } from "./models";
 import { THEME } from "./theme";
 
-/**
- * The endless track and everything beside it. The bed (gravel, rails,
- * sleepers or a road) is a fixed strip that hops forward in whole texture
- * tiles, so it never swims. Buildings, street props and the far skyline are
- * instanced and recycled from behind the camera to the horizon.
- */
-
-const TILE = 4.8; // texture repeat and snap length (a multiple of the sleeper spacing)
+const TILE = 4.8;
 const SLEEPER = 1.2;
-const LENGTH = 288; // strip length, a multiple of TILE
+const LENGTH = 288;
 
 function canvasTexture(draw: (g: CanvasRenderingContext2D, size: number) => void, size = 256): CanvasTexture {
   const canvas = document.createElement("canvas");
@@ -60,7 +53,6 @@ function speckle(g: CanvasRenderingContext2D, size: number, base: string, detail
 type Placed = { props: Props; slot: number; z: number };
 
 export class Track {
-  /** Everything that snaps forward with the player. */
   private bed: Mesh[] = [];
   private sleepers: InstancedMesh | null = null;
   private placed: { left: Placed[]; right: Placed[]; props: Placed[]; skyline: Placed[] } = { left: [], right: [], props: [], skyline: [] };
@@ -76,13 +68,11 @@ export class Track {
     const width = CONFIG.lanes * CONFIG.laneWidth + 1.4;
     const t = THEME.track;
 
-    // Track bed.
     const bedTexture =
       t.style === "rails"
         ? canvasTexture((g, s) => speckle(g, s, t.ground, t.groundDetail, 2600, 11))
         : canvasTexture((g, s) => {
             speckle(g, s, t.ground, t.groundDetail, 900, 5);
-            // Dashed lane paint between lanes.
             g.fillStyle = t.sideEdge;
             for (let i = 1; i < CONFIG.lanes; i++) {
               const x = (i / CONFIG.lanes) * s;
@@ -94,14 +84,13 @@ export class Track {
     bed.rotation.x = -Math.PI / 2;
     this.addBed(bed);
 
-    // Sidewalks with a bright curb, and the wide ground they sit on.
     const sideW = THEME.scenery.setback - (CONFIG.lanes * CONFIG.laneWidth + 1.4) / 2 + 0.6;
     const sideGeo = new BoxGeometry(sideW, 0.4, LENGTH).translate(0, 0.2, 0);
     {
       const sideTexture = canvasTexture((g, s) => {
         speckle(g, s, t.side, t.sideEdge, 500, 3);
         g.fillStyle = "rgba(0,0,0,0.18)";
-        g.fillRect(0, 0, s, 3); // paving joints
+        g.fillRect(0, 0, s, 3);
       });
       sideTexture.repeat.set(1, LENGTH / 2.4);
       const sideMat = new MeshStandardMaterial({ map: sideTexture, roughness: 0.9 });
@@ -123,12 +112,10 @@ export class Track {
     this.addBed(field, false);
 
     if (t.style === "rails") {
-      // Two rails per lane, merged into one mesh.
       const rails: BufferGeometry[] = [];
       for (const x of LANE_X) for (const s of [-0.62, 0.62]) rails.push(new BoxGeometry(0.11, 0.16, LENGTH).translate(x + s, 0.2, 0));
       const railGeo = mergeGeometries(rails);
       if (railGeo) this.addBed(named(new Mesh(railGeo, new MeshStandardMaterial({ color: t.rail, metalness: 0.85, roughness: 0.3 })), "rails"));
-      // Sleepers: one InstancedMesh for every lane.
       const perLane = LENGTH / SLEEPER;
       const sleepers = named(
         new InstancedMesh(new BoxGeometry(1.9, 0.12, 0.32), new MeshStandardMaterial({ color: t.sleeper, roughness: 0.85 }), perLane * LANE_X.length),
@@ -142,7 +129,6 @@ export class Track {
       this.addBed(sleepers);
     }
 
-    // Instanced scenery.
     const s = THEME.scenery;
     const models = await Promise.all(s.buildings.map((id) => safeModel(id)));
     this.buildings = models.map((m) => new Props(this.scene, m, 12, { name: `building-${m.scene.userData.gsName ?? "block"}` }));
@@ -159,7 +145,6 @@ export class Track {
     this.bed.push(mesh);
   }
 
-  /** Clears scenery (new run). */
   reset(playerZ: number) {
     for (const list of Object.values(this.placed)) {
       for (const p of list) p.props.release(p.slot);
@@ -171,7 +156,6 @@ export class Track {
   }
 
   update(playerZ: number) {
-    // The bed hops forward in whole tiles.
     const snapped = Math.floor(playerZ / TILE) * TILE - LENGTH / 2 + 40;
     for (const mesh of this.bed) mesh.position.z = snapped;
 
@@ -180,14 +164,13 @@ export class Track {
     const s = THEME.scenery;
     const halfTrack = (CONFIG.lanes * CONFIG.laneWidth) / 2 + 0.7;
 
-    // Buildings, both sides, facing the track.
     for (const side of ["left", "right"] as const) {
       const sign = side === "left" ? -1 : 1;
       while (this.cursor[side] > ahead) {
         const props = this.pickFree(this.buildings);
         if (!props) break;
         const scale = s.buildingScale * (0.92 + this.rand() * 0.2);
-        const along = props.size.x * scale; // rotated: model width runs along the track
+        const along = props.size.x * scale;
         const depth = props.size.z * scale;
         const z = this.cursor[side] - along / 2;
         const slot = props.take();
@@ -197,7 +180,6 @@ export class Track {
       }
     }
 
-    // Street props on the sidewalks, alternating sides.
     while (this.cursor.props > ahead && this.streetProps.length) {
       const props = this.pickFree(this.streetProps);
       if (!props) break;
@@ -208,7 +190,6 @@ export class Track {
       this.cursor.props -= 9 + this.rand() * 8;
     }
 
-    // Far skyline.
     while (this.cursor.skyline > ahead - 60 && this.skyline.length) {
       for (const sign of [-1, 1]) {
         const props = this.pickFree(this.skyline);

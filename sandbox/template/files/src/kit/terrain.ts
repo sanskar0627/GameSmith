@@ -2,10 +2,6 @@ import { BufferAttribute, Mesh, MeshStandardMaterial, PlaneGeometry, type ColorR
 
 import { rng } from "./random";
 
-/**
- * Smooth noise and terrain meshes. `heightAt` lets games stand things on
- * the ground without raycasting.
- */
 export function makeNoise2D(seed = 1) {
   const rand = rng(seed);
   const perm = new Uint8Array(512);
@@ -17,7 +13,6 @@ export function makeNoise2D(seed = 1) {
   for (let i = 0; i < 512; i++) perm[i] = p[i & 255]!;
   const grad = (h: number, x: number, y: number) => ((h & 1) ? -x : x) + ((h & 2) ? -y : y);
   const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-  /** Perlin noise, roughly -1..1. */
   return (x: number, y: number) => {
     const xi = Math.floor(x) & 255;
     const yi = Math.floor(y) & 255;
@@ -39,7 +34,6 @@ export type TerrainOptions = {
   size?: number;
   segments?: number;
   height?: number;
-  /** Noise frequency (lower = broader hills). */
   scale?: number;
   octaves?: number;
   seed?: number;

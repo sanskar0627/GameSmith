@@ -9,7 +9,6 @@ import {
   Vector3,
 } from "three";
 
-/** Additive spark bursts: feedback for pickups, hits and wins. */
 export class Bursts {
   private readonly max: number;
   private readonly positions: Float32Array;

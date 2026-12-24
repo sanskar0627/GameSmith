@@ -8,12 +8,6 @@ import type { ServicesUsage } from "@/lib/services/usage";
 import { dataItems, declaresCollection } from "@/lib/ship/data-use";
 import type { DataSafety, PrivacyPolicy } from "@/lib/ship/types";
 
-/**
- * The hosted privacy policy and support page for a game's app
- * (/legal/<slug>). Public by design (both stores require a public URL); the
- * slug is random so it doesn't reveal the game id. Gone when the game or
- * its owner is deleted.
- */
 export type PublicPolicy = {
   appName: string;
   privacy: PrivacyPolicy;

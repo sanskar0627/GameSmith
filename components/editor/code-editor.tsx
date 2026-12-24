@@ -14,13 +14,6 @@ import { tags as t } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
 import { cn } from "@/lib/utils";
 
-/**
- * CodeMirror 6 in the Ember on Bone palette. Colors come from the theme's
- * CSS variables, so the editor follows Paper and Night without a rebuild.
- * Syntax uses tone, not new hues: ember for keywords and literals, muted
- * for comments, ink for the rest.
- */
-
 export function languageFor(path: string): Extension {
   const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
   switch (ext) {
@@ -68,7 +61,6 @@ const theme = EditorView.theme({
     border: "none",
   },
   ".cm-lineNumbers .cm-gutterElement": { padding: "0 16px 0 12px", minWidth: "3rem" },
-  // Mix in sRGB: oklch mixes with `transparent` drift toward red.
   ".cm-activeLine": { backgroundColor: "transparent" },
   "&.cm-focused .cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--foreground) 4%, transparent)" },
   ".cm-activeLineGutter": { backgroundColor: "transparent" },
@@ -89,7 +81,6 @@ const theme = EditorView.theme({
   ".cm-panels input, .cm-panels button": { fontFamily: "var(--font-sans)", fontSize: "12px" },
 });
 
-/** Marks transactions that replace the document from outside. */
 const external = Annotation.define<boolean>();
 
 const highlight = HighlightStyle.define([
@@ -114,14 +105,11 @@ export function CodeEditor({
   onSave,
   className,
 }: {
-  /** Changing the key swaps in a fresh document (new undo history). */
   docKey: string;
   value: string;
-  /** Picks the language mode from the extension. */
   path: string;
   readOnly?: boolean;
   onChange?: (value: string) => void;
-  /** Cmd/Ctrl+S. */
   onSave?: () => void;
   className?: string;
 }) {
@@ -134,7 +122,6 @@ export function CodeEditor({
     handlers.current = { onChange, onSave };
   });
 
-  // One view for the component's life; documents are swapped by key.
   useEffect(() => {
     const v = new EditorView({ parent: host.current! });
     view.current = v;
@@ -170,20 +157,15 @@ export function CodeEditor({
           readOnlyCompartment.current.of([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged) return;
-            // Content pushed in from outside (the agent changed the file) is not a user edit.
             if (update.transactions.some((tr) => tr.annotation(external))) return;
             handlers.current.onChange?.(update.state.doc.toString());
           }),
         ],
       }),
     );
-    // A new document only when the key changes; typing must not reset the view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docKey]);
 
-  // The value changed outside the editor (e.g. Smith rewrote the file): show
-  // it without resetting the view. Typing never gets here, because the value
-  // already matches the document.
   useEffect(() => {
     const v = view.current;
     if (!v) return;

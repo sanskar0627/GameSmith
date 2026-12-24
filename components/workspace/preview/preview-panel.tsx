@@ -19,15 +19,6 @@ import { InspectCard } from "../tweaks/inspect-card";
 import { TweakPanel } from "../tweaks/tweak-panel";
 import { useTweaks } from "../tweaks/use-tweaks";
 
-/**
- * The game stage. Always Night: games read best in a dark frame.
- *
- * Security: the game runs in a sandboxed iframe WITHOUT allow-same-origin,
- * so it gets an opaque origin and can never read GameSmith cookies or
- * storage. For saved games the src is the game's sandbox preview (a private
- * capability URL); the demo build is the fallback when sandboxes aren't
- * running. Runtime errors will arrive via postMessage.
- */
 const DEMO_SRC = "/preview-demo.html";
 
 export function PreviewPanel({
@@ -47,17 +38,11 @@ export function PreviewPanel({
 }: {
   build: BuildState;
   onFix: () => void;
-  /** The game's live preview URL; null while it starts. Undefined = demo build (review route). */
   src?: string | null;
-  /** Why a saved game has no preview (shown instead of the game). */
   problem?: string | null;
-  /** Where to edit the code by hand (saved games only). */
   editHref?: string;
-  /** The game crashed (reported by the sandbox template's error hook). */
   onRuntimeError?: (error: RuntimeError) => void;
-  /** A hot update applied cleanly after a crash. */
   onRecovered?: () => void;
-  /** The idle sandbox went to sleep (saved games). */
   asleep?: boolean;
   onWake?: () => void;
   gameId?: string;
@@ -72,16 +57,11 @@ export function PreviewPanel({
     handlers.current = { onRuntimeError, onRecovered };
   });
 
-  // The sandbox template posts errors to its parent. The iframe has an opaque
-  // origin, so the check is on the sender window, never on event.origin.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (!frameRef.current || event.source !== frameRef.current.contentWindow) return;
       const data = event.data as { type?: unknown; message?: unknown; stack?: unknown } | null;
       if (data?.type === "gamesmith:error" && typeof data.message === "string") {
-        // Vite's own client failing to reconnect after the sandbox restarted
-        // (it tries a SharedWorker, which an opaque origin can't have) is dev
-        // server plumbing, not a game crash. The iframe moves to the new link.
         if (typeof data.stack === "string" && data.stack.includes("/@vite/client")) return;
         handlers.current.onRuntimeError?.({
           message: data.message.slice(0, 2000),
@@ -94,7 +74,6 @@ export function PreviewPanel({
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
-  // A new link means a fresh sandbox (restore, wake-up): an old crash no longer applies.
   const lastSrc = useRef(frameSrc);
   useEffect(() => {
     if (lastSrc.current && frameSrc && lastSrc.current !== frameSrc) handlers.current.onRecovered?.();
@@ -218,7 +197,6 @@ export function PreviewPanel({
 
   return (
     <section aria-label="Game preview" className="dark flex h-full min-h-0 flex-col bg-background text-foreground">
-      {/* Toolbar */}
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline px-3">
         <StatusChip build={build} />
         <div className="ml-auto flex items-center gap-0.5">
@@ -385,7 +363,6 @@ function EmptyStage({ editHref }: { editHref?: string }) {
       <div className="absolute inset-0 opacity-80">
         <DitherField scene="glow" pixel={4} palette={["--color-night", "--color-ember-900", "--ember"]} bias={-0.3} />
       </div>
-      {/* Solid scrim: never set body text on a dense field. */}
       <div className="relative mx-6 max-w-xs rounded-lg bg-night/90 px-6 py-5 text-center backdrop-blur-sm">
         <p className="font-display text-display-sm">Your game appears here.</p>
         <p className="mt-2 text-sm text-muted-foreground">Describe it in the chat. Smith will ask what matters, then build.</p>
@@ -428,7 +405,6 @@ function progressOf(steps: BuildStep[]) {
   return Math.round(((done + 0.5) / steps.length) * 100);
 }
 
-/** First build: the forge is the whole stage. */
 function FirstBuild({ steps, version }: { steps: BuildStep[]; version: number }) {
   return (
     <div className="absolute inset-0">
@@ -452,7 +428,6 @@ function FirstBuild({ steps, version }: { steps: BuildStep[]; version: number })
   );
 }
 
-/** Later builds: keep the last version visible, show a slim status bar. */
 function Rebuild({ steps, version }: { steps: BuildStep[]; version: number }) {
   const active = steps.find((s) => s.state === "active")?.label ?? "Building";
   return (

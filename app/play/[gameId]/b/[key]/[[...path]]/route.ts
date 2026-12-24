@@ -6,18 +6,6 @@ import { injectServicesMeta, servicesApiBase } from "@/lib/services/inject";
 
 type Ctx = { params: Promise<{ gameId: string; key: string; path?: string[] }> };
 
-/**
- * Published game files (Phase 11). Served without cookies or sessions: the
- * content key in the URL is the capability, and only the game's current
- * published build answers. In production this route lives on its own
- * content domain (PUBLISH_CONTENT_ORIGIN).
- *
- * The CSP `sandbox` directive gives every page an opaque origin even when
- * someone opens a file directly instead of through the play page's
- * sandboxed iframe, so game code can never read GameSmith cookies or call
- * its API as the visitor. Games may only load their own files.
- */
-
 function notFound() {
   return new Response("Not found", {
     status: 404,

@@ -2,13 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { classifyFalFailure, falDownload, FalError, falRun, isFalMediaUrl } from "@/lib/server/assets/fal";
 
-/**
- * Contract tests for the Fal queue client against a scripted fake of
- * queue.fal.run (no network, no money): request shapes, auth only to the
- * queue host, polling, retries, error mapping, cancel on timeout, and
- * download limits.
- */
-
 type Call = { method: string; url: string; headers: Record<string, string>; body: unknown };
 
 const QUEUE = "https://queue.fal.run";
@@ -65,7 +58,6 @@ describe("falRun", () => {
     expect(submit!.headers.authorization).toBe("Key fal-key-123");
     expect(rest.filter((c) => c.url.endsWith("/status"))).toHaveLength(3);
     expect(rest.at(-1)!.url).toBe(`${QUEUE}/tripo3d/h3.1/requests/req-1`);
-    // The key only ever goes to the queue host.
     expect(q.calls.every((c) => c.url.startsWith(QUEUE))).toBe(true);
   });
 
@@ -167,7 +159,6 @@ describe("falDownload", () => {
     expect(got.bytes.byteLength).toBe(64);
     expect(got.contentType).toBe("model/gltf-binary");
 
-    // No content-length header: the stream is counted as it arrives.
     const big = (async () => new Response(new ReadableStream({ start(c) { for (let i = 0; i < 5; i++) c.enqueue(bytes(40)); c.close(); } }))) as unknown as typeof fetch;
     await expect(falDownload("https://v3.fal.media/a.glb", { maxBytes: 100, deps: { fetch: big } })).rejects.toMatchObject({ code: "too-large" });
     const declared = (async () => new Response(bytes(10), { headers: { "content-length": "999999" } })) as unknown as typeof fetch;

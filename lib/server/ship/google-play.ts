@@ -2,27 +2,10 @@ import "server-only";
 
 import { createSign } from "node:crypto";
 
-/**
- * Google Play Android Publisher API v3, the edits workflow:
- *   edits.insert -> edits.bundles.upload -> edits.tracks.update -> edits.commit
- * Auth: a service account (JSON key) exchanging a signed JWT for an OAuth
- * token with the androidpublisher scope. `fetch` is injectable so the whole
- * flow is tested against a mocked HTTP layer (tests/google-play.test.ts).
- *
- * Play's rules the product encodes: the app must already exist in the Play
- * Console with one release uploaded by hand before the API can publish to
- * it, and apps that were never published only accept "draft" releases.
- */
-
 export const PUBLISHER = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
 export const UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications";
 export const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 const DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token";
-/**
- * Google's token endpoints. The key file's token_uri is user input: any other
- * value is ignored, so a crafted file can't make the server POST to (and
- * echo errors from) an arbitrary URL.
- */
 const GOOGLE_TOKEN_URIS = new Set([DEFAULT_TOKEN_URI, "https://accounts.google.com/o/oauth2/token", "https://www.googleapis.com/oauth2/v4/token"]);
 
 export type ServiceAccount = { client_email: string; private_key: string; token_uri: string; project_id?: string };
@@ -48,7 +31,6 @@ export class PlayError extends Error {
 
 type Fetch = typeof fetch;
 
-/** Validates and narrows a pasted service account key. Throws a friendly message. */
 export function parseServiceAccount(raw: string): ServiceAccount {
   let data: Record<string, unknown>;
   try {
@@ -69,7 +51,6 @@ export function parseServiceAccount(raw: string): ServiceAccount {
 
 const b64url = (input: Buffer | string) => Buffer.from(input).toString("base64url");
 
-/** RS256 JWT assertion for the token endpoint (Google OAuth 2.0 for service accounts). */
 export function serviceAccountAssertion(sa: ServiceAccount, now = Math.floor(Date.now() / 1000)): string {
   const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claims = b64url(JSON.stringify({ iss: sa.client_email, scope: SCOPE, aud: sa.token_uri, iat: now, exp: now + 3600 }));
@@ -135,10 +116,6 @@ function mapApiError(status: number, message: string, packageName: string): Play
 
 const enc = encodeURIComponent;
 
-/**
- * Dry run: checks the key can get a token and, given a package name, open
- * (and immediately delete) an edit for that app. Never changes anything.
- */
 export async function validatePlayCredentials(
   sa: ServiceAccount,
   packageName: string | null,
@@ -178,7 +155,6 @@ export type UploadResult = { versionCode: number; editId: string; releaseStatus:
 
 const DRAFT_APP = /draft app|only releases with status draft/i;
 
-/** Uploads an AAB and releases it to a track, in one edit. */
 export async function uploadBundle(input: UploadInput): Promise<UploadResult> {
   const fetchImpl = input.fetch ?? fetch;
   const pkg = enc(input.packageName);
@@ -231,7 +207,6 @@ export async function uploadBundle(input: UploadInput): Promise<UploadResult> {
 
     let releaseStatus: "completed" | "draft" = "completed";
     let outcome = await release("completed");
-    // Apps that were never published only take draft releases; retry as a draft in the same edit.
     if (!outcome.ok && DRAFT_APP.test(outcome.message)) {
       releaseStatus = "draft";
       outcome = await release("draft");
@@ -239,7 +214,6 @@ export async function uploadBundle(input: UploadInput): Promise<UploadResult> {
     if (!outcome.ok) throw mapApiError(outcome.status, outcome.message, input.packageName);
     return { versionCode: bundle.versionCode, editId, releaseStatus };
   } catch (error) {
-    // Leave nothing half done in the console.
     await call(fetchImpl, `${PUBLISHER}/${pkg}/edits/${edit}`, { method: "DELETE", headers: auth }).catch(() => {});
     throw error;
   }

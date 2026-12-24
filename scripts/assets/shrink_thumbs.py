@@ -1,5 +1,3 @@
-# Palette-quantizes the library thumbnails (keeps alpha). 4x smaller, same look.
-#   python3 -I scripts/assets/shrink_thumbs.py sandbox/template/assets/library/thumbs
 import pathlib
 import sys
 

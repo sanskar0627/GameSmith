@@ -5,12 +5,6 @@ import { getGenre, renderGenre } from "./knowledge/genres";
 import { getStyle, renderStyle } from "./knowledge/styles";
 import type { ProjectMemory } from "./memory";
 
-/**
- * The per-game context block (second system message). Built from project
- * memory, so a run starts knowing the plan, the files and past decisions
- * without replaying the whole thread. Pure.
- */
-
 export function renderPlan(plan: GamePlan): string {
   return `## Build plan: ${plan.title}
 Genre: ${plan.genre}. Art direction: ${plan.style}.
@@ -34,7 +28,6 @@ export type ContextInput = {
   title: string;
   pitch: string;
   memory: ProjectMemory;
-  /** Versions saved so far. */
   version: number;
   players?: string | null;
 };

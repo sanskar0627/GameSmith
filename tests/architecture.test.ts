@@ -35,8 +35,6 @@ import {
 import { readSchema } from "@/components/architecture/schema";
 import type { Board, Story } from "@/components/architecture/types";
 
-/* --- Geometry -------------------------------------------------------------- */
-
 describe("architecture geometry", () => {
   const box = { x: 100, y: 100, w: 200, h: 100 };
 
@@ -108,15 +106,12 @@ describe("architecture geometry", () => {
     expect(camera).toMatchObject({ x: 20, y: 20 });
     expect(aimCamera({ x: 0, y: 0, w: 10, h: 10 }, { width: 400, height: 400 }, 1).scale).toBe(1);
     expect(joinAreas([])).toBeNull();
-    // A big board never shows empty space past its edge; a small one is centered.
     const big = { width: 2000, height: 1000 };
     expect(clampCamera({ x: 300, y: -5000, scale: 1 }, big, { width: 800, height: 600 }, 10)).toEqual({ x: 10, y: -410, scale: 1 });
     expect(clampCamera({ x: 0, y: 0, scale: 0.2 }, big, { width: 800, height: 600 }, 10)).toEqual({ x: 200, y: 200, scale: 0.2 });
     expect(joinAreas([box, { x: 0, y: 300, w: 10, h: 10 }])).toEqual({ x: 0, y: 100, w: 300, h: 210 });
   });
 });
-
-/* --- Playback -------------------------------------------------------------- */
 
 const stories: Story[] = [
   { id: "one", title: "One", board: "a", steps: [{ title: "1a", text: "" }, { title: "1b", text: "" }] },
@@ -154,8 +149,8 @@ describe("architecture playback", () => {
     const length = (edge: string) => ({ a: 360, b: 3600, c: 36 })[edge] ?? 0;
     const { timed, total } = timeHops(hops, length);
     expect(timed[0]).toMatchObject({ start: 0, end: 1000 });
-    expect(timed[1]).toMatchObject({ start: 0, end: 1600 }); // capped
-    expect(timed[2]).toMatchObject({ start: 1600, end: 2300 }); // floor
+    expect(timed[1]).toMatchObject({ start: 0, end: 1600 });
+    expect(timed[2]).toMatchObject({ start: 1600, end: 2300 });
     expect(total).toBe(2300 + 1100);
     const fast = timeHops(hops, length, 2);
     expect(fast.timed[2].end).toBe(1150);
@@ -194,8 +189,6 @@ describe("architecture playback", () => {
     expect(findActive(edges, {}).isLit("w")).toBe(true);
   });
 });
-
-/* --- The real boards ------------------------------------------------------- */
 
 const dataBoard = buildDataBoard(readSchema(), TABLE_NOTES);
 const boards: Board[] = [...DRAWN_BOARDS, dataBoard];
@@ -236,7 +229,6 @@ describe("architecture boards", () => {
         expect(`${step.title} ${step.text} ${step.why ?? ""}`, "no em dashes in UI copy").not.toMatch(/\u2014/);
       }
     }
-    // Every board has at least one story.
     for (const board of boards) expect(STORIES.some((s) => s.board === board.id), board.id).toBe(true);
   });
 
@@ -294,7 +286,6 @@ describe("data model board", () => {
       },
       { name: "builds", columns: [pk], refs: [{ column: "game_id", table: "games", onDelete: "cascade" }], uniques: [] },
     ];
-    // Same answer whichever table the walk starts from.
     expect(Object.fromEntries(tableDepths(tables))).toEqual({ users: 0, games: 1, builds: 2 });
     expect(Object.fromEntries(tableDepths([...tables].reverse()))).toEqual({ users: 0, games: 1, builds: 2 });
     const board = buildDataBoard(tables);
@@ -319,7 +310,6 @@ describe("data model board", () => {
 describe("architecture packet tags", () => {
   it("moves a resting tag off the box it would cover", () => {
     const box = { x: 0, y: 0, w: 200, h: 60 };
-    // Packet just under the box: above would cover it, below is clear.
     const tag = placeTag("edit_file", { x: 100, y: 80 }, [box]);
     expect(overlapArea(tag, box)).toBe(0);
     expect(tag.y).toBe(98);
@@ -340,14 +330,11 @@ describe("architecture packet tags", () => {
             const at = pointAlong(edge.points, edge.length * (hop.back ? 1 - resting[i] : resting[i]));
             const tag = placeTag(hop.label, at, obstacles);
             const covered = obstacles.reduce((sum, o) => sum + overlapArea(tag, o), 0);
-            // A sliver across a box border is fine; covering a line of text is not.
             if (covered > tag.h * 24) overlaps.push(`${board.id} / ${step.title}: "${hop.label}"`);
           });
         }
       }
     }
-    // Packets on a short edge between two side-by-side boxes: the gap is narrower
-    // than the tag, so it has to cross a box edge. Anything new here is a regression.
     expect(overlaps).toEqual([
       'system / Runs go to a queue: "agent_runs"',
       'system / Money only moves on signed webhooks: "ledger + wallet"',

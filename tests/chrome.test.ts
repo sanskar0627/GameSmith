@@ -6,7 +6,6 @@ describe("lockedChromeArgs", () => {
   it("lets the page reach only the allowed host, loopback included", () => {
     const args = lockedChromeArgs("127.0.0.1:4101", { isRoot: false, sandbox: "unless-root" });
     expect(args).toContain("--proxy-server=http://127.0.0.1:9");
-    // "<-loopback>" first removes Chrome's implicit localhost bypass; then the one allowed host.
     expect(args).toContain("--proxy-bypass-list=<-loopback>;127.0.0.1:4101");
     expect(args).toContain("--use-angle=swiftshader");
     expect(args).not.toContain("--no-sandbox");

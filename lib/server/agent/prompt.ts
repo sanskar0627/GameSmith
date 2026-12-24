@@ -5,22 +5,6 @@ import type { SystemModelMessage } from "ai";
 import { genreCatalog } from "./knowledge/genres";
 import { styleCatalog } from "./knowledge/styles";
 
-/**
- * Smith's instructions, split for prompt caching:
- *
- * 1. CORE (identical for every game and run): role, workflow, tools, the
- *    sandbox facts, the kit reference and the quality bar. Marked as a cache
- *    breakpoint, so after the first call it is read from the provider cache
- *    at a fraction of the price.
- * 2. Game context (same for every step of a run): the plan, the chosen
- *    genre playbook and art direction, project memory. Second breakpoint.
- *
- * Facts about the sandbox must match sandbox/template (files, kit, no
- * network) or the agent will fight it. KIT_EXPORTS is checked against
- * sandbox/template/files/src/kit/index.ts by tests/agent-prompt.test.ts.
- */
-
-/** Every kit export documented below. Must equal the kit's index.ts exports (tested). */
 export const KIT_EXPORTS = [
   "createGame", "detectQuality", "fixedStep", "telemetry", "Game", "GameOptions", "QualityTier", "Telemetry",
   "Input", "TouchLayout",
@@ -174,18 +158,11 @@ ${styleCatalog()}`;
 
 const CACHE = { anthropic: { cacheControl: { type: "ephemeral" as const } } };
 
-/** The cacheable core: same bytes for every game and run. */
 export function coreInstructions(): string {
   return CORE;
 }
 
-/**
- * System messages for a run. `context` is the per-game block from
- * context.ts. Both carry Anthropic cache breakpoints; other providers ignore
- * the option (OpenAI caches stable prefixes on its own).
- */
 export function agentInstructions(context: string, extra?: string): SystemModelMessage[] {
-  // `extra`: per-game sections such as publishing targets (prompt-targets.ts) ride with the game context.
   return [
     { role: "system", content: CORE, providerOptions: CACHE },
     { role: "system", content: extra ? `${context}\n\n${extra}` : context, providerOptions: CACHE },

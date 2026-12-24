@@ -1,6 +1,3 @@
-/**
- * Toon-shaded board view: walls, pads, crates and the courier, with tweened moves.
- */
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshToonMaterial, SphereGeometry, type Scene } from "three";
 
 import { addOutline, ease, juice, makeToonRamp, named } from "../kit";
@@ -65,7 +62,6 @@ export class BoardView {
     this.sync(board, false);
   }
 
-  /** Moves meshes to the board state, tweened. */
   sync(board: Board, animate = true) {
     const go = (obj: Group | Mesh, x: number, z: number) => {
       if (!animate) return obj.position.set(x, obj.position.y, z);

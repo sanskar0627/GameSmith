@@ -17,11 +17,6 @@ import { Animator } from "./animator";
 import { CONFIG, LANE_X } from "./config";
 import { THEME } from "./theme";
 
-/**
- * The runner: lanes, jump, roll, slam, ground following (ramps and train
- * roofs), jetpack flight and the hoverboard, plus its animation states.
- */
-
 export function blobShadow(size: number): Mesh {
   const c = document.createElement("canvas");
   c.width = c.height = 64;
@@ -53,14 +48,11 @@ export class Player {
   vy = 0;
   grounded = true;
   rollTimer = 0;
-  /** A slam (swipe down in the air) turns into a roll on landing. */
   private rollOnLand = false;
   jetpack = false;
   hasBoard = false;
   dead = false;
-  /** Seconds of blinking invulnerability (after the board breaks). */
   grace = 0;
-  /** Previous frame's z, for telling head-on hits from side bumps. */
   prevZ = 0;
   jumps = 0;
   rolls = 0;
@@ -70,7 +62,6 @@ export class Player {
   constructor(scene: Scene) {
     this.root.add(this.body);
     scene.add(this.root, this.shadow);
-    // Hoverboard: a rounded deck with a glowing underside.
     this.board = named(new Group(), "hoverboard");
     const deck = new Mesh(new RoundedBoxGeometry(0.9, 0.12, 1.9, 3, 0.05), new MeshStandardMaterial({ color: THEME.board.color, roughness: 0.35, metalness: 0.2 }));
     const glow = new Mesh(
@@ -89,13 +80,12 @@ export class Player {
     if (this.model) this.body.remove(this.model);
     this.animator?.dispose();
     this.model = model.scene;
-    this.model.rotation.y = Math.PI; // library models face +z; the runner faces -z
+    this.model.rotation.y = Math.PI;
     this.body.add(this.model);
     this.animator = new Animator(this.model, model);
     this.animator.play(this.dead ? "death" : "idle", { fade: 0 });
   }
 
-  /** Current hitbox height. */
   get height() {
     return this.rollTimer > 0 ? CONFIG.player.rollHeight : CONFIG.player.height;
   }
@@ -140,7 +130,6 @@ export class Player {
     return true;
   }
 
-  /** Back to the lane we came from (bumped into something sideways). */
   bounceBack() {
     const back = this.fromLane;
     this.fromLane = this.lane;
@@ -188,7 +177,6 @@ export class Player {
     this.prevZ = this.position.z;
     if (!this.dead) this.position.z -= speed * dt;
 
-    // Lane slide with ease-out and a lean into the turn.
     if (this.laneT < 1) this.laneT = Math.min(1, this.laneT + dt / p.laneSwitchTime);
     const k = 1 - (1 - this.laneT) * (1 - this.laneT);
     const fromX = this.fromX;
@@ -227,7 +215,6 @@ export class Player {
           }
         }
       } else if (this.grounded) {
-        // Ran off a roof: start falling.
         this.grounded = false;
       }
     }
@@ -235,7 +222,6 @@ export class Player {
     if (this.rollTimer > 0) {
       this.rollTimer -= dt;
       if (!this.animator?.has("roll")) {
-        // No roll clip: tuck and spin forward instead.
         const t = 1 - this.rollTimer / p.rollTime;
         this.body.scale.y = 0.55 + 0.45 * Math.abs(Math.cos(t * Math.PI));
         this.body.rotation.x = -t * Math.PI * 2;
@@ -257,7 +243,6 @@ export class Player {
     this.animator?.setSpeed((speed / CONFIG.speed.start) * (p.runCycle / 0.62));
     this.animator?.update(dt);
 
-    // Blob shadow on whatever is below.
     const height = Math.max(0, this.position.y - ground);
     this.shadow.position.set(this.position.x, ground + 0.03, this.position.z);
     this.shadow.scale.setScalar(Math.max(0.35, 1 - height * 0.08));

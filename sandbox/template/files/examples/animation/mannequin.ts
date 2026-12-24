@@ -20,12 +20,6 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-/**
- * A procedural skinned humanoid with idle/walk/run/jump/wave clips, so the
- * animation showcase runs without any asset files (the clips stand in for a
- * GLB's animations).
- */
-
 type BoneName = "hips" | "spine" | "chest" | "head" | "armL" | "foreL" | "armR" | "foreR" | "thighL" | "shinL" | "thighR" | "shinR";
 const ORDER: BoneName[] = ["hips", "spine", "chest", "head", "armL", "foreL", "armR", "foreR", "thighL", "shinL", "thighR", "shinR"];
 
@@ -53,7 +47,6 @@ export function makeMannequin(colors: { shirt: string; pants: string; skin: stri
   bone("shinR", thighR, 0, -0.42, 0);
   hips.updateMatrixWorld(true);
 
-  // Each part is rigidly bound to one bone; geometry is placed in model space.
   const parts: BufferGeometry[] = [];
   const part = (geo: BufferGeometry, on: BoneName, offset: Vector3, color: string, rot?: Euler) => {
     if (rot) geo.applyQuaternion(new Quaternion().setFromEuler(rot));
@@ -101,7 +94,6 @@ function rot(bone: BoneName, times: number[], qs: Quaternion[]) {
   return new QuaternionKeyframeTrack(`${bone}.quaternion`, times, qs.flatMap((q) => [q.x, q.y, q.z, q.w]));
 }
 
-/** Gait cycle: legs swing by `swing`, knees bend, arms counter-swing, hips bob. */
 function gait(name: string, seconds: number, swing: number, lean: number, bob: number, arm: number): AnimationClip {
   const n = 9;
   const t = Array.from({ length: n }, (_, i) => (i / (n - 1)) * seconds);

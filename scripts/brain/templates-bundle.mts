@@ -1,4 +1,3 @@
-/** Writes lib/server/agent/templates.generated.json from sandbox/template/files/templates (run after editing a template). */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 

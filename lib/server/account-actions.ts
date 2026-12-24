@@ -11,13 +11,6 @@ import { ensureUser, softDeleteUser } from "@/lib/server/users";
 
 import { RateLimiter } from "./rate-limit";
 
-/**
- * Settings > General > Delete account. Stops the user's agents and
- * sandboxes, deletes the Clerk user (which ends every session), then takes
- * the data offline right away instead of waiting for Clerk's webhook (which
- * repeats the same cleanup, idempotently, when it arrives).
- */
-
 export type AccountActionResult = { ok: true } | { ok: false; error: string };
 
 const DELETE_CONFIRMATION = "delete my account";
@@ -31,7 +24,6 @@ export async function deleteAccountAction(confirmation: string): Promise<Account
   if (!(await attempts.take(user.id))) return { ok: false, error: "Too many attempts. Try again later." };
 
   const database = db();
-  // Best effort: nothing here may block the deletion itself.
   try {
     const running = await database
       .select({ id: agentRuns.id, gameId: agentRuns.gameId })
@@ -53,7 +45,6 @@ export async function deleteAccountAction(confirmation: string): Promise<Account
     await clerk.users.deleteUser(user.id);
   } catch (error) {
     const status = (error as { status?: number })?.status;
-    // Already gone at Clerk (deleted from the dashboard): still clean up here.
     if (status !== 404) {
       console.error(`[account] Clerk delete failed: ${error instanceof Error ? error.name : "unknown"}`);
       return { ok: false, error: "We couldn't delete your account just now. Nothing was removed. Try again." };

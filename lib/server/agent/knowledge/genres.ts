@@ -1,8 +1,3 @@
-/**
- * Genre playbooks: what makes each kind of game feel right, in terms the
- * kit can build. Only the chosen genre's playbook goes into the prompt.
- */
-
 export type GenrePlaybook = {
   id: string;
   name: string;
@@ -15,7 +10,6 @@ export type GenrePlaybook = {
   physics: string;
   modules: string[];
   pitfalls: string[];
-  /** Default acceptance checks the playtest and review hold the build to. */
   acceptance: string[];
   look: string;
 };

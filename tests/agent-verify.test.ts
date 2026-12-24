@@ -111,7 +111,6 @@ describe("verification loop", () => {
     const versions = await db().select().from(gameVersions).where(eq(gameVersions.gameId, game.id));
     expect(versions.map((v) => v.label)).toEqual(["Fixed"]);
 
-    // The failed checkpoint's tool result carried the problems back to the model.
     const afterFail = model.doStreamCalls[2]!.prompt;
     expect(toolResultFor(afterFail, "checkpoint")).toContain("TypeError: boom");
     expect(toolResultFor(afterFail, "checkpoint")).toContain('"saved":false');
@@ -205,13 +204,11 @@ describe("visual review", () => {
 describe("memory and context", () => {
   it("plans from the approved brief, stores memory and injects it next run", async () => {
     const game = await createGame("user_a");
-    // Run 1: the agent proposes a brief.
     const first = scriptedModel([[call("b1", "propose_brief", { brief }), finish("tool-calls")]]);
     use(first.model);
     await createRun("user_a", game.id, { kind: "prompt", text: "a platformer about crystals" });
     await settled();
 
-    // Run 2: approve -> plan part, build, remember.
     const second = scriptedModel([
       [call("w1", "write_file", { path: "src/game/player.ts", content: "/** The hopping player. */\nexport class Player {}\n" }), finish("tool-calls")],
       [call("r1", "remember", { preferences: ["Likes it bouncy"] }), finish("tool-calls")],
@@ -232,20 +229,17 @@ describe("memory and context", () => {
     expect(memory.notes.decisions[0]).toMatch(/^Approved brief: Crystal Hop/);
     expect(usage!.total.calls).toBe(4);
 
-    // The system prompt is two cached blocks: core + game context with the playbook.
     const prompt = second.model.doStreamCalls[0]!.prompt;
     const system = prompt.filter((m) => m.role === "system");
     expect(system).toHaveLength(2);
     expect(system.every((m) => JSON.stringify(m.providerOptions).includes("ephemeral"))).toBe(true);
     expect(String(system[1]!.content)).toContain("Genre playbook: 3D platformer");
     expect(String(system[1]!.content)).toContain("Art direction: Low-poly pastel");
-    // The growing conversation gets a breakpoint on its last message each step.
     const step2 = second.model.doStreamCalls[1]!.prompt;
     expect(JSON.stringify(step2.at(-1)!.providerOptions)).toContain("ephemeral");
     expect(step2.slice(2, -1).every((m) => !m.providerOptions)).toBe(true);
     expect(JSON.stringify(step2).match(/ephemeral/g)).toHaveLength(3);
 
-    // Run 3: memory (file map, preferences) shows up in the context.
     const third = scriptedModel([[...text("t", "Ok."), finish("stop")]]);
     use(third.model);
     await createRun("user_a", game.id, { kind: "prompt", text: "make it bluer" });

@@ -5,32 +5,16 @@ import { cn } from "@/lib/utils";
 import { ditherIndex, resolveColor, type RGBA } from "./engine";
 import { SCENES, type SceneName } from "./scenes";
 
-/**
- * <DitherField> renders a procedural scene through an ordered (Bayer) dither
- * using colors from the current theme. It is GameSmith's illustration engine:
- * atmosphere for auth and empty states, and live "forging" visuals while the
- * agent builds a game. No images, no dependencies, crisp at any size.
- *
- * The field fills its parent (position it like any block element).
- */
 export type DitherFieldProps = {
   scene?: SceneName;
-  /**
-   * Colors from dark tone (0) to light tone (1). CSS colors or custom property
-   * names (e.g. "--ember"). "transparent" is allowed for overlays.
-   */
   palette?: string[];
-  /** Size of one dither pixel in CSS px. */
   pixel?: number;
   animated?: boolean;
-  /** Frame rate when animated. Low on purpose: steps, not smoothness. */
   fps?: number;
   seed?: number;
-  /** Tone shaping: contrast around 0.5 and a bias added after. */
   contrast?: number;
   bias?: number;
   className?: string;
-  /** Accessible label. Omit for decorative fields (the default). */
   label?: string;
 };
 
@@ -124,7 +108,6 @@ export function DitherField({
     });
     ro.observe(canvas);
 
-    // Re-resolve colors when the theme changes (class or style on <html>).
     const mo = new MutationObserver(() => {
       readPalette();
       draw((performance.now() - start) / 1000);

@@ -9,7 +9,6 @@ import { db, type Executor } from "@/lib/db";
 import { explainDbError } from "@/lib/db/errors";
 import { customModels, games, providerKeys, users, type User } from "@/lib/db/schema";
 
-/** The subset of a Clerk user that GameSmith stores. */
 export type UserProfile = {
   id: string;
   email: string | null;
@@ -22,7 +21,6 @@ function joinName(first: string | null | undefined, last: string | null | undefi
   return name || null;
 }
 
-/** Maps a Clerk webhook payload (`user.created` / `user.updated`). */
 export function profileFromUserJSON(data: UserJSON): UserProfile {
   const primary =
     data.email_addresses.find((e) => e.id === data.primary_email_address_id) ?? data.email_addresses[0];
@@ -36,7 +34,6 @@ export function profileFromUserJSON(data: UserJSON): UserProfile {
 
 type ClerkBackendUser = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
 
-/** Maps the Clerk backend `User` object returned by `currentUser()`. */
 export function profileFromClerkUser(user: ClerkBackendUser): UserProfile {
   const primary = user.primaryEmailAddress ?? user.emailAddresses[0];
   return {
@@ -47,10 +44,6 @@ export function profileFromClerkUser(user: ClerkBackendUser): UserProfile {
   };
 }
 
-/**
- * Creates or refreshes a user row. Never revives a deleted user: a late
- * `user.updated` delivery after `user.deleted` is ignored.
- */
 export async function upsertUser(profile: UserProfile, database: Executor = db()): Promise<void> {
   const fields = { email: profile.email, name: profile.name, imageUrl: profile.imageUrl };
   await database
@@ -63,13 +56,6 @@ export async function upsertUser(profile: UserProfile, database: Executor = db()
     });
 }
 
-/**
- * Marks a user deleted: clears personal fields, destroys saved provider keys
- * and custom models, and takes every game offline (deleted and private, so
- * share links stop working at once). Rows stay for the billing record until
- * the Phase 12 cleanup job purges them. Safe to run twice (webhook retries,
- * or the webhook arriving after the in-app delete).
- */
 export async function softDeleteUser(id: string, database: Executor = db()): Promise<void> {
   const now = new Date();
   await database
@@ -82,7 +68,6 @@ export async function softDeleteUser(id: string, database: Executor = db()): Pro
     .update(games)
     .set({ deletedAt: now, visibility: "private" })
     .where(and(eq(games.ownerId, id), isNull(games.deletedAt)));
-  // Games already in the bin still lose their share links.
   await database.update(games).set({ visibility: "private" }).where(eq(games.ownerId, id));
 }
 
@@ -91,22 +76,15 @@ export async function getUserById(id: string, database: Executor = db()): Promis
   return row ?? null;
 }
 
-/**
- * The signed-in user's row, created on first visit if the Clerk webhook has
- * not delivered yet (or cannot reach this machine, as in local development).
- * Cached per request.
- */
 export const ensureUser = cache(async (): Promise<User> => {
   const { userId } = await requireUser();
   let existing: User | null;
   try {
     existing = await getUserById(userId);
   } catch (error) {
-    // First query of every app page: say how to fix a missing/unmigrated database.
     throw explainDbError(error);
   }
   if (existing?.deletedAt) {
-    // A deleted account whose Clerk session outlived it: never recreate or serve it.
     return requireUserAfterDeletion();
   }
   if (existing) return existing;
@@ -121,7 +99,6 @@ export const ensureUser = cache(async (): Promise<User> => {
   return created;
 });
 
-/** Deleted accounts go to the home page (not sign-in, which would bounce a still-live session back). */
 async function requireUserAfterDeletion(): Promise<never> {
   const { redirect } = await import("next/navigation");
   return redirect("/");

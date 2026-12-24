@@ -12,13 +12,6 @@ import { RateLimiter } from "@/lib/server/rate-limit";
 import { archiveName, readTar, writeZip, type ArchiveEntry } from "./archive";
 import { SandboxClient, SandboxError, type SandboxFile } from "./client";
 
-/**
- * Owner-only access to a game's sandbox. Every function checks that the
- * user owns the game (anything else is "not found") before calling the
- * sandbox manager. Preview URLs are capability links: only the owner gets
- * them, and they change on every start.
- */
-
 export class SandboxNotConfiguredError extends Error {
   constructor() {
     super("Sandboxes aren't set up on this server yet.");
@@ -28,20 +21,10 @@ export class SandboxNotConfiguredError extends Error {
 
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
-/** The manager caps a game's source at 100 MB; leave room for tar headers. */
 const MAX_ARCHIVE_BYTES = 110 * 1024 * 1024;
 
-/**
- * Files the sandbox cannot run without. The entrypoint re-seeds the starter
- * template when package.json is missing, which would overwrite the game's
- * own files, so it can be edited but never deleted or renamed.
- */
 const LOCKED_FILES = new Set(["package.json"]);
 
-/**
- * Tidies a path from the editor ("./src//a.ts" -> "src/a.ts"). The sandbox
- * does the real checks (fsop.mjs); this only rejects what is clearly wrong.
- */
 export function normalizeFilePath(raw: string): string {
   const parts = raw.trim().split("/").filter((p) => p !== "" && p !== ".");
   if (parts.length === 0 || parts.some((p) => p === "..") || raw.includes("\\") || raw.includes("\0")) {
@@ -57,7 +40,6 @@ function assertUnlocked(path: string) {
 }
 
 let override: SandboxClient | null = null;
-/** Tests inject a client; production builds one from the environment. */
 export function setSandboxClientForTests(client: SandboxClient | null) {
   override = client;
 }
@@ -69,10 +51,6 @@ function client(): SandboxClient {
   return new SandboxClient(env.SANDBOX_MANAGER_URL, env.SANDBOX_MANAGER_TOKEN);
 }
 
-/**
- * The manager client for an agent run. No ownership check here: the run was
- * created for the game's owner (lib/server/agent/service.ts).
- */
 export function runSandbox(): SandboxClient {
   return client();
 }
@@ -89,10 +67,8 @@ function previewUrl(previewPath: string): string {
 
 export type SandboxView = { running: false } | { running: true; previewUrl: string; startedAt: string };
 
-// Starting a sandbox is the expensive call; cap it per user.
 const starts = new RateLimiter({ name: "sandbox-start", limit: 30, windowMs: 10 * 60_000 });
 
-/** Notes the sandbox's state for the UI (the manager is the source of truth). */
 export async function recordSandbox(gameId: string, status: "running" | "stopped", database: Executor = db()) {
   return record(gameId, status, database);
 }
@@ -130,11 +106,6 @@ export async function getSandbox(userId: string, gameId: string, database: Execu
     : { running: false };
 }
 
-/**
- * File operations start the sandbox when it's asleep. Changes (`edit`) are
- * refused while the agent is writing files, so a hand edit and the agent
- * can't overwrite each other.
- */
 async function awake(userId: string, gameId: string, database: Executor, { edit = false } = {}) {
   await requireGameAccessFor(gameId, userId, "write", database);
   if (edit) await assertNoLiveRun(gameId, database);
@@ -173,10 +144,6 @@ export async function deleteGameFile(userId: string, gameId: string, path: strin
   await (await awake(userId, gameId, database, { edit: true })).deleteFile(gameId, target);
 }
 
-/**
- * Moves one file. The sandbox has no rename, so this copies then deletes;
- * if the delete fails the file exists under both names, never under neither.
- */
 export async function renameGameFile(
   userId: string,
   gameId: string,
@@ -199,7 +166,6 @@ export async function renameGameFile(
   return target;
 }
 
-/** Reads a gzip tar from the manager (source, snapshot or build) into entries, within the size cap. */
 export async function readTarGz(stream: ReadableStream<Uint8Array>): Promise<ArchiveEntry[]> {
   const gz = await readAll(stream, MAX_ARCHIVE_BYTES);
   let tar: Buffer;
@@ -222,11 +188,6 @@ async function readAll(stream: ReadableStream<Uint8Array>, limit: number): Promi
   return Buffer.concat(chunks);
 }
 
-/**
- * The game's source as a zip, under one folder named after the game. Uses
- * the live workspace when the sandbox is running, otherwise its last
- * snapshot; a game that never ran is started once so it has files.
- */
 export async function downloadGameZip(
   userId: string,
   gameId: string,
@@ -244,16 +205,10 @@ export async function downloadGameZip(
   return { filename: `${name}.zip`, data: writeZip(await readTarGz(archive), name) };
 }
 
-/**
- * Gives a duplicated game a copy of the source's files (best effort): the
- * latest workspace snapshot plus the named version snapshots, so the copy's
- * versions can be restored too.
- */
 export async function copyGameFiles(fromGameId: string, toGameId: string, versionSnapshots: string[] = []): Promise<boolean> {
   if (!sandboxesConfigured()) return false;
   try {
     const c = client();
-    // Capture unsaved work first when the source is running.
     if ((await c.status(fromGameId)).running) await c.snapshot(fromGameId, "latest");
     const names = ["latest", ...versionSnapshots.filter((n) => n !== "latest")];
     const result = await c.copySnapshot(fromGameId, toGameId, names);

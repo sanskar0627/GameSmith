@@ -2,13 +2,6 @@ import "server-only";
 
 import { createPrivateKey, sign } from "node:crypto";
 
-/**
- * App Store Connect API keys (.p8 + key id + issuer id). GameSmith stores
- * them (sealed) so the iOS setup can check them and hand the owner exactly
- * the secrets their GitHub Actions workflow needs. Tokens: ES256 JWT,
- * aud "appstoreconnect-v1", at most 20 minutes.
- */
-
 export const ASC_API = "https://api.appstoreconnect.apple.com";
 
 export type AscKey = { keyId: string; issuerId: string; privateKey: string };
@@ -50,7 +43,6 @@ export function ascToken(key: AscKey, now = Math.floor(Date.now() / 1000), lifet
   return `${header}.${payload}.${b64url(signature)}`;
 }
 
-/** Dry run: lists one app. 200 = the key works; 401/403 = it doesn't. Never changes anything. */
 export async function validateAscKey(key: AscKey, fetchImpl: typeof fetch = fetch): Promise<{ ok: true; apps: number } | { ok: false; error: AscError }> {
   let res: Response;
   try {

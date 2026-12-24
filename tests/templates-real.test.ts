@@ -4,20 +4,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Manual check, skipped by default: one REAL generation on a real model
- * (OpenRouter, platform key) against a sandbox container started from a
- * locally built image (docker exec + fsop.mjs, like the manager does).
- *
- *   docker run -d --name gs-runner-test ... -p 127.0.0.1:3110:5173 gamesmith-sandbox:runner
- *   REAL_RUN=1 REAL_MODEL=openrouter/moonshotai/kimi-k3.1-pro REAL_OPENROUTER_KEY=... npx vitest run tests/templates-real.test.ts
- */
 const REAL = !!process.env.REAL_RUN;
 const CONTAINER = process.env.REAL_CONTAINER ?? "gs-runner-test";
 const PREVIEW = process.env.REAL_PREVIEW ?? "http://127.0.0.1:3110/";
 const SHOTS = process.env.REAL_SHOTS ?? "/home/claude/shots/runner/real";
 
-// The test config blanks platform keys; this manual run brings its own.
 vi.hoisted(() => {
   if (process.env.REAL_OPENROUTER_KEY) process.env.PLATFORM_OPENROUTER_API_KEY = process.env.REAL_OPENROUTER_KEY;
 });
@@ -47,7 +38,6 @@ function exec(args: string[], input?: Buffer) {
   return execFileSync("docker", ["exec", "-i", CONTAINER, ...args], { input, maxBuffer: 64 * 1024 * 1024 });
 }
 
-/** A SandboxClient whose manager is `docker exec` into one container. */
 function containerSandbox() {
   const fetchImpl: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -109,7 +99,6 @@ describe.skipIf(!REAL)("runner template, real model (manual)", () => {
       const game = await createGame("user_real", { modelId: process.env.REAL_MODEL ?? "openrouter/moonshotai/kimi-k3.1-pro", pitch: "neon cyberpunk rooftop runner with a robot cat" });
       await getWallet("user_real");
 
-      // Turn 1 (free): the brief, scripted.
       const brief = {
         title: "Neon Rooftop Run",
         pitch: "A neon cyberpunk rooftop runner: a robot cat dashes across glowing rooftops dodging maglev trains and drones.",
@@ -134,7 +123,6 @@ describe.skipIf(!REAL)("runner template, real model (manual)", () => {
       await createRun("user_real", game.id, { kind: "prompt", text: "neon cyberpunk rooftop runner with a robot cat" });
       await pending;
 
-      // Turn 2: the real model builds from the template.
       setAgentRuntimeForTests({
         bus,
         inline: (runId) =>

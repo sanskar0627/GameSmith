@@ -18,7 +18,6 @@ export function SettingsNav() {
   return (
     <nav aria-label="Settings sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 max-@3xl:pr-6 max-@3xl:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] @3xl:mx-0 @3xl:flex-col @3xl:px-0">
       {ITEMS.map((item) => {
-        // Account has sub-pages (Clerk's profile routes), so match by prefix there.
         const active = item.href === "/settings" ? pathname === item.href : pathname.startsWith(item.href);
         return (
           <Link

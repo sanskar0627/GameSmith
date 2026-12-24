@@ -4,7 +4,6 @@ import { getOrCreateProject } from "@/lib/server/ship/projects";
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-/** Google Play feature graphic (1024 x 500 JPEG), made from gameplay. Owner only. */
 export async function GET(request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();

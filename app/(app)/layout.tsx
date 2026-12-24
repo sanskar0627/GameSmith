@@ -10,14 +10,8 @@ import { getUsageSummary } from "@/lib/server/billing/summary";
 import { listRecentGames, toGameSummary } from "@/lib/server/games/queries";
 import { ensureUser } from "@/lib/server/users";
 
-/**
- * Signed-in app shell. Auth is checked here for every page in the group,
- * and again at each data access once games are persisted. `ensureUser`
- * redirects signed-out visitors and creates the user's row on first visit.
- */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await ensureUser();
-  // Restore the sidebar's open/collapsed state without a layout jump.
   const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false";
   const [recent, usage] = await Promise.all([listRecentGames(user.id), getUsageSummary(user.id)]);
   const recentGames: GameSummary[] = recent.map(toGameSummary);

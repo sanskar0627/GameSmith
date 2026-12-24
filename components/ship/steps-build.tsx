@@ -155,7 +155,6 @@ function BuildLog({ gameId, build }: { gameId: string; build: NativeBuildInfo })
       const res = await fetch(`/api/games/${gameId}/ship/builds/${build.id}?since=${offset.current}`, { cache: "no-store" }).catch(() => null);
       if (!res?.ok || stop) return;
       const body = (await res.json()) as { log: string; logLength: number; reset: boolean };
-      // Only apply a chunk that starts where we are (overlapping polls must not repeat lines).
       if (!body.reset && body.logLength - body.log.length !== offset.current) return;
       offset.current = body.logLength;
       setLog((prev) => (body.reset ? body.log : prev + body.log));

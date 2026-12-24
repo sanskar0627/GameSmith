@@ -2,16 +2,6 @@ import "server-only";
 
 import sharp from "sharp";
 
-/**
- * App art made from the game: icons for every density, adaptive icon
- * layers, splash screens, the Play feature graphic. All derived from one
- * 1024px master icon (no transparency: the App Store rejects alpha).
- *
- * No text is drawn (servers often lack fonts, and stores discourage words
- * on icons); a generated icon is a gameplay crop, or an emblem on the
- * brand color when there is no screenshot yet.
- */
-
 export const MASTER = 1024;
 
 function rgb(hex: string) {
@@ -25,7 +15,6 @@ function shade(hex: string, amount: number): string {
   return `#${[f(r), f(g), f(b)].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** Emblem icon: layered diamond and spark on a brand-color gradient. */
 function emblemSvg(color: string, size = MASTER): string {
   const light = shade(color, 0.35);
   const lighter = shade(color, 0.7);
@@ -40,14 +29,12 @@ function emblemSvg(color: string, size = MASTER): string {
 </svg>`;
 }
 
-/** The 1024px master icon: a centered, slightly zoomed crop of a gameplay shot, or the emblem. */
 export async function masterIcon(color: string, screenshot?: Buffer | null): Promise<Buffer> {
   const background = rgb(color);
   if (screenshot) {
     const meta = await sharp(screenshot).metadata();
     const w = meta.width ?? MASTER;
     const h = meta.height ?? MASTER;
-    // Middle 70% of the short side: the action, not the HUD at the edges.
     const side = Math.round(Math.min(w, h) * 0.7);
     return sharp(screenshot)
       .extract({ left: Math.round((w - side) / 2), top: Math.round((h - side) / 2), width: side, height: side })
@@ -60,7 +47,6 @@ export async function masterIcon(color: string, screenshot?: Buffer | null): Pro
   return sharp(Buffer.from(emblemSvg(color))).flatten({ background }).png().toBuffer();
 }
 
-/** Normalizes an uploaded icon: square crop, 1024px, no alpha. */
 export async function normalizeUploadedIcon(input: Buffer, color: string): Promise<Buffer> {
   const meta = await sharp(input).metadata();
   if (!meta.width || !meta.height) throw new Error("That file isn't an image.");
@@ -83,7 +69,6 @@ async function rounded(master: Buffer, size: number): Promise<Buffer> {
     .toBuffer();
 }
 
-/** Adaptive icon foreground (108dp canvas; launchers show the middle 72dp). */
 async function adaptiveForeground(master: Buffer, size: number): Promise<Buffer> {
   return sharp(master).resize(size, size).png().toBuffer();
 }
@@ -96,7 +81,6 @@ const DENSITIES = [
   ["xxxhdpi", 192, 432],
 ] as const;
 
-/** Every Android launcher icon file, keyed by path under android/app/src/main/res/. */
 export async function androidIcons(master: Buffer): Promise<Record<string, Buffer>> {
   const files: Record<string, Buffer> = {};
   for (const [density, legacy, adaptive] of DENSITIES) {
@@ -107,7 +91,6 @@ export async function androidIcons(master: Buffer): Promise<Record<string, Buffe
   return files;
 }
 
-/** A splash image: brand color with the icon in the middle (a quarter of the short side). */
 export async function splash(master: Buffer, color: string, width: number, height: number): Promise<Buffer> {
   const iconSize = Math.max(48, Math.round(Math.min(width, height) * 0.25));
   const icon = await sharp(master)
@@ -128,7 +111,6 @@ export async function splash(master: Buffer, color: string, width: number, heigh
     .toBuffer();
 }
 
-/** Play feature graphic (1024 x 500, no alpha): gameplay with a brand-color fade, or the emblem pattern. */
 export async function featureGraphic(color: string, screenshot?: Buffer | null): Promise<Buffer> {
   const width = 1024;
   const height = 500;
@@ -141,7 +123,6 @@ export async function featureGraphic(color: string, screenshot?: Buffer | null):
   return sharp(base).composite([{ input: fade }]).flatten({ background: rgb(color) }).jpeg({ quality: 90 }).toBuffer();
 }
 
-/** Re-encodes a capture as a store screenshot: JPEG, no alpha. */
 export async function storeScreenshot(png: Buffer): Promise<Buffer> {
   return sharp(png).flatten({ background: { r: 0, g: 0, b: 0 } }).jpeg({ quality: 88 }).toBuffer();
 }

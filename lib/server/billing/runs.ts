@@ -15,16 +15,6 @@ import { markKeyRejected } from "@/lib/server/keys";
 import { recordRunUsage } from "./usage";
 import { applyLedger, InsufficientSparksError, lockWallet, runInTransaction } from "./wallet";
 
-/**
- * Reserve, then settle (docs/architecture.md 2.5).
- *
- * `startRun` decides who pays (lib/server/ai/access.ts). For sparks it holds
- * up to one run's budget from the wallet (granted first, then purchased).
- * The worker asks `runAllowance` between agent steps and stops when it is
- * used up. `finishRun` charges what was actually used, at list price, and
- * returns the rest. BYOK runs are recorded with their usage and cost 0 sparks.
- */
-
 export class ModelUnavailableError extends Error {
   constructor(public readonly reason: "needs-key" | "platform-unavailable" | "unknown-model") {
     super("Model unavailable");
@@ -92,13 +82,6 @@ export async function startRun(
   return { run, apiKey: creds.apiKey, spec };
 }
 
-/**
- * Holds more sparks for a running credits run whose hold is nearly spent.
- * One run's budget is an estimate; agent builds on cheap models often need
- * more steps than it covers. As long as the wallet has sparks, the run takes
- * another chunk instead of stopping. Returns the updated run (unchanged when
- * the wallet is empty, the run isn't running, or it isn't a credits run).
- */
 export async function extendRun(
   input: { runId: string; spec: ModelSpec; sparks?: number; now?: Date },
   database: Executor = db(),
@@ -123,7 +106,6 @@ export async function extendRun(
       reason: "reserve",
       granted: -fromGranted,
       purchased: -fromPurchased,
-      // Unique per hold size, so a retried extension can't reserve twice.
       key: `run:${current.id}:reserve:${held}`,
       runId: current.id,
     });
@@ -131,7 +113,6 @@ export async function extendRun(
   });
 }
 
-/** Sparks the run may still spend given its usage so far. Infinity for BYOK. */
 export function runAllowance(run: AgentRun, spec: ModelSpec, usageSoFar: TokenUsage): number {
   if (run.billingMode === "byok") return Number.POSITIVE_INFINITY;
   const held = run.reservedGranted + run.reservedPurchased;
@@ -150,10 +131,6 @@ export type FinishRunInput = {
   now?: Date;
 };
 
-/**
- * Ends a run: records usage, charges sparks (never more than the hold) and
- * releases the rest. Safe to call twice: the second call changes nothing.
- */
 export async function finishRun(
   input: FinishRunInput,
   database: Executor = db(),
@@ -196,8 +173,6 @@ export async function finishRun(
     if (current.billingMode === "byok") {
       const [done] = await tx.update(agentRuns).set(fields).where(eq(agentRuns.id, current.id)).returning();
       if (input.recordUsage !== false) await usage(0);
-      // The provider said the key is bad: stop using it until the user fixes it,
-      // so the next run falls back to sparks (or asks for a key) instead of failing again.
       if (input.errorCode === "invalid-key") await markKeyRejected(current.userId, current.provider, current.createdAt, tx);
       return done;
     }
@@ -206,12 +181,10 @@ export async function finishRun(
     const held = current.reservedGranted + current.reservedPurchased;
     const owed = sparksForCost(cost);
     const charge = Math.min(owed, held);
-    // Charges come out of the granted part of the hold first.
     const chargedGranted = Math.min(current.reservedGranted, charge);
     const chargedPurchased = charge - chargedGranted;
     let releaseGranted = current.reservedGranted - chargedGranted;
     const releasePurchased = current.reservedPurchased - chargedPurchased;
-    // Allowance held from a period that has since ended expires instead of coming back.
     if (current.createdAt < wallet.periodStart) releaseGranted = 0;
 
     const [done] = await tx

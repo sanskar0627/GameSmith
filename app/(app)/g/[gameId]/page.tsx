@@ -17,7 +17,6 @@ type Props = {
   searchParams: Promise<{ demo?: string; panel?: string }>;
 };
 
-/** The design-review fixture lives at /g/demo outside production only. */
 const isReviewRoute = (gameId: string) => gameId === "demo" && process.env.NODE_ENV !== "production";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -28,13 +27,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: game?.title ?? "Workspace" };
 }
 
-/**
- * Game workspace. Owner only: anyone else gets a 404.
- *
- * `/g/demo?demo=fresh|ask|building|thread|crash` is a design-review route that
- * renders the scripted fixtures in lib/workspace/mock.ts. It stores nothing,
- * and production answers 404 like any other unknown id.
- */
 export default async function GamePage({ params, searchParams }: Props) {
   const { gameId } = await params;
   const { demo, panel } = await searchParams;
@@ -75,8 +67,6 @@ export default async function GamePage({ params, searchParams }: Props) {
   ]);
   const messages = thread.map(toChatMessage);
 
-  // A prompt the agent has not answered yet (e.g. the first one, saved when the
-  // game was created) starts a run on load, unless one is already going.
   const last = messages.at(-1);
   const pending = !runId && last?.role === "user" ? textOf(last) : undefined;
   const initial: WorkspaceSnapshot = {
@@ -88,7 +78,6 @@ export default async function GamePage({ params, searchParams }: Props) {
     id: game.id,
     title: game.title,
     visibility: game.visibility,
-    // Keep the saved choice even if it is locked right now: the picker shows why.
     modelId: game.modelId ?? pickInitialModel(models),
     isDemo: false,
   };
@@ -115,7 +104,6 @@ function textOf(message: ChatMessage): string | undefined {
   return text || undefined;
 }
 
-/** Fixture behind /g/demo's version history. */
 const REVIEW_GAME: GameCard = {
   id: "demo",
   title: "Floating Islands",

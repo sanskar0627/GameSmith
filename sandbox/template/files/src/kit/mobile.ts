@@ -1,49 +1,26 @@
-/**
- * Phones and tablets: touch controls, safe areas, orientation, pause on
- * background, audio unlock and a frame budget. Plain DOM + pointer events,
- * no dependencies, works the same on desktop (mouse) so one build runs
- * everywhere.
- *
- *   const device = setupMobile({ orientation: "landscape", renderer, onPause, onResume });
- *   const stick = new VirtualJoystick({ side: "left" });
- *   const jump = new TouchButton({ label: "A", onPress: () => player.jump() });
- *   onSwipe(window, (dir) => lane += dir === "left" ? -1 : dir === "right" ? 1 : 0);
- *   // each frame: device.frame(dt); move(stick.x, stick.y);
- */
-
 export type Orientation = "portrait" | "landscape" | "both";
 export type SwipeDirection = "left" | "right" | "up" | "down";
 
-/** Minimal shape of a three.js WebGLRenderer, so this file doesn't import three. */
 type RendererLike = { setPixelRatio(ratio: number): void; getPixelRatio(): number };
 
 export type MobileOptions = {
-  /** Orientation the game is designed for. "both" adapts to either. */
   orientation?: Orientation;
-  /** three.js renderer: its pixel ratio is capped and lowered when frames run long. */
   renderer?: RendererLike;
-  /** Highest device pixel ratio to render at (default 2; phones report up to 4). */
   maxPixelRatio?: number;
-  /** Called when the tab or app goes to the background (and when the player rotates to the wrong way). */
   onPause?: () => void;
   onResume?: () => void;
 };
 
 export type MobileRuntime = {
-  /** True on phones and tablets (coarse pointer, touch points). */
   readonly touch: boolean;
-  /** True while the game should not advance (backgrounded or wrong orientation). */
   readonly paused: boolean;
-  /** Safe area insets in CSS pixels (notch, home indicator, rounded corners). */
   safeArea(): { top: number; right: number; bottom: number; left: number };
-  /** Call once per frame with the frame time in seconds: drives the adaptive pixel ratio. */
   frame(dt: number): void;
   dispose(): void;
 };
 
 const isBrowser = typeof window !== "undefined" && typeof document !== "undefined";
 
-/** Phones and tablets, including iPads that report a desktop user agent. */
 export function isTouchDevice(): boolean {
   if (!isBrowser) return false;
   return (
@@ -56,7 +33,6 @@ function css(target: HTMLElement, styles: Partial<CSSStyleDeclaration>) {
   Object.assign(target.style, styles);
 }
 
-/** Viewport that covers the notch and never zooms (pinch or double tap). */
 function lockViewport() {
   let meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
   if (!meta) {
@@ -76,11 +52,6 @@ function lockViewport() {
   return style;
 }
 
-/**
- * iOS and Android only allow sound after a user gesture. Wraps AudioContext
- * so every context the game creates (now or later) is resumed on the first
- * touch, and resumed again after coming back from the background.
- */
 const contexts = new Set<AudioContext>();
 let audioPatched = false;
 function trackAudioContexts() {
@@ -123,7 +94,6 @@ function readSafeArea() {
   return area;
 }
 
-/** "Turn your phone" card, shown when a fixed-orientation game is held the other way. */
 function rotateOverlay(orientation: "portrait" | "landscape") {
   const el = document.createElement("div");
   el.className = "gs-touch-ui";
@@ -171,7 +141,6 @@ export function setupMobile(options: MobileOptions = {}): MobileRuntime {
     cleanups.push(() => window.removeEventListener(type, fn, opts));
   };
 
-  // No long-press menus, pinch zoom or double-tap zoom over the game.
   on("contextmenu", (e) => e.preventDefault());
   const stopGesture = (e: Event) => e.preventDefault();
   document.addEventListener("gesturestart", stopGesture);
@@ -181,13 +150,11 @@ export function setupMobile(options: MobileOptions = {}): MobileRuntime {
     document.removeEventListener("dblclick", stopGesture);
   });
 
-  // Audio unlock on every gesture until a context is running (cheap no-op after).
   const unlock = () => unlockAudio();
   on("pointerdown", unlock, { passive: true });
   on("touchend", unlock, { passive: true });
   on("keydown", unlock);
 
-  // Pause when hidden, wrong way up, or the window loses focus on desktop.
   let hidden = document.visibilityState === "hidden";
   let wrongWay = false;
   let wasPaused = hidden;
@@ -215,7 +182,6 @@ export function setupMobile(options: MobileOptions = {}): MobileRuntime {
   cleanups.push(() => document.removeEventListener("visibilitychange", visibility));
 
   if (orientation !== "both") {
-    // Works in installed apps and fullscreen; browsers that refuse get the overlay.
     const lock = (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> })?.lock;
     lock?.call(screen.orientation, orientation).catch(() => {});
     const overlay = rotateOverlay(orientation);
@@ -231,7 +197,6 @@ export function setupMobile(options: MobileOptions = {}): MobileRuntime {
     cleanups.push(() => overlay.remove());
   }
 
-  // Pixel ratio: capped, then lowered in steps while frames run slow (and raised again when there is room).
   const ceiling = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
   let ratio = touch ? Math.min(ceiling, 2) : ceiling;
   renderer?.setPixelRatio(ratio);
@@ -257,7 +222,6 @@ export function setupMobile(options: MobileOptions = {}): MobileRuntime {
       const avg = sampleTime / sampleFrames;
       sampleTime = 0;
       sampleFrames = 0;
-      // Below ~50 fps: render fewer pixels. Above ~58 fps with headroom: try more.
       if (avg > 1 / 50 && ratio > 1) ratio = Math.max(1, ratio - 0.25);
       else if (avg < 1 / 58 && ratio < ceiling) ratio = Math.min(ceiling, ratio + 0.25);
       else return;
@@ -269,24 +233,14 @@ export function setupMobile(options: MobileOptions = {}): MobileRuntime {
   };
 }
 
-/* --- Touch controls ------------------------------------------------------ */
-
 export type JoystickOptions = {
-  /** Which half of the screen starts the stick (it appears where the thumb lands). */
   side?: "left" | "right";
-  /** Radius of the stick in CSS px (default 56). */
   radius?: number;
-  /** Ignore tiny movements (0..1, default 0.12). */
   deadZone?: number;
-  /** Show the stick on desktop too (default: touch devices only). */
   always?: boolean;
   color?: string;
 };
 
-/**
- * Floating thumbstick: touch anywhere on its half of the screen and drag.
- * Read x and y (-1..1, y down is positive, like screen space) every frame.
- */
 export class VirtualJoystick {
   x = 0;
   y = 0;
@@ -376,7 +330,6 @@ export class VirtualJoystick {
       this.x = this.y = 0;
       return;
     }
-    // Rescale so the dead zone edge is 0.
     const scale = (magnitude - this.deadZone) / (1 - this.deadZone) / magnitude;
     this.x = nx * scale;
     this.y = ny * scale;
@@ -402,17 +355,13 @@ export type TouchButtonOptions = {
   label: string;
   onPress?: () => void;
   onRelease?: () => void;
-  /** Corner it sits in, offset by the safe area (default bottom-right). */
   corner?: "bottom-right" | "bottom-left" | "top-right" | "top-left";
-  /** Stack index from the corner (0, 1, 2...) so several buttons don't overlap. */
   slot?: number;
-  /** Diameter in CSS px; 64 or more is comfortable for thumbs (min 48). */
   size?: number;
   always?: boolean;
   color?: string;
 };
 
-/** Big round on-screen button. `pressed` is true while held. */
 export class TouchButton {
   pressed = false;
   readonly element: HTMLButtonElement;
@@ -475,10 +424,6 @@ export class TouchButton {
   }
 }
 
-/**
- * Swipes on any element (default: the window). Fires once per gesture with
- * the main direction. Pair with onTap for one-thumb games (runners, puzzles).
- */
 export function onSwipe(
   target: Window | HTMLElement,
   handler: (direction: SwipeDirection) => void,
@@ -507,7 +452,6 @@ export function onSwipe(
   };
 }
 
-/** Quick taps (short, barely moving) with the tap position. */
 export function onTap(
   target: Window | HTMLElement,
   handler: (point: { x: number; y: number }) => void,
@@ -534,10 +478,6 @@ export function onTap(
   };
 }
 
-/**
- * A pause button in the top-right corner, clear of the notch. Every mobile
- * game needs one: there is no Escape key on a phone.
- */
 export function pauseButton(onToggle: () => void, { always = true } = {}): HTMLButtonElement {
   const el = document.createElement("button");
   el.type = "button";
@@ -564,15 +504,10 @@ export function pauseButton(onToggle: () => void, { always = true } = {}): HTMLB
   return el;
 }
 
-/**
- * HUD text size that stays readable from a 360px phone to a 4K monitor:
- * clamp(min, preferred vmin, max). Use for HUD font-size in CSS.
- */
 export function hudFontSize(minPx = 14, maxPx = 28): string {
   return `clamp(${minPx}px, 3.2vmin, ${maxPx}px)`;
 }
 
-/** CSS padding that keeps HUD content out of the notch and home indicator. */
 export function safePadding(extraPx = 12): string {
   return `calc(${extraPx}px + env(safe-area-inset-top)) calc(${extraPx}px + env(safe-area-inset-right)) calc(${extraPx}px + env(safe-area-inset-bottom)) calc(${extraPx}px + env(safe-area-inset-left))`;
 }

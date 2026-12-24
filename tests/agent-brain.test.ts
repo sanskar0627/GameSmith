@@ -54,14 +54,12 @@ describe("model router", () => {
     const catalog = MODELS.map((m) => (m.id === "anthropic/claude-haiku-5-5" ? { ...m, credits: false } : m));
     const selected = catalog.find((m) => m.id === "anthropic/claude-sonnet-5-6")!;
     expect(routeModel("summary", selected, "credits", catalog).spec.id).toBe(selected.id);
-    // BYOK uses the player's own key, which works for any model of that provider.
     expect(routeModel("summary", selected, "byok", catalog).spec.id).toBe("anthropic/claude-haiku-5-5");
   });
 
   it("needs vision for reviews", () => {
     const blind = MODELS.map((m) => (m.id === "openrouter/deepseek/deepseek-v4.1-flash" ? { ...m, vision: false } : m));
     const grok = blind.find((m) => m.id === "openrouter/x-ai/grok-4.7")!;
-    // The cheapest helper is blind here, so reviews go to the next cheapest one that can see.
     expect(routeModel("review", grok, "credits", blind).spec.id).toBe("openrouter/moonshotai/kimi-k3.1-pro");
     expect(routeModel("summary", grok, "credits", blind).spec.id).toBe("openrouter/deepseek/deepseek-v4.1-flash");
     const onlyBlind = blind.map((m) => ({ ...m, vision: false }));
@@ -225,7 +223,6 @@ describe("history compaction", () => {
     expect(compactSteps(messages, 1, 3)).toBe(messages);
     const at7 = compactSteps(messages, 1, 7);
     const at8 = compactSteps(messages, 1, 8);
-    // Boundary moves in chunks of 4 steps: identical output (cache-stable) for steps 7 and 8.
     expect(JSON.stringify(at7)).toBe(JSON.stringify(at8));
     const input = (m: ModelMessage) => ((m.content as { input: { content: string } }[])[0]!.input.content);
     expect(input(at7[1]!)).toMatch(/^\[401 lines written earlier/);
@@ -255,7 +252,6 @@ describe("history compaction", () => {
     const out = withCacheBreakpoint([{ role: "user", content: "a" }, { role: "user", content: "b" }]);
     expect(out[0]!.providerOptions).toBeUndefined();
     expect(out[1]!.providerOptions).toEqual({ anthropic: { cacheControl: { type: "ephemeral" } } });
-    // Breakpoints from earlier steps are cleared (max 4 per request).
     const again = withCacheBreakpoint([...out, { role: "user", content: "c" }]);
     expect(again.map((m) => m.providerOptions)).toEqual([undefined, undefined, { anthropic: { cacheControl: { type: "ephemeral" } } }]);
   });
@@ -326,7 +322,6 @@ describe("playtest analysis", () => {
   it("warns when controls do nothing and fails when stuck on the title", () => {
     expect(analyze({ ...baseObservation, inputDiff: 0.01, idleDiff: 0.01, before: { state: "playing", score: 0 }, after: { state: "playing", score: 0 } }).verdict).toBe("warn");
     expect(analyze({ ...baseObservation, after: { state: "title" } }).checks.find((c) => c.id === "input")!.state).toBe("fail");
-    // A score change counts as a reaction even with little visual change.
     expect(analyze({ ...baseObservation, inputDiff: 0.001, before: { state: "playing", score: 0 }, after: { state: "playing", score: 5 } }).verdict).toBe("pass");
   });
 
@@ -336,7 +331,6 @@ describe("playtest analysis", () => {
     const bare = analyze({ ...baseObservation, boot: { state: null, overlayChars: 0 }, hudChars: 0, audioContexts: 0 });
     expect(bare.verdict).toBe("fail");
     expect(bare.checks.filter((c) => c.state === "fail").map((c) => c.id)).toEqual(["title", "hud", "audio"]);
-    // Overlay text alone counts as a title screen (games that don't use GameFlow).
     expect(analyze({ ...baseObservation, boot: { state: null, overlayChars: 30 } }).checks.find((c) => c.id === "title")!.state).toBe("pass");
   });
 
@@ -381,7 +375,6 @@ describe("playtest analysis", () => {
   });
 });
 
-/** Tiny PNG encoder for the decoder test (RGB, rows with filters 0..4). */
 function encodePng(width: number, height: number, pixel: (x: number, y: number) => [number, number, number]): Buffer {
   const rows: number[] = [];
   const prev = new Uint8Array(width * 3);

@@ -32,7 +32,6 @@ from mathutils import Matrix, Vector
 STARTED = time.time()
 WARNINGS = []
 
-
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
@@ -43,10 +42,8 @@ def parse_args():
     p.add_argument("--anims", default="")
     return p.parse_args(argv)
 
-
 def reset_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-
 
 def import_model(path, fmt):
     if fmt in ("glb", "gltf"):
@@ -56,10 +53,8 @@ def import_model(path, fmt):
     elif fmt == "fbx":
         bpy.ops.import_scene.fbx(filepath=path)
 
-
 def meshes():
     return [o for o in bpy.context.scene.objects if o.type == "MESH" and o.visible_get()]
-
 
 def drop_helpers():
     """Bone display shapes and hidden meshes (the glTF importer makes an icosphere for bones) never ship."""
@@ -70,14 +65,11 @@ def drop_helpers():
         if o.type == "MESH" and (o.name not in bpy.context.view_layer.objects or not o.visible_get()):
             bpy.data.objects.remove(o, do_unlink=True)
 
-
 def triangles(obj):
     return sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons)
 
-
 def total_triangles():
     return sum(triangles(o) for o in meshes())
-
 
 def select_only(objs, active=None):
     for o in bpy.context.scene.objects:
@@ -86,14 +78,11 @@ def select_only(objs, active=None):
         o.select_set(True)
     bpy.context.view_layer.objects.active = active or (objs[0] if objs else None)
 
-
 def armatures():
     return [o for o in bpy.context.scene.objects if o.type == "ARMATURE"]
 
-
 def is_skinned(obj):
     return any(m.type == "ARMATURE" and m.object is not None for m in obj.modifiers)
-
 
 def world_bbox(objs):
     """World-space bounds of the evaluated meshes (skinning and parents applied, as the game will see them)."""
@@ -116,12 +105,10 @@ def world_bbox(objs):
         return Vector((0, 0, 0)), Vector((0, 0, 0))
     return lo, hi
 
-
 def clean_mesh(obj, size):
     """Merge duplicate vertices, delete loose vertices and edges, recalculate normals."""
     me = obj.data
     if me.shape_keys and not is_skinned(obj):
-        # Shape keys block modifier application; static props rarely need them.
         select_only([obj])
         obj.shape_key_clear()
         WARNINGS.append(f"{obj.name}: removed shape keys")
@@ -140,7 +127,6 @@ def clean_mesh(obj, size):
     merged = before - len(bm.verts)
     bm.to_mesh(me)
     bm.free()
-    # Imported custom normals no longer match merged vertices: shade by angle instead.
     if getattr(me, "has_custom_normals", False):
         try:
             select_only([obj])
@@ -154,11 +140,9 @@ def clean_mesh(obj, size):
     me.update()
     return merged
 
-
 def apply_transforms_static(objs):
     select_only(objs)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-
 
 def join_static(objs):
     """Static props become one mesh (one draw call per material)."""
@@ -167,7 +151,6 @@ def join_static(objs):
     select_only(objs, objs[0])
     bpy.ops.object.join()
     return bpy.context.view_layer.objects.active
-
 
 def normalize_static(obj, target_height):
     """Scale to the target height (glTF Y = Blender Z), center X/Y, pivot on the ground."""
@@ -181,7 +164,6 @@ def normalize_static(obj, target_height):
     obj.data.transform(Matrix.Scale(s, 4) @ Matrix.Translation(-center))
     obj.matrix_world = Matrix.Identity(4)
     obj.data.update()
-
 
 def normalize_rigged(target_height):
     """Rigged models keep their armature transforms: one root node scales and grounds everything."""
@@ -199,7 +181,6 @@ def normalize_rigged(target_height):
     center = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
     root.matrix_world = Matrix.Scale(s, 4) @ Matrix.Translation(-center)
     bpy.context.view_layer.update()
-
 
 def decimate(objs, ratio):
     """Collapse-decimate each mesh by `ratio` (first in the stack, so a pose is never baked in)."""
@@ -219,20 +200,16 @@ def decimate(objs, ratio):
         bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
         bpy.ops.object.modifier_apply(modifier=mod.name)
 
-
 def decimate_to(objs, budget):
     current = sum(triangles(o) for o in objs)
     if current <= budget:
         return
-    # Collapse lands near, not exactly on, the ratio: one corrective pass.
     decimate(objs, budget / current)
     current = sum(triangles(o) for o in objs)
     if current > budget * 1.05:
         decimate(objs, budget / current)
 
-
 NAME_PREFIX = re.compile(r"^(mixamorig\d*[:_]|armature[|:_]|def[-_]|bip0?1[ _]|b[-_]|bone[-_]|j_|jnt_|rig[:_])", re.I)
-
 
 def norm_bone(name):
     n = NAME_PREFIX.sub("", name.strip())
@@ -240,7 +217,6 @@ def norm_bone(name):
     n = re.sub(r"(^|[^a-z])(l|left)([^a-z]|$)", r"\1left\3", n)
     n = re.sub(r"(^|[^a-z])(r|right)([^a-z]|$)", r"\1right\3", n)
     return re.sub(r"[^a-z0-9]", "", n)
-
 
 def retarget(target, library_dir):
     """Copies library actions onto `target` when its bone names match the library's (after normalizing)."""
@@ -288,7 +264,6 @@ def retarget(target, library_dir):
         for a in new_actions:
             bpy.data.actions.remove(a)
     drop_helpers()
-    # Copies were named while the library's originals existed ("walk.001"): take the plain names now.
     for name in list(added):
         copy = bpy.data.actions.get(name)
         plain = re.sub(r"\.\d{3}$", "", name)
@@ -302,7 +277,6 @@ def retarget(target, library_dir):
         return added, None
     return added, f"The skeleton doesn't match the animation library ({round(best_cover * 100)}% of bones matched, 60% needed)."
 
-
 def _fcurves(action):
     """F-curves of an action (Blender 4.4+ slotted actions keep them in layers)."""
     if hasattr(action, "layers") and len(action.layers):
@@ -312,7 +286,6 @@ def _fcurves(action):
                     yield from list(bag.fcurves)
         return
     yield from list(getattr(action, "fcurves", []))
-
 
 def _remove_fcurve(action, fc):
     if hasattr(action, "layers") and len(action.layers):
@@ -325,7 +298,6 @@ def _remove_fcurve(action, fc):
         return
     action.fcurves.remove(fc)
 
-
 def _push_nla(arm, action):
     data = arm.animation_data or arm.animation_data_create()
     track = data.nla_tracks.new()
@@ -333,7 +305,6 @@ def _push_nla(arm, action):
     strip = track.strips.new(action.name, int(action.frame_range[0]), action)
     strip.name = action.name
     track.mute = False
-
 
 def render_preview(path):
     """256 px preview: three-quarter view, soft key light, transparent background, Cycles on the CPU."""
@@ -346,7 +317,6 @@ def render_preview(path):
     cam_data.lens = 50
     cam = bpy.data.objects.new("gs_cam", cam_data)
     scene.collection.objects.link(cam)
-    # glTF forward (+Z) is Blender -Y: look at the front, a little from the right and above.
     direction = Vector((0.55, -1.0, 0.45)).normalized()
     distance = radius / math.tan(cam_data.angle / 2) * 1.15
     cam.location = center + direction * distance
@@ -382,7 +352,6 @@ def render_preview(path):
     for o in (cam, sun):
         bpy.data.objects.remove(o, do_unlink=True)
 
-
 def export_glb(path, animations=True):
     bpy.ops.export_scene.gltf(
         filepath=path,
@@ -396,14 +365,12 @@ def export_glb(path, animations=True):
         export_extras=False,
     )
 
-
 def textures_report():
     out = []
     for img in bpy.data.images:
         if img.size[0] and img.size[1]:
             out.append({"name": img.name[:60], "width": int(img.size[0]), "height": int(img.size[1])})
     return out[:16]
-
 
 def main():
     args = parse_args()
@@ -430,7 +397,6 @@ def main():
         if rigged:
             normalize_rigged(options["targetHeight"])
         else:
-            # Drop empties and unused armatures (keeping each mesh where it is), then bake transforms and join.
             for o in objs:
                 mw = o.matrix_world.copy()
                 o.parent = None
@@ -446,7 +412,6 @@ def main():
         decimate_to(objs, options["triangleBudget"])
         lod0_triangles = total_triangles()
 
-        # Preview before library tracks are added: stacked NLA tracks would all blend into the render.
         if options.get("thumbnail", True):
             try:
                 render_preview(os.path.join(args.out, "thumb.png"))
@@ -484,7 +449,6 @@ def main():
             "meshes": len(meshes()),
             "materials": len([m for m in bpy.data.materials if m.users]),
             "textures": textures_report(),
-            # Blender is Z-up; report glTF axes: width (X), height (Y), depth (Z).
             "dimensions": [round(dims.x, 4), round(dims.z, 4), round(dims.y, 4)],
             "rigged": rigged,
             "rigNote": rig_note,
@@ -500,6 +464,5 @@ def main():
         report = {"error": message}
     with open(report_path, "w") as f:
         json.dump(report, f)
-
 
 main()

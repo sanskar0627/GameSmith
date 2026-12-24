@@ -26,20 +26,10 @@ import {
 } from "./playback";
 import type { Board, Hop, RoutedEdge, Story } from "./types";
 
-/**
- * The /architecture explorer: board tabs, the drawing, and a narration
- * panel that plays each board's stories step by step.
- *
- * Keys: Left/Right step, Space play/pause, 1-9 pick a board, Escape closes
- * a box's notes. Steps are deep-linkable (#story-step).
- */
-
 const STILL_QUERY = "(prefers-reduced-motion: reduce)";
 const NO_HOPS: Hop[] = [];
 const NO_EDGES: RoutedEdge[] = [];
-/** Below this scale the whole board is too small to read, so the camera follows the story. */
 const READABLE_SCALE = 0.75;
-/** Below this scale (phones), the camera also rides along with each packet trip. */
 const TRIP_SCALE = 0.55;
 
 function useReducedMotion() {
@@ -72,7 +62,6 @@ function useViewSize() {
 
 function ThemeSwitch() {
   const [theme, setTheme] = useTheme();
-  // "system" resolves against the media query; the class on <html> is the truth.
   const isNight = useSyncExternalStore(
     (onChange) => {
       const observer = new MutationObserver(onChange);
@@ -127,7 +116,6 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
     const aim = () => {
       if (node && follows) return aimCamera(node, view, 1);
       const area = follows ? focusArea(board, edges, step) : { x: 0, y: 0, w: board.width, h: board.height };
-      // Capped below 1 so a small focus keeps its neighbours in view.
       const overview = aimCamera(area, view, follows ? 0.78 : 1);
       if (!follows || tripHop === null || overview.scale >= TRIP_SCALE) return overview;
       const ride = tripArea(board, edges, hops, tripHop);
@@ -167,12 +155,10 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
     [goTo, stories],
   );
 
-  // Keep the current board's tab visible when the tab row scrolls (phones).
   useEffect(() => {
     tabsRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [board.id]);
 
-  // Deep links: #story-step.
   useEffect(() => {
     const read = () => {
       const linked = fromHash(stories, window.location.hash);
@@ -186,7 +172,6 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
     return () => window.removeEventListener("hashchange", read);
   }, [stories]);
 
-  // Auto-advance while playing; keeps going through the board's stories.
   useEffect(() => {
     if (!playing || selected) return;
     const timer = setTimeout(() => {
@@ -232,7 +217,6 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
 
   return (
     <div data-architecture className="flex flex-1 flex-col lg:h-[calc(100svh-3.5rem)] lg:min-h-[620px]">
-      {/* Board tabs */}
       <div className="border-b border-hairline">
         <div className="flex items-center gap-2 px-3 sm:px-5">
           <h1 className="sr-only shrink-0 font-display text-[22px] leading-none xl:not-sr-only xl:mr-4 xl:border-r xl:border-hairline xl:pr-5">
@@ -284,8 +268,6 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
           aria-label={`${board.title} board`}
           className="sticky top-14 z-10 h-[50svh] shrink-0 overflow-hidden border-b border-hairline bg-background lg:relative lg:top-0 lg:h-auto lg:min-w-0 lg:flex-1 lg:border-b-0"
         >
-          {/* Out of flow on purpose: the SVG must follow the section's size, never set it,
-              or a window that shrinks after growing keeps the old, taller board. */}
           <div className="absolute inset-0">
             <BoardView
               board={board}

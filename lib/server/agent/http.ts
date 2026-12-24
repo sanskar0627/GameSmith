@@ -13,7 +13,6 @@ const MODEL_REASON: Record<ModelUnavailableError["reason"], string> = {
   "unknown-model": "That model isn't available any more. Pick another one.",
 };
 
-/** Maps agent-run errors to JSON responses; anything unexpected is logged, never leaked. */
 export function runErrorResponse(error: unknown): Response {
   if (error instanceof UnauthorizedError) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (error instanceof GameNotFoundError) return Response.json({ error: "Not found" }, { status: 404 });

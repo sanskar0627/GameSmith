@@ -34,7 +34,6 @@ export function GameCard({
 }) {
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-[border-color,translate] duration-200 ease-forge hover:-translate-y-0.5 hover:border-foreground/20 focus-within:border-ember/50">
-      {/* Whole card opens the workspace; the menu sits above this layer. */}
       <Link
         href={`/g/${game.id}`}
         className="absolute inset-0 z-0 rounded-xl"

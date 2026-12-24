@@ -4,12 +4,6 @@ import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { ditherIndex, resolveColor } from "./engine";
 
-/**
- * <DitherImage> converts a same-origin image into a duotone (or N-tone)
- * ordered dither using theme colors. Used for game thumbnails so every
- * generated game shares one visual language in grids and lists.
- * Set `reveal` to fade to the original image on hover (parent needs `group`).
- */
 type DitherImageProps = {
   src: string;
   alt: string;
@@ -50,7 +44,6 @@ export function DitherImage({
       const h = Math.max(1, Math.ceil(rect.height / pixel));
       canvas.width = w;
       canvas.height = h;
-      // object-fit: cover
       const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
       const dw = img.naturalWidth * scale;
       const dh = img.naturalHeight * scale;

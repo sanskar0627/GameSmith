@@ -10,7 +10,6 @@ type Ctx = {
   state: ShipState;
   setState: (next: ShipState) => void;
   pending: boolean;
-  /** Runs a server action that returns fresh state; toasts errors. Resolves true on success. */
   act: (fn: () => Promise<ShipResult>, success?: string) => Promise<boolean>;
   step: WizardStep;
   go: (step: WizardStep) => void;

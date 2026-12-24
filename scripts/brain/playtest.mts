@@ -6,7 +6,7 @@ const { readFileSync, readdirSync, statSync } = await import("node:fs");
 const { join, relative } = await import("node:path");
 const sb = new SandboxClient(process.env.SANDBOX_MANAGER_URL!, process.env.SANDBOX_MANAGER_TOKEN!);
 const gameId = process.argv[2] ?? "0b0b0b0b-1111-4222-8333-444455556666";
-const src = process.argv[3]; // folder with files to upload (relative paths)
+const src = process.argv[3];
 const t0 = Date.now();
 const st = await sb.status(gameId);
 if (!st.running) await sb.start(gameId);

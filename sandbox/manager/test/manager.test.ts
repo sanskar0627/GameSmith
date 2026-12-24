@@ -19,7 +19,6 @@ import { LocalDriver } from "./local-driver.js";
 const TOKEN = "t".repeat(40);
 const GAME = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
-/** Never snapshotted by earlier tests, so it starts from the template. */
 const FRESH = "44444444-4444-4444-8444-444444444444";
 
 let clock = Date.now();
@@ -89,7 +88,6 @@ function call(method: string, p: string, body?: unknown, token = TOKEN) {
   });
 }
 
-/** Entry names of a plain tar (ustar headers, regular files only). */
 function tarNames(tar: Buffer): string[] {
   const names: string[] = [];
   let offset = 0;
@@ -124,11 +122,9 @@ describe("manager API", () => {
     expect(page.status).toBe(200);
     expect(page.headers.get("content-security-policy")).toBe("frame-ancestors http://app.test");
     const html = await page.text();
-    // Vite rewrote asset URLs under the private base.
     expect(html).toContain(`${status.previewPath}src/main.ts`);
     expect((await fetch(`${previewUrl}${status.previewPath}src/main.ts`)).status).toBe(200);
 
-    // Wrong or missing secret: plain 404, nothing proxied.
     const wrong = status.previewPath.replace(/-[A-Za-z0-9_-]{24}\//, `-${"x".repeat(24)}/`);
     expect((await fetch(`${previewUrl}${wrong}`)).status).toBe(404);
     expect((await fetch(`${previewUrl}/src/main.ts`)).status).toBe(404);
@@ -142,7 +138,6 @@ describe("manager API", () => {
     );
     expect(files.files.some((f) => f.path.startsWith("node_modules"))).toBe(false);
 
-    // Open the HMR socket through the proxy, as the browser would.
     const ws = new WebSocket(`${previewUrl.replace("http", "ws")}${previewPath}`, "vite-hmr");
     const messages: string[] = [];
     ws.on("message", (m) => messages.push(m.toString()));
@@ -150,7 +145,6 @@ describe("manager API", () => {
       ws.once("open", resolve);
       ws.once("error", reject);
     });
-    // Load the module so Vite tracks it for updates.
     await fetch(`${previewUrl}${previewPath}src/kit/palette.ts`);
 
     const write = await call("PUT", `/v1/sandboxes/${GAME}/files/src/kit/palette.ts`, "export const edited = 42;\n");
@@ -181,13 +175,11 @@ describe("manager API", () => {
     expect(await manager.snapshots.exists(GAME)).toBe(true);
     expect((await fetch(`${previewUrl}${first.previewPath}`)).status).toBe(404);
 
-    // Lose the workspace (e.g. a new host): the start restores the snapshot.
     await driver.removeWorkspace(GAME);
     const second = (await (await call("POST", `/v1/sandboxes/${GAME}/start`, {})).json()) as { previewPath: string };
     expect(second.previewPath).not.toBe(first.previewPath);
     expect(await (await call("GET", `/v1/sandboxes/${GAME}/files/src/notes.txt`)).text()).toBe("keep me");
 
-    // The download archive works while running.
     const archive = await call("GET", `/v1/sandboxes/${GAME}/archive`);
     expect(archive.headers.get("content-type")).toBe("application/gzip");
     expect((await archive.arrayBuffer()).byteLength).toBeGreaterThan(100);
@@ -215,12 +207,10 @@ describe("manager API", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/gzip");
     const names = tarNames(gunzipSync(Buffer.from(await res.arrayBuffer())));
-    // Paths are relative to the build folder, with hashed assets and a relative base.
     expect(names).toContain("index.html");
     expect(names.some((n) => /^assets\/index-[\w-]+\.js$/.test(n))).toBe(true);
     expect(names.every((n) => !n.startsWith("dist/") && !n.startsWith("/"))).toBe(true);
 
-    // The build output never ends up in snapshots or the file list.
     const files = (await (await call("GET", `/v1/sandboxes/${FRESH}/files`)).json()) as { files: { path: string }[] };
     expect(files.files.some((f) => f.path.startsWith("dist/"))).toBe(false);
   }, 120_000);
@@ -279,7 +269,6 @@ describe("preview proxy in its own container", () => {
     expect((await fetch(`${url}${previewPath}src/main.ts`)).status).toBe(200);
     expect(calls).toBe(1);
     expect((await fetch(`${url}/p/${GAME}-${"z".repeat(24)}/`)).status).toBe(404);
-    // A wrong token never validates anything.
     const bad = createPreviewServer(new RemotePreviewAuth(apiUrl, "wrong".repeat(8)), (id) => driver.upstream(id));
     await new Promise<void>((r) => bad.listen(0, "127.0.0.1", r));
     expect((await fetch(`http://127.0.0.1:${(bad.address() as AddressInfo).port}${previewPath}`)).status).toBe(404);

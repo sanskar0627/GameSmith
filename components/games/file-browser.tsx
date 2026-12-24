@@ -15,10 +15,6 @@ const ICON = {
   md: FileText,
 } as const;
 
-/**
- * Read-only source view, used by the design-review route (/g/demo/files).
- * Saved games get the live editor instead (components/editor/game-editor.tsx).
- */
 export function FileBrowser({ files }: { files: GameFile[] }) {
   const sorted = useMemo(
     () =>
@@ -34,7 +30,6 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
   const file = sorted.find((f) => f.path === active) ?? sorted[0];
   const lines = file?.content.replace(/\n$/, "").split("\n") ?? [];
 
-  // Group by directory for the tree.
   const groups = useMemo(() => {
     const map = new Map<string, GameFile[]>();
     for (const f of sorted) {
@@ -53,7 +48,6 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      /* clipboard blocked */
     }
   };
 
@@ -71,7 +65,6 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
 
   return (
     <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[240px_minmax(0,1fr)] md:grid-rows-1">
-      {/* Tree (desktop) / picker (mobile) */}
       <nav
         aria-label="Files"
         className="border-b border-hairline bg-surface md:border-r md:border-b-0"
@@ -128,7 +121,6 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
         </div>
       </nav>
 
-      {/* Code */}
       <section
         aria-label={file?.path}
         className="flex min-h-0 min-w-0 flex-col"

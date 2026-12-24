@@ -12,16 +12,9 @@ import type { ChatMessage } from "@/lib/workspace/types";
 import { GameNotFoundError, isUuid, requireGameAccessFor } from "./access";
 import { rotateContentKeys } from "./publish";
 
-/**
- * Games data access. Every function that changes a game takes the acting
- * user's id and checks ownership itself, so callers cannot forget to.
- */
-
 export const TITLE_MAX = 60;
 export const PROMPT_MAX = 2000;
 const PITCH_MAX = 280;
-
-/* --- Mapping to the UI contracts (lib/games/types.ts) ------------------- */
 
 export function toGameSummary(g: Game): GameSummary {
   return { id: g.id, title: g.title, status: g.status, updatedAt: g.updatedAt.toISOString(), thumbnailUrl: null };
@@ -47,7 +40,6 @@ export function toGameVersion(v: GameVersionRow): GameVersion {
     createdAt: v.createdAt.toISOString(),
     status: v.status,
     filesChanged: v.filesChanged,
-    // Restoring copies an old snapshot back into the sandbox.
     restorable: v.snapshotKey !== null,
   };
 }
@@ -62,11 +54,6 @@ export function toChatMessage(m: MessageRow): ChatMessage {
   };
 }
 
-/**
- * A readable working title from the first prompt: its first clause, cut at a
- * word boundary. "A knight crossing floating islands, collecting crystals"
- * becomes "A knight crossing floating islands".
- */
 export function titleFromPrompt(prompt: string): string {
   const clause = prompt.trim().split(/[.!?\n,;:—–]/)[0]?.replace(/\s+/g, " ").trim() ?? "";
   if (!clause) return "Untitled game";
@@ -79,11 +66,8 @@ export function titleFromPrompt(prompt: string): string {
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
-/* --- Reads --------------------------------------------------------------- */
-
 const live = (ownerId: string) => and(eq(games.ownerId, ownerId), isNull(games.deletedAt));
 
-/** The owner's games, most recently edited first. */
 export async function listGames(ownerId: string, database: Executor = db()): Promise<Game[]> {
   return database.select().from(games).where(live(ownerId)).orderBy(desc(games.updatedAt));
 }
@@ -92,7 +76,6 @@ export async function listRecentGames(ownerId: string, limit = 5, database: Exec
   return database.select().from(games).where(live(ownerId)).orderBy(desc(games.updatedAt)).limit(limit);
 }
 
-/** Newest first. Callers must have authorized access to the game. */
 export async function listVersions(gameId: string, database: Executor = db()): Promise<GameVersionRow[]> {
   return database
     .select()
@@ -101,7 +84,6 @@ export async function listVersions(gameId: string, database: Executor = db()): P
     .orderBy(desc(gameVersions.number));
 }
 
-/** Oldest first. Callers must have authorized access to the game. */
 export async function listMessages(gameId: string, database: Executor = db()): Promise<MessageRow[]> {
   return database
     .select()
@@ -110,12 +92,6 @@ export async function listMessages(gameId: string, database: Executor = db()): P
     .orderBy(asc(messages.createdAt), asc(messages.id));
 }
 
-/* --- Writes -------------------------------------------------------------- */
-
-/**
- * Creates a draft game from the first prompt, which becomes its first
- * message. `modelId` must be a catalog id (callers validate); null keeps the default.
- */
 export async function createGame(
   ownerId: string,
   prompt: string,
@@ -143,11 +119,6 @@ export async function createGame(
   });
 }
 
-/**
- * Updates one of the owner's live games in a single statement (no gap
- * between the ownership check and the write). Throws GameNotFoundError
- * when the id is malformed, unknown, deleted or someone else's.
- */
 async function updateOwned(
   ownerId: string,
   gameId: string,
@@ -174,11 +145,6 @@ export async function renameGame(ownerId: string, gameId: string, title: string,
   return updateOwned(ownerId, gameId, { title: cleanTitle(title) }, database);
 }
 
-/**
- * Changes who can play. Going private also rotates the published build's
- * content key, so links to the build files that were already handed out
- * stop working.
- */
 export async function setGameVisibility(
   ownerId: string,
   gameId: string,
@@ -192,13 +158,11 @@ export async function setGameVisibility(
   });
 }
 
-/** The model the agent uses for this game's next runs. */
 export async function setGameModel(ownerId: string, gameId: string, modelId: string, database: Executor = db()) {
   if (!isModelId(modelId)) throw new RangeError("Unknown model");
   return updateOwned(ownerId, gameId, { modelId }, database);
 }
 
-/** Moves a game out of the library. `restoreGame` brings it back. */
 export async function softDeleteGame(ownerId: string, gameId: string, database: Executor = db()) {
   return updateOwned(ownerId, gameId, { deletedAt: new Date() }, database);
 }
@@ -214,11 +178,6 @@ export async function restoreGame(ownerId: string, gameId: string, database: Exe
   return game;
 }
 
-/**
- * Copies a game with its versions, conversation and platforms. The copy is
- * always private and unpublished. The caller copies the sandbox files
- * (copyGameFiles in lib/server/sandbox/service.ts).
- */
 export async function duplicateGame(ownerId: string, gameId: string, database: Executor = db()): Promise<Game> {
   const source = await requireGameAccessFor(gameId, ownerId, "write", database);
   return database.transaction(async (tx) => {

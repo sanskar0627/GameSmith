@@ -10,7 +10,6 @@ const ok = async (): Promise<VerifyResult> => ({ ok: true });
 const sonnet = getModel("anthropic/claude-sonnet-5-6")!;
 const fable = getModel("anthropic/claude-fable-5-2")!;
 
-// serverEnv() caches, so tests that change platform keys load fresh modules.
 async function load() {
   vi.resetModules();
   return {

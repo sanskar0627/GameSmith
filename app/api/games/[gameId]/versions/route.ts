@@ -9,7 +9,6 @@ import { noStore, sandboxErrorResponse } from "@/lib/server/sandbox/http";
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-/** The game's versions, newest first. Owner only. */
 export async function GET(_request: Request, { params }: Ctx) {
   try {
     const { userId } = await requireApiUser();
@@ -21,10 +20,8 @@ export async function GET(_request: Request, { params }: Ctx) {
 }
 
 const body = z.object({ label: z.string().max(200).optional() });
-// Each save snapshots the whole workspace (up to 100 MB).
 const saves = new RateLimiter({ name: "version-save", limit: 30, windowMs: 10 * 60_000 });
 
-/** Saves the live files as a new version ("Save version" in the editor). 409 while the agent works. */
 export async function POST(request: Request, { params }: Ctx) {
   try {
     const { userId } = await requireApiUser();

@@ -1,9 +1,3 @@
-/**
- * Sound without asset files: feedback blips, a looping step sequencer for
- * music, and an engine tone. Browsers only allow audio after a user
- * gesture, so the context starts (or resumes) on the first key/click/tap.
- * Press M to mute (remembered in localStorage).
- */
 import "./storage";
 
 let ctx: AudioContext | null = null;
@@ -47,7 +41,6 @@ export function setMuted(value: boolean) {
   try {
     localStorage.setItem("gs-muted", value ? "1" : "0");
   } catch {
-    /* storage can be blocked in iframes */
   }
   if (master) master.gain.value = value ? 0 : 1;
 }
@@ -56,7 +49,6 @@ export function isMuted() {
   return muted;
 }
 
-/** One synth note with a pitch sweep. */
 export function blip(frequency = 660, duration = 0.12, type: OscillatorType = "square", volume = 0.08, sweep = 1.6) {
   const audio = audioContext();
   const dest = out();
@@ -73,7 +65,6 @@ export function blip(frequency = 660, duration = 0.12, type: OscillatorType = "s
   osc.stop(audio.currentTime + duration);
 }
 
-/** Short filtered noise (explosions, hits, snare). */
 export function noise(duration = 0.2, volume = 0.12, filter = 1200) {
   const audio = audioContext();
   const dest = out();
@@ -92,7 +83,6 @@ export function noise(duration = 0.2, volume = 0.12, filter = 1200) {
   src.start();
 }
 
-/** Ready-made feedback sounds. `vary` adds slight pitch variety so repeats don't grate. */
 const vary = (f: number) => f * (0.94 + Math.random() * 0.12);
 export const sfx = {
   pickup: () => blip(vary(880), 0.1, "triangle"),
@@ -111,13 +101,6 @@ export const sfx = {
   click: () => blip(1000, 0.03, "square", 0.03, 1),
 };
 
-/**
- * Looping music from step patterns (16 steps per bar). Uses the audio clock,
- * so rhythm games can read `sequencer.time()` and `beatAt()` for judging.
- *
- *   const music = new Sequencer(118, { kick: "x...x...x...x...", hat: "..x...x...x...x.", bass: [36, 0, 36, 0, 39, ...] });
- *   music.start(); music.onStep = (step) => pulse();
- */
 export type Pattern = { kick?: string; snare?: string; hat?: string; bass?: number[]; lead?: number[] };
 
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
@@ -152,12 +135,10 @@ export class Sequencer {
     this.timer = null;
   }
 
-  /** Seconds since start on the audio clock. */
   time(): number {
     return ctx ? ctx.currentTime - this.startedAt : 0;
   }
 
-  /** Audio time of step `n` since start. */
   stepTime(n: number): number {
     return n * this.stepSeconds;
   }
@@ -229,7 +210,6 @@ export class Sequencer {
   }
 }
 
-/** Continuous engine/thruster hum. setSpeed(0..1) changes pitch and volume. */
 export function engineTone(base = 60, type: OscillatorType = "sawtooth") {
   const audio = audioContext();
   const dest = out();

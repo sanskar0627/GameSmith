@@ -1,25 +1,14 @@
-/**
- * Error reporting without an SDK: one structured log line per error, plus an
- * event sent to Sentry when SENTRY_DSN is set (inert otherwise).
- *
- * Deliberately sends only the error (type, message, stack) and where it
- * happened. Never request headers, cookies, bodies or user input: those can
- * hold session tokens or users' API keys.
- */
 import { randomUUID } from "node:crypto";
 
 export type ErrorContext = {
-  /** Where: "request", "worker", ... */
   source: string;
   method?: string;
-  /** Path only, query string stripped (it can carry tokens). */
   path?: string;
   tags?: Record<string, string | undefined>;
 };
 
 type Dsn = { endpoint: string; publicKey: string; raw: string };
 
-/** https://<key>@<host>/<project> -> envelope endpoint. Undefined when unset or malformed. */
 export function parseDsn(dsn: string | undefined): Dsn | undefined {
   if (!dsn?.trim()) return undefined;
   try {
@@ -40,7 +29,6 @@ export function parseDsn(dsn: string | undefined): Dsn | undefined {
 
 type Frame = { function?: string; filename?: string; lineno?: number; colno?: number; in_app?: boolean };
 
-/** V8 stack -> Sentry frames (oldest call first). */
 export function stackFrames(stack: string | undefined): Frame[] {
   if (!stack) return [];
   const frames: Frame[] = [];

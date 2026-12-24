@@ -3,10 +3,6 @@ import { DitherField } from "@/components/dither/dither-field";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/**
- * The 404 message. The root not-found page wraps it in <main>; inside the app
- * shell (which already is the main landmark) it renders as a plain region.
- */
 export function NotFoundState({ inShell = false }: { inShell?: boolean }) {
   const Root = inShell ? "div" : "main";
   return (

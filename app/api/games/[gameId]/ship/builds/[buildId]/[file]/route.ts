@@ -5,7 +5,6 @@ import { getOrCreateProject } from "@/lib/server/ship/projects";
 
 type Ctx = { params: Promise<{ gameId: string; buildId: string; file: string }> };
 
-/** The signed AAB (for Google Play) or APK (to install on a phone). Owner only. */
 export async function GET(_request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();

@@ -19,22 +19,12 @@ import {
 } from "./keys";
 import { RateLimiter } from "./rate-limit";
 
-/**
- * Settings > API keys. The raw key arrives here once, is verified and
- * encrypted, and is never sent back: results carry only a summary
- * (provider, last 4, status). Errors never include the key, and failures
- * are logged without the input.
- */
-
 export type KeyActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const provider = z.enum(PROVIDERS, { error: "Unknown provider" });
-// Each save or re-check makes one request to the provider; cap how fast anyone can probe keys.
 const saves = new RateLimiter({ name: "key-save", limit: 10, windowMs: 10 * 60_000 });
-// Cheap writes (toggle, remove, custom models) still get a ceiling.
 const writes = new RateLimiter({ name: "key-write", limit: 60, windowMs: 10 * 60_000 });
 
-/** A custom OpenRouter model as the settings page shows it. */
 export type CustomModelSummary = { apiId: string; label: string; contextWindow: number; inputPrice: number; outputPrice: number };
 
 async function run<T>(label: string, fn: (userId: string) => Promise<T>): Promise<KeyActionResult<T>> {
@@ -47,7 +37,6 @@ async function run<T>(label: string, fn: (userId: string) => Promise<T>): Promis
     if (error instanceof CustomModelError) return { ok: false, error: error.message };
     if (error instanceof z.ZodError) return { ok: false, error: error.issues[0]?.message ?? "Invalid input" };
     if (error instanceof RateLimited) return { ok: false, error: "Too many attempts. Try again in a few minutes." };
-    // Log the failure kind only: the input may contain a key.
     console.error(`[keys] ${label} failed: ${error instanceof Error ? error.name : "unknown error"}`);
     return { ok: false, error: "Something went wrong. Try again." };
   }
@@ -100,7 +89,6 @@ export async function setKeyEnabledAction(
   });
 }
 
-/** Checks a saved key with the provider again. */
 export async function reverifyKeyAction(providerInput: string): Promise<KeyActionResult<ProviderKeySummary>> {
   return run("reverify", async (userId) => {
     const id = provider.parse(providerInput);

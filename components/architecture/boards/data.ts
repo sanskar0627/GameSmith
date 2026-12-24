@@ -1,17 +1,9 @@
 import type { Board, BoardEdge, BoardNode, Story, TableColumn } from "../types";
 
-/**
- * Board 5: the Postgres schema. The tables, columns and foreign keys are
- * read from lib/db/schema.ts at build time (see ../schema.ts), so this board
- * can't drift from the code. Only the notes and stories are written by hand.
- */
-
 export type TableInfo = {
   name: string;
   columns: TableColumn[];
-  /** Foreign keys: this table's column -> referenced table. */
   refs: { column: string; table: string; onDelete?: string }[];
-  /** Unique indexes, partial ones included (for notes). */
   uniques: string[];
 };
 
@@ -28,7 +20,6 @@ export function tableHeight(rows: number, more: boolean): number {
   return TOP + rows * ROW + (more ? ROW : 0) + 10;
 }
 
-/** Key columns first (pk, fk, unique), then the rest in schema order. */
 export function visibleColumns(table: TableInfo): { shown: TableColumn[]; hidden: number } {
   const rank = (c: TableColumn) => (c.key === "pk" ? 0 : c.key === "fk" ? 1 : c.key === "uq" ? 2 : 3);
   const ordered = table.columns.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i);
@@ -37,25 +28,21 @@ export function visibleColumns(table: TableInfo): { shown: TableColumn[]; hidden
   return { shown, hidden: table.columns.length - shown.length };
 }
 
-/** Depth = longest chain of foreign keys up to a table with none. */
 export function tableDepths(tables: TableInfo[]): Map<string, number> {
   const byName = new Map(tables.map((t) => [t.name, t]));
-  // Does `from` reach `to` by following foreign keys?
   const reaches = (from: string, to: string, seen = new Set<string>()): boolean => {
     if (from === to) return true;
     if (seen.has(from)) return false;
     seen.add(from);
     return (byName.get(from)?.refs ?? []).some((r) => reaches(r.table, to, seen));
   };
-  // An optional pointer that closes a cycle (games.published_build_id ->
-  // game_builds -> games) doesn't decide the layout: the owning side does.
   const counts = (table: TableInfo, ref: TableInfo["refs"][number]) =>
     ref.table !== table.name && byName.has(ref.table) && !(ref.onDelete === "set null" && reaches(ref.table, table.name));
   const depth = new Map<string, number>();
   const visiting = new Set<string>();
   const walk = (name: string): number => {
     if (depth.has(name)) return depth.get(name)!;
-    if (visiting.has(name)) return 0; // any other cycle: stop
+    if (visiting.has(name)) return 0;
     visiting.add(name);
     const table = byName.get(name);
     const parents = (table?.refs ?? []).filter((r) => table && counts(table, r));
@@ -68,7 +55,6 @@ export function tableDepths(tables: TableInfo[]): Map<string, number> {
   return depth;
 }
 
-/** Lays the tables out left to right by depth, each depth split into stacks of at most three. */
 export function buildDataBoard(tables: TableInfo[], notes: Record<string, Pick<BoardNode, "about" | "facts">> = {}): Board {
   const depths = tableDepths(tables);
   const maxDepth = Math.max(0, ...depths.values());
@@ -79,12 +65,10 @@ export function buildDataBoard(tables: TableInfo[], notes: Record<string, Pick<B
 
   for (let d = 0; d <= maxDepth; d++) {
     const group = tables.filter((t) => depths.get(t.name) === d);
-    // Order by where their parents sit, so lines cross less.
     const anchor = (t: TableInfo) => {
       const ys = t.refs.map((r) => centerY.get(r.table)).filter((y): y is number => y !== undefined);
       return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 0;
     };
-    // Tables that others point at go in the last stack, next to their children.
     const children = (t: TableInfo) => tables.filter((o) => o.refs.some((r) => r.table === t.name && o.name !== t.name)).length;
     group.sort((a, b) => children(a) - children(b) || anchor(a) - anchor(b) || a.name.localeCompare(b.name));
     for (let start = 0; start < group.length; start += MAX_STACK) {
@@ -134,7 +118,6 @@ export function buildDataBoard(tables: TableInfo[], notes: Record<string, Pick<B
     for (const ref of table.refs) {
       const parent = byId.get(ref.table);
       if (!parent || parent === child) continue;
-      // Normally the parent sits to the left; a pointer that closes a cycle goes the other way.
       const forward = parent.x > child.x;
       edges.push({
         id: `fk-${table.name}-${ref.column}`,
@@ -156,7 +139,6 @@ export function buildDataBoard(tables: TableInfo[], notes: Record<string, Pick<B
   };
 }
 
-/** Hand-written notes for known tables. New tables fall back to a plain note. */
 export const TABLE_NOTES: Record<string, Pick<BoardNode, "about" | "facts">> = {
   users: {
     about: "One row per Clerk user; the primary key is the Clerk user id. Deleting the account clears personal fields and deletes saved keys.",

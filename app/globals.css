@@ -1,5 +1,3 @@
-/* Clerk's styles sit in their own layer below utilities, so the appearance
-   classes in components/auth/clerk-appearance.ts can override them. */
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -7,26 +5,13 @@
 @import "@clerk/ui/themes/shadcn.css";
 
 @custom-variant dark (&:is(.dark *));
-/* Short viewports (small laptops): drop secondary hero content. */
 @custom-variant short (@media (max-height: 760px));
-/* Phones held sideways: very little height, so bands and heroes shrink. */
 @custom-variant squat (@media (max-height: 500px));
-/* Dual-screen devices spanned across a vertical hinge (Surface Duo, Galaxy Fold).
-   Pair with env(viewport-segment-*) to keep content off the hinge. */
 @custom-variant spanned (@media (horizontal-viewport-segments: 2));
 
-/* ==========================================================================
-   GameSmith design system: "Ember on Bone"
-   Palette sampled from public/logo.png. One warm neutral ramp (bone -> ink)
-   and one accent (ember). Everything else is texture, not hue.
-   See DESIGN.md for usage rules.
-   ========================================================================== */
-
-/* --- Static brand palette (theme-independent) ---------------------------- */
 @theme static {
-  /* Bone -> Ink: warm neutral ramp */
   --color-bone-50: #fcfaf5;
-  --color-bone-100: #f8f4ea; /* paper, logo background */
+  --color-bone-100: #f8f4ea;
   --color-bone-200: #efe9dc;
   --color-bone-300: #e2dacb;
   --color-bone-400: #c9c0ae;
@@ -34,18 +19,17 @@
   --color-bone-600: #6b6862;
   --color-bone-700: #45433f;
   --color-bone-800: #2a2926;
-  --color-bone-900: #1c1b19; /* ink, logo "Game" */
-  --color-bone-950: #121110; /* night */
+  --color-bone-900: #1c1b19;
+  --color-bone-950: #121110;
 
-  /* Ember: the single accent, logo "Smith" + sun */
   --color-ember-50: #fdf1ea;
   --color-ember-100: #fbe1d3;
   --color-ember-200: #f6c2a7;
   --color-ember-300: #f09f7b;
   --color-ember-400: #ea8158;
-  --color-ember-500: #e4663a; /* brand */
+  --color-ember-500: #e4663a;
   --color-ember-600: #ce5226;
-  --color-ember-700: #b83f16; /* ember text on bone (AA) */
+  --color-ember-700: #b83f16;
   --color-ember-800: #8f3112;
   --color-ember-900: #66240e;
 
@@ -53,13 +37,11 @@
   --color-bone: #f8f4ea;
   --color-night: #121110;
 
-  /* Type families (variables are set by next/font in app/layout.tsx) */
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
   --font-pixel: var(--font-geist-pixel), var(--font-geist-mono), monospace;
 
-  /* Type scale: editorial display + compact UI */
   --text-display-2xl: 4.5rem;
   --text-display-2xl--line-height: 0.95;
   --text-display-2xl--letter-spacing: -0.02em;
@@ -78,10 +60,8 @@
   --text-micro--line-height: 1;
   --text-micro--letter-spacing: 0.08em;
 
-  /* Large monitors: grids may add a column past this width. */
   --breakpoint-3xl: 112.5rem;
 
-  /* Motion */
   --ease-forge: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-pixel-blink: pixel-blink 1.2s steps(1, end) infinite;
   --animate-dither-march: dither-march 0.8s steps(4, end) infinite;
@@ -140,7 +120,6 @@
   }
 }
 
-/* --- Semantic tokens mapped for Tailwind + shadcn ------------------------- */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -174,7 +153,6 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* GameSmith semantics */
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
   --color-ember: var(--ember);
@@ -186,7 +164,6 @@
 
   --font-heading: var(--font-display);
 
-  /* Crisp radii: pixels, not pills */
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
@@ -199,21 +176,20 @@
   --shadow-float: 0 1px 0 0 var(--hairline), 0 12px 32px -16px var(--float-shadow);
 }
 
-/* Paper: the default theme, matches the logo. `.light` forces it inside a Night subtree. */
 :root,
 .light {
   --radius: 0.375rem;
 
   --background: #f8f4ea;
   --foreground: #1c1b19;
-  --surface: #f3eee2; /* recessed areas, sidebars */
-  --surface-raised: #fcfaf5; /* cards, inputs */
+  --surface: #f3eee2;
+  --surface-raised: #fcfaf5;
   --card: #fcfaf5;
   --card-foreground: #1c1b19;
   --popover: #fcfaf5;
   --popover-foreground: #1c1b19;
 
-  --primary: #1c1b19; /* ink */
+  --primary: #1c1b19;
   --primary-foreground: #f8f4ea;
   --secondary: #efe9dc;
   --secondary-foreground: #1c1b19;
@@ -223,9 +199,9 @@
   --accent-foreground: #1c1b19;
 
   --ember: #e4663a;
-  --ember-foreground: #1c1b19; /* ink on ember: 5.1:1 */
-  --ember-text: #b83f16; /* ember as text on paper: 5.1:1 */
-  --ember-soft: #fde9df; /* ember-text on it: 4.76:1 */
+  --ember-foreground: #1c1b19;
+  --ember-text: #b83f16;
+  --ember-soft: #fde9df;
 
   --destructive: #b3261e;
   --success: #3f6b47;
@@ -253,13 +229,11 @@
   --sidebar-border: #e2dacb;
   --sidebar-ring: #e4663a;
 
-  /* Dither tones used by <DitherField> palettes */
   --dither-ink: #1c1b19;
   --dither-paper: #f8f4ea;
   --dither-mid: #c9c0ae;
 }
 
-/* Night: the forge after dark */
 .dark {
   --background: #121110;
   --foreground: #f3eee2;
@@ -281,10 +255,10 @@
 
   --ember: #e4663a;
   --ember-foreground: #121110;
-  --ember-text: #ea8158; /* 6.0:1 on night */
+  --ember-text: #ea8158;
   --ember-soft: #2e1a12;
 
-  --destructive: #f47c74; /* >= 4.78:1 on its own tints over night */
+  --destructive: #f47c74;
   --success: #7fae86;
 
   --border: rgb(243 238 226 / 0.1);
@@ -315,13 +289,6 @@
   --dither-mid: #45433f;
 }
 
-/* ==========================================================================
-   Dither utilities
-   Ordered (Bayer 4x4) masks. The element's own background is the ink;
-   the mask decides which pixels show. Pair with bg-* colors:
-     <div class="bg-ember dither-50" />
-   Cell size is controlled by --dither-cell (default 8px = 2px pixels).
-   ========================================================================== */
 @utility dither-12 {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='1' height='1'/%3E%3Crect x='2' y='2' width='1' height='1'/%3E%3C/svg%3E");
   mask-size: var(--dither-cell, 8px) var(--dither-cell, 8px);
@@ -342,18 +309,15 @@
   mask-size: var(--dither-cell, 8px) var(--dither-cell, 8px);
   image-rendering: pixelated;
 }
-/* Coarser pixels for large surfaces */
 @utility dither-coarse {
   --dither-cell: 16px;
 }
 
-/* Halftone dots in currentColor (logo sun / clouds) */
 @utility bg-halftone {
   background-image: radial-gradient(currentColor 0.9px, transparent 1.3px);
   background-size: 5px 5px;
 }
 
-/* Paper grain. Adds a fixed noise layer above the element's background. */
 @utility grain {
   position: relative;
   isolation: isolate;
@@ -374,13 +338,11 @@
   }
 }
 
-/* Crisp scaling for pixel art and dithered canvases */
 @utility pixelated {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
 
-/* Small-caps pixel label used for eyebrows, chips, keys */
 @utility label-pixel {
   font-family: var(--font-pixel);
   font-size: var(--text-micro);
@@ -389,14 +351,11 @@
   text-transform: uppercase;
 }
 
-/* Spanned dual-screen: a slimmer sidebar so the left screen still holds a usable chat. */
 @media (horizontal-viewport-segments: 2) {
   [data-slot="sidebar-wrapper"] {
     --sidebar-width: 12rem !important;
-    /* Where app content starts: right of the sidebar. */
     --spanned-offset: 12rem;
   }
-  /* Dialogs open whole on the right screen instead of folding over the hinge. */
   [data-slot="dialog-content"],
   [data-slot="alert-dialog-content"] {
     left: calc(env(viewport-segment-left 1 0) + env(viewport-segment-width 1 0) / 2) !important;
@@ -404,8 +363,6 @@
   }
 }
 
-/* A full-width container whose centered content should sit on the right screen
-   of a spanned dual-screen device, not across the hinge. No effect elsewhere. */
 @utility spanned-right {
   @media (horizontal-viewport-segments: 2) {
     padding-left: max(1rem, calc(env(viewport-segment-left 1 0, 0px) - var(--spanned-offset, 0px) + 1rem));
@@ -432,7 +389,6 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-  /* Popups receive focus programmatically; the ring belongs on their contents. */
   [role="dialog"]:focus-visible,
   [role="alertdialog"]:focus-visible,
   [role="menu"]:focus-visible,

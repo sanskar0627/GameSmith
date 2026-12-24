@@ -2,14 +2,7 @@ import "server-only";
 
 import { crc32, deflateRawSync, gzipSync } from "node:zlib";
 
-/**
- * Archives in memory: reads the sandbox manager's tars (already sanitized by
- * the manager), writes zips for downloads and tar.gz for the Android builder. Everything happens in memory: a
- * game's source is capped at 100 MB by the manager, and usually a few
- * hundred kB.
- */
-
-export type ArchiveEntry = { path: string; dir: boolean; data: Buffer; mtime: Date; /** Unix permission bits (default 0644; 0755 for scripts). */ mode?: number };
+export type ArchiveEntry = { path: string; dir: boolean; data: Buffer; mtime: Date;  mode?: number };
 
 export class ArchiveError extends Error {
   constructor(message: string) {
@@ -27,13 +20,11 @@ function text(buf: Buffer, start: number, length: number): string {
 }
 
 function octal(buf: Buffer, start: number, length: number): number {
-  // Base-256 sizes (first byte 0x80) only appear above 8 GB.
   if (buf[start]! & 0x80) throw new ArchiveError("Archive entry is too large");
   const raw = text(buf, start, length).trim();
   return raw ? parseInt(raw, 8) : 0;
 }
 
-/** PAX records: "<length> <key>=<value>\n". Only `path` matters here. */
 function paxPath(data: Buffer): string | undefined {
   let offset = 0;
   let path: string | undefined;
@@ -50,7 +41,6 @@ function paxPath(data: Buffer): string | undefined {
   return path;
 }
 
-/** A relative path with no `..`, absolute or empty parts, or null. */
 export function safeEntryPath(raw: string): string | null {
   const name = raw.replace(/^\.\//, "").replace(/\/+$/, "");
   if (!name || name.startsWith("/") || name.includes("\\") || name.includes("\0")) return null;
@@ -59,7 +49,6 @@ export function safeEntryPath(raw: string): string | null {
   return name;
 }
 
-/** Reads regular files and directories from a ustar/pax tar. Anything else is skipped. */
 export function readTar(tar: Buffer): ArchiveEntry[] {
   const entries: ArchiveEntry[] = [];
   let offset = 0;
@@ -104,7 +93,6 @@ export function readTar(tar: Buffer): ArchiveEntry[] {
 }
 
 function dosDateTime(date: Date): { time: number; date: number } {
-  // Zip timestamps are local-time and start in 1980.
   const d = Number.isNaN(date.getTime()) || date.getFullYear() < 1980 ? new Date(1980, 0, 1) : date;
   return {
     time: (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2),
@@ -115,10 +103,6 @@ function dosDateTime(date: Date): { time: number; date: number } {
 const MAX_ZIP_ENTRIES = 0xffff;
 const MAX_ZIP_BYTES = 0xffffffff;
 
-/**
- * A plain zip (no zip64). Files are deflated when that makes them smaller.
- * `root` puts every entry under one folder, like a repository download.
- */
 export function writeZip(entries: ArchiveEntry[], root = ""): Buffer {
   if (entries.length + 1 > MAX_ZIP_ENTRIES) throw new ArchiveError("Too many files to zip");
   const base = root ? `${root.replace(/\/+$/, "")}/` : "";
@@ -141,8 +125,8 @@ export function writeZip(entries: ArchiveEntry[], root = ""): Buffer {
 
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4); // version needed
-    local.writeUInt16LE(0x0800, 6); // UTF-8 names
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6);
     local.writeUInt16LE(useDeflate ? 8 : 0, 8);
     local.writeUInt16LE(time, 10);
     local.writeUInt16LE(date, 12);
@@ -155,7 +139,7 @@ export function writeZip(entries: ArchiveEntry[], root = ""): Buffer {
 
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE((3 << 8) | 20, 4); // made by: Unix, spec 2.0
+    central.writeUInt16LE((3 << 8) | 20, 4);
     central.writeUInt16LE(20, 6);
     central.writeUInt16LE(0x0800, 8);
     central.writeUInt16LE(useDeflate ? 8 : 0, 10);
@@ -165,7 +149,6 @@ export function writeZip(entries: ArchiveEntry[], root = ""): Buffer {
     central.writeUInt32LE(body.length, 20);
     central.writeUInt32LE(raw.length, 24);
     central.writeUInt16LE(name.length, 28);
-    // extra, comment, disk start, internal attributes stay 0
     const mode = entry.dir ? 0o40755 : 0o100000 | (entry.mode ?? 0o644);
     central.writeUInt32LE(((mode << 16) | (entry.dir ? 0x10 : 0)) >>> 0, 38);
     central.writeUInt32LE(offset, 42);
@@ -184,7 +167,6 @@ export function writeZip(entries: ArchiveEntry[], root = ""): Buffer {
   return Buffer.concat([...locals, ...centrals, end]);
 }
 
-/** Folder and file name for a download, from the game's title. */
 export function archiveName(title: string): string {
   const slug = title
     .normalize("NFKD")
@@ -196,8 +178,6 @@ export function archiveName(title: string): string {
     .replace(/-+$/, "");
   return slug || "game";
 }
-
-/* --- Writing tar.gz (the Android builder takes its project this way) ----------- */
 
 function tarHeader(name: string, size: number, mode: number, mtime: Date): Buffer {
   const header = Buffer.alloc(512, 0);
@@ -226,7 +206,6 @@ function tarHeader(name: string, size: number, mode: number, mtime: Date): Buffe
   return header;
 }
 
-/** A gzipped ustar archive (files only; directories are implied). */
 export function writeTarGz(entries: ArchiveEntry[]): Buffer {
   const parts: Buffer[] = [];
   for (const e of entries) {

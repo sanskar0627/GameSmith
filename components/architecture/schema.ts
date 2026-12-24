@@ -8,11 +8,6 @@ import * as schema from "@/lib/db/schema";
 import type { TableInfo } from "./boards/data";
 import type { TableColumn } from "./types";
 
-/**
- * Reads the Drizzle schema into plain table descriptions for the data
- * model board. Runs on the server when the page renders (no database
- * connection: it only inspects the table objects).
- */
 export function readSchema(): TableInfo[] {
   const tables: TableInfo[] = [];
   for (const value of Object.values(schema)) {

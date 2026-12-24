@@ -5,13 +5,6 @@ import { z } from "zod";
 
 import manifest from "./assets-manifest.json";
 
-/**
- * search_assets: finds models in the CC0 asset library baked into every
- * sandbox (sandbox/template/assets, built by scripts/assets). The manifest
- * is a generated copy (the app image doesn't include sandbox/). Games load
- * a result with the kit's loadModel(id).
- */
-
 export type AssetEntry = {
   id: string;
   category: string;
@@ -20,7 +13,6 @@ export type AssetEntry = {
   bytes: number;
   skinned: boolean;
   animations: string[];
-  /** Bounding box size [x, y, z] in model units. */
   size: number[];
 };
 type Manifest = { version: number; totalBytes: number; packs: { id: string; name: string; author: string; license: string; models: number }[]; assets: AssetEntry[] };
@@ -56,7 +48,6 @@ function words(text: string): string[] {
 
 export type SearchInput = { query: string; category?: string; animated?: boolean; limit?: number };
 
-/** Ranked library matches. Pure (reads the bundled manifest). */
 export function searchAssets({ query, category, animated, limit = 12 }: SearchInput, assets: AssetEntry[] = library.assets) {
   const terms = words(query);
   const scored: { a: AssetEntry; score: number }[] = [];
@@ -69,7 +60,6 @@ export function searchAssets({ query, category, animated, limit = 12 }: SearchIn
     let score = 0;
     for (const t of terms) {
       const alts = SYNONYMS[t] ?? [];
-      // The word itself counts more than its synonyms, names more than tags.
       if (nameWords.has(t)) score += 3;
       else if (alts.some((w) => nameWords.has(w))) score += 2;
       else if (tags.has(t)) score += 2;
@@ -116,7 +106,6 @@ export function assetTools() {
   };
 }
 
-/** Prompt section about the library (rides with the per-game context). */
 export const ASSETS_DOCS = `# 3D models (asset library)
 Every project has a built-in library of ${library.assets.length} CC0 low-poly models (Kenney, Quaternius) on disk: no network needed. Find them with search_assets, then in code:
 - import { loadModel, preloadModels } from "./kit" (or "../kit"). const m = await loadModel(id, { height?, fit?, ground?=true }) -> { scene (Group to add), animations, clip(...names), size }. Cached per id; each call returns a clone (skinned meshes included). preloadModels([ids]) behind the title screen.

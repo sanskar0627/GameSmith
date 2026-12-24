@@ -13,11 +13,6 @@ const PALETTE = [
   "--color-ember-200",
 ];
 
-/**
- * Game cover. A real screenshot is dithered into the house palette (and
- * revealed on hover). Before the first screenshot exists, a generated
- * landscape from the game's seed stands in, so every card has a cover.
- */
 export function GameCover({
   title,
   thumbnailUrl,

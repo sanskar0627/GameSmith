@@ -45,25 +45,10 @@ import { cn } from "@/lib/utils";
 import { DeleteFileDialog, PathDialog } from "./editor-dialogs";
 import { useEditorSession } from "./editor-session";
 
-// CodeMirror (all language modes) is the heaviest part of this page: its own chunk,
-// fetched in parallel, so the file tree and preview don't wait for it.
 const CodeEditor = dynamic(() => import("./code-editor").then((m) => m.CodeEditor), {
   ssr: false,
   loading: () => <div className="h-full w-full bg-background" aria-hidden />,
 });
-
-/**
- * The live editor (Phase 8): the game's real files from its sandbox, a
- * CodeMirror editor and the running preview side by side. Edits save on
- * their own shortly after you stop typing (or with Cmd/Ctrl+S); Vite in the
- * sandbox hot-reloads the preview.
- *
- * Live sync with the agent: while Smith works on the game, the editor
- * follows the run's events and reloads each file Smith writes. Your own
- * edits are never overwritten: saving pauses during the run (the server
- * refuses hand edits then too), and if Smith changed a file you also edited,
- * you choose which version to keep.
- */
 
 type Doc =
   | { status: "loading" }
@@ -71,15 +56,12 @@ type Doc =
   | { status: "error"; message: string }
   | { status: "ready"; content: string; saved: string };
 
-/** Smith changed a file that has unsaved edits here. */
 type Conflict = { kind: "changed"; remote: string } | { kind: "deleted" };
 
 type DialogState = { kind: "create" } | { kind: "rename"; path: string } | { kind: "delete"; path: string } | null;
 
 const AUTOSAVE_MS = 700;
-/** How often an open editor looks for an agent run it should follow. */
 const RUN_POLL_MS = 4000;
-/** package.json can't be renamed or deleted (the sandbox re-seeds without it). */
 const LOCKED = new Set(["package.json"]);
 const WRITE_TOOLS = new Set(["write_file", "replace_text", "delete_file"]);
 
@@ -106,7 +88,6 @@ function defaultFile(files: FileEntry[]): string | null {
   );
 }
 
-/** "./src//main.ts" -> "src/main.ts", as the server normalizes it. */
 function cleanPath(path: string): string {
   return path
     .split("/")
@@ -149,8 +130,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
     setAgentBusy(agentRun !== null);
   }, [agentRun, setAgentBusy]);
 
-  /* --- Loading ---------------------------------------------------------- */
-
   const open = useCallback(
     async (path: string) => {
       setActive(path);
@@ -170,7 +149,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
     let cancelled = false;
     (async () => {
       try {
-        // Listing wakes the sandbox when it sleeps; the preview hook follows.
         const list = sortFiles(await listFiles(gameId));
         if (cancelled) return;
         setFiles(list);
@@ -187,8 +165,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
     };
   }, [gameId, open]);
 
-  /* --- Saving ----------------------------------------------------------- */
-
   const save = useCallback(
     async (path: string): Promise<boolean> => {
       clearTimeout(timers.current.get(path));
@@ -198,7 +174,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
 
       const doc = docsRef.current[path];
       if (doc?.status !== "ready" || doc.content === doc.saved) return true;
-      // Held while Smith works, and until a conflict with its changes is settled.
       if (agentRef.current || conflictsRef.current[path]) return false;
       const sent = doc.content;
       if (new TextEncoder().encode(sent).byteLength > MAX_FILE_BYTES) {
@@ -220,7 +195,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
           return true;
         } catch (error) {
           if (error instanceof FilesApiError && error.code === "busy") {
-            // Smith started between two checks: hold the edit, follow the run.
             setAgentRun((r) => r ?? "starting");
             return false;
           }
@@ -262,7 +236,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
     );
   };
 
-  // Unsaved edits: flush timers on unmount, warn before leaving the page.
   useEffect(() => {
     const pending = timers.current;
     const warn = (e: BeforeUnloadEvent) => {
@@ -278,14 +251,11 @@ export function GameEditor({ gameId }: { gameId: string }) {
     };
   }, [save]);
 
-  /* --- Live sync with the agent ------------------------------------------ */
-
   const refreshList = useCallback(async () => {
     try {
       const list = sortFiles(await listFiles(gameId));
       setFiles(list);
       const paths = new Set(list.map((f) => f.path));
-      // Files Smith deleted: drop clean ones, flag edited ones.
       for (const [path, doc] of Object.entries(docsRef.current)) {
         if (paths.has(path)) continue;
         if (isDirty(doc)) setConflicts((c) => ({ ...c, [path]: { kind: "deleted" } }));
@@ -298,14 +268,11 @@ export function GameEditor({ gameId }: { gameId: string }) {
       }
       setActive((a) => (a && !paths.has(a) && !isDirty(docsRef.current[a]) ? defaultFile(list) : a));
     } catch {
-      /* the next sync tries again */
     }
   }, [gameId]);
 
-  /** Pulls Smith's version of an open file. Clean files update in place; edited ones get a conflict. */
   const syncFile = useCallback(
     async (path: string) => {
-      // Only open text files can be out of date; others load fresh when opened.
       if (docsRef.current[path]?.status !== "ready") return;
       let text: string | null;
       try {
@@ -331,7 +298,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
     [gameId, refreshList],
   );
 
-  /** After a run: anything still unsaved is saved unless Smith changed that file too. */
   const settleAfterRun = useCallback(async () => {
     await refreshList();
     for (const path of Object.keys(docsRef.current)) {
@@ -384,7 +350,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
         }
       };
       source.onerror = () => {
-        // The browser reconnects on its own; a closed stream means the run is gone.
         if (source?.readyState === EventSource.CLOSED) stop();
       };
     };
@@ -396,7 +361,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
         if (runId) follow(runId);
         else if (agentRef.current === "starting") setAgentRun(null);
       } catch {
-        /* offline: try again on the next tick */
       }
     };
 
@@ -412,7 +376,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
     };
   }, [gameId, refreshList, syncFile, settleAfterRun]);
 
-  // A busy save means a run just started: look for it now rather than on the next tick.
   useEffect(() => {
     if (agentRun !== "starting") return;
     let cancelled = false;
@@ -451,7 +414,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
       }
       return;
     }
-    // Keep mine: what's on the server is now Smith's version; write ours over it.
     if (doc?.status !== "ready") return;
     const base = conflict.kind === "changed" ? conflict.remote : "\u0000deleted";
     const next = { ...doc, saved: base };
@@ -461,8 +423,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
       if (ok && conflict.kind === "deleted") void refreshList();
     });
   };
-
-  /* --- File operations -------------------------------------------------- */
 
   const create = async (path: string) => {
     setDialog(null);
@@ -516,8 +476,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
       toast.add({ type: "error", title: "Couldn’t delete that file", description: messageOf(error) });
     }
   };
-
-  /* --- Render ----------------------------------------------------------- */
 
   const dirty = useMemo(() => new Set(Object.keys(docs).filter((p) => isDirty(docs[p]))), [docs]);
   const paths = useMemo(() => (files ?? []).map((f) => f.path), [files]);
@@ -656,8 +614,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
   );
 }
 
-/* --- Pieces -------------------------------------------------------------- */
-
 const ICONS: Record<string, typeof FileCode2> = { json: FileJson, md: FileText, txt: FileText };
 
 function iconFor(path: string) {
@@ -787,7 +743,6 @@ function EditorPane({
   doc: Doc | undefined;
   saving: boolean;
   failed: boolean;
-  /** Saving waits while the agent works. */
   held: boolean;
   conflict?: Conflict;
   onResolve: (keep: "mine" | "theirs") => void;

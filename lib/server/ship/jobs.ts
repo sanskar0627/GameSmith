@@ -35,13 +35,6 @@ import { androidEntries, type NativeConfig } from "./native-project";
 import { readBuildFiles, servePublishedBuild } from "./preview-server";
 import { getOrCreateProject, openKeystore, publishedBuildFor, ShipError, storeKeystore } from "./projects";
 
-/**
- * Background work for shipping: Android builds, mobile playtests and store
- * screenshots. Same deployment model as agent runs: a BullMQ queue
- * (`ship-jobs`, run by the worker with concurrency 1, because Gradle and
- * Chrome are heavy) or inline in development.
- */
-
 export const SHIP_QUEUE = "ship-jobs";
 
 export type ShipJob =
@@ -55,7 +48,6 @@ const globalForShip = globalThis as unknown as {
   __gsBuilderDeps?: BuilderDeps;
 };
 
-/** Tests swap the executor and the builder transport. */
 export function setShipRuntimeForTests(runtime: { inline?: (job: ShipJob) => Promise<void>; builder?: BuilderDeps } | null) {
   globalForShip.__gsShipInline = runtime?.inline;
   globalForShip.__gsBuilderDeps = runtime?.builder;
@@ -87,9 +79,6 @@ export async function executeShipJob(job: ShipJob): Promise<void> {
   return executeScreenshots(job.ownerId, job.gameId);
 }
 
-/* --- Android builds ----------------------------------------------------------- */
-
-/** A build whose worker stopped sending heartbeats for this long is failed. */
 export const BUILD_STALE_MS = 25 * 60_000;
 
 export async function sweepStaleBuilds(database: Executor = db()): Promise<number> {
@@ -101,11 +90,6 @@ export async function sweepStaleBuilds(database: Executor = db()): Promise<numbe
   return rows.length;
 }
 
-/**
- * Queues an Android build of the published web build. Takes the next build
- * number (never reused) and saves it on the project, so "version bumped"
- * holds for every build without the owner having to remember.
- */
 export async function startAndroidBuild(ownerId: string, gameId: string, database: Executor = db()): Promise<NativeBuild> {
   if (!builderConfigured() && !globalForShip.__gsBuilderDeps) throw new BuilderUnavailableError();
   const game = await requireGameAccessFor(gameId, ownerId, "write", database);
@@ -161,7 +145,6 @@ function nativeConfig(project: AppProject, orientation: NativeConfig["orientatio
   };
 }
 
-/** Keystore password: random, letters/digits only (keytool and Gradle properties safe). */
 function newPassword() {
   return randomBytes(24).toString("base64url").replace(/[^A-Za-z0-9]/g, "").slice(0, 32).padEnd(20, "x");
 }
@@ -302,7 +285,6 @@ export async function getNativeBuild(ownerId: string, gameId: string, buildId: s
   return row;
 }
 
-/** Public install link (QR code): the token is the capability, only for a succeeded build of a live game. */
 export async function buildByInstallToken(token: string, database: Executor = db()) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const [row] = await database
@@ -316,9 +298,6 @@ export async function buildByInstallToken(token: string, database: Executor = db
   return row;
 }
 
-/* --- Playtest and screenshots ---------------------------------------------- */
-
-/** Same lookup as the agent's playtest: PLAYTEST_CHROME_PATH, else a Chrome installed in a usual place. */
 export function chromePath(): string | null {
   return findChrome(serverEnv().PLAYTEST_CHROME_PATH);
 }
@@ -348,7 +327,6 @@ async function gameAndBuild(ownerId: string, gameId: string, database: Executor)
   return { game, published };
 }
 
-/** Text of the game's own scripts, to spot restart/pause screens that aren't open at load. */
 async function scriptText(files: { path: string; data: Buffer }[]): Promise<string> {
   return files
     .filter((f) => f.path.endsWith(".js") || f.path.endsWith(".html"))
@@ -392,7 +370,6 @@ export async function executeScreenshots(ownerId: string, gameId: string, databa
     const orientation = game.orientation === "both" ? "portrait" : game.orientation;
     const server = await servePublishedBuild(published);
     const captured: ScreenshotAsset[] = [];
-    // Locked to the local build server: the published game's code can't reach anything else (lib/server/chrome.ts).
     const browser = await launchLockedChrome({ executablePath, url: server.url, sandbox: "off" }).catch(async (error) => {
       await server.close();
       throw error;
@@ -404,7 +381,6 @@ export async function executeScreenshots(ownerId: string, gameId: string, databa
         const page = await context.newPage();
         await page.goto(server.url, { waitUntil: "load", timeout: 30_000 });
         await page.waitForTimeout(1800);
-        // Get past the start screen: games start on a tap.
         await page.touchscreen.tap(viewport.width / 2, viewport.height / 2);
         for (let i = 0; i < SCREENSHOTS_PER_DEVICE; i++) {
           await page.waitForTimeout(i === 0 ? 1500 : 2200);
@@ -424,7 +400,6 @@ export async function executeScreenshots(ownerId: string, gameId: string, databa
     const devices = new Set(captured.map((c) => c.device));
     const screenshots = [...project.screenshots.filter((s) => s.source === "uploaded" || !devices.has(s.device)), ...captured];
     await setActivity(ownerId, gameId, { kind: "screenshots", status: "done", at: at() }, database, { screenshots });
-    // A generated icon follows the new gameplay; an uploaded one is the owner's choice and stays.
     if (project.iconSource !== "uploaded") {
       const fresh = await getOrCreateProject(ownerId, gameId, database);
       await database.update(appProjects).set({ iconKey: null }).where(eq(appProjects.gameId, gameId));

@@ -85,7 +85,6 @@ describe("generate_asset tool", () => {
     expect(String(result.howToUse)).toContain("RepeatWrapping");
     expect(parts).toHaveLength(1);
     expect(parts[0]).toMatchObject({ type: "asset", id: "call-1", kind: "texture", state: "done", estimate: { sparks: 32, costMicroUsd: 16_000, paidWith: "credits" }, charged: 32 });
-    // The plan's art direction goes with the prompt.
     expect(String(fal.submitted[0]!.body.prompt)).toContain("warm sunset palette");
     expect(sandbox.files.has("public/assets/gen/textures/desert-floor.webp")).toBe(true);
   });

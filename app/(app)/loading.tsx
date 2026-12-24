@@ -1,6 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Page-area skeleton inside the app shell (the sidebar stays put). */
 export default function AppLoading() {
   return (
     <div aria-busy="true" aria-label="Loading" className="flex flex-1 flex-col">

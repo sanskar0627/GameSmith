@@ -21,12 +21,6 @@ import { named } from "../kit";
 import { CONFIG, LANE_X, type PowerupKind } from "./config";
 import { THEME } from "./theme";
 
-/**
- * Power-up pickups floating over the track, and their icons. Built from
- * primitives so each reads instantly: a horseshoe magnet, a twin-tank
- * jetpack, a "2x" star badge.
- */
-
 type Pickup = { kind: PowerupKind; root: Object3D; z: number; x: number };
 
 function metal(color: string, emissive = 0.25) {
@@ -101,7 +95,6 @@ export class Powerups {
     this.lastAt = Infinity;
   }
 
-  /** Maybe places a power-up in a free lane of a new row. */
   maybeSpawn(z: number, freeLanes: number[], distance: number, rand: () => number) {
     const c = CONFIG.powerups;
     if (!freeLanes.length || distance < c.from || this.lastAt - z < c.minGap || rand() > c.chance) return;

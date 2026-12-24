@@ -54,7 +54,6 @@ async function ownGame(fields: Partial<typeof games.$inferInsert> = {}) {
   return game;
 }
 
-/** Fetches a published file the way the play page's iframe does: no cookies, just the URL. */
 async function content(src: string, file?: string) {
   const m = /^\/play\/([^/]+)\/b\/([^/]+)\/(.*)$/.exec(src)!;
   const rest = file ?? m[3]!;
@@ -80,7 +79,6 @@ describe("publishing", () => {
     const url = await src(game.id);
     expect(url).toMatch(new RegExp(`^/play/${game.id}/b/[A-Za-z0-9_-]{24}/index.html$`));
 
-    // The sandbox goes to sleep; the published game still plays.
     manager.state.running = false;
     manager.calls.length = 0;
     const page = await content(url!);
@@ -88,7 +86,6 @@ describe("publishing", () => {
     expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8");
     const html = await page.text();
     expect(html).toContain("./assets/index-abc123.js");
-    // Storage is made safe before any game script runs (opaque origin).
     expect(html).toContain(STORAGE_SHIM);
     expect(html.indexOf(STORAGE_SHIM)).toBeLessThan(html.indexOf("./assets/index-abc123.js"));
     expect(Number(page.headers.get("content-length"))).toBe(new TextEncoder().encode(html).byteLength);
@@ -276,7 +273,6 @@ describe("downloading a playable build", () => {
       "floating-islands-playable/assets/sprite.png",
       "floating-islands-playable/index.html",
     ]);
-    // Nothing gets published by a download.
     expect(await db().select().from(gameBuilds)).toHaveLength(0);
   });
 });

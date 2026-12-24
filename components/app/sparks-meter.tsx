@@ -1,11 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-/**
- * This period's allowance at a glance: what is left, as a number and a bar
- * that empties as you build. Turns ember-text when nearly spent.
- * `extra` is pack sparks (never expire), shown below when there are any.
- */
 export function SparksMeter({ used, allowance, extra = 0 }: { used: number; allowance: number; extra?: number }) {
   const pct = Math.min(100, Math.round((used / Math.max(1, allowance)) * 100));
   const left = Math.max(0, allowance - used);

@@ -154,7 +154,6 @@ describe("delete and restore", () => {
     const game = await insertGame("user_a");
     await softDeleteGame("user_a", game.id);
     expect(await listGames("user_a")).toHaveLength(0);
-    // Deleted games can't be changed until restored.
     await expect(renameGame("user_a", game.id, "Ghost")).rejects.toBeInstanceOf(GameNotFoundError);
 
     await restoreGame("user_a", game.id);
@@ -166,7 +165,6 @@ describe("delete and restore", () => {
     await createUser("user_b");
     const game = await insertGame("user_a", { deletedAt: new Date() });
     await expect(restoreGame("user_b", game.id)).rejects.toBeInstanceOf(GameNotFoundError);
-    // Restoring a game that is not deleted is also "not found".
     const live = await insertGame("user_a");
     await expect(restoreGame("user_a", live.id)).rejects.toBeInstanceOf(GameNotFoundError);
   });
@@ -192,7 +190,6 @@ describe("duplicateGame", () => {
     expect(copy.id).not.toBe(source.id);
     expect((await listVersions(copy.id)).map((v) => v.number)).toEqual([2, 1]);
     expect((await listMessages(copy.id)).map((m) => m.parts)).toEqual((await listMessages(source.id)).map((m) => m.parts));
-    // The source is untouched.
     expect((await listVersions(source.id))).toHaveLength(2);
   });
 

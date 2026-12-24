@@ -1,16 +1,3 @@
-// GameSmith Android builder service.
-//
-// A tiny HTTP server (no dependencies) inside the builder image. The worker
-// sends it a gzipped tar of a generated Capacitor project; it runs Gradle
-// offline against the pre-warmed cache and streams NDJSON back:
-//   {"type":"phase","phase":"..."}  {"type":"log","line":"..."}
-//   {"type":"result","ok":true,"aab":"<base64>","apk":"<base64>","badging":"...","verify":"..."}
-//   {"type":"result","ok":false,"error":"..."}
-//
-// One build at a time (Gradle is heavy; the box is small). Every request
-// needs `Authorization: Bearer $BUILDER_TOKEN`. The service is meant to sit
-// on an internal network that only the worker can reach.
-
 import { spawn } from "node:child_process";
 import { timingSafeEqual, randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, stat } from "node:fs/promises";
@@ -56,7 +43,6 @@ async function readBody(req, limit) {
   return Buffer.concat(chunks);
 }
 
-/** Runs a command, feeding each output line to onLine. Resolves with the exit code. */
 function run(cmd, args, { cwd, env, onLine, timeoutMs, input }) {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: ["pipe", "pipe", "pipe"] });
@@ -87,7 +73,6 @@ function run(cmd, args, { cwd, env, onLine, timeoutMs, input }) {
       if (timer) clearTimeout(timer);
       resolve({ code: timedOut ? -1 : code, timedOut, out });
     };
-    // A command that can't start (missing, not executable) must not crash the server.
     child.on("error", (error) => {
       out += `\n${error.message}`;
       done(-2);
@@ -100,7 +85,6 @@ const SAFE_ALIAS = /^[a-z][a-z0-9_-]{0,31}$/;
 const SAFE_PASSWORD = /^[A-Za-z0-9_-]{16,128}$/;
 const SAFE_DNAME = /^[A-Za-z0-9 .,=_'&-]{3,200}$/;
 
-/** Generates a PKCS12 upload keystore with keytool. Returns base64 + fingerprints. */
 async function keygen(body) {
   const { alias, password, dname } = body ?? {};
   if (!SAFE_ALIAS.test(alias ?? "") || !SAFE_PASSWORD.test(password ?? "") || !SAFE_DNAME.test(dname ?? "")) {
@@ -110,7 +94,6 @@ async function keygen(body) {
   await mkdir(dir, { recursive: true });
   try {
     const file = path.join(dir, "upload.p12");
-    // 10,000 days (27 years): Play requires upload keys valid past 2033.
     const result = await run(
       "keytool",
       ["-genkeypair", "-noprompt", "-storetype", "PKCS12", "-keystore", file, "-alias", alias, "-keyalg", "RSA", "-keysize", "4096",
@@ -136,27 +119,22 @@ async function exists(file) {
   }
 }
 
-/** Unpacks the project, runs Gradle offline, verifies and returns the artifacts. */
 async function build(archive, send) {
   const dir = path.join(WORK, `job-${randomUUID()}`);
   await mkdir(dir, { recursive: true });
   try {
     send({ type: "phase", phase: "unpack" });
-    // GNU tar strips leading "/" and refuses "../" members by default.
     const untar = await run("tar", ["-xzf", "-", "--no-same-owner", "--no-same-permissions", "-C", dir], {
       cwd: dir, input: archive, timeoutMs: 120_000,
     });
     if (untar.code !== 0) throw new Error("Could not unpack the project: " + untar.out.slice(-300));
     const android = path.join(dir, "android");
     if (!(await exists(path.join(android, "gradlew")))) throw new Error("The project has no android/gradlew");
-    // Gradle writes build output inside included projects, so Capacitor's Android library gets a
-    // writable copy per job (the image's node_modules is read-only). The build cache keeps it fast.
     await mkdir(path.join(dir, "node_modules", "@capacitor"), { recursive: true });
     const copy = await run("cp", ["-r", path.join(NODE_MODULES, "@capacitor", "android"), path.join(dir, "node_modules", "@capacitor", "android")], { cwd: dir, timeoutMs: 60_000 });
     if (copy.code !== 0) throw new Error("Could not prepare the Capacitor library: " + copy.out.slice(-300));
 
     send({ type: "phase", phase: "gradle" });
-    // Through sh: the work dir may be a noexec tmpfs, and the exec bit may not survive packing.
     const gradle = await run(
       "sh",
       ["./gradlew", "--offline", "--no-daemon", "--build-cache", "--console=plain", "--max-workers=2", "bundleRelease", "assembleRelease"],

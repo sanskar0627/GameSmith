@@ -18,15 +18,6 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 import { loadModel, named, type Model, type ModelOptions } from "../kit";
 
-/**
- * Model helpers on top of the kit's loadModel:
- * - safeModel: never throws; a missing id becomes a visible placeholder box
- *   and a console error (the playtest reports it, so it gets fixed).
- * - Props: one static model drawn many times with InstancedMesh (one draw
- *   call per material for ALL copies). Used for buildings, train cars,
- *   barriers, coins: the draw-call budget stays under ~150 on phones.
- */
-
 export async function safeModel(id: string, options: ModelOptions = {}): Promise<Model> {
   try {
     return await loadModel(id, options);
@@ -46,7 +37,6 @@ export async function safeModel(id: string, options: ModelOptions = {}): Promise
   }
 }
 
-/** Multiplies a color into every material of a model (skins, themed props). */
 export function tintModel(root: Object3D, tint: string | undefined, emissive?: { color: string; intensity: number }) {
   if (!tint && !emissive) return;
   const color = tint ? new Color(tint) : null;
@@ -66,11 +56,6 @@ export function tintModel(root: Object3D, tint: string | undefined, emissive?: {
   });
 }
 
-/**
- * A non-indexed copy with plain float attributes. Library models are
- * meshopt-quantized (normalized int16 positions): transforming those in
- * place would clamp them, so they are expanded first.
- */
 function floatGeometry(source: BufferGeometry): BufferGeometry {
   const flat = source.index ? source.toNonIndexed() : source.clone();
   const out = new BufferGeometry();
@@ -96,10 +81,8 @@ const _s = new Vector3();
 const _p = new Vector3();
 const _up = new Vector3(0, 1, 0);
 
-/** A static model drawn with InstancedMesh. Slots are reused: show(i, ...) / hide(i). */
 export class Props {
   readonly meshes: InstancedMesh[] = [];
-  /** Size of one copy at scale 1 (after the model's own normalisation). */
   readonly size: Vector3;
   private free: number[] = [];
   private dirty = false;
@@ -112,7 +95,6 @@ export class Props {
   ) {
     this.size = model.size.clone();
     model.scene.updateMatrixWorld(true);
-    // Bake every mesh into world space, grouped by material.
     const byMaterial = new Map<Material, BufferGeometry[]>();
     model.scene.traverse((o) => {
       const mesh = o as Mesh;
@@ -123,7 +105,6 @@ export class Props {
       byMaterial.set(mesh.material, list);
     });
     for (const [material, geometries] of byMaterial) {
-      // mergeGeometries needs the same attributes everywhere: keep the shared ones.
       const shared = ["position", "normal", "uv"].filter((n) => geometries.every((g) => g.getAttribute(n)));
       for (const g of geometries) for (const n of Object.keys(g.attributes)) if (!shared.includes(n)) g.deleteAttribute(n);
       const merged = mergeGeometries(geometries, false);
@@ -148,7 +129,6 @@ export class Props {
     this.commit();
   }
 
-  /** Takes a free slot (or -1 when full). */
   take(): number {
     return this.free.pop() ?? -1;
   }
@@ -159,7 +139,6 @@ export class Props {
     this.free.push(slot);
   }
 
-  /** Places a slot: position, yaw (radians) and uniform or per-axis scale. */
   place(slot: number, x: number, y: number, z: number, yaw = 0, scale: number | Vector3 = 1) {
     if (slot < 0) return;
     _q.setFromAxisAngle(_up, yaw);
@@ -177,7 +156,6 @@ export class Props {
     this.dirty = true;
   }
 
-  /** Uploads changed matrices (call once per frame). */
   commit() {
     if (!this.dirty) return;
     for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;

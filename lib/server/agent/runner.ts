@@ -44,56 +44,25 @@ import { agentTools, FILE_TOOLS, WRITE_TOOLS, type CheckpointResult } from "./to
 import { emptyRunUsage, estimateTokens, recordUsage, type RunUsage, type SdkUsage } from "./usage";
 import { briefAdditions, targetInstructions } from "./prompt-targets";
 
-/**
- * Executes one agent run: plan, build, verify, save.
- *
- * 1. Context: project memory (plan, file map, notes, summary of old turns)
- *    plus only the recent turns verbatim. Older turns are summarized once.
- * 2. Planning: the first build after an approved brief expands it into a
- *    structured plan on a cheaper model (router), saved to memory.
- * 3. Build: streamText tool loop with prompt caching (system + growing
- *    conversation) and in-run compaction of bulky old tool payloads.
- * 4. Verify: checkpoint type-checks and playtests in headless Chrome; on
- *    failure the problems go back to the model (bounded fix rounds).
- * 5. Wrap up: save the message, memory, usage; settle sparks.
- *
- * Safe to call for a run that already ended (no-op).
- */
-
 export type RunnerDeps = {
   bus: RunBus;
   database?: Database;
-  /** Model for the code loop. Tests pass a scripted model; production builds it from the catalog. */
   modelFor?: (spec: ModelSpec, apiKey: string) => LanguageModel;
-  /**
-   * Model for helper tasks (plan, summary, review). Defaults to chatModel in
-   * production; when a test overrides only modelFor, helpers are off (their
-   * deterministic fallbacks run) so scripted steps aren't consumed by them.
-   */
   helperModelFor?: ((spec: ModelSpec, apiKey: string) => LanguageModel) | null;
   sandbox?: () => SandboxClient;
-  /** Playtest settings (null turns verification off). Defaults to env. */
   playtest?: PlaytestConfig | null;
-  /** Replaces the verification step (tests). */
   verify?: (input: { gameId: string; plan: GamePlan | null; label: string; attempt: number }) => Promise<VerifyResult>;
-  /** Fix rounds allowed after a failed playtest before saving anyway. */
   maxFixRounds?: number;
-  /** Ask a vision model to score screenshots against the rubric (default on when available). */
   visualReview?: boolean;
-  /** Fix rounds driven by a failed visual review (default 1). */
   maxReviewRounds?: number;
   maxSteps?: number;
   hardMaxSteps?: number;
   settleDelaysMs?: readonly number[];
-  /** Wall-clock cap for one run. */
   timeoutMs?: number;
   heartbeatMs?: number;
   cancelPollMs?: number;
-  /** Bring the game's src/kit up to date before the run (default true). */
   syncKit?: boolean;
-  /** Start matching builds from a genre template (default true). */
   templates?: boolean;
-  /** Receives the run's token usage (the usage/BYOK layer persists it). */
   onUsage?: (runId: string, usage: RunUsage) => Promise<void> | void;
 };
 
@@ -103,18 +72,13 @@ export const MAX_STEPS = 50;
 export const MAX_OUTPUT_TOKENS = 24_000;
 const DELTA_FLUSH_MS = 40;
 const BUILD_STEPS = ["Reading the project", "Writing code", "Playtesting", "Saving the version"];
-/** Consecutive failing tool calls before the run stops (no infinite fix loops). */
 const MAX_TOOL_FAILURES = 6;
-/** Times a run continues after a step was cut off at the output limit. */
 const MAX_CONTINUATIONS = 2;
-/** Versions one run may save (models otherwise keep polishing and saving). */
 const MAX_SAVES_PER_RUN = 2;
-/** Consecutive steps without writing anything before the run stops (re-reading loops). */
 const MAX_IDLE_STEPS = 18;
 const MAX_AUTOSAVES = 2;
 const AUTOSAVE_RETRY_AFTER_WRITES = 3;
 const VERDICT_RANK = { fail: 0, warn: 1, pass: 2 } as const;
-/** Summaries of aged-out turns go to the helper model above this size; below it, extractive is enough. */
 const MODEL_SUMMARY_MIN_TOKENS = 1_500;
 
 const VERB: Record<FileTool, string> = {
@@ -128,7 +92,6 @@ const VERB: Record<FileTool, string> = {
 
 type Outcome = "settled" | "failed" | "canceled";
 
-/** Plain message + fix action for a failed model call (lib/ai/errors.ts). */
 function friendlyError(error: unknown, spec: ModelSpec, mode: "byok" | "credits"): ProviderErrorInfo {
   return describeProviderError(error, { provider: spec.provider, modelLabel: spec.label, mode });
 }
@@ -144,7 +107,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const database = deps.database ?? db();
   const [loaded] = await database.select().from(agentRuns).where(eq(agentRuns.id, runId)).limit(1);
   if (!loaded || loaded.status !== "running") return;
-  // Replaced when the run holds more sparks (see the budget stop condition).
   let run = loaded;
 
   const creds = await resolveRunCredentials(run.userId, run.modelId, database);
@@ -169,25 +131,19 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     await failEarly(run, deps, database, "The game's sandbox couldn't start. Try again in a minute.");
     return;
   }
-  // Older games (or images) carry an older kit than the one the prompt documents.
   if (deps.syncKit !== false) {
     await syncKit(sandbox, game.id).catch((error) => console.error("[agent] kit sync failed", (error as Error)?.message));
   }
 
-  /* --- Models ------------------------------------------------------------- */
-
   const codeModel = (deps.modelFor ?? chatModel)(spec, apiKey);
   const helperFactory = deps.helperModelFor === undefined ? (deps.modelFor ? null : chatModel) : deps.helperModelFor;
-  // Helpers run on the SAME credential (same provider) the run resolved: see router.ts.
   const helper = (task: AgentTask) => {
     if (!helperFactory || !canRun(task, spec, mode)) return null;
     const route = routeModel(task, spec, mode);
     return { spec: route.spec, model: helperFactory(route.spec, apiKey) };
   };
   const runUsage = emptyRunUsage();
-  /** Code-loop usage priced per step (lib/ai/usage.ts), what finishRun charges. */
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
-  /** Helper-model usage, per model. Their cost is charged with the run's (same credential). */
   const helperTotals = new Map<string, { spec: ModelSpec; usage: TokenUsage }>();
   const recordHelper = (helperSpec: ModelSpec, task: AgentTask, sdk: SdkUsage) => {
     recordUsage(runUsage, helperSpec.id, task, sdk);
@@ -196,13 +152,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     helperTotals.set(helperSpec.id, entry);
   };
   const helperCost = () => [...helperTotals.values()].reduce((sum, h) => sum + (h.usage.costMicroUsd ?? 0), 0);
-  /** Everything the run spent, priced: the code loop's tokens plus helper costs. */
   const combinedUsage = (): TokenUsage => ({ ...usage, costMicroUsd: (usage.costMicroUsd ?? 0) + helperCost() });
-  /**
-   * Helper models get their own usage rows (tokens per model). Their cost is
-   * already inside the run's settled cost (one charge per run), so the rows
-   * carry tokens only, keeping totals exact.
-   */
   const recordHelperUsage = async (outcome: Outcome) => {
     for (const { spec: helperSpec, usage: helperUsage } of helperTotals.values()) {
       await recordRunUsage(
@@ -222,8 +172,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       ).catch((error) => console.error("[agent] helper usage not recorded", (error as Error)?.message));
     }
   };
-
-  /* --- Event plumbing -------------------------------------------------- */
 
   const bus = deps.bus;
   const parts: MessagePart[] = [];
@@ -270,12 +218,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   emit({ type: "start", runId, messageId, createdAt: new Date().toISOString() });
   activity({ state: "thinking" });
 
-  /* --- Cancel, timeout, heartbeat ---------------------------------------- */
-
   const abort = new AbortController();
   let cancelReason: "canceled" | "timeout" | null = null;
   const cancelPoll = setInterval(() => {
-    // A failed poll (Redis blip) is retried on the next tick; left unhandled it would crash the worker.
     void bus
       .isCanceled(runId)
       .then((yes) => {
@@ -291,12 +236,10 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     abort.abort();
   }, deps.timeoutMs ?? 20 * 60_000);
   let stepCount = 0;
-  // Heartbeats are chained so none is left running once the run is settled.
   let beats: Promise<unknown> = Promise.resolve();
   const beat = () => {
     beats = beats
       .then(() => {
-        // Running totals, so a run whose worker dies still records (and settles) what it spent.
         const spent = combinedUsage();
         return database
           .update(agentRuns)
@@ -312,8 +255,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       .catch((error) => console.error("[agent] heartbeat failed", error));
   };
   const heartbeat = setInterval(beat, deps.heartbeatMs ?? 30_000);
-
-  /* --- Memory and context ------------------------------------------------- */
 
   let memory: ProjectMemory;
   let thread: ChatMessage[];
@@ -338,7 +279,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     }
 
     thread = (await listMessages(game.id, database)).map(toChatMessage);
-    // Answers to questions are design decisions worth keeping.
     const answers = thread.flatMap((m) => m.parts.flatMap((p) => (p.type === "ask" && p.answer ? [`${p.question} ${p.answer}`] : [])));
     if (answers.length) memory.notes = addNotes(memory.notes, "decisions", answers.slice(-4));
 
@@ -349,7 +289,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     }
     history = toModelMessages(window.recent);
 
-    // First build after an approved brief: expand it into a plan.
     const brief = latestApprovedBrief(thread);
     if (!memory.plan && brief) {
       activity({ state: "working", detail: "Planning the build" });
@@ -358,7 +297,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       if (result.usage && planner) recordHelper(planner.spec, "plan", result.usage);
       memory.plan = result.plan;
       memory.notes = addNotes(memory.notes, "decisions", [`Approved brief: ${brief.title}. ${brief.pitch}`]);
-      // Genre template: start from a production-grade game and customize it (templates.ts).
       const template = deps.templates === false ? null : selectTemplate(brief, memory.plan);
       if (template && !(listing ?? []).some((f) => f.path === "TEMPLATE.md")) {
         activity({ state: "working", detail: `Starting from the ${template.name.toLowerCase()} template` });
@@ -409,8 +347,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const touched = new Set<string>();
   const tasks = (): Task[] =>
     activeTemplate ? templateChecklist(activeTemplate, currentFiles) : runMode === "scratch" ? planChecklist(memory.plan, currentFiles, touched) : [];
-
-  /* --- Versions and verification ------------------------------------------- */
 
   const previous = game.currentVersion > 0 ? game.currentVersion : undefined;
   const changed = new Set<string>();
@@ -543,7 +479,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       }
       warnings = report.problems;
 
-      // Rubric review by a vision model on a build that works (at most one review-driven fix round).
       const shots = [result.screenshots.started, result.screenshots.input].filter((b): b is Buffer => !!b);
       const reviewer = deps.visualReview === false || report.verdict === "fail" || reviews >= maxReviewRounds + 1 ? null : helper("review");
       if (reviewer && shots.length) {
@@ -705,12 +640,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     }
   };
 
-  /* --- The loop ---------------------------------------------------------- */
-
   let outOfSparks = false;
   let segmentBase: TokenUsage = { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
   const budget: StopCondition<ReturnType<typeof agentTools>> = async ({ steps: done }) => {
-    // Earlier segments (see MAX_CONTINUATIONS) plus this segment's steps plus helpers.
     const sofar: TokenUsage = { inputTokens: segmentBase.inputTokens, outputTokens: segmentBase.outputTokens, costMicroUsd: segmentBase.costMicroUsd ?? 0 };
     for (const s of done) accumulateUsage(sofar, s, spec);
     sofar.costMicroUsd = (sofar.costMicroUsd ?? 0) + helperCost();
@@ -719,7 +651,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     const needed = Math.max(1, lastCost);
     let left = runAllowance(run, spec, sofar);
     if (left <= needed && run.billingMode === "credits") {
-      // The hold is an estimate: take another chunk from the wallet before stopping.
       const extended = await extendRun({ runId: run.id, spec, sparks: Math.max(runBudgetSparks(spec), needed * 2) }, database).catch((error) => {
         console.error("[agent] couldn't hold more sparks", (error as Error)?.message);
         return null;
@@ -740,7 +671,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let stuck = false;
   let idleSteps = 0;
   const notStuck: StopCondition<ReturnType<typeof agentTools>> = ({ steps: done }) => {
-    // Steps that only look around (reads, lists) without writing or saving: a model stuck re-reading.
     const last = done.at(-1);
     const progressed = last?.toolCalls.some((c) => !!c && (WRITE_TOOLS.has(c.toolName) || c.toolName === "checkpoint" || c.toolName === "update_plan" || c.toolName === "generate_asset")) ?? false;
     idleSteps = progressed ? 0 : idleSteps + 1;
@@ -811,13 +741,10 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     onEditFailure: (reason) => tracker.onEditFailure(reason),
     updatePlan: async (changes) => {
       if (!memory.plan) throw new Error("There is no plan yet. Propose a brief first.");
-      // Plans saved before hooks existed get one from the core loop.
       memory.plan = planSchema.parse({ ...memory.plan, hook: memory.plan.hook || memory.plan.coreLoop.slice(0, 240), ...changes });
       pushPart({ type: "plan", plan: memory.plan, source: "model" });
       return memory.plan;
     },
-    // assets: generate_asset (lib/server/agent/generate-asset-tool.ts), only offered when the owner can generate
-    // (a Fal key, theirs or the platform's); otherwise Smith uses the asset library and procedural art.
     assets: assetsMode === "unavailable" ? undefined : {
       ownerId: run.userId,
       gameId: game.id,
@@ -867,7 +794,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       segmentBase = { ...usage };
       const result = streamText({
         model: codeModel,
-        // stores: platform-specific rules (touch, safe areas, orientation) from prompt-targets.ts
         instructions: agentInstructions(
           context,
           targetInstructions(game.targets, game.orientation) +
@@ -886,10 +812,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         },
         stopWhen: [isStepCount(stepsLeft), hasToolCall(ASK_TOOL, BRIEF_TOOL), budget, notStuck],
         abortSignal: abort.signal,
-        // Without a cap, OpenRouter reserves the model's whole output window per call (and refuses
-        // when the account can't cover it). 24K covers a large file write plus some reasoning.
         maxOutputTokens: Math.min(spec.maxOutput, MAX_OUTPUT_TOKENS),
-        // Transient provider errors (429, 5xx, overloaded) retry with exponential backoff.
         maxRetries: 3,
       });
 
@@ -1024,12 +947,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     await finalizeVersion().catch((error) => console.error("[agent] final save failed", (error as Error)?.message ?? error));
   }
 
-  /* --- Wrap up ------------------------------------------------------------ */
-
   if (cancelReason === "canceled") outcome = "canceled";
   else if (errorMessage || cancelReason === "timeout") outcome = "failed";
 
-  // Close anything left open.
   parts.forEach((part, index) => {
     if (part.type === "tool" && part.state === "running") setPart(index, { ...part, state: "error", error: "Stopped" });
     else if ((part.type === "text" || part.type === "reasoning") && part.streaming) setPart(index, { ...part, streaming: false });
@@ -1063,7 +983,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     if (finalParts.length > 0) {
       await database.insert(messages).values({ id: messageId, gameId: game.id, runId, role: "assistant", parts: finalParts });
     }
-    // The run's own message is summarized later like any other once it ages out.
     await saveMemory(game.id, memory, database).catch((error) => console.error("[agent] memory save failed", error));
     await database
       .update(games)
@@ -1107,7 +1026,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   return { outcome, usage: runUsage, metrics: tracker.metrics };
 }
 
-/** Summary lines for aged-out turns: extractive when short, the helper model when long. */
 async function summarizeTurns(
   turns: ChatMessage[],
   summarizer: { spec: ModelSpec; model: LanguageModel } | null,
@@ -1138,7 +1056,6 @@ async function currentVersion(database: Database, gameId: string): Promise<numbe
   return row?.v ?? 0;
 }
 
-/** A run that can't even start: release its hold and tell the browser. */
 async function failEarly(run: AgentRun, deps: RunnerDeps, database: Database, message: string, messageId = randomUUID()) {
   const spec = getModel(run.modelId) ?? modelOrDefault(null);
   await deps.bus.publish(run.id, { type: "start", runId: run.id, messageId, createdAt: new Date().toISOString() });

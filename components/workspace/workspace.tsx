@@ -37,37 +37,25 @@ import { useAgent } from "./use-agent";
 import { useMockAgent } from "./use-mock-agent";
 import { useSandboxPreview } from "./use-sandbox-preview";
 
-/**
- * The game workspace: conversation on the left, the playable game on the
- * right. Phones get Chat / Play tabs. Saved games talk to the real agent
- * (use-agent.ts); the design-review route /g/demo uses the scripted demo
- * agent, which returns the same shape.
- */
 export type WorkspaceGame = {
   id: string;
   title: string;
   visibility: GameVisibility;
-  /** Catalog model id the agent uses for this game. */
   modelId: string;
   isDemo: boolean;
 };
 
 type WorkspaceProps = {
   game: WorkspaceGame;
-  /** Model picker options for this user (see listModelOptions). */
   models: ModelOption[];
   versions: GameVersion[];
-  /** Thread and build state to start from (saved messages, or a review fixture). */
   initial: WorkspaceSnapshot;
-  /** A prompt the agent has not answered yet; it replies on load. */
   autoPrompt?: string;
   resumeBuild?: boolean;
-  /** A run already in progress for this game (page opened mid-run). */
   activeRunId?: string | null;
   initialPanel?: "versions" | "share" | "assets";
 };
 
-/** What the workspace needs from an agent, real or scripted. */
 type AgentHandle = Pick<ReturnType<typeof useMockAgent>, "messages" | "build" | "activity" | "approveBrief" | "stop"> & {
   send: (text: string, attachments?: Attachment[]) => void;
   answer: (askId: string, value: string) => void | Promise<void>;
@@ -104,8 +92,6 @@ function WorkspaceView({
   const phone = useIsMobile();
   const spanned = useIsSpanned();
   const { state: sidebarState } = useSidebar();
-  // Side by side needs room for both panes (chat 360px + preview 320px). A
-  // tablet in portrait with the sidebar open gets the phone's tabs instead.
   const narrow = useMediaQuery("(max-width: 959px)");
   const isMobile = phone || (!spanned && narrow && sidebarState === "expanded");
   const [tab, setTab] = useState<"chat" | "play">("chat");
@@ -113,7 +99,6 @@ function WorkspaceView({
   const [historyOpen, setHistoryOpen] = useState(initialPanel === "versions");
   const [assetsOpen, setAssetsOpen] = useState(initialPanel === "assets");
   const [shareOpen, setShareOpen] = useState(initialPanel === "share");
-  // A restore makes a new version outside the agent's stream.
   const [restored, setRestored] = useState<number | null>(null);
   const [visibility, setVisibility] = useState(game.visibility);
   const [modelId, setModelId] = useState(game.modelId);
@@ -158,7 +143,6 @@ function WorkspaceView({
     liveVersion !== null &&
     liveVersion !== seenVersion;
 
-  // Viewing Play (or leaving it) marks the live version as seen.
   const selectTab = (next: "chat" | "play") => {
     if (next === "play" || tab === "play") setSeenVersion(liveVersion);
     setTab(next);
@@ -168,7 +152,6 @@ function WorkspaceView({
     .reverse()
     .flatMap((m) => [...m.parts].reverse())
     .find((p): p is BriefPart => p.type === "brief" && p.status === "approved");
-  // The demo workspace takes its name from the approved brief; saved games keep theirs.
   const title = game.isDemo
     ? (approvedBrief?.brief.title ?? "Untitled game")
     : game.title;
@@ -412,8 +395,6 @@ function WorkspaceView({
           </div>
         </>
       ) : spanned ? (
-        // Spanned across a hinge: chat on the left screen, the game on the right.
-        // The chat pads itself clear of the hinge; nothing interactive sits on it.
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_env(viewport-segment-width_1_0,50%)]">
           <div className="min-h-0 pr-[calc(env(viewport-segment-left_1_0,0px)_-_env(viewport-segment-right_0_0,0px))]">{chat}</div>
           <div className="min-h-0">{preview}</div>

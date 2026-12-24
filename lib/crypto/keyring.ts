@@ -2,26 +2,12 @@ import "server-only";
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
-/**
- * AES-256-GCM envelope for secrets at rest (users' provider API keys).
- *
- * The keyring comes from KEY_ENCRYPTION_KEYS: "<version>:<base64 32 bytes>"
- * entries separated by commas, newest first. The first entry encrypts; every
- * entry can decrypt. To rotate: prepend a new version, deploy, and rows are
- * re-encrypted as they are next used (see lib/server/keys.ts).
- *
- * Every ciphertext is bound to a context string (additional authenticated
- * data). Decrypting with a different context fails, so a row copied to
- * another user or provider is useless.
- */
-
 export type Keyring = { active: number; keys: ReadonlyMap<number, Buffer> };
 
 export type Sealed = { ciphertext: string; iv: string; tag: string; keyVersion: number };
 
 const ALGORITHM = "aes-256-gcm";
 const IV_BYTES = 12;
-// Pinned so a truncated tag (which Node would otherwise accept) is rejected.
 const TAG_BYTES = 16;
 
 export class KeyringError extends Error {
@@ -31,7 +17,6 @@ export class KeyringError extends Error {
   }
 }
 
-/** Thrown when a ciphertext fails authentication (tampered, wrong context or unknown key). */
 export class DecryptError extends Error {
   constructor() {
     super("Secret could not be decrypted");
@@ -88,12 +73,10 @@ export function open(keyring: Keyring, sealed: Sealed, context: string): string 
       "utf8",
     );
   } catch {
-    // Never surface the underlying error: it could hint at which check failed.
     throw new DecryptError();
   }
 }
 
-/** A fresh keyring entry, e.g. for tests. The README shows the shell one-liner. */
 export function generateKeyringEntry(version: number): string {
   return `${version}:${randomBytes(32).toString("base64")}`;
 }

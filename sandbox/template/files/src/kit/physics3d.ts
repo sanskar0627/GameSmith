@@ -4,25 +4,6 @@ import type * as RapierNS from "@dimforge/rapier3d-compat";
 
 import type { Vec3 } from "./physics";
 
-/**
- * Real rigid-body physics (Rapier, WebAssembly inlined, works offline).
- * Loaded on demand: games that never call createPhysics() don't ship it.
- * Use it for stacks, ragdoll-ish props, vehicles, rotating boxes, slopes,
- * trimesh levels and characters on uneven ground. For grid games, runners
- * and simple platformers the light kit physics (World, PlatformerBody) is
- * smaller and plenty.
- *
- *   const physics = await createPhysics({ gravity: { x: 0, y: -20, z: 0 } });
- *   physics.add(groundMesh, { type: "fixed", shape: { box: [20, 0.5, 20] } });
- *   const crate = physics.add(crateMesh, { shape: { fit: "box" }, restitution: 0.2 });
- *   const hero = physics.character(heroMesh, { radius: 0.35, height: 1 });
- *   game.onUpdate((dt) => { hero.move(stick.x, -stick.y); physics.step(dt); });
- *
- * step() runs fixed steps (60 Hz) and interpolates every synced Object3D,
- * so motion is smooth at any frame rate. Synced objects must sit directly
- * in the scene (world transforms).
- */
-
 export type Rapier = Omit<typeof RapierNS, "default">;
 export type BodyType = "dynamic" | "kinematic" | "fixed";
 type Tuple3 = [number, number, number];
@@ -32,38 +13,28 @@ export type ShapeSpec =
   | { sphere: number }
   | { capsule: [halfHeight: number, radius: number] }
   | { cylinder: [halfHeight: number, radius: number] }
-  /** Triangle mesh from a geometry or mesh (world scale applied). Best for fixed level geometry. */
   | { mesh: BufferGeometry | Mesh }
-  /** Convex hull of a geometry or mesh's vertices (dynamic rocks, barrels). */
   | { hull: BufferGeometry | Mesh }
-  /** heights[(rows + 1) * col + row], size = [width x, height scale y, depth z], centred on the body. */
   | { heightfield: { heights: Float32Array; rows: number; cols: number; size: Tuple3 } }
-  /** Fits the synced object's bounding box (world scale). */
   | { fit: "box" | "sphere" | "capsule" };
 
 export type BodyOptions = {
   type?: BodyType;
   shape: ShapeSpec | ShapeSpec[];
-  /** Defaults to the object's position and rotation. */
   position?: Vec3;
   rotation?: Quaternion;
-  /** Local offset of the shape(s) from the body origin. */
   offset?: Vec3;
   density?: number;
   friction?: number;
   restitution?: number;
-  /** Triggers: report collisions but don't push. */
   sensor?: boolean;
-  /** Continuous collision detection for fast small things (bullets, balls). */
   ccd?: boolean;
   linearDamping?: number;
   angularDamping?: number;
-  /** Keep upright (players, enemies that slide around). */
   lockRotations?: boolean;
   gravityScale?: number;
   velocity?: Vec3;
   userData?: unknown;
-  /** Called on collision start (started = true) and end with the other body. */
   onCollide?: (other: PhysicsBody, started: boolean) => void;
 };
 
@@ -74,9 +45,7 @@ export type PhysicsBody = {
   type: BodyType;
   userData: unknown;
   onCollide?: (other: PhysicsBody, started: boolean) => void;
-  /** Kinematic bodies: target pose for the next step (moving platforms, doors). */
   moveTo(position: Vec3, rotation?: Quaternion): void;
-  /** Instantly place the body (and object), clearing velocity. */
   teleport(position: Vec3, rotation?: Quaternion): void;
   impulse(impulse: Vec3): void;
   velocity(out?: Vector3): Vector3;
@@ -94,27 +63,17 @@ export type JointOptions =
   | { type: "rope"; anchorA?: Vec3; anchorB?: Vec3; length: number };
 
 export type CharacterOptions = {
-  /** Capsule radius (default 0.35). */
   radius?: number;
-  /** Height of the straight part of the capsule (default 1); total height = height + 2 * radius. */
   height?: number;
   position?: Vec3;
-  /** Metres per second at full input (default 6). */
   speed?: number;
-  /** Units per second squared, negative (default -28). */
   gravity?: number;
   jumpSpeed?: number;
-  /** Steepest climbable slope in degrees (default 50). */
   maxSlope?: number;
-  /** Highest step it walks up (default 0.35). */
   step?: number;
-  /** Ground snapping distance when walking down slopes and stairs (default 0.3). */
   snap?: number;
-  /** Seconds after leaving ground that jump still works, and jump-press buffering (default 0.1). */
   coyoteTime?: number;
-  /** Push dynamic bodies it walks into (default true). */
   pushBodies?: boolean;
-  /** How quickly velocity reaches the input (per second, default 14; 0 = instant). */
   acceleration?: number;
 };
 
@@ -126,10 +85,8 @@ export type Character = {
   speed: number;
   gravity: number;
   jumpSpeed: number;
-  /** Desired horizontal direction this frame (world x, z; length <= 1). Call every frame. */
   move(x: number, z: number): void;
   jump(): void;
-  /** Called on landing with the downward speed. */
   onLand?: (speed: number) => void;
   teleport(position: Vec3): void;
 };
@@ -137,30 +94,23 @@ export type Character = {
 export type Physics = {
   RAPIER: Rapier;
   world: RapierNS.World;
-  /** Fixed step rate (default 60). */
   hz: number;
   bodies: Set<PhysicsBody>;
   add(object: Object3D | null, options: BodyOptions): PhysicsBody;
   remove(body: PhysicsBody): void;
   character(object: Object3D | null, options?: CharacterOptions): Character;
   joint(a: PhysicsBody, b: PhysicsBody, options: JointOptions): RapierNS.ImpulseJoint;
-  /** Advances by frame dt with fixed steps; syncs and interpolates objects. */
   step(dt: number): void;
   raycast(origin: Vec3, direction: Vec3, maxDistance?: number, exclude?: PhysicsBody): RayHit | null;
-  /** Sweeps a shape from `from` along `direction` up to maxDistance. */
   shapeCast(shape: ShapeSpec, from: Vec3, direction: Vec3, maxDistance: number, exclude?: PhysicsBody): RayHit | null;
-  /** Bodies overlapping a shape placed at `position`. */
   overlaps(shape: ShapeSpec, position: Vec3): PhysicsBody[];
-  /** Any collision between two bodies. */
   onCollision?: (a: PhysicsBody, b: PhysicsBody, started: boolean) => void;
-  /** Draw collider wireframes (true) or hide them. */
   debug(scene: Scene, on?: boolean): void;
   dispose(): void;
 };
 
 let loading: Promise<Rapier> | null = null;
 
-/** Loads Rapier once (its own 4.3 MB chunk, about 1.7 MB gzipped; bundled, no network). */
 export function loadRapier(): Promise<Rapier> {
   loading ??= import("@dimforge/rapier3d-compat").then(async (mod) => {
     const R: Rapier = mod.default ?? mod;
@@ -201,12 +151,9 @@ export async function createPhysics(options: { gravity?: Vec3; hz?: number } = {
   const byCollider = new Map<number, PhysicsBody>();
   const bodies = new Set<PhysicsBody>();
   const characters = new Set<CharacterImpl>();
-  // Interpolation state for synced, moving bodies.
   type Synced = { body: PhysicsBody; rotate: boolean; prevP: Vector3; prevQ: Quaternion; curP: Vector3; curQ: Quaternion };
   const synced = new Map<PhysicsBody, Synced>();
   let acc = 0;
-  // Scene queries (rays, the character controller) only see colliders after a
-  // step; a zero-length step refreshes them without moving anything.
   let stale = true;
   const refresh = () => {
     if (!stale) return;
@@ -240,7 +187,6 @@ export async function createPhysics(options: { gravity?: Vec3; hz?: number } = {
       return R.ColliderDesc.heightfield(h.rows, h.cols, h.heights, { x: h.size[0], y: h.size[1], z: h.size[2] });
     }
     if (!object) throw new Error("physics: { fit } needs an object");
-    // Fit the object's world-space bounds, measured with no rotation.
     const saved = object.quaternion.clone();
     object.quaternion.identity();
     object.updateMatrixWorld(true);
@@ -327,7 +273,6 @@ export async function createPhysics(options: { gravity?: Vec3; hz?: number } = {
         cd.setRestitution(opts.restitution ?? 0);
         if (opts.sensor) cd.setSensor(true);
         if (type !== "fixed" || opts.sensor || opts.onCollide) cd.setActiveEvents(R.ActiveEvents.COLLISION_EVENTS);
-        // Kinematic and fixed bodies still report hits with each other (triggers on platforms).
         cd.setActiveCollisionTypes(R.ActiveCollisionTypes.DEFAULT | R.ActiveCollisionTypes.KINEMATIC_FIXED | R.ActiveCollisionTypes.KINEMATIC_KINEMATIC);
         const collider = world.createCollider(cd, rigidBody);
         colliders.push(collider);
@@ -534,7 +479,6 @@ class CharacterImpl implements Character {
     this.coyote = o.coyoteTime ?? 0.1;
     this.accel = o.acceleration ?? 14;
     const start = o.position ?? object?.position ?? { x: 0, y: 2, z: 0 };
-    // The body origin is the capsule centre; the object origin is at the feet.
     this.radius = radius;
     this.body = physics.add(null, { type: "kinematic", shape: { capsule: [half, radius] }, position: { x: start.x, y: start.y + this.halfTotal + SKIN, z: start.z }, friction: 0 });
     this.body.object = object;
@@ -589,9 +533,7 @@ class CharacterImpl implements Character {
     const t = this.body.rigidBody.translation();
     let lift = 0;
     if (this.grounded && this.velocity.y <= 0) {
-      // Rapier's controller does not push itself out once it is inside the
-      // skin (spawned on the floor, a platform rose into it): lift it out.
-      const foot = this.halfTotal - this.radius; // hemisphere centre below the body origin
+      const foot = this.halfTotal - this.radius;
       const below = this.physics.shapeCast({ sphere: this.radius * 0.9 }, { x: t.x, y: t.y - foot, z: t.z }, { x: 0, y: -1, z: 0 }, this.radius, this.body);
       if (below) {
         const gap = below.distance - this.radius * 0.1;
@@ -605,7 +547,7 @@ class CharacterImpl implements Character {
       if (!wasGrounded) this.onLand?.(-this.velocity.y);
       this.velocity.y = 0;
     } else if (m.y < this.velocity.y * h - 1e-4 && this.velocity.y > 0) {
-      this.velocity.y = 0; // bumped a ceiling
+      this.velocity.y = 0;
     }
   }
 

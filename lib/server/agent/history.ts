@@ -4,14 +4,6 @@ import type { ModelMessage } from "ai";
 
 import type { ChatMessage, MessagePart } from "@/lib/workspace/types";
 
-/**
- * Turns the saved thread into model messages. File tool calls are not
- * replayed (their inputs aren't stored); the agent gets a one-line summary
- * and can re-read files. `ask_player` and `propose_brief` are replayed as
- * real tool calls with the player's response as the result, so the model
- * sees its own question answered.
- */
-
 export const ASK_TOOL = "ask_player";
 export const BRIEF_TOOL = "propose_brief";
 

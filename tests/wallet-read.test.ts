@@ -7,15 +7,10 @@ import { getWallet } from "@/lib/server/billing/wallet";
 
 import { createUser } from "./support/factories";
 
-/**
- * Every app page reads the wallet for the sidebar meter. In the steady state
- * that read must not take the wallet's row lock, or a user's concurrent page
- * loads (and a settling run) queue behind each other.
- */
 describe("getWallet", () => {
   it("reads without the row lock while the period is current", async () => {
     await createUser("user_a");
-    const first = await getWallet("user_a"); // creates the wallet and its period
+    const first = await getWallet("user_a");
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     let locked!: () => void;

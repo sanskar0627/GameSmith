@@ -1,17 +1,3 @@
-// GameSmith Blender worker service.
-//
-// A tiny HTTP server (no dependencies) inside the worker image. The app's
-// worker sends one model (GLB, glTF with embedded data, OBJ or FBX) with
-// options; this runs headless Blender (scripts/process.py: import, clean,
-// scale, decimate, LODs, textures, rig check, preview render) and then
-// gltf-transform (meshopt geometry + WebP textures), and answers JSON:
-//   {"ok":true,"glb":"<base64>","lods":[{ratio,triangles,bytes,glb}],"thumbnail":"<base64 png>"|null,"report":{...}}
-//   {"ok":false,"error":"..."}
-//
-// One job at a time (409 while busy). Every request but /health needs
-// `Authorization: Bearer $WORKER_TOKEN`. Jobs use no network; run the
-// container on an internal network only the app's worker can reach.
-
 import { spawn } from "node:child_process";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -60,7 +46,6 @@ async function readBody(req, limit) {
   return Buffer.concat(chunks);
 }
 
-/** Runs a command in its own process group; kills the group on timeout. */
 function run(cmd, args, { cwd, env, timeoutMs }) {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
@@ -95,7 +80,6 @@ function run(cmd, args, { cwd, env, timeoutMs }) {
 
 const FORMATS = new Set(["glb", "gltf", "obj", "fbx"]);
 
-/** Options from the x-gs-options header (base64url JSON), clamped to sane ranges. */
 function parseOptions(header) {
   let raw = {};
   if (header) {
@@ -117,7 +101,6 @@ function parseOptions(header) {
   };
 }
 
-/** gltf-transform: meshopt geometry, WebP textures at the target size. */
 async function compress(input, output, textureSize, cwd) {
   const result = await run(
     GLTF_TRANSFORM,
@@ -148,7 +131,6 @@ async function processModel(input, format, options) {
     await writeFile(source, input);
     let blenderInput = source;
     if (PREPARE && (format === "glb" || format === "gltf")) {
-      // Blender can't import meshopt-compressed glTF: decode it first.
       const decoded = path.join(dir, "decoded.glb");
       const prep = await run("node", [PREPARE, source, decoded], { cwd: dir, timeoutMs: 120_000, env: { NODE_OPTIONS: "--max-old-space-size=768" } });
       if (prep.code !== 0) throw new Error("Could not read this glTF file: " + prep.out.slice(-300));
@@ -179,7 +161,6 @@ async function processModel(input, format, options) {
       const file = path.join(out, `lod${i + 1}.glb`);
       if (!(await exists(file))) continue;
       const packed = path.join(out, `lod${i + 1}.packed.glb`);
-      // Distant copies don't need full-size textures.
       await compress(file, packed, Math.max(256, options.textureSize / 2), dir);
       const data = await readFile(packed);
       lods.push({ ratio: lod.ratio, triangles: lod.triangles, bytes: data.length, glb: data.toString("base64") });

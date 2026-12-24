@@ -4,12 +4,6 @@ import type { FileEntry, FileMap } from "@/lib/workspace/plan";
 
 export type { FileEntry, FileMap };
 
-/**
- * The project's file map: one line per file, computed from the code itself
- * (no model call, no tokens). Injected into every run so the agent knows
- * what exists and what each module does without reading it.
- */
-
 export function contentHash(text: string): string {
   return createHash("sha256").update(text).digest("base64url").slice(0, 12);
 }
@@ -62,7 +56,6 @@ export function isSummarizable(path: string): boolean {
   return SOURCE.test(path) && !path.startsWith("node_modules/") && path !== "package-lock.json";
 }
 
-/** Compact text form for the prompt: `path (N lines): summary`. Kit files collapse to one line. */
 export function renderFileMap(map: FileMap, limit = 60): string {
   const paths = Object.keys(map).sort();
   const kit = paths.filter((p) => p.startsWith("src/kit/"));

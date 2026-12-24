@@ -8,7 +8,6 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/85",
-        // The forge action: one per view (Send, Forge, Play). Tactile key press.
         ember:
           "bg-ember text-ember-foreground shadow-key hover:bg-ember-400 active:not-aria-[haspopup]:translate-y-[2px] active:shadow-none",
         outline:

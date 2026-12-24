@@ -12,7 +12,6 @@ vi.mock("@clerk/nextjs/server", () => ({
   currentUser: async () => null,
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
-// Provider calls are faked: status per key suffix.
 const verify = vi.hoisted(() =>
   vi.fn(async (_provider: string, key: string) =>
     key.endsWith("BAD") ? { ok: false as const, reason: "invalid" as const } : { ok: true as const },

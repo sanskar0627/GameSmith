@@ -4,12 +4,6 @@ import { requireGameAccessFor } from "@/lib/server/games/access";
 
 type Ctx = { params: Promise<{ gameId: string; assetId: string; file: string }> };
 
-/**
- * `thumb` (256 px WebP) or `file` (the playable file, for previews in the
- * panel and downloads with ?download). Served from storage, so it works
- * while the sandbox sleeps. Owner only. Never rendered as a document: a
- * strict CSP and nosniff on top of the real content type.
- */
 export async function GET(request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();

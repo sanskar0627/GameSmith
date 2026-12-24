@@ -28,7 +28,6 @@ const PKG = "com.me.skyrunner";
 
 type Call = { method: string; url: string; headers: Record<string, string>; body: unknown };
 
-/** A scripted Android Publisher API. Each handler sees the request and returns [status, json]. */
 function fakePlay(handlers: Partial<Record<string, (call: Call) => [number, unknown]>> = {}) {
   const calls: Call[] = [];
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {

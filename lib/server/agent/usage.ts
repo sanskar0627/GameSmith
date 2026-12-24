@@ -1,34 +1,20 @@
 import type { ModelSpec } from "@/lib/ai/models";
 
-/**
- * Token accounting for one run, across every model the router used.
- *
- * `RunUsage` is the typed record other parts of the app persist and show
- * in the harness and tests: raw provider numbers per model and per task.
- * Billing itself prices each step with lib/ai/usage.ts (accumulateUsage).
- */
-
 export type ModelUsage = {
   calls: number;
-  /** All prompt tokens, cached or not. */
   inputTokens: number;
-  /** Prompt tokens read from the provider's prompt cache. */
   cacheReadTokens: number;
-  /** Prompt tokens written to the provider's prompt cache. */
   cacheWriteTokens: number;
   outputTokens: number;
   reasoningTokens: number;
 };
 
 export type RunUsage = {
-  /** Keyed by catalog model id. */
   byModel: Record<string, ModelUsage>;
-  /** Per-task call counts (code, plan, summary, review). */
   byTask: Record<string, number>;
   total: ModelUsage;
 };
 
-/** The usage shape the AI SDK reports per step (v7 LanguageModelUsage, loosely typed). */
 export type SdkUsage =
   | {
       inputTokens?: number;
@@ -60,7 +46,6 @@ function add(into: ModelUsage, usage: SdkUsage) {
   into.reasoningTokens += usage?.outputTokenDetails?.reasoningTokens ?? 0;
 }
 
-/** Records one model call. Mutates and returns `run`. */
 export function recordUsage(run: RunUsage, modelId: string, task: string, usage: SdkUsage): RunUsage {
   run.byModel[modelId] ??= empty();
   add(run.byModel[modelId], usage);
@@ -69,30 +54,18 @@ export function recordUsage(run: RunUsage, modelId: string, task: string, usage:
   return run;
 }
 
-/**
- * Provider cache pricing relative to the base input price. Anthropic: reads
- * 0.1x, 5-minute writes 1.25x. OpenAI: cached reads 0.1x on current models,
- * no write surcharge. OpenRouter passes through the upstream's pricing; we
- * use the conservative "no discount" rule there.
- */
 export const CACHE_RATES: Record<ModelSpec["provider"], { read: number; write: number }> = {
   anthropic: { read: 0.1, write: 1.25 },
   openai: { read: 0.1, write: 1 },
   openrouter: { read: 1, write: 1 },
 };
 
-/** Input tokens at base price that cost the same as this usage's prompt tokens. */
 export function effectiveInputTokens(spec: ModelSpec, usage: ModelUsage): number {
   const rates = CACHE_RATES[spec.provider];
   const plain = Math.max(0, usage.inputTokens - usage.cacheReadTokens - usage.cacheWriteTokens);
   return plain + usage.cacheReadTokens * rates.read + usage.cacheWriteTokens * rates.write;
 }
 
-/**
- * Rough token estimate for text we are about to send (budgets and the
- * benchmark). About 3.6 characters per token for code-heavy English with
- * Claude/GPT tokenizers; good to within ~10% on our prompts.
- */
 export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 3.6);
 }

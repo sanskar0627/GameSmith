@@ -10,7 +10,6 @@ export const STATUS_LABEL: Record<GameStatus, string> = {
   draft: "Draft",
 };
 
-/** Pixel status chip. Sits on dark covers, so it carries its own night surface. */
 export function GameStatusChip({
   status,
   version,

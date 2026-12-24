@@ -1,6 +1,3 @@
-/**
- * Arcade car: grip that slips in drifts, boost earned from drifting, sand slows you down.
- */
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Scene } from "three";
 
 import { named } from "../kit";

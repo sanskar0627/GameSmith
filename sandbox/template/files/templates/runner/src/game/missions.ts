@@ -1,12 +1,6 @@
 import type { MissionState, Save } from "./save";
 import { THEME } from "./theme";
 
-/**
- * Three missions at a time. Finishing all three raises the score
- * multiplier by one and deals a new set. Per-run missions must be done in a
- * single run; the others add up across runs.
- */
-
 export type Stat = "coins" | "jumps" | "rolls" | "score" | "distance" | "powerups" | "dodges" | "runs";
 
 type MissionDef = { id: string; stat: Stat; perRun: boolean; goal: (level: number) => number; text: (goal: number) => string; reward: number };
@@ -29,7 +23,6 @@ export type MissionView = { id: string; text: string; progress: number; goal: nu
 
 export class Missions {
   private run: Record<Stat, number> = { coins: 0, jumps: 0, rolls: 0, score: 0, distance: 0, powerups: 0, dodges: 0, runs: 0 };
-  /** Called when a mission completes, and when a whole set does. */
   onComplete: ((m: MissionView) => void) | null = null;
   onSetComplete: ((level: number) => void) | null = null;
 
@@ -64,7 +57,6 @@ export class Missions {
     this.add("runs", 1);
   }
 
-  /** Adds to a stat (score and distance: pass the new total with `set`). */
   add(stat: Stat, amount: number, set = false) {
     this.run[stat] = set ? amount : this.run[stat] + amount;
     for (const m of this.save.missions) {

@@ -1,8 +1,3 @@
-/**
- * Where a game will be played, chosen when it is created (and changeable in
- * the ship wizard). Client safe: used by the composer, the workspace and the
- * server.
- */
 export const TARGETS = ["web", "android", "ios"] as const;
 export type Target = (typeof TARGETS)[number];
 
@@ -25,7 +20,6 @@ export function isTarget(value: unknown): value is Target {
   return typeof value === "string" && (TARGETS as readonly string[]).includes(value);
 }
 
-/** Deduplicated, in canonical order, never empty (defaults to web). */
 export function normalizeTargets(values: readonly unknown[] | null | undefined): Target[] {
   const set = new Set((values ?? []).filter(isTarget));
   const list = TARGETS.filter((t) => set.has(t));

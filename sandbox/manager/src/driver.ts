@@ -9,34 +9,20 @@ export type ExecResult = { exitCode: number; stdout: Buffer; stderr: string };
 
 export type StartSpec = {
   gameId: string;
-  /** Private preview path the dev server serves under, e.g. /p/<id>-<secret>/. */
   base: string;
-  /** Sanitized tar (paths relative to /workspace) to load before the first start. */
   restore?: Readable;
 };
 
-/**
- * Everything that touches Docker. The manager logic talks to this interface
- * so it can be tested with a fake.
- */
 export interface Driver {
   start(spec: StartSpec): Promise<void>;
-  /** Stops and removes the container and its network. The workspace volume stays. */
   stop(gameId: string): Promise<void>;
   running(): Promise<{ gameId: string; base: string }[]>;
   isRunning(gameId: string): Promise<boolean>;
   hasWorkspace(gameId: string): Promise<boolean>;
   removeWorkspace(gameId: string): Promise<void>;
-  /** Runs a command inside the sandbox as its unprivileged user. */
   exec(gameId: string, cmd: string[], stdin?: Buffer, timeoutMs?: number): Promise<ExecResult>;
-  /** Tar of /workspace (entries prefixed with `workspace/`, as Docker returns them). */
   exportWorkspace(gameId: string): Promise<Readable>;
-  /**
-   * Tar of one folder inside /workspace (entries prefixed with the folder's
-   * own name, e.g. `dist/`). Rejects with a 404-like error when it is missing.
-   */
   exportFolder(gameId: string, folder: string): Promise<Readable>;
-  /** Where the preview proxy forwards to. */
   upstream(gameId: string): { host: string; port: number };
 }
 
@@ -61,13 +47,6 @@ export class DockerDriver implements Driver {
     return { host: names.container(gameId), port: SANDBOX_PORT };
   }
 
-  /**
-   * Each sandbox gets its own `internal` network: no route to the internet,
-   * Postgres or other sandboxes. Only the preview proxy joins it. The bridge
-   * also gets no host address (`gateway_mode_ipv4=isolated`): an internal
-   * network still gives the host an IP on the bridge, and anything the host
-   * serves on 0.0.0.0 (sshd, published container ports) would answer there.
-   */
   private networkOptions(): Record<string, string> {
     return this.config.isolateGateway === false ? {} : { [GATEWAY_MODE]: "isolated" };
   }
@@ -83,7 +62,6 @@ export class DockerDriver implements Driver {
     }
     const wanted = this.networkOptions()[GATEWAY_MODE];
     if (info && wanted && info.Options?.[GATEWAY_MODE] !== wanted) {
-      // Left over from an older manager, with a host gateway: replace it.
       await network.disconnect({ Container: this.config.proxyContainer, Force: true }).catch(() => {});
       await network.remove();
       info = null;
@@ -100,7 +78,6 @@ export class DockerDriver implements Driver {
     try {
       await network.connect({ Container: this.config.proxyContainer });
     } catch (error) {
-      // 403: already connected.
       if (!isStatus(error, 403) && !isStatus(error, 409)) throw error;
     }
   }
@@ -144,8 +121,6 @@ export class DockerDriver implements Driver {
 
   async start(spec: StartSpec): Promise<void> {
     const { gameId } = spec;
-    // A leftover container (crash, manager restart) is replaced: a new start
-    // always gets a new preview secret. Removed first so its network can be replaced.
     const old = this.docker.getContainer(names.container(gameId));
     try {
       await old.remove({ force: true });
@@ -157,7 +132,6 @@ export class DockerDriver implements Driver {
 
     const container = await this.docker.createContainer(this.buildContainerOptions(spec));
     if (spec.restore) {
-      // Docker extracts into the volume on the host side, before any game code runs.
       await container.putArchive(spec.restore, { path: "/workspace" });
     }
     await container.start();
@@ -174,7 +148,6 @@ export class DockerDriver implements Driver {
     try {
       await network.disconnect({ Container: this.config.proxyContainer, Force: true });
     } catch {
-      // Not connected.
     }
     try {
       await network.remove();

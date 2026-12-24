@@ -23,14 +23,12 @@ import { Input } from "@/components/ui/input";
 
 type Base = { open: boolean; onOpenChange: (open: boolean) => void };
 
-/** Same shape the server accepts (lib/server/sandbox/service.ts normalizeFilePath). */
 export function cleanPath(raw: string): string | null {
   const parts = raw.trim().split("/").filter((p) => p !== "" && p !== ".");
   if (parts.length === 0 || parts.some((p) => p === "..") || raw.includes("\\")) return null;
   return parts.join("/");
 }
 
-/** New file and rename share one form: a path field. */
 export function PathDialog({
   open,
   onOpenChange,
@@ -41,7 +39,6 @@ export function PathDialog({
 }: Base & {
   mode: "create" | "rename";
   initial: string;
-  /** Paths already taken, to say so before the server does. */
   existing: string[];
   onSubmit: (path: string) => void;
 }) {

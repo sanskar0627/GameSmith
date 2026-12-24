@@ -3,11 +3,6 @@
 import { useSyncExternalStore } from "react";
 import { THEME_STORAGE_KEY } from "./constants";
 
-/**
- * Paper / Night / System theme. Stored per browser in localStorage and applied
- * as the `.dark` class on <html> before first paint (see ThemeScript), so
- * there is no flash. No dependency needed.
- */
 export type ThemeChoice = "paper" | "night" | "system";
 
 const EVENT = "gs-theme-change";
@@ -33,7 +28,6 @@ export function setTheme(choice: ThemeChoice) {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, choice);
   } catch {
-    /* private mode: still apply for this session */
   }
   applyTheme(choice);
   window.dispatchEvent(new Event(EVENT));

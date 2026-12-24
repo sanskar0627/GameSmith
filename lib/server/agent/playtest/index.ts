@@ -11,17 +11,10 @@ import { analyze, inputsFromControls, type Observation, type PlaytestReport } fr
 import { playInBrowser } from "./browser";
 import { typecheckGame, type TypecheckResult } from "./typecheck";
 
-/**
- * Verification before a version is saved: TypeScript check + headless
- * browser playtest, analysed into a report. Degrades gracefully: without
- * Chrome or a preview origin it still type-checks and says what it skipped.
- */
-
 export type PlaytestConfig = {
   enabled: boolean;
   chromePath: string | null;
   previewOrigin: string | null;
-  /** Save PNG screenshots here (debugging, benchmarks). */
   shotsDir: string | null;
   timeoutMs: number;
 };
@@ -41,7 +34,6 @@ export type VerifyResult = {
   typecheck: TypecheckResult;
   thumbnail: string | null;
   screenshots: { started: Buffer | null; input: Buffer | null };
-  /** Why the browser part didn't run, if it didn't. */
   browserSkipped?: string;
   durationMs: number;
 };
@@ -83,7 +75,6 @@ export async function verifyGame(input: {
       ? "No preview URL (sandbox not running or SANDBOX_PREVIEW_ORIGIN unset)"
       : undefined;
 
-  // Type check and browser run in parallel; both are bounded by their own timeouts.
   const [typecheck, browser] = await Promise.all([
     typecheckGame(sandbox, gameId).catch((error) => ({ ok: true, errors: [], skipped: `Type check failed to run (${(error as Error).message})`, durationMs: 0 })),
     browserSkipped

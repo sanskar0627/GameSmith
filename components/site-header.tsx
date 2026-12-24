@@ -3,9 +3,6 @@ import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Button, buttonVariants } from "@/components/ui/button";
 
-/**
- * Public header (landing, marketing). The signed-in app gets its own shell.
- */
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-hairline bg-background/85 backdrop-blur">
@@ -14,7 +11,6 @@ export function SiteHeader() {
           <Wordmark height={15} />
         </Link>
         <nav className="flex min-w-0 items-center gap-1 min-[380px]:gap-2">
-          {/* The smallest phones keep the two actions; the footer links the architecture page too. */}
           <Link
             href="/architecture"
             className={buttonVariants({ variant: "ghost", size: "sm", className: "max-[379px]:hidden" })}

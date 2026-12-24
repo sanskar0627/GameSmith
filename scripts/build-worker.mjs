@@ -1,16 +1,8 @@
-/**
- * Bundles the agent worker and the migration script for the production
- * image (Dockerfile.worker): one ESM file each, all dependencies inlined, so
- * the runtime image needs no node_modules and no TypeScript loader.
- *
- *   node scripts/build-worker.mjs        -> dist/worker.mjs, dist/migrate.mjs
- */
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-// Bundled CommonJS dependencies expect require/__dirname, which ESM lacks.
 const banner = [
   "import { createRequire as __gsCreateRequire } from 'node:module';",
   "import { fileURLToPath as __gsFileURLToPath } from 'node:url';",
@@ -30,10 +22,8 @@ const result = await build({
   platform: "node",
   format: "esm",
   target: "node22",
-  // server-only modules load outside Next under this condition (same as `npm run worker`).
   conditions: ["react-server"],
   alias: { "@": root.replace(/\/$/, "") },
-  // Native (sharp) or browser-driving (playwright-core) packages are installed in the image instead.
   external: ["sharp", "playwright-core"],
   banner: { js: banner },
   minifySyntax: true,

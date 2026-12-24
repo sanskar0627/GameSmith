@@ -16,12 +16,6 @@ import type { Attachment, ChatMessage, MessagePart } from "@/lib/workspace/types
 
 import { dispatchRun, runBus } from "./queue";
 
-/**
- * Starting, following and stopping agent runs for the game's owner.
- * Each start is one of: a new prompt, an answer to the agent's question,
- * approving its brief, or (first visit) answering the saved first prompt.
- */
-
 export class RunInProgressError extends Error {
   constructor(public readonly runId: string) {
     super("The agent is already working on this game.");
@@ -36,7 +30,6 @@ export class RunInputError extends Error {
   }
 }
 
-/** The run isn't one of this game's (or the id is malformed): answered as 404. */
 export class RunNotFoundError extends RunInputError {
   constructor() {
     super("Run not found");
@@ -57,11 +50,9 @@ export type RunInput =
   | { kind: "approve" }
   | { kind: "resume" };
 
-/** A run with no heartbeat for this long is treated as dead (one value for runs and game locks). */
 export const STALE_MS = RUN_STALE_MS;
 const starts = new RateLimiter({ name: "run-create", limit: 30, windowMs: 10 * 60_000 });
 
-/** Fails runs whose worker died, releasing their sparks. */
 export async function sweepStaleRuns(filter: { gameId?: string } = {}, database: Database = db(), now = new Date()) {
   const cutoff = new Date(now.getTime() - STALE_MS);
   const stale = await database
@@ -77,7 +68,6 @@ export async function sweepStaleRuns(filter: { gameId?: string } = {}, database:
   for (const run of stale) {
     const spec = getModel(run.modelId) ?? modelOrDefault(null);
     await finishRun(
-      // The runner writes running totals on every heartbeat: settle what was actually spent.
       {
         runId: run.id,
         spec,
@@ -94,7 +84,6 @@ export async function sweepStaleRuns(filter: { gameId?: string } = {}, database:
   return stale.length;
 }
 
-/** The most recent run of a game that is still going, if any. */
 export async function latestRunningRun(database: Database, gameId: string) {
   const [row] = await database
     .select()
@@ -134,7 +123,6 @@ export async function createRun(
   const assistant = lastAssistant(thread);
   const last = thread.at(-1);
 
-  // Work out what this run answers, before touching sparks.
   let prompt = "";
   let editParts: { id: string; parts: MessagePart[] } | null = null;
   let newUserMessage: { text: string; attachments?: Attachment[] } | null = null;
@@ -214,14 +202,12 @@ export async function createRun(
   return { runId: run.id, userMessage };
 }
 
-/** The game's running run, after clearing dead ones. Owner only. */
 export async function activeRun(userId: string, gameId: string, database: Database = db()): Promise<string | null> {
   const game = await requireGameAccessFor(gameId, userId, "write", database);
   await sweepStaleRuns({ gameId: game.id }, database);
   return (await latestRunningRun(database, game.id))?.id ?? null;
 }
 
-/** Checks the run belongs to the user's game. Returns its status. */
 export async function requireRun(userId: string, gameId: string, runId: string, database: Database = db()) {
   const game = await requireGameAccessFor(gameId, userId, "write", database);
   const [run] = isUuid(runId)

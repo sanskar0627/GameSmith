@@ -68,7 +68,6 @@ describe("DockerDriver", () => {
       "putArchive",
       "start",
     ]);
-    // No host address on the bridge: game code can't reach services on the Docker host.
     expect(created.network).toMatchObject({
       Internal: true,
       Driver: "bridge",
@@ -89,7 +88,6 @@ describe("DockerDriver", () => {
       NanoCpus: 1e9,
     });
     expect(opts.HostConfig?.Mounts).toEqual([{ Type: "volume", Source: `gs-ws-${GAME}`, Target: "/workspace" }]);
-    // No published ports, no privileged mode, no host network.
     expect(opts.HostConfig?.PortBindings).toBeUndefined();
     expect(opts.HostConfig?.Privileged).toBeUndefined();
   });
@@ -106,7 +104,6 @@ describe("DockerDriver", () => {
     ]);
     expect(created.network).toMatchObject({ Options: { "com.docker.network.bridge.gateway_mode_ipv4": "isolated" } });
 
-    // An isolated network is reused as is.
     const reuse = fakeDocker({ Options: { "com.docker.network.bridge.gateway_mode_ipv4": "isolated" } });
     await new DockerDriver(config, reuse.docker).start({ gameId: GAME, base: `/p/${GAME}-secret/` });
     expect(reuse.calls).not.toContain(`createNetwork gs-net-${GAME}`);

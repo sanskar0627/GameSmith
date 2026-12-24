@@ -1,10 +1,5 @@
 import { createCn } from "cn/config";
 
-/**
- * Class merging that knows GameSmith's own type scale (app/globals.css).
- * Without this, `text-display-sm` looks like a text colour, so a later
- * `text-foreground` silently removed the size (sheet and dialog titles).
- */
 export const cn = createCn({
   extend: {
     classGroups: {

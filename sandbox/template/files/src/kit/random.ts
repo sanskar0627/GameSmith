@@ -1,4 +1,3 @@
-/** Seeded randomness so levels and looks are the same on every reload. */
 export function rng(seed = 1): () => number {
   let a = seed >>> 0 || 1;
   return () => {
@@ -13,7 +12,6 @@ export function rng(seed = 1): () => number {
 export const range = (rand: () => number, min: number, max: number) => min + rand() * (max - min);
 export const pick = <T>(rand: () => number, items: readonly T[]): T => items[Math.floor(rand() * items.length)]!;
 
-/** Reuses objects instead of allocating every spawn (bullets, enemies, coins). */
 export class Pool<T> {
   private free: T[] = [];
   readonly active = new Set<T>();
@@ -23,7 +21,6 @@ export class Pool<T> {
     readonly max = Infinity,
   ) {}
 
-  /** An item, or null when `max` are already active. */
   get(): T | null {
     if (this.active.size >= this.max) return null;
     const item = this.free.pop() ?? this.create();

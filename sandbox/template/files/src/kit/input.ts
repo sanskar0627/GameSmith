@@ -1,26 +1,8 @@
 import { Vector2 } from "three";
 
-/**
- * One input manager for keyboard, pointer, touch and gamepad.
- *
- *   const input = new Input({ touch: { stick: true, buttons: ["jump"] } });
- *   input.bind("jump", ["Space", "KeyW", "ArrowUp"], { gamepad: [0] });
- *   game.onUpdate(() => {
- *     const move = input.stick();        // Vector2, x right, y up, length <= 1
- *     if (input.pressed("jump")) jump(); // true for one frame
- *     input.endFrame();                  // call once, at the END of each frame
- *   });
- *
- * Keys use KeyboardEvent.code ("KeyA", "Space", "ArrowLeft", "ShiftLeft").
- * On touch devices an on-screen stick and buttons appear (opt in with `touch`).
- */
-
 export type TouchLayout = {
-  /** Left-side virtual stick (feeds stick()). */
   stick?: boolean;
-  /** Right-side buttons, by action name. */
   buttons?: string[];
-  /** Force showing touch controls even with a mouse (testing). */
   force?: boolean;
 };
 
@@ -96,13 +78,11 @@ export class Input {
     this.pointer.ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   }
 
-  /** Maps an action to keys (KeyboardEvent.code) and gamepad buttons (standard mapping). */
   bind(action: string, keys: string[], options: { gamepad?: number[] } = {}) {
     this.bindings.set(action, { keys, buttons: options.gamepad ?? [], touch: false });
     return this;
   }
 
-  /** Raw key state by code. */
   key(code: string): boolean {
     return this.down.has(code);
   }
@@ -113,7 +93,6 @@ export class Input {
     return b.keys.some((k) => this.down.has(k)) || b.buttons.some((i) => this.gamepadButton(i)) || !!this.touchActions.get(action);
   }
 
-  /** True only on the frame the action started. */
   pressed(action: string): boolean {
     const b = this.bindings.get(action);
     if (!b) return this.justDown.has(action);
@@ -129,17 +108,14 @@ export class Input {
     return b ? b.keys.some((k) => this.justUp.has(k)) : this.justUp.has(action);
   }
 
-  /** Any key, click or tap this frame (for "press anything to start"). */
   anyPressed(): boolean {
     return this.justDown.size > 0 || this.pointer.pressed || this.touchPressed.size > 0;
   }
 
-  /** -1..1 on one axis from two actions. */
   axis(negative: string, positive: string): number {
     return (this.held(positive) ? 1 : 0) - (this.held(negative) ? 1 : 0);
   }
 
-  /** Movement vector from WASD/arrows, gamepad left stick, or the touch stick. Length <= 1. */
   stick(out = new Vector2()): Vector2 {
     out.set(this.axis("left", "right"), this.axis("down", "up"));
     const pad = this.gamepad();
@@ -152,7 +128,6 @@ export class Input {
     return out;
   }
 
-  /** Last swipe direction this frame (touch or mouse drag), or null. */
   swiped(): "left" | "right" | "up" | "down" | null {
     return this.swipe;
   }
@@ -166,7 +141,6 @@ export class Input {
     return !!this.gamepad()?.buttons[index]?.pressed;
   }
 
-  /** Call once at the end of every frame. */
   endFrame() {
     this.justDown.clear();
     this.justUp.clear();

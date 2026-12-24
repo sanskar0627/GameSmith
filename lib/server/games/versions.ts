@@ -14,16 +14,6 @@ import { requireGameAccessFor } from "./access";
 import { withGameLock } from "./lock";
 import { toGameVersion } from "./queries";
 
-/**
- * Version history: saving the current files as a version, looking at an
- * old version's files, and restoring one.
- *
- * Every version with a snapshot (`v<n>` in the sandbox manager's snapshot
- * store) can be restored. Restoring never rewrites history: the old files
- * come back as a NEW version ("Restored v2"), and if the workspace had
- * changes that were never saved as a version, those are saved first.
- */
-
 export class VersionError extends Error {
   constructor(
     readonly status: 404 | 409 | 422,
@@ -40,15 +30,12 @@ export type VersionFile = { path: string; size: number };
 export type VersionDetail = {
   version: GameVersion;
   files: VersionFile[];
-  /** Against the previous restorable version; null for the first one. */
   diff: VersionDiff | null;
   comparedTo: number | null;
 };
 
 const LABEL_MAX = 60;
 const snapshotName = (n: number) => `v${n}`;
-
-/* --- Diffs ----------------------------------------------------------------- */
 
 type FileMap = Map<string, Buffer>;
 
@@ -60,7 +47,6 @@ function isText(data: Buffer) {
   return !data.includes(0);
 }
 
-/** Lines added and removed, by multiset difference (cheap; good enough for a summary). */
 export function lineChange(before: string, after: string): { added: number; removed: number } {
   const count = new Map<string, number>();
   for (const line of before.split("\n")) count.set(line, (count.get(line) ?? 0) + 1);
@@ -98,8 +84,6 @@ export function diffFiles(before: FileMap, after: FileMap): VersionDiff {
   };
 }
 
-/* --- Reads ----------------------------------------------------------------- */
-
 async function snapshotFiles(sandbox: SandboxClient, gameId: string, name: string): Promise<FileMap> {
   try {
     return fileMap(await readTarGz(await sandbox.snapshotArchive(gameId, name)));
@@ -126,7 +110,6 @@ async function versionRow(gameId: string, number: number, database: Executor): P
   return row;
 }
 
-/** The newest version before `number` that has saved files. */
 async function previousRestorable(gameId: string, number: number, database: Executor): Promise<GameVersionRow | null> {
   const rows = await database.select().from(gameVersions).where(eq(gameVersions.gameId, gameId));
   return (
@@ -136,7 +119,6 @@ async function previousRestorable(gameId: string, number: number, database: Exec
   );
 }
 
-/** An old version's file list and what changed since the version before it. Owner only. */
 export async function versionDetail(
   userId: string,
   gameId: string,
@@ -165,7 +147,6 @@ export async function versionDetail(
   };
 }
 
-/** One file of an old version, for read-only viewing. Owner only. */
 export async function versionFile(
   userId: string,
   gameId: string,
@@ -181,14 +162,11 @@ export async function versionFile(
   return data;
 }
 
-/* --- Writes (all under the game lock) -------------------------------------- */
-
 async function nextNumber(gameId: string, tx: Executor): Promise<number> {
   const [row] = await tx.select({ n: max(gameVersions.number) }).from(gameVersions).where(eq(gameVersions.gameId, gameId));
   return (row?.n ?? 0) + 1;
 }
 
-/** Starts the sandbox if it is asleep (its files are in its volume or latest snapshot). */
 async function ensureRunning(sandbox: SandboxClient, game: Game, tx: Executor) {
   if (!(await sandbox.status(game.id)).running) {
     await sandbox.start(game.id);
@@ -209,7 +187,6 @@ async function insertVersion(
   return row;
 }
 
-/** Files of the game's current version, or null when it has none saved. */
 async function currentFiles(sandbox: SandboxClient, game: Game, tx: Executor): Promise<FileMap | null> {
   if (game.currentVersion < 1) return null;
   const [row] = await tx
@@ -226,7 +203,6 @@ async function currentFiles(sandbox: SandboxClient, game: Game, tx: Executor): P
   }
 }
 
-/** Saves the live files as a new version (the editor's "Save version"). */
 export async function saveVersion(
   userId: string,
   gameId: string,
@@ -262,14 +238,9 @@ export async function saveVersion(
 
 export type RestoreResult = {
   version: GameVersion;
-  /** Unsaved changes that were kept as their own version first. */
   kept: GameVersion | null;
 };
 
-/**
- * Brings back version `number`'s files as a new version. The sandbox
- * restarts from the snapshot (so the preview link changes).
- */
 export async function restoreVersion(
   userId: string,
   gameId: string,
@@ -285,7 +256,6 @@ export async function restoreVersion(
       const sandbox = runSandbox();
       const restored = await snapshotFiles(sandbox, game.id, target.snapshotKey);
 
-      // Keep work that was never saved as a version.
       await ensureRunning(sandbox, game, tx);
       const live = await liveFiles(sandbox, game.id);
       const current = await currentFiles(sandbox, game, tx);
@@ -310,8 +280,6 @@ export async function restoreVersion(
         throw error;
       }
       await recordSandbox(game.id, "running", tx);
-      // An old version carries the kit of its day: bring it up to date (the kit is
-      // backwards compatible), so the restored game runs like it did, minus old kit bugs.
       await syncKit(sandbox, game.id).catch((error) => console.error("[versions] kit sync failed", (error as Error)?.message));
       const restoredNumber = await nextNumber(game.id, tx);
       await sandbox.snapshot(game.id, snapshotName(restoredNumber));

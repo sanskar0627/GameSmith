@@ -2,13 +2,6 @@ import sharp from "sharp";
 
 import type { SandboxClient } from "@/lib/server/sandbox/client";
 
-/**
- * Fakes for the asset pipeline: Fal's queue and media hosts, the sandbox
- * manager's file API and the Blender worker. Nothing here touches the
- * network or costs money.
- */
-
-/** A real PNG (sharp), so image processing runs for real. */
 export async function pngBytes(width = 1024, height = 1024): Promise<Uint8Array> {
   return new Uint8Array(
     await sharp({ create: { width, height, channels: 3, background: { r: 180, g: 90, b: 40 } } })
@@ -18,9 +11,8 @@ export async function pngBytes(width = 1024, height = 1024): Promise<Uint8Array>
   );
 }
 
-/** A valid MPEG-1 Layer III stream: `frames` frames at 128 kbps / 44.1 kHz (26.1 ms each). */
 export function mp3Bytes(frames = 100): Uint8Array {
-  const frameLength = Math.floor((144 * 128_000) / 44_100); // 417 bytes
+  const frameLength = Math.floor((144 * 128_000) / 44_100);
   const out = new Uint8Array(frames * frameLength);
   for (let i = 0; i < frames; i++) {
     const o = i * frameLength;
@@ -29,7 +21,6 @@ export function mp3Bytes(frames = 100): Uint8Array {
   return out;
 }
 
-/** Smallest valid GLB header (the fake Blender worker never parses it). */
 export function glbBytes(size = 2048): Uint8Array {
   const out = new Uint8Array(size);
   out.set([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0]);
@@ -38,13 +29,9 @@ export function glbBytes(size = 2048): Uint8Array {
 }
 
 export type FalScript = {
-  /** Output JSON per endpoint prefix. */
   outputs: Record<string, unknown>;
-  /** Files served from https://v3.fal.media/<name>. */
   files: Record<string, Uint8Array>;
-  /** Make the request fail at submit with this status/body. */
   submitError?: { status: number; body: unknown };
-  /** Make the request complete with an error. */
   completedError?: { error: string; error_type?: string };
 };
 
@@ -108,7 +95,6 @@ export function fakeSandbox() {
   return { client: client as unknown as SandboxClient, files, calls };
 }
 
-/** The Blender worker's /process endpoint: answers like builders/blender/server.mjs. */
 export function fakeBlender(options: { busyTimes?: number; fail?: string; glbSize?: number; triangles?: [number, number] } = {}) {
   const requests: { format: string; options: Record<string, unknown>; bytes: number; auth: string }[] = [];
   let busy = options.busyTimes ?? 0;
