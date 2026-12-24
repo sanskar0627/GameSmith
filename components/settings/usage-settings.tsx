@@ -58,7 +58,7 @@ export function UsageSettings({ report, hasKeys }: { report: UsageReport; hasKey
           </nav>
         </div>
 
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <Tile
             label="On your keys"
             value={formatUsd(t.byokCostMicroUsd)}

@@ -19,7 +19,7 @@ export default async function InstallPage({ params }: Props) {
   const { build, appName } = row;
 
   return (
-    <main id="main" className="flex min-h-dvh flex-col bg-background text-foreground">
+    <main id="main" className="spanned-right flex min-h-dvh flex-col bg-background text-foreground">
       <header className="flex h-12 items-center border-b border-hairline px-4">
         <Link href="/" aria-label="GameSmith home" className="rounded-sm">
           <Wordmark height={15} />

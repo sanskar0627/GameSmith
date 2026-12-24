@@ -118,7 +118,7 @@ export function ModelPicker({
                         <span className="block truncate">{model.label}</span>
                         <span className="block truncate text-[12px] text-muted-foreground">{model.blurb}</span>
                         {!locked && (
-                          <span className="block truncate text-[11px] text-muted-foreground/80 tabular-nums">
+                          <span className="block truncate text-[11px] text-muted-foreground tabular-nums">
                             {estimateText(model, true)} a message
                           </span>
                         )}
@@ -157,7 +157,7 @@ export function ModelPicker({
         </DropdownMenuContent>
       </DropdownMenu>
       {shortEstimate && (
-        <span className="hidden truncate text-[12px] text-muted-foreground/80 tabular-nums sm:inline" aria-hidden>
+        <span className="hidden truncate text-[12px] text-muted-foreground tabular-nums sm:inline" aria-hidden>
           {shortEstimate}
         </span>
       )}

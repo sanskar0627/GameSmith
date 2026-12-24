@@ -63,7 +63,7 @@ export const profileAppearance: ProfileAppearance = {
     navbar: "border-r border-hairline bg-surface",
     navbarButton: "text-sm",
     scrollBox: "rounded-none bg-card",
-    pageScrollBox: "p-6",
+    pageScrollBox: "px-4 py-5 sm:p-6",
     headerTitle: "font-display text-display-sm font-normal tracking-normal",
     profileSectionTitleText: "text-[13px] font-medium",
     formButtonPrimary: "h-9 rounded-md text-sm font-medium shadow-none",

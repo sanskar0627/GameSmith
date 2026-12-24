@@ -45,13 +45,15 @@ export function ShipWizard({ initial, initialStep }: { initial: ShipState; initi
       <div ref={top} className="flex min-h-dvh flex-col">
         <ShipHeader />
         <Poller />
-        <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-8 px-4 pt-6 pb-24 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[220px_minmax(0,1fr)_280px]">
+        <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 content-start gap-8 px-4 pt-6 pb-24 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[220px_minmax(0,1fr)_280px]">
           <StepNav />
-          <main id="main" className="min-w-0">
+          {/* The app shell is already the page's <main>. */}
+          <div className="min-w-0">
             <StepBody />
-          </main>
-          <aside className="hidden xl:block">
-            <div className="sticky top-16 flex flex-col gap-4">
+          </div>
+          {/* Store status: a side rail on wide screens, below the step everywhere else. */}
+          <aside aria-label="Store status" className="lg:col-span-2 xl:col-span-1">
+            <div className="grid gap-4 sm:grid-cols-2 xl:sticky xl:top-16 xl:grid-cols-1">
               <StoreCard store="google_play" />
               <StoreCard store="app_store" />
             </div>
@@ -70,7 +72,7 @@ function ShipHeader() {
       title={state.gameTitle}
       actions={
         <Link href={`/g/${state.gameId}`} className={buttonVariants({ variant: "ghost", size: "sm", className: "text-muted-foreground" })}>
-          <ArrowLeft data-icon="inline-start" /> <span className="hidden sm:inline">Back to</span> workspace
+          <ArrowLeft data-icon="inline-start" /> <span className="max-sm:sr-only">Back to workspace</span>
         </Link>
       }
     />
@@ -101,10 +103,15 @@ function Poller() {
 function StepNav() {
   const { state, step, go } = useShip();
   const done = new Set(state.project.completedSteps);
+  const ref = useRef<HTMLElement>(null);
+  // Phones scroll the step row; keep the current step in view.
+  useEffect(() => {
+    ref.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [step]);
   return (
-    <nav aria-label="Ship steps" className="lg:sticky lg:top-16 lg:self-start">
+    <nav ref={ref} aria-label="Ship steps" className="lg:sticky lg:top-16 lg:self-start">
       {/* Phones and tablets: a scrollable row. Desktop: a vertical rail. */}
-      <ol className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
+      <ol className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none] max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
         {WIZARD_STEPS.map((s, i) => {
           const active = s === step;
           const complete = done.has(s);
@@ -193,7 +200,7 @@ export function StoreCard({ store }: { store: StoreKind }) {
   const wanted = store === "google_play" ? state.targets.includes("android") : state.targets.includes("ios");
   const done = info.checklist.filter((i) => i.ok).length;
   return (
-    <section className={cn("rounded-lg border border-border bg-card p-4", !wanted && "opacity-70")} aria-label={`${STORE_NAMES[store]} status`}>
+    <section className={cn("rounded-lg border border-border bg-card p-4", !wanted && "border-dashed bg-transparent")} aria-label={`${STORE_NAMES[store]} status`}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-medium">{STORE_NAMES[store]}</h2>
         <StatusChip store={store} />
