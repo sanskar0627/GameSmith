@@ -43,6 +43,13 @@
       "when": 1798119727103,
       "tag": "0007_published_builds",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798123825130,
+      "tag": "0008_app_stores",
+      "breakpoints": true
     }
   ]
 }
