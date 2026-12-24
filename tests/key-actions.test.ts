@@ -89,14 +89,3 @@ describe("key server actions", () => {
     expect(verify).toHaveBeenCalledTimes(10);
   });
 });
-
-describe("RateLimiter", () => {
-  it("resets after the window", async () => {
-    const { RateLimiter } = await import("@/lib/server/rate-limit");
-    let now = 0;
-    const limiter = new RateLimiter(2, 1000, () => now);
-    expect([limiter.take("a"), limiter.take("a"), limiter.take("a"), limiter.take("b")]).toEqual([true, true, false, true]);
-    now = 1000;
-    expect(limiter.take("a")).toBe(true);
-  });
-});

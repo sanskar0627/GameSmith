@@ -1,8 +1,13 @@
 import { z } from "zod";
 
 import { requireApiUser } from "@/lib/auth";
+import { RateLimiter, tooManyRequests } from "@/lib/server/rate-limit";
 import { noStore, sandboxErrorResponse } from "@/lib/server/sandbox/http";
 import { deleteGameFile, MAX_FILE_BYTES, readGameFile, renameGameFile, writeGameFile } from "@/lib/server/sandbox/service";
+
+// Editor autosave writes a file at most every 700 ms; this leaves room for
+// fast typing across several files and stops scripted floods.
+const fileWrites = new RateLimiter({ name: "file-write", limit: 240, windowMs: 60_000 });
 
 type Ctx = { params: Promise<{ gameId: string; path: string[] }> };
 
@@ -35,6 +40,8 @@ export async function GET(_request: Request, ctx: Ctx) {
 export async function PUT(request: Request, ctx: Ctx) {
   try {
     const { userId } = await requireApiUser();
+    const limit = await fileWrites.check(userId);
+    if (!limit.ok) return tooManyRequests(limit, "Too many file changes. Give it a moment.");
     const { gameId, path } = await target(ctx);
     const length = Number(request.headers.get("content-length") ?? 0);
     if (length > MAX_FILE_BYTES) return Response.json({ error: "File too large" }, { status: 413 });
@@ -49,6 +56,8 @@ export async function PUT(request: Request, ctx: Ctx) {
 export async function DELETE(_request: Request, ctx: Ctx) {
   try {
     const { userId } = await requireApiUser();
+    const limit = await fileWrites.check(userId);
+    if (!limit.ok) return tooManyRequests(limit, "Too many file changes. Give it a moment.");
     const { gameId, path } = await target(ctx);
     await deleteGameFile(userId, gameId, path);
     return Response.json({ ok: true }, { headers: noStore });
@@ -63,6 +72,8 @@ const renameBody = z.object({ to: z.string().min(1).max(512) });
 export async function PATCH(request: Request, ctx: Ctx) {
   try {
     const { userId } = await requireApiUser();
+    const limit = await fileWrites.check(userId);
+    if (!limit.ok) return tooManyRequests(limit, "Too many file changes. Give it a moment.");
     const { gameId, path } = await target(ctx);
     const body = renameBody.safeParse(await request.json().catch(() => null));
     if (!body.success) return Response.json({ error: "Send the new path as { to }." }, { status: 400 });

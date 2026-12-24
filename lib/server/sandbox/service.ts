@@ -89,7 +89,7 @@ function previewUrl(previewPath: string): string {
 export type SandboxView = { running: false } | { running: true; previewUrl: string; startedAt: string };
 
 // Starting a sandbox is the expensive call; cap it per user.
-const starts = new RateLimiter(30, 10 * 60_000);
+const starts = new RateLimiter({ name: "sandbox-start", limit: 30, windowMs: 10 * 60_000 });
 
 async function record(gameId: string, status: "running" | "stopped", database: Executor) {
   const now = new Date();
@@ -102,7 +102,7 @@ async function record(gameId: string, status: "running" | "stopped", database: E
 
 export async function startSandbox(userId: string, gameId: string, database: Executor = db()): Promise<SandboxView> {
   await requireGameAccessFor(gameId, userId, "write", database);
-  if (!starts.take(userId)) throw new SandboxError(429, "Too many sandbox starts. Try again in a few minutes.");
+  if (!(await starts.take(userId))) throw new SandboxError(429, "Too many sandbox starts. Try again in a few minutes.");
   const status = await client().start(gameId);
   if (!status.running) throw new SandboxError(502, "The sandbox did not start.");
   await record(gameId, "running", database);
@@ -130,7 +130,7 @@ async function awake(userId: string, gameId: string, database: Executor) {
   const c = client();
   const status = await c.status(gameId);
   if (!status.running) {
-    if (!starts.take(userId)) throw new SandboxError(429, "Too many sandbox starts. Try again in a few minutes.");
+    if (!(await starts.take(userId))) throw new SandboxError(429, "Too many sandbox starts. Try again in a few minutes.");
     await c.start(gameId);
     await record(gameId, "running", database);
   }

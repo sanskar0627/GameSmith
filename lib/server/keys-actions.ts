@@ -28,7 +28,7 @@ export type KeyActionResult<T> = { ok: true; data: T } | { ok: false; error: str
 
 const provider = z.enum(PROVIDERS, { error: "Unknown provider" });
 // Each save makes one request to the provider; cap how fast anyone can probe keys.
-const saves = new RateLimiter(10, 10 * 60_000);
+const saves = new RateLimiter({ name: "key-save", limit: 10, windowMs: 10 * 60_000 });
 
 async function run<T>(label: string, fn: (userId: string) => Promise<T>): Promise<KeyActionResult<T>> {
   const user = await ensureUser();
@@ -51,7 +51,7 @@ export async function saveKeyAction(providerInput: string, key: string): Promise
   return run("save", async (userId) => {
     const id = provider.parse(providerInput);
     if (typeof key !== "string") throw new KeyFormatError("Paste your key.");
-    if (!saves.take(userId)) throw new RateLimited();
+    if (!(await saves.take(userId))) throw new RateLimited();
     try {
       const summary = await saveProviderKey(userId, id, key);
       refresh();

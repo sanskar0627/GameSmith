@@ -50,7 +50,7 @@ export type RunInput =
 
 /** A run with no heartbeat for this long is treated as dead. */
 export const STALE_MS = 3 * 60_000;
-const starts = new RateLimiter(30, 10 * 60_000);
+const starts = new RateLimiter({ name: "run-create", limit: 30, windowMs: 10 * 60_000 });
 
 /** Fails runs whose worker died, releasing their sparks. */
 export async function sweepStaleRuns(filter: { gameId?: string } = {}, database: Database = db(), now = new Date()) {
@@ -107,7 +107,7 @@ export async function createRun(
 ): Promise<{ runId: string; userMessage: ChatMessage | null }> {
   const game = await requireGameAccessFor(gameId, userId, "write", database);
   if (!sandboxesConfigured()) throw new RunInputError("Sandboxes aren't set up on this server yet, so the agent can't build.");
-  if (!starts.take(userId)) throw new RunsRateLimitedError();
+  if (!(await starts.take(userId))) throw new RunsRateLimitedError();
 
   await sweepStaleRuns({ gameId: game.id }, database);
   const running = await latestRunningRun(database, game.id);
