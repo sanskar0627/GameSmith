@@ -205,6 +205,7 @@ describe("runs converge (scripted failure modes)", { timeout: 30_000 }, () => {
       ["src/game/player.ts", "export class Player { hp = 3; }\n"],
       ["src/game/enemies.ts", "export function spawn() { return []; }\n"],
       ["src/game/bullets.ts", "export const bullets: number[] = [];\n"],
+      ["src/game/tunables.ts", "export const tunables = { speed: 6 };\n"],
       ["src/main.ts", 'import { arena } from "./game/arena";\nimport { Player } from "./game/player";\nimport { spawn } from "./game/enemies";\narena(); new Player(); spawn();\n'],
       ["src/game/hud.ts", "export function hud() {}\n"],
     ];
@@ -219,7 +220,7 @@ describe("runs converge (scripted failure modes)", { timeout: 30_000 }, () => {
     expect(versions.map((v) => v.label)).toEqual(["First playable build", "Hive"]);
     expect(JSON.stringify(model.model.doStreamCalls[1]!.prompt)).toContain("is the GameSmith kit, documented in your instructions");
     expect(JSON.stringify(model.model.doStreamCalls[1]!.prompt)).toContain("function createGame(");
-    expect(JSON.stringify(model.model.doStreamCalls[6]!.prompt)).toContain("saved v1 automatically");
+    expect(JSON.stringify(model.model.doStreamCalls[7]!.prompt)).toContain("saved v1 automatically");
     expect(metrics.autosaves).toBe(1);
   });
 
