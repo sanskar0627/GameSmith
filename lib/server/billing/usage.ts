@@ -5,7 +5,7 @@ import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { ProviderErrorCode } from "@/lib/ai/errors";
 import { DEFAULT_RUN_PROFILE, type RunProfile } from "@/lib/ai/cost";
 import { getModel, openRouterApiId, type ChatProviderId, type ProviderId } from "@/lib/ai/models";
-import type { TokenUsage } from "@/lib/billing/pricing";
+import { SPARK_COST_MICRO_USD, type TokenUsage } from "@/lib/billing/pricing";
 import { db, type Executor } from "@/lib/db";
 import { customModels, games, runUsage } from "@/lib/db/schema";
 
@@ -255,7 +255,7 @@ export async function getUsageReport(
       .leftJoin(games, eq(games.id, runUsage.gameId))
       .where(scope)
       .groupBy(runUsage.gameId, games.title)
-      .orderBy(desc(sql`sum(${BYOK_COST}) + sum(${runUsage.sparksCharged}) * 500`))
+      .orderBy(desc(sql`sum(${BYOK_COST}) + sum(${runUsage.sparksCharged}) * ${sql.raw(String(SPARK_COST_MICRO_USD))}`))
       .limit(10),
     database
       .select({ apiId: customModels.apiId, label: customModels.label })

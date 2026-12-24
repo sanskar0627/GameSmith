@@ -195,9 +195,14 @@ export async function endPaidPlan(tx: Transaction, userId: string, key: string, 
   await startFreePeriod(tx, userId, now);
 }
 
-function addMonth(date: Date): Date {
+/** Same day next month, clamped to the month's end (Jan 31 -> Feb 28/29, not Mar 3). */
+export function addMonth(date: Date): Date {
   const next = new Date(date);
+  const day = next.getUTCDate();
+  next.setUTCDate(1);
   next.setUTCMonth(next.getUTCMonth() + 1);
+  const lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+  next.setUTCDate(Math.min(day, lastDay));
   return next;
 }
 
