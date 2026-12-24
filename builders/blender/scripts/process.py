@@ -58,7 +58,17 @@ def import_model(path, fmt):
 
 
 def meshes():
-    return [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    return [o for o in bpy.context.scene.objects if o.type == "MESH" and o.visible_get()]
+
+
+def drop_helpers():
+    """Bone display shapes and hidden meshes (the glTF importer makes an icosphere for bones) never ship."""
+    for arm in armatures():
+        for pb in arm.pose.bones:
+            pb.custom_shape = None
+    for o in list(bpy.data.objects):
+        if o.type == "MESH" and (o.name not in bpy.context.view_layer.objects or not o.visible_get()):
+            bpy.data.objects.remove(o, do_unlink=True)
 
 
 def triangles(obj):
@@ -277,6 +287,7 @@ def retarget(target, library_dir):
             bpy.data.objects.remove(o, do_unlink=True)
         for a in new_actions:
             bpy.data.actions.remove(a)
+    drop_helpers()
     # Copies were named while the library's originals existed ("walk.001"): take the plain names now.
     for name in list(added):
         copy = bpy.data.actions.get(name)
@@ -402,6 +413,7 @@ def main():
     try:
         reset_scene()
         import_model(args.input, args.format)
+        drop_helpers()
         objs = meshes()
         if not objs:
             raise RuntimeError("The file has no meshes.")
