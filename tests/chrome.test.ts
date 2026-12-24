@@ -18,8 +18,8 @@ describe("lockedChromeArgs", () => {
   });
 
   it("reads the sandbox mode from PLAYTEST_CHROME_SANDBOX", () => {
-    expect(chromeSandboxFromEnv({ PLAYTEST_CHROME_SANDBOX: "off" } as NodeJS.ProcessEnv)).toBe("off");
-    expect(chromeSandboxFromEnv({} as NodeJS.ProcessEnv)).toBe("unless-root");
+    expect(chromeSandboxFromEnv({ PLAYTEST_CHROME_SANDBOX: "off" } as unknown as NodeJS.ProcessEnv)).toBe("off");
+    expect(chromeSandboxFromEnv({} as unknown as NodeJS.ProcessEnv)).toBe("unless-root");
   });
 
   it("keeps shared memory use off /dev/shm for small container defaults", () => {
