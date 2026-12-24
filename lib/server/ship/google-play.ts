@@ -18,6 +18,12 @@ export const PUBLISHER = "https://androidpublisher.googleapis.com/androidpublish
 export const UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications";
 export const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 const DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token";
+/**
+ * Google's token endpoints. The key file's token_uri is user input: any other
+ * value is ignored, so a crafted file can't make the server POST to (and
+ * echo errors from) an arbitrary URL.
+ */
+const GOOGLE_TOKEN_URIS = new Set([DEFAULT_TOKEN_URI, "https://accounts.google.com/o/oauth2/token", "https://www.googleapis.com/oauth2/v4/token"]);
 
 export type ServiceAccount = { client_email: string; private_key: string; token_uri: string; project_id?: string };
 
@@ -57,7 +63,7 @@ export function parseServiceAccount(raw: string): ServiceAccount {
     throw new PlayError("invalid-credentials", "The key has no valid client_email.");
   }
   if (typeof key !== "string" || !key.includes("BEGIN PRIVATE KEY")) throw new PlayError("invalid-credentials", "The key has no private_key.");
-  const tokenUri = typeof data.token_uri === "string" && data.token_uri.startsWith("https://") ? data.token_uri : DEFAULT_TOKEN_URI;
+  const tokenUri = typeof data.token_uri === "string" && GOOGLE_TOKEN_URIS.has(data.token_uri) ? data.token_uri : DEFAULT_TOKEN_URI;
   return { client_email: email, private_key: key, token_uri: tokenUri, project_id: typeof data.project_id === "string" ? data.project_id : undefined };
 }
 
