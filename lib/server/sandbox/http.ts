@@ -2,6 +2,9 @@ import "server-only";
 
 import { UnauthorizedError } from "@/lib/auth";
 import { GameNotFoundError } from "@/lib/server/games/access";
+import { GameBusyError } from "@/lib/server/games/lock";
+import { PublishError } from "@/lib/server/games/publish";
+import { VersionError } from "@/lib/server/games/versions";
 
 import { ArchiveError } from "./archive";
 import { SandboxError } from "./client";
@@ -12,6 +15,10 @@ export function sandboxErrorResponse(error: unknown): Response {
   if (error instanceof UnauthorizedError) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (error instanceof GameNotFoundError) return Response.json({ error: "Not found" }, { status: 404 });
   if (error instanceof SandboxNotConfiguredError) return Response.json({ error: error.message }, { status: 503 });
+  if (error instanceof GameBusyError) return Response.json({ error: error.message, code: "busy" }, { status: 409 });
+  if (error instanceof VersionError || error instanceof PublishError) {
+    return Response.json({ error: error.message }, { status: error.status });
+  }
   if (error instanceof SandboxError) {
     // Server-side failures (including a misconfigured manager token) stay
     // vague for the user and are logged; request errors pass through.

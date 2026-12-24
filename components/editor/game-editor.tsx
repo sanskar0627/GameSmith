@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import {
   ExternalLink,
   FileCode2,
@@ -24,8 +25,10 @@ import {
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useSandboxPreview, type SandboxPreview } from "@/components/workspace/use-sandbox-preview";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
+  activeRunId,
   decodeText,
   deleteFile,
   FilesApiError,
@@ -33,20 +36,26 @@ import {
   MAX_FILE_BYTES,
   readFile,
   renameFile,
-  sandboxStatus,
-  startSandbox,
   writeFile,
   type FileEntry,
 } from "@/lib/games/files-api";
+import type { RunEvent } from "@/lib/workspace/events";
 import { cn } from "@/lib/utils";
 import { CodeEditor } from "./code-editor";
 import { DeleteFileDialog, PathDialog } from "./editor-dialogs";
+import { useEditorSession } from "./editor-session";
 
 /**
  * The live editor (Phase 8): the game's real files from its sandbox, a
  * CodeMirror editor and the running preview side by side. Edits save on
  * their own shortly after you stop typing (or with Cmd/Ctrl+S); Vite in the
  * sandbox hot-reloads the preview.
+ *
+ * Live sync with the agent: while Smith works on the game, the editor
+ * follows the run's events and reloads each file Smith writes. Your own
+ * edits are never overwritten: saving pauses during the run (the server
+ * refuses hand edits then too), and if Smith changed a file you also edited,
+ * you choose which version to keep.
  */
 
 type Doc =
@@ -55,17 +64,17 @@ type Doc =
   | { status: "error"; message: string }
   | { status: "ready"; content: string; saved: string };
 
-type Preview =
-  | { state: "starting" }
-  | { state: "running"; url: string }
-  | { state: "unavailable"; message: string }
-  | { state: "error"; message: string };
+/** Smith changed a file that has unsaved edits here. */
+type Conflict = { kind: "changed"; remote: string } | { kind: "deleted" };
 
 type DialogState = { kind: "create" } | { kind: "rename"; path: string } | { kind: "delete"; path: string } | null;
 
 const AUTOSAVE_MS = 700;
+/** How often an open editor looks for an agent run it should follow. */
+const RUN_POLL_MS = 4000;
 /** package.json can't be renamed or deleted (the sandbox re-seeds without it). */
 const LOCKED = new Set(["package.json"]);
+const WRITE_TOOLS = new Set(["write_file", "replace_text", "delete_file"]);
 
 const isDirty = (doc: Doc | undefined) => doc?.status === "ready" && doc.content !== doc.saved;
 
@@ -90,26 +99,48 @@ function defaultFile(files: FileEntry[]): string | null {
   );
 }
 
+/** "./src//main.ts" -> "src/main.ts", as the server normalizes it. */
+function cleanPath(path: string): string {
+  return path
+    .split("/")
+    .filter((p) => p !== "" && p !== ".")
+    .join("/");
+}
+
 export function GameEditor({ gameId }: { gameId: string }) {
   const isMobile = useIsMobile();
+  const session = useEditorSession();
   const [files, setFiles] = useState<FileEntry[] | null>(null);
-  const [listError, setListError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<Preview>({ state: "starting" });
+  const [listError, setListError] = useState<{ message: string; unavailable: boolean } | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [docs, setDocs] = useState<Record<string, Doc>>({});
   const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [failed, setFailed] = useState<Record<string, boolean>>({});
+  const [conflicts, setConflicts] = useState<Record<string, Conflict>>({});
+  const [agentRun, setAgentRun] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useState<"code" | "preview">("code");
+  const preview = useSandboxPreview(gameId, files !== null);
 
   const docsRef = useRef(docs);
+  const conflictsRef = useRef(conflicts);
+  const agentRef = useRef(agentRun);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const inflight = useRef(new Map<string, Promise<boolean>>());
+  const recheckPreview = useRef(preview.recheck);
 
   useEffect(() => {
     docsRef.current = docs;
-  }, [docs]);
+    conflictsRef.current = conflicts;
+    agentRef.current = agentRun;
+    recheckPreview.current = preview.recheck;
+  });
+
+  const { setAgentBusy } = session;
+  useEffect(() => {
+    setAgentBusy(agentRun !== null);
+  }, [agentRun, setAgentBusy]);
 
   /* --- Loading ---------------------------------------------------------- */
 
@@ -132,27 +163,16 @@ export function GameEditor({ gameId }: { gameId: string }) {
     let cancelled = false;
     (async () => {
       try {
-        const sandbox = await startSandbox(gameId);
-        if (cancelled) return;
-        setPreview(sandbox.running ? { state: "running", url: sandbox.previewUrl } : { state: "error", message: "The sandbox did not start." });
-      } catch (error) {
-        if (cancelled) return;
-        const message = messageOf(error);
-        const unavailable = error instanceof FilesApiError && error.status === 503;
-        setPreview(unavailable ? { state: "unavailable", message } : { state: "error", message });
-        if (unavailable) {
-          setListError(message);
-          return;
-        }
-      }
-      try {
+        // Listing wakes the sandbox when it sleeps; the preview hook follows.
         const list = sortFiles(await listFiles(gameId));
         if (cancelled) return;
         setFiles(list);
         const first = defaultFile(list);
         if (first) void open(first);
       } catch (error) {
-        if (!cancelled) setListError(messageOf(error));
+        if (!cancelled) {
+          setListError({ message: messageOf(error), unavailable: error instanceof FilesApiError && error.status === 503 });
+        }
       }
     })();
     return () => {
@@ -161,18 +181,6 @@ export function GameEditor({ gameId }: { gameId: string }) {
   }, [gameId, open]);
 
   /* --- Saving ----------------------------------------------------------- */
-
-  /** A file restart can hand out a new preview link; keep the iframe on the live one. */
-  const refreshPreview = useCallback(async () => {
-    try {
-      const sandbox = await sandboxStatus(gameId);
-      if (sandbox.running) {
-        setPreview((p) => (p.state === "running" && p.url === sandbox.previewUrl ? p : { state: "running", url: sandbox.previewUrl }));
-      }
-    } catch {
-      /* the next save tries again */
-    }
-  }, [gameId]);
 
   const save = useCallback(
     async (path: string): Promise<boolean> => {
@@ -183,6 +191,8 @@ export function GameEditor({ gameId }: { gameId: string }) {
 
       const doc = docsRef.current[path];
       if (doc?.status !== "ready" || doc.content === doc.saved) return true;
+      // Held while Smith works, and until a conflict with its changes is settled.
+      if (agentRef.current || conflictsRef.current[path]) return false;
       const sent = doc.content;
       if (new TextEncoder().encode(sent).byteLength > MAX_FILE_BYTES) {
         setFailed((f) => ({ ...f, [path]: true }));
@@ -199,9 +209,14 @@ export function GameEditor({ gameId }: { gameId: string }) {
             return current?.status === "ready" ? { ...d, [path]: { ...current, saved: sent } } : d;
           });
           setFailed((f) => ({ ...f, [path]: false }));
-          void refreshPreview();
+          recheckPreview.current();
           return true;
         } catch (error) {
+          if (error instanceof FilesApiError && error.code === "busy") {
+            // Smith started between two checks: hold the edit, follow the run.
+            setAgentRun((r) => r ?? "starting");
+            return false;
+          }
           setFailed((f) => ({ ...f, [path]: true }));
           toast.add({ type: "error", title: `Couldn’t save ${path}`, description: messageOf(error) });
           return false;
@@ -213,8 +228,19 @@ export function GameEditor({ gameId }: { gameId: string }) {
       inflight.current.set(path, attempt);
       return attempt;
     },
-    [gameId, refreshPreview],
+    [gameId],
   );
+
+  const flushAll = useCallback(async () => {
+    const dirtyPaths = Object.keys(docsRef.current).filter((p) => isDirty(docsRef.current[p]));
+    const results = await Promise.all(dirtyPaths.map((p) => save(p)));
+    return results.every(Boolean);
+  }, [save]);
+
+  const { registerFlush } = session;
+  useEffect(() => {
+    registerFlush(flushAll);
+  }, [registerFlush, flushAll]);
 
   const change = (path: string, content: string) => {
     setDocs((d) => {
@@ -222,6 +248,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
       return current?.status === "ready" ? { ...d, [path]: { ...current, content } } : d;
     });
     clearTimeout(timers.current.get(path));
+    if (agentRef.current) return;
     timers.current.set(
       path,
       setTimeout(() => void save(path), AUTOSAVE_MS),
@@ -244,6 +271,190 @@ export function GameEditor({ gameId }: { gameId: string }) {
     };
   }, [save]);
 
+  /* --- Live sync with the agent ------------------------------------------ */
+
+  const refreshList = useCallback(async () => {
+    try {
+      const list = sortFiles(await listFiles(gameId));
+      setFiles(list);
+      const paths = new Set(list.map((f) => f.path));
+      // Files Smith deleted: drop clean ones, flag edited ones.
+      for (const [path, doc] of Object.entries(docsRef.current)) {
+        if (paths.has(path)) continue;
+        if (isDirty(doc)) setConflicts((c) => ({ ...c, [path]: { kind: "deleted" } }));
+        else
+          setDocs((d) => {
+            const next = { ...d };
+            delete next[path];
+            return next;
+          });
+      }
+      setActive((a) => (a && !paths.has(a) && !isDirty(docsRef.current[a]) ? defaultFile(list) : a));
+    } catch {
+      /* the next sync tries again */
+    }
+  }, [gameId]);
+
+  /** Pulls Smith's version of an open file. Clean files update in place; edited ones get a conflict. */
+  const syncFile = useCallback(
+    async (path: string) => {
+      // Only open text files can be out of date; others load fresh when opened.
+      if (docsRef.current[path]?.status !== "ready") return;
+      let text: string | null;
+      try {
+        text = decodeText(await readFile(gameId, path));
+      } catch (error) {
+        if (error instanceof FilesApiError && error.status === 404) void refreshList();
+        return;
+      }
+      const now = docsRef.current[path];
+      if (text === null || now?.status !== "ready" || text === now.saved) return;
+      if (now.content === now.saved || now.content === text) {
+        setDocs((d) => ({ ...d, [path]: { status: "ready", content: text, saved: text } }));
+        setConflicts((c) => {
+          if (!c[path]) return c;
+          const next = { ...c };
+          delete next[path];
+          return next;
+        });
+      } else {
+        setConflicts((c) => ({ ...c, [path]: { kind: "changed", remote: text } }));
+      }
+    },
+    [gameId, refreshList],
+  );
+
+  /** After a run: anything still unsaved is saved unless Smith changed that file too. */
+  const settleAfterRun = useCallback(async () => {
+    await refreshList();
+    for (const path of Object.keys(docsRef.current)) {
+      await syncFile(path);
+      if (isDirty(docsRef.current[path]) && !conflictsRef.current[path]) void save(path);
+    }
+    recheckPreview.current();
+  }, [refreshList, syncFile, save]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let source: EventSource | null = null;
+    let following: string | null = null;
+    const pending = new Set<string>();
+    let flushTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const flush = () => {
+      const paths = [...pending];
+      pending.clear();
+      void refreshList();
+      for (const path of paths) void syncFile(path);
+    };
+    const stop = () => {
+      source?.close();
+      source = null;
+      following = null;
+      clearTimeout(flushTimer);
+      if (cancelled) return;
+      flush();
+      setAgentRun(null);
+      void settleAfterRun();
+    };
+    const follow = (runId: string) => {
+      following = runId;
+      setAgentRun(runId);
+      source = new EventSource(`/api/games/${encodeURIComponent(gameId)}/runs/${encodeURIComponent(runId)}/events`);
+      source.onmessage = (e) => {
+        let event: RunEvent;
+        try {
+          event = JSON.parse(e.data as string) as RunEvent;
+        } catch {
+          return;
+        }
+        if (event.type === "part" && event.part.type === "tool" && event.part.state === "done" && WRITE_TOOLS.has(event.part.tool)) {
+          pending.add(cleanPath(event.part.path));
+          clearTimeout(flushTimer);
+          flushTimer = setTimeout(flush, 250);
+        } else if (event.type === "done") {
+          stop();
+        }
+      };
+      source.onerror = () => {
+        // The browser reconnects on its own; a closed stream means the run is gone.
+        if (source?.readyState === EventSource.CLOSED) stop();
+      };
+    };
+    const poll = async () => {
+      if (cancelled || following || document.visibilityState !== "visible") return;
+      try {
+        const runId = await activeRunId(gameId);
+        if (cancelled || following) return;
+        if (runId) follow(runId);
+        else if (agentRef.current === "starting") setAgentRun(null);
+      } catch {
+        /* offline: try again on the next tick */
+      }
+    };
+
+    void poll();
+    const timer = setInterval(() => void poll(), RUN_POLL_MS);
+    window.addEventListener("focus", poll);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      clearTimeout(flushTimer);
+      window.removeEventListener("focus", poll);
+      source?.close();
+    };
+  }, [gameId, refreshList, syncFile, settleAfterRun]);
+
+  // A busy save means a run just started: look for it now rather than on the next tick.
+  useEffect(() => {
+    if (agentRun !== "starting") return;
+    let cancelled = false;
+    void activeRunId(gameId).then(
+      (id) => {
+        if (!cancelled && !id) setAgentRun(null);
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [agentRun, gameId]);
+
+  const resolveConflict = (path: string, keep: "mine" | "theirs") => {
+    const conflict = conflictsRef.current[path];
+    if (!conflict) return;
+    const doc = docsRef.current[path];
+    setConflicts((c) => {
+      const next = { ...c };
+      delete next[path];
+      return next;
+    });
+    conflictsRef.current = { ...conflictsRef.current };
+    delete conflictsRef.current[path];
+    if (keep === "theirs") {
+      if (conflict.kind === "changed") {
+        setDocs((d) => ({ ...d, [path]: { status: "ready", content: conflict.remote, saved: conflict.remote } }));
+      } else {
+        setDocs((d) => {
+          const next = { ...d };
+          delete next[path];
+          return next;
+        });
+        if (active === path) setActive(files ? defaultFile(files) : null);
+      }
+      return;
+    }
+    // Keep mine: what's on the server is now Smith's version; write ours over it.
+    if (doc?.status !== "ready") return;
+    const base = conflict.kind === "changed" ? conflict.remote : "\u0000deleted";
+    const next = { ...doc, saved: base };
+    docsRef.current = { ...docsRef.current, [path]: next };
+    setDocs((d) => ({ ...d, [path]: next }));
+    void save(path).then((ok) => {
+      if (ok && conflict.kind === "deleted") void refreshList();
+    });
+  };
+
   /* --- File operations -------------------------------------------------- */
 
   const create = async (path: string) => {
@@ -253,7 +464,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
       setFiles((list) => sortFiles([...(list ?? []).filter((f) => f.path !== path), { path, size: 0, mtime: Date.now() }]));
       setDocs((d) => ({ ...d, [path]: { status: "ready", content: "", saved: "" } }));
       setActive(path);
-      void refreshPreview();
+      preview.recheck();
     } catch (error) {
       toast.add({ type: "error", title: "Couldn’t create that file", description: messageOf(error) });
     }
@@ -305,7 +516,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
   const paths = useMemo(() => (files ?? []).map((f) => f.path), [files]);
 
   if (listError && !files) {
-    return <Notice title={preview.state === "unavailable" ? "Sandboxes aren’t running." : "Couldn’t load the files."} body={listError} />;
+    return <Notice title={listError.unavailable ? "Sandboxes aren’t running." : "Couldn’t load the files."} body={listError.message} />;
   }
   if (!files) {
     return (
@@ -316,6 +527,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
     );
   }
 
+  const busy = agentRun !== null;
   const activeDoc = active ? docs[active] : undefined;
   const editor = (
     <EditorPane
@@ -323,6 +535,9 @@ export function GameEditor({ gameId }: { gameId: string }) {
       doc={activeDoc}
       saving={active ? !!saving[active] : false}
       failed={active ? !!failed[active] : false}
+      held={busy}
+      conflict={active ? conflicts[active] : undefined}
+      onResolve={(keep) => active && resolveConflict(active, keep)}
       onChange={(content) => active && change(active, content)}
       onSave={() => active && void save(active)}
       onRetry={() => active && void open(active)}
@@ -343,9 +558,21 @@ export function GameEditor({ gameId }: { gameId: string }) {
       onDelete={(path) => setDialog({ kind: "delete", path })}
     />
   );
+  const banner = busy && (
+    <div role="status" className="flex shrink-0 items-center gap-2 border-b border-ember/30 bg-ember-soft/40 px-3 py-1.5 text-[13px]">
+      <PixelLoader size="sm" label="Smith is working" />
+      <span className="min-w-0 flex-1">
+        Smith is editing this game. Files update here as it writes; your own changes wait and save when it&rsquo;s done.
+      </span>
+      <Link href={`/g/${gameId}`} className="shrink-0 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+        Watch in chat
+      </Link>
+    </div>
+  );
 
   return (
     <>
+      {banner}
       {isMobile ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 items-center gap-2 border-b border-hairline p-2">
@@ -542,6 +769,9 @@ function EditorPane({
   doc,
   saving,
   failed,
+  held,
+  conflict,
+  onResolve,
   onChange,
   onSave,
   onRetry,
@@ -550,6 +780,10 @@ function EditorPane({
   doc: Doc | undefined;
   saving: boolean;
   failed: boolean;
+  /** Saving waits while the agent works. */
+  held: boolean;
+  conflict?: Conflict;
+  onResolve: (keep: "mine" | "theirs") => void;
   onChange: (content: string) => void;
   onSave: () => void;
   onRetry: () => void;
@@ -558,7 +792,17 @@ function EditorPane({
     return <Notice title="Pick a file." body="Choose a file on the left, or make a new one." />;
   }
   const dirty = isDirty(doc);
-  const status = saving ? "Saving…" : failed && dirty ? "Not saved" : dirty ? "Unsaved" : "Saved";
+  const status = saving
+    ? "Saving…"
+    : conflict
+      ? "Conflict"
+      : held && dirty
+        ? "Waiting for Smith"
+        : failed && dirty
+          ? "Not saved"
+          : dirty
+            ? "Unsaved"
+            : "Saved";
 
   return (
     <section aria-label={path} className="flex h-full min-h-0 min-w-0 flex-col">
@@ -569,7 +813,7 @@ function EditorPane({
             role="status"
             className={cn(
               "label-pixel ml-auto flex shrink-0 items-center gap-1.5",
-              failed && dirty ? "text-destructive" : "text-muted-foreground",
+              (failed && dirty) || conflict ? "text-destructive" : "text-muted-foreground",
             )}
           >
             {saving && <PixelLoader size="sm" label="Saving" />}
@@ -577,11 +821,33 @@ function EditorPane({
           </span>
         )}
         {doc?.status === "ready" && (
-          <Button variant="ghost" size="xs" onClick={onSave} disabled={!dirty || saving} className="text-muted-foreground">
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={onSave}
+            disabled={!dirty || saving || held || Boolean(conflict)}
+            className="text-muted-foreground"
+          >
             <Save data-icon="inline-start" /> Save
           </Button>
         )}
       </div>
+      {conflict && (
+        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-destructive/30 bg-destructive/5 px-3 py-2 text-[13px]">
+          <TriangleAlert className="size-3.5 shrink-0 text-destructive" />
+          <span className="min-w-0 flex-1">
+            {conflict.kind === "changed"
+              ? "Smith changed this file while you were editing it. Which version do you want?"
+              : "Smith deleted this file while you were editing it."}
+          </span>
+          <Button size="xs" variant="outline" onClick={() => onResolve("theirs")}>
+            {conflict.kind === "changed" ? "Use Smith’s" : "Let it go"}
+          </Button>
+          <Button size="xs" onClick={() => onResolve("mine")}>
+            Keep mine
+          </Button>
+        </div>
+      )}
       <div className="min-h-0 flex-1 bg-card">
         {(!doc || doc.status === "loading") && (
           <div className="grid h-full place-items-center">
@@ -608,25 +874,25 @@ function EditorPane({
   );
 }
 
-function PreviewPane({ preview, reloadKey, onReload }: { preview: Preview; reloadKey: number; onReload: () => void }) {
-  const url = preview.state === "running" ? preview.url : null;
+function PreviewPane({ preview, reloadKey, onReload }: { preview: SandboxPreview; reloadKey: number; onReload: () => void }) {
+  const url = preview.url;
   return (
     <section aria-label="Live preview" className="dark flex h-full min-h-0 flex-col bg-background text-foreground">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-hairline px-3">
         <span className="label-pixel flex items-center gap-1.5 text-muted-foreground">
-          {preview.state === "starting" && (
-            <>
-              <PixelLoader size="sm" label="Starting" /> Starting
-            </>
-          )}
-          {preview.state === "running" && (
+          {url ? (
             <>
               <span className="size-1.5 rounded-[1px] bg-ember" /> Live preview
             </>
-          )}
-          {(preview.state === "error" || preview.state === "unavailable") && (
+          ) : preview.problem ? (
             <>
               <TriangleAlert className="size-3" /> No preview
+            </>
+          ) : preview.asleep ? (
+            "Asleep"
+          ) : (
+            <>
+              <PixelLoader size="sm" label="Starting" /> Starting
             </>
           )}
         </span>
@@ -657,12 +923,22 @@ function PreviewPane({ preview, reloadKey, onReload }: { preview: Preview; reloa
               allow="fullscreen; gamepad; autoplay"
               className="absolute inset-0 size-full border-0"
             />
-          ) : preview.state === "starting" ? (
+          ) : preview.problem ? (
+            <Notice title="The preview isn’t running." body={preview.problem} />
+          ) : preview.asleep ? (
+            <Notice
+              title="The game is asleep."
+              body="It naps after a while without play. Your files are safe."
+              action={
+                <Button variant="outline" size="sm" onClick={preview.wake}>
+                  Wake it up
+                </Button>
+              }
+            />
+          ) : (
             <div className="grid size-full place-items-center">
               <PixelLoader label="Starting the game" />
             </div>
-          ) : (
-            <Notice title="The preview isn’t running." body={"message" in preview ? preview.message : ""} />
           )}
         </div>
       </div>

@@ -3,12 +3,13 @@ import "server-only";
 import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { isModelId } from "@/lib/ai/models";
-import { db, type Executor } from "@/lib/db";
+import { db, type Database, type Executor } from "@/lib/db";
 import { gameVersions, games, messages, type Game, type GameVersionRow, type MessageRow } from "@/lib/db/schema";
 import type { GameCard, GameSummary, GameVersion, GameVisibility } from "@/lib/games/types";
 import type { ChatMessage } from "@/lib/workspace/types";
 
 import { GameNotFoundError, isUuid, requireGameAccessFor } from "./access";
+import { rotateContentKeys } from "./publish";
 
 /**
  * Games data access. Every function that changes a game takes the acting
@@ -164,13 +165,22 @@ export async function renameGame(ownerId: string, gameId: string, title: string,
   return updateOwned(ownerId, gameId, { title: cleanTitle(title) }, database);
 }
 
+/**
+ * Changes who can play. Going private also rotates the published build's
+ * content key, so links to the build files that were already handed out
+ * stop working.
+ */
 export async function setGameVisibility(
   ownerId: string,
   gameId: string,
   visibility: GameVisibility,
-  database: Executor = db(),
+  database: Database = db(),
 ) {
-  return updateOwned(ownerId, gameId, { visibility }, database);
+  return database.transaction(async (tx) => {
+    const game = await updateOwned(ownerId, gameId, { visibility }, tx);
+    if (visibility === "private") await rotateContentKeys(game.id, tx);
+    return game;
+  });
 }
 
 /** The model the agent uses for this game's next runs. */

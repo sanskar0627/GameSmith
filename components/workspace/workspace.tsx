@@ -61,7 +61,7 @@ type WorkspaceProps = {
   resumeBuild?: boolean;
   /** A run already in progress for this game (page opened mid-run). */
   activeRunId?: string | null;
-  initialPanel?: "versions";
+  initialPanel?: "versions" | "share";
 };
 
 /** What the workspace needs from an agent, real or scripted. */
@@ -102,7 +102,9 @@ function WorkspaceView({
   const [tab, setTab] = useState<"chat" | "play">("chat");
   const [seenVersion, setSeenVersion] = useState<number | null>(null);
   const [historyOpen, setHistoryOpen] = useState(initialPanel === "versions");
-  const [shareOpen, setShareOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(initialPanel === "share");
+  // A restore makes a new version outside the agent's stream.
+  const [restored, setRestored] = useState<number | null>(null);
   const [visibility, setVisibility] = useState(game.visibility);
   const [modelId, setModelId] = useState(game.modelId);
   const [, startTransition] = useTransition();
@@ -135,7 +137,11 @@ function WorkspaceView({
 
   const busy = activity.state === "thinking" || activity.state === "working";
   const crash = build.status === "crashed" ? build.error : undefined;
-  const liveVersion = build.status === "ready" ? build.version : null;
+  const shownBuild =
+    restored !== null && (build.status === "ready" || build.status === "crashed") && restored > build.version
+      ? { ...build, version: restored }
+      : build;
+  const liveVersion = shownBuild.status === "ready" ? shownBuild.version : null;
   const unseen =
     isMobile &&
     tab === "chat" &&
@@ -200,13 +206,15 @@ function WorkspaceView({
   const sandbox = useSandboxPreview(game.isDemo ? null : game.id, playable);
   const preview = (
     <PreviewPanel
-      build={build}
+      build={shownBuild}
       onFix={fixCrash}
       src={game.isDemo ? undefined : sandbox.url}
       problem={sandbox.problem}
       editHref={game.isDemo ? undefined : `/g/${game.id}/files`}
       onRuntimeError={agent.reportCrash}
       onRecovered={agent.clearCrash}
+      asleep={sandbox.asleep}
+      onWake={sandbox.wake}
     />
   );
 
@@ -282,6 +290,12 @@ function WorkspaceView({
         onOpenChange={setHistoryOpen}
         title={title}
         versions={versions}
+        gameId={game.isDemo ? undefined : game.id}
+        busy={busy}
+        onRestored={(v) => {
+          setRestored(v.version);
+          sandbox.recheck();
+        }}
       />
       <ShareDialog
         open={shareOpen}
