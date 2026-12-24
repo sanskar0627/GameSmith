@@ -108,6 +108,41 @@ describe("wallet periods", () => {
     await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 300 });
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
+
+  it("settles on retry, falls back to a released failed run, and leaves the rest to the sweep", async () => {
+    const { runs } = await load();
+    await createUser("user_a");
+    const game = await createGame("user_a");
+    const sleeps: number[] = [];
+    const sleep = async (ms: number) => void sleeps.push(ms);
+    const usage = { inputTokens: 50_000, outputTokens: 1_000 };
+
+    const ok = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 300 });
+    expect(await runs.settleRun({ runId: ok.run.id, spec: sonnet, usage, outcome: "settled", runMode: "edit" }, db(), { delaysMs: [5, 10], sleep })).toMatchObject({ how: "settled" });
+    expect(sleeps).toEqual([]);
+
+    const blocked = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 300 });
+    await db().execute(sql`alter table run_usage add constraint gate_block_usage check (false) not valid`);
+    try {
+      const result = await runs.settleRun({ runId: blocked.run.id, spec: sonnet, usage, outcome: "settled" }, db(), { delaysMs: [5, 10], sleep });
+      expect(result.how).toBe("fallback");
+      expect(sleeps).toEqual([5, 10]);
+      expect(result.run).toMatchObject({ status: "failed", sparksCharged: 0, error: runs.SETTLE_FAILED_MESSAGE });
+    } finally {
+      await db().execute(sql`alter table run_usage drop constraint if exists gate_block_usage`);
+    }
+    expect(await ledgerMatchesWallet("user_a")).toBe(true);
+
+    const stuck = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 300 });
+    await db().execute(sql`alter table agent_runs add constraint gate_block_settle check (status = 'running') not valid`);
+    try {
+      expect(await runs.settleRun({ runId: stuck.run.id, spec: sonnet, usage, outcome: "settled" }, db(), { delaysMs: [0], sleep })).toEqual({ run: null, how: "unsettled" });
+    } finally {
+      await db().execute(sql`alter table agent_runs drop constraint if exists gate_block_settle`);
+    }
+    const [still] = await db().select().from(agentRuns).where(eq(agentRuns.id, stuck.run.id));
+    expect(still.status).toBe("running");
+  });
 });
 
 describe("runs on sparks", () => {

@@ -81,6 +81,7 @@ export type ErrorPart = {
   detail?: string;
   /** The one fix the user can make (open API keys, add credit at the provider). */
   action?: { label: string; href: string; external?: boolean };
+  retry?: string;
 };
 
 export type NoticePart = { type: "notice"; text: string };

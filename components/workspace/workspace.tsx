@@ -194,6 +194,7 @@ function WorkspaceView({
             if (isMobile) selectTab("play");
           }}
           onReviseBrief={() => composerRef.current?.focus()}
+          onRetry={(text) => send(text)}
         />
       )}
       <Composer
