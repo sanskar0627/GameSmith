@@ -51,7 +51,7 @@ const LOADING: Record<AssetKind, (url: string) => string> = {
     `GLB with meshopt compression and WebP textures. Load it with GLTFLoader and MeshoptDecoder (both ship with three, no network): ` +
     `import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"; import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js"; ` +
     `const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); const gltf = await loader.loadAsync("${url}"). ` +
-    `It is centered, grounded at y = 0, faces +Z and is scaled to the requested height. Use the .lodN.glb files with THREE.LOD for distant copies.`,
+    `It is centered, grounded at y = 0 and scaled to the requested height; check which way it faces and rotate it if needed. Use the .lodN.glb files with THREE.LOD for distant copies.`,
   texture: (url) => `WebP image. new THREE.TextureLoader().load("${url}"), set colorSpace = THREE.SRGBColorSpace and wrapS = wrapT = THREE.RepeatWrapping to tile it.`,
   skybox: (url) =>
     `Equirectangular WebP. const t = new THREE.TextureLoader().load("${url}"); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; scene.background = t; (scene.environment = t for reflections).`,
