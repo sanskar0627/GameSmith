@@ -6,7 +6,14 @@
  */
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let muted = typeof localStorage !== "undefined" && localStorage.getItem("gs-muted") === "1";
+function storedMute(): boolean {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem("gs-muted") === "1";
+  } catch {
+    return false;
+  }
+}
+let muted = storedMute();
 
 export function audioContext(): AudioContext | null {
   if (!ctx && typeof AudioContext !== "undefined") {
