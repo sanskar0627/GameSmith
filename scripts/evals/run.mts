@@ -275,11 +275,17 @@ async function evaluate(prompt: EvalPrompt): Promise<PromptResult> {
       if (visionSpec && !stopForBudget()) {
         const shotsForReview = [browser.screenshots.started, browser.screenshots.input].filter((b): b is Buffer => !!b);
         const plan = { genre: prompt.genre, artDirection: prompt.brief?.style ?? prompt.prompt } as never;
-        const review = await reviewScreenshots({ model: chatModel(visionSpec, key!), plan, screenshots: shotsForReview });
-        if (review) {
-          result.vision = review.scores;
-          const u = review.usage as { inputTokens?: number; outputTokens?: number } | undefined;
-          const visionCost = costMicroUsd(visionSpec, { inputTokens: u?.inputTokens ?? 0, outputTokens: u?.outputTokens ?? 0 }) / 1e6;
+        const { review, usage: reviewUsage } = await reviewScreenshots({
+          model: chatModel(visionSpec, key!),
+          plan,
+          screenshots: shotsForReview,
+          structured: visionSpec.provider !== "openrouter",
+          vision: visionSpec.vision,
+        });
+        if (review) result.vision = review.scores;
+        if (reviewUsage) {
+          const u = reviewUsage as { inputTokens?: number; outputTokens?: number };
+          const visionCost = costMicroUsd(visionSpec, { inputTokens: u.inputTokens ?? 0, outputTokens: u.outputTokens ?? 0 }) / 1e6;
           spentUsd += visionCost;
           costUsd += visionCost;
         }

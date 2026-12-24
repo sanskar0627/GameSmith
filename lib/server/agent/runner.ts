@@ -549,9 +549,17 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       if (reviewer && shots.length) {
         reviews++;
         activity({ state: "working", detail: "Reviewing the look" });
-        const review = await reviewScreenshots({ model: reviewer.model, plan: memory.plan, screenshots: shots, abortSignal: abort.signal });
+        const outcome = await reviewScreenshots({
+          model: reviewer.model,
+          plan: memory.plan,
+          screenshots: shots,
+          abortSignal: abort.signal,
+          structured: reviewer.spec.provider !== "openrouter",
+          vision: reviewer.spec.vision,
+        });
+        if (outcome.usage) recordHelper(reviewer.spec, "review", outcome.usage);
+        const review = outcome.review;
         if (review) {
-          if (review.usage) recordHelper(reviewer.spec, "review", review.usage);
           part.review = { score: review.score, issues: review.issues };
           reviewNotes = review.issues;
           if (!reviewPasses(review) && reviews <= maxReviewRounds && !abort.signal.aborted) {
