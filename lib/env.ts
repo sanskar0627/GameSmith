@@ -72,6 +72,11 @@ const schema = z.object({
   // captures store screenshots; without it those steps say they're unavailable.
   ANDROID_BUILDER_URL: z.url().optional(),
   ANDROID_BUILDER_TOKEN: optionalSecret,
+  // Generated assets: the Blender worker (builders/blender) cleans, decimates
+  // and compresses every 3D model before it reaches a game. Without it, 3D
+  // model generation is off (images and audio still work with a Fal key).
+  BLENDER_WORKER_URL: z.url().optional(),
+  BLENDER_WORKER_TOKEN: optionalSecret,
   PLAYTEST_CHROME_PATH: optionalSecret,
   // Agent runs (Phase 9). "redis": BullMQ queue + worker + Redis Streams.
   // "inline": the run executes in this process (development only).
@@ -127,7 +132,7 @@ export function serverEnv(): ServerEnv {
   }
   if (!input.REDIS_URL) delete input.REDIS_URL;
   // An empty line in an env file (KEY=) means "not set", not an invalid value.
-  for (const name of ["SANDBOX_MANAGER_URL", "SANDBOX_PREVIEW_ORIGIN", "NEXT_PUBLIC_APP_URL", "PUBLISH_STORAGE_DIR", "PUBLISH_CONTENT_ORIGIN", "ANDROID_BUILDER_URL"]) {
+  for (const name of ["SANDBOX_MANAGER_URL", "SANDBOX_PREVIEW_ORIGIN", "NEXT_PUBLIC_APP_URL", "PUBLISH_STORAGE_DIR", "PUBLISH_CONTENT_ORIGIN", "ANDROID_BUILDER_URL", "BLENDER_WORKER_URL"]) {
     if (!input[name]) delete input[name];
   }
 

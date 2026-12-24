@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/message-scroller";
 import type { ChatMessage, MessagePart, ToolPart } from "@/lib/workspace/types";
 import { AskCard } from "./ask-card";
+import { AssetBlock } from "./asset-card";
 import { BriefCard } from "./brief-card";
 import {
   Checkpoint,
@@ -157,6 +158,8 @@ function AgentMessage({
               return <PlanBlock key={i} part={p} />;
             case "playtest":
               return <PlaytestBlock key={p.id} part={p} />;
+            case "asset":
+              return <AssetBlock key={p.id} part={p} />;
           }
         })}
       </div>

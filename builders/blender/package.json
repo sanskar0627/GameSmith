@@ -1,0 +1,9 @@
+{
+  "name": "gamesmith-blender-worker",
+  "private": true,
+  "description": "gltf-transform for the Blender worker image (compression after Blender).",
+  "type": "module",
+  "dependencies": {
+    "@gltf-transform/cli": "4.5.1"
+  }
+}

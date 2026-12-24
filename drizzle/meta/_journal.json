@@ -64,6 +64,13 @@
       "when": 1798128437467,
       "tag": "0008_app_stores",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798130028375,
+      "tag": "0009_game_assets",
+      "breakpoints": true
     }
   ]
 }
