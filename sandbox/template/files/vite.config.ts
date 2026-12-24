@@ -32,6 +32,7 @@ const report = (message, stack) =>
   post("gamesmith:error", { message: String(message || "Unknown error").slice(0, 2000), stack: stack ? String(stack).slice(0, 4000) : undefined });
 addEventListener("error", (e) => { if (e.error || e.message) report(e.message || e.error?.message, e.error?.stack); });
 addEventListener("unhandledrejection", (e) => report(e.reason?.message ?? e.reason, e.reason?.stack));
+if (parent !== window) import(${JSON.stringify(previewBase + "src/kit/bridge.ts")}).then((m) => m.installBridge?.()).catch(() => {});
 if (import.meta.hot) {
   import.meta.hot.on("vite:error", (p) => report(p.err?.message, p.err?.frame || p.err?.stack));
   import.meta.hot.on("vite:afterUpdate", () => post("gamesmith:ok"));
