@@ -5,6 +5,7 @@ import { buildDataBoard, tableDepths, TABLE_NOTES, visibleColumns, type TableInf
 import {
   aimCamera,
   anchorPoint,
+  clampCamera,
   joinAreas,
   pointAlong,
   polylineLength,
@@ -104,6 +105,10 @@ describe("architecture geometry", () => {
     expect(camera).toMatchObject({ x: 20, y: 20 });
     expect(aimCamera({ x: 0, y: 0, w: 10, h: 10 }, { width: 400, height: 400 }, 1).scale).toBe(1);
     expect(joinAreas([])).toBeNull();
+    // A big board never shows empty space past its edge; a small one is centered.
+    const big = { width: 2000, height: 1000 };
+    expect(clampCamera({ x: 300, y: -5000, scale: 1 }, big, { width: 800, height: 600 }, 10)).toEqual({ x: 10, y: -410, scale: 1 });
+    expect(clampCamera({ x: 0, y: 0, scale: 0.2 }, big, { width: 800, height: 600 }, 10)).toEqual({ x: 200, y: 200, scale: 0.2 });
     expect(joinAreas([box, { x: 0, y: 300, w: 10, h: 10 }])).toEqual({ x: 0, y: 100, w: 300, h: 210 });
   });
 });

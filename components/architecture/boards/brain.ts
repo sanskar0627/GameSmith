@@ -208,12 +208,12 @@ export const brainStories: Story[] = [
       {
         title: "Three inputs today",
         text: "Each step of a run sends Smith's instructions, the game's whole thread as model messages, and the tool definitions. Nothing else is hidden in the request.",
-        moves: ["Instructions.", "The thread, converted.", "This turn's prompt."],
+        moves: ["Instructions.", "The thread, converted.", "This turn's prompt.", "One streamText call with the tools."],
         file: "lib/server/agent/runner.ts",
         hops: [
           { edge: "system-assemble" },
-          { edge: "history-assemble", together: true },
-          { edge: "request-assemble", together: true },
+          { edge: "history-assemble" },
+          { edge: "request-assemble" },
           { edge: "assemble-model", label: "streamText" },
         ],
       },

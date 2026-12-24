@@ -250,7 +250,7 @@ export const systemBoard: Board = {
     { id: "caddy-web", from: ["caddy", "top", 0.5], to: ["web", "left", 0.5] },
     { id: "iframe-caddy", from: ["iframe", "right", 0.3], to: ["caddy", "left", 0.75], label: "preview" },
     { id: "caddy-proxy", from: ["caddy", "bottom", 0.5], to: ["proxy", "top", 0.5] },
-    { id: "proxy-sandbox", from: ["proxy", "right", 0.4], to: ["sandbox", "left", 0.45], label: "internal net" },
+    { id: "proxy-sandbox", from: ["proxy", "right", 0.4], to: ["sandbox", "left", 0.45] },
     {
       id: "proxy-manager",
       from: ["proxy", "bottom", 0.5],
@@ -288,7 +288,7 @@ export const systemBoard: Board = {
       label: "file tools",
       via: [{ x: 863, y: 600 }, { x: 1178, y: 600 }],
     },
-    { id: "manager-sandbox", from: ["manager", "left", 0.6], to: ["sandbox", "right", 0.5], label: "docker.sock" },
+    { id: "manager-sandbox", from: ["manager", "left", 0.6], to: ["sandbox", "right", 0.5] },
     { id: "manager-snapshots", from: ["manager", "bottom", 0.7], to: ["snapshots", "top", 0.7] },
     { id: "web-clerk", from: ["web", "top", 0.8], to: ["clerk", "top", 0.4], label: "session, user API", labelAt: 0.55 },
     {

@@ -192,3 +192,16 @@ export function aimCamera(area: Area, view: { width: number; height: number }, m
     scale,
   };
 }
+
+/**
+ * Keeps the board covering the view: no empty margin past the board's edge
+ * when the board is bigger than the view, centered when it is smaller.
+ */
+export function clampCamera(camera: Camera, board: { width: number; height: number }, view: { width: number; height: number }, margin = 16): Camera {
+  const axis = (offset: number, size: number, room: number) => {
+    const scaled = size * camera.scale;
+    if (scaled + margin * 2 <= room) return round((room - scaled) / 2);
+    return round(Math.min(margin, Math.max(room - scaled - margin, offset)));
+  };
+  return { scale: camera.scale, x: axis(camera.x, board.width, view.width), y: axis(camera.y, board.height, view.height) };
+}

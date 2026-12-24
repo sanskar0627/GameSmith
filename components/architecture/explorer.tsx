@@ -9,7 +9,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 
 import { BoardView } from "./board-view";
-import { aimCamera, routeBoard } from "./geometry";
+import { aimCamera, clampCamera, routeBoard } from "./geometry";
 import { NodeNotes, StepNotes } from "./notes";
 import {
   SPEEDS,
@@ -95,7 +95,7 @@ function ThemeSwitch() {
   );
 }
 
-export function Explorer({ boards, stories }: { boards: Board[]; stories: Story[] }) {
+export function Explorer({ title, boards, stories }: { title: string; boards: Board[]; stories: Story[] }) {
   const [place, setPlace] = useState<Place>({ story: 0, step: 0 });
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
@@ -123,12 +123,16 @@ export function Explorer({ boards, stories }: { boards: Board[]; stories: Story[
   const tripHop = trip.key === stepKey ? trip.hop : null;
   const onTrip = useCallback((hop: number | null) => setTrip({ key: stepKey, hop }), [stepKey]);
   const camera = useMemo(() => {
-    if (node && follows) return aimCamera(node, view, 1);
-    const area = follows ? focusArea(board, edges, step) : { x: 0, y: 0, w: board.width, h: board.height };
-    const overview = aimCamera(area, view, follows ? 0.9 : 1);
-    if (!follows || tripHop === null || hops.length < 2 || overview.scale >= TRIP_SCALE) return overview;
-    const ride = tripArea(board, edges, hops, tripHop);
-    return ride ? aimCamera(ride, view, 0.8) : overview;
+    const aim = () => {
+      if (node && follows) return aimCamera(node, view, 1);
+      const area = follows ? focusArea(board, edges, step) : { x: 0, y: 0, w: board.width, h: board.height };
+      // Capped below 1 so a small focus keeps its neighbours in view.
+      const overview = aimCamera(area, view, follows ? 0.78 : 1);
+      if (!follows || tripHop === null || overview.scale >= TRIP_SCALE) return overview;
+      const ride = tripArea(board, edges, hops, tripHop);
+      return ride ? aimCamera(ride, view, 0.8) : overview;
+    };
+    return clampCamera(aim(), board, view);
   }, [board, edges, step, view, follows, node, tripHop, hops]);
 
   const atStoryEnd = place.step === story.steps.length - 1;
@@ -225,6 +229,9 @@ export function Explorer({ boards, stories }: { boards: Board[]; stories: Story[
       {/* Board tabs */}
       <div className="border-b border-hairline">
         <div className="flex items-center gap-2 px-3 sm:px-5">
+          <h1 className="sr-only shrink-0 font-display text-[22px] leading-none xl:not-sr-only xl:mr-4 xl:border-r xl:border-hairline xl:pr-5">
+            {title}
+          </h1>
           <nav aria-label="Boards" className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
             {boards.map((b, i) => {
               const current = b.id === board.id;
@@ -269,7 +276,7 @@ export function Explorer({ boards, stories }: { boards: Board[]; stories: Story[
           ref={canvasRef}
           id="architecture-canvas"
           aria-label={`${board.title} board`}
-          className="sticky top-14 z-10 h-[50svh] shrink-0 overflow-hidden border-b border-hairline bg-background lg:static lg:h-auto lg:min-w-0 lg:flex-1 lg:border-b-0"
+          className="sticky top-14 z-10 h-[50svh] shrink-0 overflow-hidden border-b border-hairline bg-background lg:relative lg:top-0 lg:h-auto lg:min-w-0 lg:flex-1 lg:border-b-0"
         >
           <BoardView
             board={board}
@@ -292,7 +299,8 @@ export function Explorer({ boards, stories }: { boards: Board[]; stories: Story[
             label={`${board.title}: ${board.summary} Each box is a button that opens its notes.`}
             numbered={(step.moves?.length ?? 0) > 1}
           />
-          <p className="pointer-events-none absolute bottom-3 left-4 hidden max-w-[60%] text-[12px] text-muted-foreground sm:block">
+          <p className="pointer-events-none absolute top-3 left-4 hidden max-w-[75%] rounded-sm bg-background/90 px-2 py-1 text-[12.5px] leading-snug text-muted-foreground sm:block">
+            <span className="label-pixel mr-2 text-foreground">{board.title}</span>
             {board.summary}
           </p>
         </section>
@@ -378,8 +386,9 @@ export function Explorer({ boards, stories }: { boards: Board[]; stories: Story[
             </div>
             <p className="mt-2.5 hidden items-center gap-1.5 text-[12px] text-muted-foreground lg:flex">
               <Kbd>←</Kbd>
-              <Kbd>→</Kbd> step <Kbd>Space</Kbd> play <Kbd>1</Kbd>-<Kbd>{boards.length}</Kbd> boards
-              <span className="ml-auto">Click a box for notes</span>
+              <Kbd>→</Kbd> step
+              <Kbd className="ml-2">Space</Kbd> play
+              <Kbd className="ml-2">1</Kbd>-<Kbd>{boards.length}</Kbd> board
             </p>
           </div>
         </aside>
