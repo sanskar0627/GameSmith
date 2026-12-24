@@ -47,7 +47,7 @@ export function toGameVersion(v: GameVersionRow): GameVersion {
     createdAt: v.createdAt.toISOString(),
     status: v.status,
     filesChanged: v.filesChanged,
-    // Restoring copies an old snapshot back into the sandbox (Phase 7).
+    // Restoring copies an old snapshot back into the sandbox.
     restorable: v.snapshotKey !== null,
   };
 }
@@ -215,8 +215,9 @@ export async function restoreGame(ownerId: string, gameId: string, database: Exe
 }
 
 /**
- * Copies a game with its versions and conversation. The copy is always
- * private. (Sandbox files are copied too once sandboxes exist, Phase 7.)
+ * Copies a game with its versions, conversation and platforms. The copy is
+ * always private and unpublished. The caller copies the sandbox files
+ * (copyGameFiles in lib/server/sandbox/service.ts).
  */
 export async function duplicateGame(ownerId: string, gameId: string, database: Executor = db()): Promise<Game> {
   const source = await requireGameAccessFor(gameId, ownerId, "write", database);
@@ -233,6 +234,8 @@ export async function duplicateGame(ownerId: string, gameId: string, database: E
         coverSeed: source.coverSeed,
         currentVersion: source.currentVersion,
         modelId: source.modelId,
+        targets: source.targets,
+        orientation: source.orientation,
       })
       .returning();
 

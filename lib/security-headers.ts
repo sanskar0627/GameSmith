@@ -80,6 +80,9 @@ export function contentSecurityPolicy(options: SecurityHeaderOptions, frameAnces
   return parts.join("; ");
 }
 
+/** Header rule source for every path except published game content. */
+export const APP_PAGES = "/:path((?!play/[^/]+/b/).*)";
+
 export function securityHeaders(options: SecurityHeaderOptions): HeaderRule[] {
   const common = [
     { key: "X-Content-Type-Options", value: "nosniff" },
@@ -91,7 +94,11 @@ export function securityHeaders(options: SecurityHeaderOptions): HeaderRule[] {
   ];
   return [
     {
-      source: "/:path*",
+      // Everything except published game files (app/play/[gameId]/b/...). Those set
+      // their own CSP (with the `sandbox` directive and frame-ancestors for /play);
+      // headers from next.config replace a route's headers of the same name, so
+      // matching them here would drop the sandbox and forbid /play from framing them.
+      source: APP_PAGES,
       headers: [
         ...common,
         { key: "Content-Security-Policy", value: contentSecurityPolicy(options, "'none'") },

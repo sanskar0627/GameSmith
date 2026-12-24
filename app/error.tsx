@@ -5,7 +5,7 @@ import { ErrorState } from "@/components/system/error-state";
 
 export default function RootError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
-    // TODO(observability): report to Sentry.
+    // Server-side errors are already reported by instrumentation.ts (onRequestError, by digest); browser-only errors stay in the console.
     console.error(error);
   }, [error]);
   return (

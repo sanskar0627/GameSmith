@@ -8,6 +8,13 @@ type Ctx = { params: Promise<{ gameId: string; runId: string }> };
 const encoder = new TextEncoder();
 const KEEPALIVE_MS = 15_000;
 const CONNECTION_MS = 55_000;
+/**
+ * Open streams per user on this instance. Each stream holds its own Redis
+ * connection (XREAD BLOCK), so an unbounded number would let one account
+ * exhaust Redis connections for everyone. A few tabs fit easily.
+ */
+const MAX_STREAMS_PER_USER = 6;
+const openStreams = new Map<string, number>();
 
 /**
  * Server-sent events for one run. Resumes after `Last-Event-ID` (the browser
@@ -18,14 +25,31 @@ const CONNECTION_MS = 55_000;
  */
 export async function GET(request: Request, { params }: Ctx) {
   let run;
+  let userId: string;
   try {
-    const { userId } = await requireApiUser();
+    ({ userId } = await requireApiUser());
     const { gameId, runId } = await params;
     run = await requireRun(userId, gameId, runId);
     if (run.status === "running" && (await sweepStaleRuns({ gameId }))) run = await requireRun(userId, gameId, runId);
   } catch (error) {
     return runErrorResponse(error);
   }
+  const open = openStreams.get(userId) ?? 0;
+  if (open >= MAX_STREAMS_PER_USER) {
+    return Response.json(
+      { error: "Too many open connections. Close a few tabs." },
+      { status: 429, headers: { "retry-after": "10", "cache-control": "no-store" } },
+    );
+  }
+  openStreams.set(userId, open + 1);
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    const left = (openStreams.get(userId) ?? 1) - 1;
+    if (left <= 0) openStreams.delete(userId);
+    else openStreams.set(userId, left);
+  };
 
   const after = request.headers.get("last-event-id") || new URL(request.url).searchParams.get("after");
   const abort = new AbortController();
@@ -55,6 +79,7 @@ export async function GET(request: Request, { params }: Ctx) {
       } catch (error) {
         if (!abort.signal.aborted) console.error("[agent] event stream failed", error);
       } finally {
+        release();
         clearInterval(keepalive);
         try {
           controller.close();
@@ -64,6 +89,7 @@ export async function GET(request: Request, { params }: Ctx) {
       }
     },
     cancel() {
+      release();
       abort.abort();
     },
   });

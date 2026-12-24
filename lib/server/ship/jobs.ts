@@ -6,19 +6,31 @@ import { Queue } from "bullmq";
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 
 import { db, type Executor } from "@/lib/db";
+import { isUniqueViolation } from "@/lib/db/errors";
 import { appProjects, games, nativeBuilds, type AppProject, type NativeBuild } from "@/lib/db/schema";
 import { serverEnv } from "@/lib/env";
 import { runMobilePlaytest } from "@/lib/server/agent/playtest-mobile";
 import { agentMode, redisOptions } from "@/lib/server/agent/queue";
-import { requireGameAccessFor } from "@/lib/server/games/access";
+import { findChrome, launchLockedChrome } from "@/lib/server/chrome";
+import { isUuid, requireGameAccessFor } from "@/lib/server/games/access";
 import { buildStorage } from "@/lib/server/games/storage";
+import { writeTarGz } from "@/lib/server/sandbox/archive";
 import { nextVersionCode, SCREENSHOT_SPECS, SCREENSHOTS_PER_DEVICE, screenshotViewport } from "@/lib/ship/rules";
 import type { ScreenshotAsset, ShipActivity } from "@/lib/ship/types";
 
 import { storeScreenshot } from "./art";
 import { ensureIcon, shipKey } from "./assets";
-import { builderBuild, builderConfigured, builderKeygen, BuilderUnavailableError, parseBadging, parseSigner, type BuilderDeps } from "./builder-client";
-import { androidEntries, writeTarGz, type NativeConfig } from "./native-project";
+import {
+  BuilderBusyError,
+  builderBuild,
+  builderConfigured,
+  builderKeygen,
+  BuilderUnavailableError,
+  parseBadging,
+  parseSigner,
+  type BuilderDeps,
+} from "./builder-client";
+import { androidEntries, type NativeConfig } from "./native-project";
 import { readBuildFiles, servePublishedBuild } from "./preview-server";
 import { getOrCreateProject, openKeystore, publishedBuildFor, ShipError, storeKeystore } from "./projects";
 
@@ -123,8 +135,7 @@ export async function startAndroidBuild(ownerId: string, gameId: string, databas
       return row;
     });
   } catch (error) {
-    const code = (error as { code?: string; cause?: { code?: string } }).code ?? (error as { cause?: { code?: string } }).cause?.code;
-    if (code === "23505") throw new ShipError(409, "A build is already running for this game.");
+    if (isUniqueViolation(error, "native_builds_one_active_uq")) throw new ShipError(409, "A build is already running for this game.");
     throw error;
   }
   await dispatchShipJob({ kind: "android-build", buildId: build.id });
@@ -256,7 +267,7 @@ export async function executeAndroidBuild(buildId: string, database: Executor = 
     const message =
       error instanceof ShipError || error instanceof BuilderUnavailableError
         ? error.message
-        : error instanceof Error && error.name === "BuilderBusyError"
+        : error instanceof BuilderBusyError
           ? "The builder was busy. Try again in a minute."
           : "The build failed. See the log for details.";
     if (!(error instanceof ShipError)) console.error("[ship] android build failed", error);
@@ -280,7 +291,7 @@ export async function listNativeBuilds(ownerId: string, gameId: string, limit = 
 
 export async function getNativeBuild(ownerId: string, gameId: string, buildId: string, database: Executor = db()) {
   await requireGameAccessFor(gameId, ownerId, "write", database);
-  if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new ShipError(404, "Build not found.");
+  if (!isUuid(buildId)) throw new ShipError(404, "Build not found.");
   const [row] = await database
     .select()
     .from(nativeBuilds)
@@ -306,8 +317,9 @@ export async function buildByInstallToken(token: string, database: Executor = db
 
 /* --- Playtest and screenshots ---------------------------------------------- */
 
+/** Same lookup as the agent's playtest: PLAYTEST_CHROME_PATH, else a Chrome installed in a usual place. */
 export function chromePath(): string | null {
-  return serverEnv().PLAYTEST_CHROME_PATH ?? null;
+  return findChrome(serverEnv().PLAYTEST_CHROME_PATH);
 }
 
 async function setActivity(ownerId: string, gameId: string, activity: ShipActivity, database: Executor, extra: Partial<typeof appProjects.$inferInsert> = {}) {
@@ -379,8 +391,11 @@ export async function executeScreenshots(ownerId: string, gameId: string, databa
     const orientation = game.orientation === "both" ? "portrait" : game.orientation;
     const server = await servePublishedBuild(published);
     const captured: ScreenshotAsset[] = [];
-    const { chromium } = await import("playwright-core");
-    const browser = await chromium.launch({ executablePath, headless: true, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"] });
+    // Locked to the local build server: the published game's code can't reach anything else (lib/server/chrome.ts).
+    const browser = await launchLockedChrome({ executablePath, url: server.url, sandbox: "off" }).catch(async (error) => {
+      await server.close();
+      throw error;
+    });
     try {
       for (const spec of specs) {
         const viewport = screenshotViewport(spec, orientation);

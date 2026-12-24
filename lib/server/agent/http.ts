@@ -5,7 +5,7 @@ import { InsufficientSparksError } from "@/lib/server/billing/wallet";
 import { ModelUnavailableError } from "@/lib/server/billing/runs";
 import { GameNotFoundError } from "@/lib/server/games/access";
 
-import { RunInProgressError, RunInputError, RunsRateLimitedError } from "./service";
+import { RunInProgressError, RunInputError, RunNotFoundError, RunsRateLimitedError } from "./service";
 
 const MODEL_REASON: Record<ModelUnavailableError["reason"], string> = {
   "needs-key": "This model needs your own API key. Add one in Settings > API keys, or pick another model.",
@@ -30,9 +30,8 @@ export function runErrorResponse(error: unknown): Response {
     return Response.json({ error: MODEL_REASON[error.reason], code: error.reason }, { status: 400 });
   }
   if (error instanceof RunsRateLimitedError) return Response.json({ error: error.message }, { status: 429 });
-  if (error instanceof RunInputError) {
-    return Response.json({ error: error.message }, { status: error.message === "Run not found" ? 404 : 400 });
-  }
+  if (error instanceof RunNotFoundError) return Response.json({ error: error.message }, { status: 404 });
+  if (error instanceof RunInputError) return Response.json({ error: error.message }, { status: 400 });
   console.error("[agent] request failed", error);
   return Response.json({ error: "Something went wrong. Try again." }, { status: 500 });
 }

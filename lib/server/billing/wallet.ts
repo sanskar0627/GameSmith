@@ -195,14 +195,26 @@ export async function endPaidPlan(tx: Transaction, userId: string, key: string, 
   await startFreePeriod(tx, userId, now);
 }
 
-function addMonth(date: Date): Date {
+/** Same day next month, clamped to the month's end (Jan 31 -> Feb 28/29, not Mar 3). */
+export function addMonth(date: Date): Date {
   const next = new Date(date);
+  const day = next.getUTCDate();
+  next.setUTCDate(1);
   next.setUTCMonth(next.getUTCMonth() + 1);
+  const lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+  next.setUTCDate(Math.min(day, lastDay));
   return next;
 }
 
-/** Current wallet (rolled into the current period if needed). */
+/**
+ * Current wallet (rolled into the current period if needed). Every app page
+ * reads it for the sidebar meter, so the common case is a plain read: the
+ * row lock and transaction are only taken when the wallet is missing or its
+ * period has ended. Concurrent page loads no longer queue on the user's row.
+ */
 export async function getWallet(userId: string, database: Executor = db(), now = new Date()): Promise<Wallet> {
+  const [wallet] = await database.select().from(wallets).where(eq(wallets.userId, userId)).limit(1);
+  if (wallet && now < wallet.periodEnd) return wallet;
   return runInTransaction(database, (tx) => lockWallet(tx, userId, now));
 }
 

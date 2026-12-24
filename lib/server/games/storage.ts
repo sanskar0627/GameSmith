@@ -21,6 +21,11 @@ export interface BuildStorage {
   deletePrefix(prefix: string): Promise<void>;
 }
 
+/** Key of one file of a published build: `<gameId>/<buildId>/<file path>`. */
+export function buildFileKey(gameId: string, buildId: string, filePath: string): string {
+  return `${gameId}/${buildId}/${filePath}`;
+}
+
 /** Throws unless `key` is a clean relative path (no `..`, `.`, empty segments, backslashes or control characters). */
 export function assertKey(key: string): string {
   if (typeof key !== "string" || key.length === 0 || key.length > 1024) throw new RangeError("Invalid storage key");

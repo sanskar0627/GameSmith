@@ -138,12 +138,9 @@ export async function markStepAction(id: string, step: string) {
   });
 }
 
-export async function refreshShipAction(id: string) {
-  return run("refresh", async (userId) => shipState(userId, gameId.parse(id)));
-}
-
 export async function regenerateIconAction(id: string) {
   return run("icon", async (userId) => {
+    await limited(userId, "task");
     await regenerateIcon(userId, gameId.parse(id));
     return shipState(userId, id);
   });

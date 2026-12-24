@@ -62,6 +62,16 @@ describe("service account keys", () => {
     expect(() => parseServiceAccount(JSON.stringify({ type: "service_account", client_email: "x@gmail.com", private_key: "k" }))).toThrow(/client_email/);
   });
 
+  it("only ever sends the assertion to Google's token endpoint", () => {
+    const base = JSON.parse(SA_JSON) as Record<string, unknown>;
+    for (const evil of ["https://attacker.example/token", "https://169.254.169.254/latest", "https://gamesmith-app:3000/api/x", "http://oauth2.googleapis.com/token"]) {
+      expect(parseServiceAccount(JSON.stringify({ ...base, token_uri: evil })).token_uri, evil).toBe("https://oauth2.googleapis.com/token");
+    }
+    expect(parseServiceAccount(JSON.stringify({ ...base, token_uri: "https://accounts.google.com/o/oauth2/token" })).token_uri).toBe(
+      "https://accounts.google.com/o/oauth2/token",
+    );
+  });
+
   it("signs an RS256 assertion for the androidpublisher scope", () => {
     const now = 1_800_000_000;
     const jwt = serviceAccountAssertion(sa, now);

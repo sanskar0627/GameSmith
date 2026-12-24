@@ -1,4 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
+import { headers } from "next/headers";
+
+import { isCrossOriginRequest } from "@/lib/server/csrf";
 
 /**
  * Server-side auth helpers. Use these at the top of every protected
@@ -29,8 +32,28 @@ export class UnauthorizedError extends Error {
   }
 }
 
-/** For route handlers and server actions: throws instead of redirecting. */
+/**
+ * True when the current request was sent by a browser from another origin.
+ * Same-site neighbours (game previews, other apps on the parent domain) get
+ * the session cookie on their requests, so cookie auth alone isn't enough.
+ */
+export async function crossOriginRequest(): Promise<boolean> {
+  let incoming: Headers;
+  try {
+    incoming = await headers();
+  } catch {
+    // Outside a request (worker, scripts): there is no browser and no cookie to abuse.
+    return false;
+  }
+  return isCrossOriginRequest(incoming, process.env.NEXT_PUBLIC_APP_URL);
+}
+
+/**
+ * For route handlers and server actions: throws instead of redirecting.
+ * Requests from other origins are treated as signed out (CSRF).
+ */
 export async function requireApiUser(): Promise<AuthContext> {
+  if (await crossOriginRequest()) throw new UnauthorizedError();
   const { userId, orgId } = await auth();
   if (!userId) {
     throw new UnauthorizedError();

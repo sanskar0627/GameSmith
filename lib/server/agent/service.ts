@@ -1,19 +1,20 @@
 import "server-only";
 
-import { and, eq, lt } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 
 import { getModel, modelOrDefault } from "@/lib/ai/models";
 import { db, type Database } from "@/lib/db";
 import { agentRuns, messages, type MessageRow } from "@/lib/db/schema";
 import { finishRun, startRun } from "@/lib/server/billing/runs";
-import { requireGameAccessFor } from "@/lib/server/games/access";
+import { isUniqueViolation } from "@/lib/db/errors";
+import { isUuid, requireGameAccessFor } from "@/lib/server/games/access";
+import { RUN_STALE_MS } from "@/lib/server/games/lock";
 import { listMessages, toChatMessage } from "@/lib/server/games/queries";
 import { RateLimiter } from "@/lib/server/rate-limit";
 import { sandboxesConfigured } from "@/lib/server/sandbox/service";
 import type { Attachment, ChatMessage, MessagePart } from "@/lib/workspace/types";
 
 import { dispatchRun, runBus } from "./queue";
-import { latestRunningRun } from "./runner";
 
 /**
  * Starting, following and stopping agent runs for the game's owner.
@@ -35,6 +36,14 @@ export class RunInputError extends Error {
   }
 }
 
+/** The run isn't one of this game's (or the id is malformed): answered as 404. */
+export class RunNotFoundError extends RunInputError {
+  constructor() {
+    super("Run not found");
+    this.name = "RunNotFoundError";
+  }
+}
+
 export class RunsRateLimitedError extends Error {
   constructor() {
     super("Too many requests. Give it a minute.");
@@ -48,8 +57,8 @@ export type RunInput =
   | { kind: "approve" }
   | { kind: "resume" };
 
-/** A run with no heartbeat for this long is treated as dead. */
-export const STALE_MS = 3 * 60_000;
+/** A run with no heartbeat for this long is treated as dead (one value for runs and game locks). */
+export const STALE_MS = RUN_STALE_MS;
 const starts = new RateLimiter({ name: "run-create", limit: 30, windowMs: 10 * 60_000 });
 
 /** Fails runs whose worker died, releasing their sparks. */
@@ -85,14 +94,15 @@ export async function sweepStaleRuns(filter: { gameId?: string } = {}, database:
   return stale.length;
 }
 
-function isOneRunningViolation(error: unknown): boolean {
-  let current: unknown = error;
-  for (let depth = 0; current && depth < 4; depth++) {
-    const e = current as { code?: string; constraint_name?: string; constraint?: string; cause?: unknown };
-    if (e.code === "23505" && (e.constraint_name ?? e.constraint) === "agent_runs_one_running_uq") return true;
-    current = e.cause;
-  }
-  return false;
+/** The most recent run of a game that is still going, if any. */
+export async function latestRunningRun(database: Database, gameId: string) {
+  const [row] = await database
+    .select()
+    .from(agentRuns)
+    .where(and(eq(agentRuns.gameId, gameId), eq(agentRuns.status, "running")))
+    .orderBy(desc(agentRuns.createdAt))
+    .limit(1);
+  return row ?? null;
 }
 
 function lastAssistant(thread: MessageRow[]): MessageRow | undefined {
@@ -166,7 +176,7 @@ export async function createRun(
   try {
     started = await startRun({ userId, gameId: game.id, modelId: game.modelId ?? modelOrDefault(null).id }, database);
   } catch (error) {
-    if (isOneRunningViolation(error)) {
+    if (isUniqueViolation(error, "agent_runs_one_running_uq")) {
       const now = await latestRunningRun(database, game.id);
       throw new RunInProgressError(now?.id ?? "");
     }
@@ -214,23 +224,18 @@ export async function activeRun(userId: string, gameId: string, database: Databa
 /** Checks the run belongs to the user's game. Returns its status. */
 export async function requireRun(userId: string, gameId: string, runId: string, database: Database = db()) {
   const game = await requireGameAccessFor(gameId, userId, "write", database);
-  const [run] = /^[0-9a-f-]{36}$/i.test(runId)
+  const [run] = isUuid(runId)
     ? await database
         .select({ id: agentRuns.id, status: agentRuns.status })
         .from(agentRuns)
         .where(and(eq(agentRuns.id, runId), eq(agentRuns.gameId, game.id)))
         .limit(1)
     : [];
-  if (!run) throw new RunInputError("Run not found");
+  if (!run) throw new RunNotFoundError();
   return run;
 }
 
 export async function cancelRun(userId: string, gameId: string, runId: string, database: Database = db()) {
   const run = await requireRun(userId, gameId, runId, database);
   if (run.status === "running") await runBus().cancel(run.id);
-}
-
-/** Thread for the workspace page (oldest first). */
-export async function threadFor(gameId: string, database: Database = db()): Promise<ChatMessage[]> {
-  return (await listMessages(gameId, database)).map(toChatMessage);
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { readAsset, uploadIcon, uploadScreenshot } from "@/lib/server/ship/assets";
 import { notFound, ownerId, privateHeaders, shipErrorResponse } from "@/lib/server/ship/http";
 import { getOrCreateProject, ShipError } from "@/lib/server/ship/projects";
+import { RateLimiter } from "@/lib/server/rate-limit";
 import { shipState } from "@/lib/server/ship/state";
 
 type Ctx = { params: Promise<{ gameId: string }> };
@@ -30,12 +31,15 @@ export async function GET(request: Request, { params }: Ctx) {
 }
 
 const kind = z.enum(["icon", "phone", "tablet", "iphone", "ipad"]);
+// Each upload is decoded and re-encoded (seconds of CPU for a big image) and stored.
+const uploads = new RateLimiter({ name: "ship-asset-upload", limit: 30, windowMs: 10 * 60_000 });
 
 /** Owner uploads: their own icon, or a screenshot for one device. multipart/form-data with `kind` and `file`. */
 export async function POST(request: Request, { params }: Ctx) {
   try {
     const userId = await ownerId();
     const { gameId } = await params;
+    if (!(await uploads.take(userId))) throw new ShipError(429, "That's a lot of uploads. Wait a few minutes and try again.");
     const form = await request.formData().catch(() => null);
     const file = form?.get("file");
     const parsed = kind.safeParse(form?.get("kind"));

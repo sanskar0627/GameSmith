@@ -6,6 +6,10 @@ import { projectDownloadEntries } from "@/lib/server/ship/native-project";
 import { readBuildFiles } from "@/lib/server/ship/preview-server";
 import { pwaEntries } from "@/lib/server/ship/pwa";
 import { getOrCreateProject, publishedBuildFor, ShipError } from "@/lib/server/ship/projects";
+import { RateLimiter } from "@/lib/server/rate-limit";
+
+// Each download renders icons and zips the whole published build.
+const downloads = new RateLimiter({ name: "ship-project-download", limit: 20, windowMs: 10 * 60_000 });
 
 type Ctx = { params: Promise<{ gameId: string; platform: string }> };
 
@@ -20,6 +24,7 @@ export async function GET(_request: Request, { params }: Ctx) {
     const userId = await ownerId();
     const { gameId, platform } = await params;
     if (platform !== "android" && platform !== "ios" && platform !== "pwa") return notFound();
+    if (!(await downloads.take(userId))) throw new ShipError(429, "Too many downloads. Give it a few minutes.");
     const game = await requireGameAccessFor(gameId, userId, "write");
     const project = await getOrCreateProject(userId, gameId);
     const published = await publishedBuildFor(game);

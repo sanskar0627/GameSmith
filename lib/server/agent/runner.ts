@@ -3,10 +3,10 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { generateText, hasToolCall, isStepCount, streamText, type LanguageModel, type ModelMessage, type StopCondition } from "ai";
-import { and, desc, eq, max } from "drizzle-orm";
+import { eq, max } from "drizzle-orm";
 
 import { describeProviderError, type ProviderErrorInfo } from "@/lib/ai/errors";
-import { getModel, type ModelSpec } from "@/lib/ai/models";
+import { getModel, modelOrDefault, type ModelSpec } from "@/lib/ai/models";
 import { chatModel } from "@/lib/ai/providers";
 import { accumulateUsage } from "@/lib/ai/usage";
 import { costMicroUsd, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
@@ -259,12 +259,16 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const abort = new AbortController();
   let cancelReason: "canceled" | "timeout" | null = null;
   const cancelPoll = setInterval(() => {
-    void bus.isCanceled(runId).then((yes) => {
-      if (yes && !abort.signal.aborted) {
-        cancelReason = "canceled";
-        abort.abort();
-      }
-    });
+    // A failed poll (Redis blip) is retried on the next tick; left unhandled it would crash the worker.
+    void bus
+      .isCanceled(runId)
+      .then((yes) => {
+        if (yes && !abort.signal.aborted) {
+          cancelReason = "canceled";
+          abort.abort();
+        }
+      })
+      .catch((error) => console.error("[agent] cancel check failed", (error as Error)?.message ?? error));
   }, deps.cancelPollMs ?? 1000);
   const timeout = setTimeout(() => {
     cancelReason = "timeout";
@@ -801,7 +805,6 @@ async function currentVersion(database: Database, gameId: string): Promise<numbe
 
 /** A run that can't even start: release its hold and tell the browser. */
 async function failEarly(run: AgentRun, deps: RunnerDeps, database: Database, message: string, messageId = randomUUID()) {
-  const { modelOrDefault } = await import("@/lib/ai/models");
   const spec = getModel(run.modelId) ?? modelOrDefault(null);
   await deps.bus.publish(run.id, { type: "start", runId: run.id, messageId, createdAt: new Date().toISOString() });
   const part: MessagePart = { type: "error", message };
@@ -810,15 +813,4 @@ async function failEarly(run: AgentRun, deps: RunnerDeps, database: Database, me
   await finishRun({ runId: run.id, spec, usage: { inputTokens: 0, outputTokens: 0 }, outcome: "failed", error: message }, database);
   await deps.bus.publish(run.id, { type: "activity", activity: { state: "idle" } });
   await deps.bus.publish(run.id, { type: "done", status: "failed" });
-}
-
-/** The most recent run of a game that is still going, if any. */
-export async function latestRunningRun(database: Database, gameId: string) {
-  const [row] = await database
-    .select()
-    .from(agentRuns)
-    .where(and(eq(agentRuns.gameId, gameId), eq(agentRuns.status, "running")))
-    .orderBy(desc(agentRuns.createdAt))
-    .limit(1);
-  return row ?? null;
 }

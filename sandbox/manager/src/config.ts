@@ -31,6 +31,13 @@ export type Config = {
   label?: string;
   /** Longest a published build may take, in seconds. */
   buildTimeoutSeconds?: number;
+  /**
+   * Give sandbox networks no gateway address on the host (Docker 28+
+   * `gateway_mode_ipv4=isolated`). Without it, game code can reach every
+   * service the Docker host listens on at 0.0.0.0 via the bridge address.
+   * Only turn off (SANDBOX_ISOLATE_GATEWAY=false) on an older Docker.
+   */
+  isolateGateway?: boolean;
 };
 
 function int(env: NodeJS.ProcessEnv, key: string, fallback: number): number {
@@ -65,5 +72,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     appOrigin: env.APP_ORIGIN || "http://localhost:3000",
     label: env.SANDBOX_LABEL || undefined,
     buildTimeoutSeconds: int(env, "SANDBOX_BUILD_TIMEOUT_SECONDS", 180),
+    isolateGateway: env.SANDBOX_ISOLATE_GATEWAY !== "false",
   };
 }
