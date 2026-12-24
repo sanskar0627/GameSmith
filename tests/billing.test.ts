@@ -159,6 +159,34 @@ describe("runs on sparks", () => {
     expect(await walletOf("user_a")).toMatchObject({ granted: 0, purchased: 850 });
   });
 
+  it("holds more sparks for a run that outgrows its budget, while the wallet has them", async () => {
+    const { runs, wallet } = await load();
+    await createUser("user_a");
+    const game = await createGame("user_a");
+    await wallet.getWallet("user_a");
+    await setBalance("user_a", 300, 100);
+    const { run } = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 150 });
+    // 30K in on Sonnet = 120 sparks: nearly the whole hold.
+    expect(runs.runAllowance(run, sonnet, { inputTokens: 30_000, outputTokens: 0 })).toBe(30);
+
+    const first = await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 200 });
+    expect(first.added).toBe(200);
+    expect(first.run).toMatchObject({ reservedGranted: 300, reservedPurchased: 50 });
+    expect(runs.runAllowance(first.run, sonnet, { inputTokens: 30_000, outputTokens: 0 })).toBe(230);
+    // The rest of the wallet, then nothing.
+    expect((await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 200 })).added).toBe(50);
+    expect((await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 200 })).added).toBe(0);
+    expect(await walletOf("user_a")).toMatchObject({ granted: 0, purchased: 0 });
+
+    // Settling charges usage across the whole hold and returns the rest to each bucket.
+    const done = await runs.finishRun({ runId: run.id, spec: sonnet, usage: { inputTokens: 50_000, outputTokens: 0 }, outcome: "settled" });
+    expect(done).toMatchObject({ sparksCharged: 200, sparksOverage: 0 });
+    expect(await walletOf("user_a")).toMatchObject({ granted: 100, purchased: 100 });
+    expect(await ledgerMatchesWallet("user_a")).toBe(true);
+    // A settled run can't hold more.
+    expect((await runs.extendRun({ runId: run.id, spec: sonnet })).added).toBe(0);
+  });
+
   it("refuses to start with too few sparks", async () => {
     const { runs, wallet } = await load();
     await createUser("user_a");
