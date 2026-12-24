@@ -2,7 +2,7 @@ import postgres from "postgres";
 import { describe, expect, it } from "vitest";
 
 import { createDb } from "@/lib/db";
-import { explainDbError } from "@/lib/db/errors";
+import { explainDbError, isUniqueViolation } from "@/lib/db/errors";
 import { sql } from "drizzle-orm";
 
 describe("explainDbError", () => {
@@ -24,5 +24,25 @@ describe("explainDbError", () => {
   it("passes other errors through unchanged", () => {
     const original = new Error("boom");
     expect(explainDbError(original)).toBe(original);
+  });
+});
+
+describe("isUniqueViolation", () => {
+  const violation = { code: "23505", constraint_name: "agent_runs_one_running_uq" };
+
+  it("finds the driver error inside Drizzle's wrapper", () => {
+    const wrapped = Object.assign(new Error("Failed query"), { cause: violation });
+    expect(isUniqueViolation(wrapped)).toBe(true);
+    expect(isUniqueViolation(wrapped, "agent_runs_one_running_uq")).toBe(true);
+  });
+
+  it("tells constraints apart, so an unrelated conflict isn't misreported", () => {
+    expect(isUniqueViolation(violation, "app_projects_owner_package_uq")).toBe(false);
+  });
+
+  it("ignores other errors", () => {
+    expect(isUniqueViolation({ code: "23503" })).toBe(false);
+    expect(isUniqueViolation(new Error("boom"))).toBe(false);
+    expect(isUniqueViolation(null)).toBe(false);
   });
 });

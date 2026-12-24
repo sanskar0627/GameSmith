@@ -33,3 +33,18 @@ export function explainDbError(error: unknown): unknown {
   if (!code) return error;
   return new Error(`${SETUP_HINTS[code]} (${code})`, { cause: error });
 }
+
+/**
+ * A unique violation (23505), optionally of one named constraint or index.
+ * Pass the name whenever the table has more than one unique index, so an
+ * unrelated conflict isn't reported as the expected one.
+ */
+export function isUniqueViolation(error: unknown, constraint?: string): boolean {
+  let current: unknown = error;
+  for (let depth = 0; current && depth < 5; depth++) {
+    const e = current as { code?: unknown; constraint_name?: unknown; constraint?: unknown; cause?: unknown };
+    if (e.code === "23505") return !constraint || (e.constraint_name ?? e.constraint) === constraint;
+    current = e.cause;
+  }
+  return false;
+}

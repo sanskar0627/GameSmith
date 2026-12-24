@@ -18,7 +18,7 @@ import { GameNotFoundError, isUuid } from "./access";
  * that is already going makes the operation fail with GameBusyError (409).
  */
 
-/** Same as STALE_MS in lib/server/agent/service.ts (a test keeps them equal). */
+/** A run with no heartbeat for this long is dead. lib/server/agent/service.ts uses the same value (STALE_MS). */
 export const RUN_STALE_MS = 3 * 60_000;
 
 export class GameBusyError extends Error {

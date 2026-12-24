@@ -22,6 +22,10 @@ const { reportError } = await import("@/lib/observability/report");
 // stores: app store shipping jobs (Android builds, mobile playtests, store screenshots).
 const { SHIP_QUEUE, executeShipJob, sweepStaleBuilds, closeShipQueue } = await import("@/lib/server/ship/jobs");
 
+// A stray rejected promise (a Redis or network blip in a background callback) is
+// reported, not fatal: crashing would kill every run this process is executing.
+process.on("unhandledRejection", (reason) => void reportError(reason, { source: "worker", tags: { kind: "unhandledRejection" } }));
+
 const env = serverEnv();
 if (env.AGENT_QUEUE !== "redis") {
   console.error("[worker] AGENT_QUEUE is not redis: runs execute inside the web app. Set AGENT_QUEUE=redis to use this worker.");
