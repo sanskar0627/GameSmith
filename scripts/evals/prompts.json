@@ -1,0 +1,583 @@
+{
+  "version": 1,
+  "prompts": [
+    {
+      "id": "runner-city",
+      "prompt": "An endless runner like Subway Surfers through a sunny city with trains to dodge",
+      "genre": "endless-runner",
+      "complexity": "medium",
+      "target": "web",
+      "template": "runner",
+      "brief": {
+        "title": "Metro Dash",
+        "pitch": "A Subway Surfers style runner through a sunny city: dodge trains, grab coins, outrun the guard.",
+        "loop": "endless-runner: switch lanes, jump and roll past trains and barriers, collect coins.",
+        "goal": "Run as far as you can",
+        "challenge": "It gets harder",
+        "controls": [
+          {
+            "keys": [
+              "Left",
+              "Right"
+            ],
+            "action": "Change lane"
+          },
+          {
+            "keys": [
+              "Up"
+            ],
+            "action": "Jump"
+          },
+          {
+            "keys": [
+              "Down"
+            ],
+            "action": "Roll"
+          }
+        ],
+        "world": "Sunny downtown rail yard",
+        "style": "vivid-toy: bright and clean",
+        "feel": "Fast and snappy"
+      },
+      "replay": {
+        "kind": "template",
+        "title": "Metro Dash",
+        "accent": "#ff8a1f"
+      }
+    },
+    {
+      "id": "runner-jungle",
+      "prompt": "Temple Run in a jungle with a giant monkey chasing you, for phones",
+      "genre": "endless-runner",
+      "complexity": "medium",
+      "target": "mobile-portrait",
+      "template": "runner",
+      "brief": {
+        "title": "Jungle Bolt",
+        "pitch": "A temple run through a jungle while a giant monkey chases you.",
+        "loop": "endless-runner: swipe to change lanes, jump roots, roll under vines.",
+        "goal": "Win",
+        "challenge": "It gets harder",
+        "controls": [
+          {
+            "keys": [
+              "Left",
+              "Right"
+            ],
+            "action": "Change lane"
+          },
+          {
+            "keys": [
+              "Up"
+            ],
+            "action": "Jump"
+          },
+          {
+            "keys": [
+              "Down"
+            ],
+            "action": "Roll"
+          }
+        ],
+        "world": "Overgrown jungle ruins",
+        "style": "lush-jungle: deep greens",
+        "feel": "Frantic"
+      },
+      "replay": {
+        "kind": "template",
+        "title": "Jungle Bolt",
+        "accent": "#4dd36b"
+      }
+    },
+    {
+      "id": "runner-neon",
+      "prompt": "A neon cyberpunk rooftop runner with a robot cat, landscape phone",
+      "genre": "endless-runner",
+      "complexity": "complex",
+      "target": "mobile-landscape",
+      "template": "runner"
+    },
+    {
+      "id": "runner-space",
+      "prompt": "Endless runner down a space station corridor dodging drones",
+      "genre": "endless-runner",
+      "complexity": "simple",
+      "target": "web",
+      "template": "runner"
+    },
+    {
+      "id": "kart-desert",
+      "prompt": "Mario Kart on sand dunes with camels watching, playable on my phone",
+      "genre": "racing",
+      "complexity": "medium",
+      "target": "mobile-portrait",
+      "template": "kart",
+      "brief": {
+        "title": "Dune Drift",
+        "pitch": "Mario Kart style kart racing across sand dunes with three laps against four rivals.",
+        "loop": "racing: drift through corners for boosts, hit boost pads, finish first after three laps.",
+        "goal": "Finish first",
+        "challenge": "It gets harder",
+        "controls": [
+          {
+            "keys": [
+              "Left",
+              "Right"
+            ],
+            "action": "Steer"
+          },
+          {
+            "keys": [
+              "Space"
+            ],
+            "action": "Drift"
+          },
+          {
+            "keys": [
+              "Down"
+            ],
+            "action": "Brake"
+          }
+        ],
+        "world": "Golden desert circuit with camels and tents",
+        "style": "golden-hour: warm sand",
+        "feel": "Bouncy and fast"
+      },
+      "replay": {
+        "kind": "template",
+        "title": "Dune Drift",
+        "accent": "#ffb347"
+      }
+    },
+    {
+      "id": "kart-beach",
+      "prompt": "An arcade kart racer on a tropical beach track",
+      "genre": "racing",
+      "complexity": "simple",
+      "target": "web",
+      "template": "kart",
+      "brief": {
+        "title": "Beach Cup",
+        "pitch": "An arcade kart racer around a tropical beach track.",
+        "loop": "racing: race four rivals for three laps, drift and boost.",
+        "goal": "Win",
+        "challenge": "It gets harder",
+        "controls": [
+          {
+            "keys": [
+              "Left",
+              "Right"
+            ],
+            "action": "Steer"
+          },
+          {
+            "keys": [
+              "Space"
+            ],
+            "action": "Drift"
+          },
+          {
+            "keys": [
+              "Down"
+            ],
+            "action": "Brake"
+          }
+        ],
+        "world": "Palm trees and sand runoff by the sea",
+        "style": "vivid-toy: tropical",
+        "feel": "Breezy"
+      },
+      "replay": {
+        "kind": "template",
+        "title": "Beach Cup",
+        "accent": "#29d3ff"
+      }
+    },
+    {
+      "id": "kart-neon",
+      "prompt": "Neon night kart racing with glowing tracks, landscape phone",
+      "genre": "racing",
+      "complexity": "complex",
+      "target": "mobile-landscape",
+      "template": "kart",
+      "brief": {
+        "title": "Neon GP",
+        "pitch": "Kart racing at night on a glowing neon circuit.",
+        "loop": "racing: three laps, drift for mini-turbos, rocket start.",
+        "goal": "Win",
+        "challenge": "It gets harder",
+        "controls": [
+          {
+            "keys": [
+              "Left",
+              "Right"
+            ],
+            "action": "Steer"
+          },
+          {
+            "keys": [
+              "Space"
+            ],
+            "action": "Drift"
+          },
+          {
+            "keys": [
+              "Down"
+            ],
+            "action": "Brake"
+          }
+        ],
+        "world": "Neon city circuit at night",
+        "style": "neon-night: magenta and cyan glow",
+        "feel": "Slick and fast"
+      },
+      "replay": {
+        "kind": "template",
+        "title": "Neon GP",
+        "accent": "#ff3df2"
+      }
+    },
+    {
+      "id": "kart-animals",
+      "prompt": "A kart race where the racers are animals, with item boxes",
+      "genre": "racing",
+      "complexity": "complex",
+      "target": "web",
+      "template": "kart"
+    },
+    {
+      "id": "plat-islands",
+      "prompt": "A 3D platformer hopping across floating islands collecting stars",
+      "genre": "platformer",
+      "complexity": "medium",
+      "target": "web",
+      "template": "platformer",
+      "brief": {
+        "title": "Sky Hop",
+        "pitch": "A 3D platformer across floating islands: collect coins and three hidden stars per level, stomp slimes.",
+        "loop": "platformer: run and jump between islands, ride moving platforms, reach the goal.",
+        "goal": "Reach the goal",
+        "challenge": "It gets harder",
+        "controls": [
+          {
+            "keys": [
+              "Left",
+              "Right",
+              "Up",
+              "Down"
+            ],
+            "action": "Run"
+          },
+          {
+            "keys": [
+              "Space"
+            ],
+            "action": "Jump"
+          }
+        ],
+        "world": "Floating meadow islands over the sea",
+        "style": "candy-meadow: soft and bright",
+        "feel": "Bouncy"
+      },
+      "replay": {
+        "kind": "template",
+        "title": "Sky Hop",
+        "accent": "#ff7a3d"
+      }
+    },
+    {
+      "id": "plat-stars",
+      "prompt": "A cute 3D platformer for phones where you collect stars and stomp enemies",
+      "genre": "platformer",
+      "complexity": "simple",
+      "target": "mobile-portrait",
+      "template": "platformer",
+      "brief": {
+        "title": "Star Stomp",
+        "pitch": "A cute 3D platformer: stomp enemies and collect stars.",
+        "loop": "platformer: jump on enemies, collect stars, use springs.",
+        "goal": "Win",
+        "challenge": "It gets harder",
+        "controls": [
+          {
+            "keys": [
+              "Left",
+              "Right",
+              "Up",
+              "Down"
+            ],
+            "action": "Run"
+          },
+          {
+            "keys": [
+              "Space"
+            ],
+            "action": "Jump"
+          }
+        ],
+        "world": "Pastel hills",
+        "style": "candy-meadow: pastel",
+        "feel": "Cute and bouncy"
+      },
+      "replay": {
+        "kind": "template",
+        "title": "Star Stomp",
+        "accent": "#ff5fa2"
+      }
+    },
+    {
+      "id": "plat-snow",
+      "prompt": "A snowy mountain 3D platformer with springs and spikes, landscape phone",
+      "genre": "platformer",
+      "complexity": "complex",
+      "target": "mobile-landscape",
+      "template": "platformer",
+      "brief": {
+        "title": "Frost Climb",
+        "pitch": "A snowy 3D platformer: climb the mountain using springs, avoid spikes.",
+        "loop": "platformer: climb icy platforms, bounce on springs, reach the summit.",
+        "goal": "Win",
+        "challenge": "It gets harder",
+        "controls": [
+          {
+            "keys": [
+              "Left",
+              "Right",
+              "Up",
+              "Down"
+            ],
+            "action": "Run"
+          },
+          {
+            "keys": [
+              "Space"
+            ],
+            "action": "Jump"
+          }
+        ],
+        "world": "Snowy peaks",
+        "style": "dreamy: cold blues",
+        "feel": "Careful and precise"
+      },
+      "replay": {
+        "kind": "template",
+        "title": "Frost Climb",
+        "accent": "#5fc0f0"
+      }
+    },
+    {
+      "id": "plat-candy",
+      "prompt": "A Mario 64 style game in a candy world",
+      "genre": "platformer",
+      "complexity": "complex",
+      "target": "web",
+      "template": "platformer"
+    },
+    {
+      "id": "puzzle-sokoban",
+      "prompt": "A sokoban box pushing puzzle with ten levels",
+      "genre": "puzzle",
+      "complexity": "simple",
+      "target": "web",
+      "template": null,
+      "brief": {
+        "title": "Crate Crew",
+        "pitch": "A sokoban puzzle: push crates onto pads.",
+        "loop": "puzzle: push boxes onto targets in as few moves as possible.",
+        "goal": "Win",
+        "challenge": "It gets harder",
+        "controls": [
+          {
+            "keys": [
+              "Left",
+              "Right",
+              "Up",
+              "Down"
+            ],
+            "action": "Move"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "action": "Restart"
+          }
+        ],
+        "world": "Tiny warehouse",
+        "style": "clean-minimal",
+        "feel": "Calm"
+      },
+      "replay": {
+        "kind": "fixture",
+        "fixture": "puzzle"
+      }
+    },
+    {
+      "id": "puzzle-match",
+      "prompt": "A match-three gem puzzle with combos",
+      "genre": "puzzle",
+      "complexity": "medium",
+      "target": "mobile-portrait",
+      "template": null
+    },
+    {
+      "id": "puzzle-pipes",
+      "prompt": "Rotate pipes to connect water to the plants",
+      "genre": "puzzle",
+      "complexity": "simple",
+      "target": "web",
+      "template": null
+    },
+    {
+      "id": "shooter-arena",
+      "prompt": "A top-down arena shooter against waves of robots",
+      "genre": "arena-shooter",
+      "complexity": "medium",
+      "target": "web",
+      "template": null,
+      "brief": {
+        "title": "Bolt Arena",
+        "pitch": "A top-down arena shooter: survive waves of robots.",
+        "loop": "arena-shooter: move, aim and shoot, survive waves.",
+        "goal": "Win",
+        "challenge": "It gets harder",
+        "controls": [
+          {
+            "keys": [
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "action": "Move"
+          },
+          {
+            "keys": [
+              "Mouse"
+            ],
+            "action": "Aim and shoot"
+          }
+        ],
+        "world": "Neon arena",
+        "style": "neon-night",
+        "feel": "Punchy"
+      },
+      "replay": {
+        "kind": "fixture",
+        "fixture": "shooter"
+      }
+    },
+    {
+      "id": "shooter-twinstick",
+      "prompt": "Twin stick zombie shooter for phones",
+      "genre": "arena-shooter",
+      "complexity": "complex",
+      "target": "mobile-landscape",
+      "template": null
+    },
+    {
+      "id": "shooter-space",
+      "prompt": "Asteroids style space shooter",
+      "genre": "arena-shooter",
+      "complexity": "simple",
+      "target": "web",
+      "template": null
+    },
+    {
+      "id": "td-castle",
+      "prompt": "Tower defense protecting a castle from goblins",
+      "genre": "tower-defense",
+      "complexity": "complex",
+      "target": "web",
+      "template": null
+    },
+    {
+      "id": "td-garden",
+      "prompt": "Plants versus bugs lane defense for phones",
+      "genre": "tower-defense",
+      "complexity": "medium",
+      "target": "mobile-portrait",
+      "template": null
+    },
+    {
+      "id": "sandbox-stack",
+      "prompt": "Stack wobbly blocks as high as you can with physics",
+      "genre": "physics-sandbox",
+      "complexity": "simple",
+      "target": "mobile-portrait",
+      "template": null
+    },
+    {
+      "id": "sandbox-ragdoll",
+      "prompt": "Knock down towers with a catapult",
+      "genre": "physics-sandbox",
+      "complexity": "medium",
+      "target": "web",
+      "template": null
+    },
+    {
+      "id": "rhythm-drums",
+      "prompt": "A rhythm game where you hit drums on the beat",
+      "genre": "rhythm",
+      "complexity": "medium",
+      "target": "web",
+      "template": null
+    },
+    {
+      "id": "rhythm-dance",
+      "prompt": "A tap-to-the-beat dance game for phones",
+      "genre": "rhythm",
+      "complexity": "simple",
+      "target": "mobile-portrait",
+      "template": null
+    },
+    {
+      "id": "survival-island",
+      "prompt": "Survive the night on an island gathering wood",
+      "genre": "survival",
+      "complexity": "complex",
+      "target": "web",
+      "template": null
+    },
+    {
+      "id": "survival-zombie",
+      "prompt": "Top-down zombie survival with crafting",
+      "genre": "survival",
+      "complexity": "complex",
+      "target": "mobile-landscape",
+      "template": null
+    },
+    {
+      "id": "flyer-paper",
+      "prompt": "Fly a paper plane through a canyon",
+      "genre": "flyer",
+      "complexity": "simple",
+      "target": "mobile-portrait",
+      "template": null
+    },
+    {
+      "id": "flyer-dragon",
+      "prompt": "Ride a dragon and pop balloons in the sky",
+      "genre": "flyer",
+      "complexity": "medium",
+      "target": "web",
+      "template": null
+    },
+    {
+      "id": "brawler-knights",
+      "prompt": "A side view brawler with knights",
+      "genre": "brawler",
+      "complexity": "medium",
+      "target": "web",
+      "template": null
+    },
+    {
+      "id": "brawler-robots",
+      "prompt": "Robot boxing for two players on one keyboard",
+      "genre": "brawler",
+      "complexity": "complex",
+      "target": "web",
+      "template": null
+    }
+  ]
+}

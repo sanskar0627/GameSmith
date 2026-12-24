@@ -33,7 +33,7 @@ import { expandBrief } from "./planner";
 import { verifyGame, playtestConfig, type PlaytestConfig, type VerifyResult } from "./playtest";
 import { localKit, syncKit } from "./kit-sync";
 import { ASSETS_DOCS } from "./assets-tool";
-import { applyTemplate, planForTemplate, selectTemplate, workspaceTemplate, type GameTemplate } from "./templates";
+import { applyTemplate, planForTemplate, selectTemplate, TEMPLATE_MARKER, TEMPLATE_META_PATH, workspaceTemplate, type GameTemplate } from "./templates";
 import { isTemplateOwned, planChecklist, renderTasks, templateChecklist, templateContext, templateOriginal, type Task } from "./template-context";
 import { RunTracker, type RunMetrics, type RunMode } from "./budget";
 import { outline } from "./fastcheck";
@@ -378,7 +378,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     }
     const players = await playerInsights(game.id, database).catch(() => null);
     context = buildContext({ title: game.title, pitch: game.pitch, memory, version: game.currentVersion, players });
-    activeTemplate = freshTemplate ?? workspaceTemplate([...Object.keys(memory.fileMap), ...(listing ?? []).map((f) => f.path)]);
+    const knownPaths = [...Object.keys(memory.fileMap), ...(listing ?? []).map((f) => f.path)];
+    const templateMeta = !freshTemplate && knownPaths.includes(TEMPLATE_MARKER) ? await sandbox.readFile(game.id, TEMPLATE_META_PATH).then((b) => new TextDecoder().decode(b)).catch(() => null) : null;
+    activeTemplate = freshTemplate ?? workspaceTemplate(knownPaths, templateMeta);
     if (activeTemplate) {
       const wanted = new Set([...(activeTemplate.context ?? []), ...(activeTemplate.checklist ?? []).map((c) => c.file)]);
       for (const path of wanted) {

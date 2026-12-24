@@ -1,0 +1,18 @@
+{
+  "id": "platformer",
+  "name": "3D platformer",
+  "description": "3D platformer in the class of Mario 3D World: a rigged hero on the Rapier character controller with run, jump, fall and land animations, three handcrafted levels with checkpoints, coins, three hidden stars per level, moving platforms, springs, spikes, enemies you stomp, a camera director (intro flyover, follow, victory orbit), level select, character unlocks by stars, results and touch controls.",
+  "genres": ["platformer"],
+  "match": ["mario\\s*(64|odyssey|3d)", "3d\\s*platform", "platformer", "jump\\s*(and|n|&)\\s*run", "collect.*stars", "stomp", "obby", "crash\\s*bandicoot", "spyro"],
+  "exclude": ["\\b2d\\b", "side[- ]?scroll", "pixel", "metroidvania", "endless", "flappy"],
+  "purposes": {
+    "src/main.ts": "Wires the systems; level flow (title, intro, playing, complete, game over) and pickups",
+    "src/game/theme.ts": "Names, UI, hero skins and clip names, enemy, pickup models, per-level looks, music (customize first)",
+    "src/game/levels.ts": "The three levels as data: platforms, movers, enemies, coins, stars, checkpoints, springs, spikes",
+    "src/game/config.ts": "Movement feel, jump, hearts, stomp, camera, scoring",
+    "src/game/ui.ts": "Title, skin select, level select, HUD, pause, level complete, game over",
+    "src/game/level.ts": "Builds a level: merged platform meshes, Rapier colliders, movers, pickups, decor",
+    "src/game/player.ts": "Hero on the Rapier character controller with animation states",
+    "src/game/enemies.ts": "Patrolling enemies and stomps"
+  }
+}
