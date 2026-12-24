@@ -145,12 +145,13 @@ describe("manager API", () => {
       ws.once("open", resolve);
       ws.once("error", reject);
     });
-    await fetch(`${previewUrl}${previewPath}src/kit/palette.ts`);
+    await fetch(`${previewUrl}${previewPath}`);
 
-    const write = await call("PUT", `/v1/sandboxes/${GAME}/files/src/kit/palette.ts`, "export const edited = 42;\n");
+    const page = "<!doctype html><html><body><p>edited</p></body></html>\n";
+    const write = await call("PUT", `/v1/sandboxes/${GAME}/files/index.html`, page);
     expect(write.status).toBe(200);
-    const read = await call("GET", `/v1/sandboxes/${GAME}/files/src/kit/palette.ts`);
-    expect(await read.text()).toBe("export const edited = 42;\n");
+    const read = await call("GET", `/v1/sandboxes/${GAME}/files/index.html`);
+    expect(await read.text()).toBe(page);
 
     const deadline = Date.now() + 15_000;
     while (!messages.some((m) => m.includes('"update"') || m.includes('"full-reload"')) && Date.now() < deadline) {
