@@ -17,6 +17,7 @@ import {
 import type { FileMap, GamePlan, MemoryNotes } from "@/lib/workspace/plan";
 import type { Orientation, Target } from "@/lib/games/targets";
 import type { AppListing, ContentRating, DataSafety, MobilePlaytestResult, PrivacyPolicy, ScreenshotAsset, ShipActivity } from "@/lib/ship/types";
+import type { PortalSettings } from "@/lib/portals/types";
 import type { Attachment, MessagePart } from "@/lib/workspace/types";
 
 /**
@@ -734,6 +735,72 @@ export const gameAssets = pgTable(
 );
 
 export type GameAsset = typeof gameAssets.$inferSelect;
+
+export const portalConnections = pgTable(
+  "portal_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    ciphertext: text("ciphertext").notNull(),
+    iv: text("iv").notNull(),
+    tag: text("tag").notNull(),
+    keyVersion: integer("key_version").notNull(),
+    label: text("label").notNull(),
+    status: keyStatusEnum("status").notNull().default("unverified"),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("portal_connections_user_kind_uq").on(t.userId, t.kind),
+    check("portal_connections_kind", sql`${t.kind} in ('itch')`),
+    check("portal_connections_label_len", sql`char_length(${t.label}) <= 200`),
+  ],
+);
+
+export const portalSettings = pgTable("portal_settings", {
+  gameId: uuid("game_id")
+    .primaryKey()
+    .references(() => games.id, { onDelete: "cascade" }),
+  settings: jsonb("settings").$type<PortalSettings>().notNull().default({}),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const portalReleases = pgTable(
+  "portal_releases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    portal: text("portal").notNull(),
+    status: text("status").notNull().default("uploading"),
+    target: text("target").notNull(),
+    buildId: uuid("build_id").references(() => gameBuilds.id, { onDelete: "set null" }),
+    version: integer("version").notNull(),
+    bytes: integer("bytes").notNull().default(0),
+    log: text("log").notNull().default(""),
+    error: text("error"),
+    createdAt: createdAt(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("portal_releases_game_created_idx").on(t.gameId, t.createdAt.desc()),
+    uniqueIndex("portal_releases_one_active_uq").on(t.gameId, t.portal).where(sql`${t.status} = 'uploading'`),
+    check("portal_releases_portal", sql`${t.portal} in ('itch', 'poki', 'crazygames', 'discord', 'telegram', 'youtube')`),
+    check("portal_releases_status", sql`${t.status} in ('uploading', 'uploaded', 'failed')`),
+  ],
+);
+
+export type PortalConnectionRow = typeof portalConnections.$inferSelect;
+export type PortalRelease = typeof portalReleases.$inferSelect;
 
 export type AppProject = typeof appProjects.$inferSelect;
 export type NativeBuild = typeof nativeBuilds.$inferSelect;

@@ -73,3 +73,20 @@ export function contentHeaders(path: string, appOrigin: string): Record<string, 
   };
 }
 
+
+/**
+ * Published pages have an opaque origin (the CSP sandbox above), where even
+ * reading localStorage throws. Games built with an older kit, or that use
+ * storage directly, would crash on load. This inline script runs before any
+ * game code and swaps in an in-memory Storage when the real one is blocked
+ * (same as the kit's src/kit/storage.ts). Plain ES5, no imports.
+ */
+export const STORAGE_SHIM = `<script>(function(){function m(){var d={};return{get length(){return Object.keys(d).length},clear:function(){d={}},getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},key:function(i){return Object.keys(d)[i]||null},removeItem:function(k){delete d[String(k)]},setItem:function(k,v){d[String(k)]=String(v)}}}["localStorage","sessionStorage"].forEach(function(n){try{if(window[n])return}catch(e){}try{Object.defineProperty(window,n,{value:m(),configurable:true,enumerable:true})}catch(e){}})})();</script>`;
+
+/** Adds STORAGE_SHIM to a published HTML page, first thing in <head>. Pure. */
+export function withStorageShim(html: string): string {
+  if (html.includes(STORAGE_SHIM)) return html;
+  const head = /<head(\s[^>]*)?>/i.exec(html);
+  if (head) return html.slice(0, head.index + head[0].length) + STORAGE_SHIM + html.slice(head.index + head[0].length);
+  return STORAGE_SHIM + html;
+}

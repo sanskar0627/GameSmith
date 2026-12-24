@@ -83,6 +83,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund --prefix sandbox/template/files
       - run: npx vitest run
 
   sandbox:

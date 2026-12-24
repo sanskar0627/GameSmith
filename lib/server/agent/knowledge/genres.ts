@@ -17,6 +17,7 @@ export type GenrePlaybook = {
   pitfalls: string[];
   /** Default acceptance checks the playtest and review hold the build to. */
   acceptance: string[];
+  look: string;
 };
 
 export const GENRES: readonly GenrePlaybook[] = [
@@ -38,6 +39,7 @@ export const GENRES: readonly GenrePlaybook[] = [
     modules: ["src/game/level.ts (platform layout data + builder)", "src/game/player.ts", "src/game/pickups.ts", "src/game/hud.ts", "src/main.ts (state machine + loop)"],
     pitfalls: ["Floaty jumps (gravity too low)", "Camera that lags so far the player can't see landings", "Platforms the same colour as the background"],
     acceptance: ["Player moves with WASD/arrows and jumps with Space", "Landing on platforms works; falling respawns", "Collectibles update a HUD counter", "Reaching the goal shows a win screen with restart"],
+    look: "Outdoor: addSky (elevation 25 to 40) plus createRenderPipeline with the art direction's grade and tuneShadows(sun, game).follow(player.position) so platforms read in depth.",
   },
   {
     id: "endless-runner",
@@ -57,6 +59,7 @@ export const GENRES: readonly GenrePlaybook[] = [
     modules: ["src/game/track.ts (chunk spawner + pool)", "src/game/runner.ts", "src/game/hud.ts", "src/main.ts"],
     pitfalls: ["Spawning impossible patterns (always leave a free lane)", "Allocating meshes every spawn (pool them)", "No sense of speed"],
     acceptance: ["Lane switching responds instantly to input", "Obstacles end the run with a game over screen and restart", "Speed and score increase over time", "Best score kept in localStorage"],
+    look: "addSky (or a dark gradient for night looks) plus createRenderPipeline; light fog hides the spawn horizon. Use InstancedPool or ChunkManager for the track.",
   },
   {
     id: "arena-shooter",
@@ -76,6 +79,7 @@ export const GENRES: readonly GenrePlaybook[] = [
     modules: ["src/game/arena.ts", "src/game/player.ts", "src/game/enemies.ts (types + director)", "src/game/bullets.ts (pool)", "src/game/hud.ts", "src/main.ts"],
     pitfalls: ["Enemies spawning on top of the player", "Bullets that are hard to see", "Unbounded arrays of bullets (pool + cap)"],
     acceptance: ["Player moves with WASD and aims at the pointer", "Shooting kills enemies with feedback", "Waves advance and the HUD shows wave, score, health", "Death shows game over with restart"],
+    look: "createRenderPipeline with bloom for bullets and hits (emissive above 1), addRoomEnvironment or a dark sky for enclosed arenas, tuneShadows for the arena light.",
   },
   {
     id: "puzzle",
@@ -95,6 +99,7 @@ export const GENRES: readonly GenrePlaybook[] = [
     modules: ["src/game/levels.ts (string maps)", "src/game/board.ts (rules, pure)", "src/game/view.ts (meshes + tweens)", "src/game/hud.ts", "src/main.ts"],
     pitfalls: ["Unsolvable levels (solve each one yourself before shipping)", "Logic tangled with rendering", "Input accepted during an animation"],
     acceptance: ["Moves apply with animation and a move counter", "Undo and restart work", "Solving a level advances to the next", "Final level shows a completion screen"],
+    look: "createRenderPipeline with a soft grade and ssao; addRoomEnvironment(game) for a tabletop look; frameArea for the board.",
   },
   {
     id: "racing",
@@ -114,6 +119,7 @@ export const GENRES: readonly GenrePlaybook[] = [
     modules: ["src/game/track.ts (spline + mesh + checkpoints)", "src/game/car.ts", "src/game/race.ts (laps, timer)", "src/game/hud.ts", "src/main.ts"],
     pitfalls: ["Steering that is too twitchy at low speed", "Lap counted by crossing the line backwards", "Camera jitter (smooth it)"],
     acceptance: ["Car accelerates, steers and brakes", "Laps count only through all checkpoints in order", "Lap timer and best time show on the HUD", "Finishing the race shows results with restart"],
+    look: "addSky with a low sun (elevation 5 to 15) for long shadows, createRenderPipeline, tuneShadows(sun, game).follow(car.position).",
   },
   {
     id: "tower-defense",
@@ -133,6 +139,7 @@ export const GENRES: readonly GenrePlaybook[] = [
     modules: ["src/game/map.ts (grid + path)", "src/game/enemies.ts", "src/game/towers.ts", "src/game/waves.ts", "src/game/hud.ts (build menu)", "src/main.ts"],
     pitfalls: ["Towers placeable on the path", "No clear range feedback", "Enemy health invisible (add bars)"],
     acceptance: ["Towers can be placed only on valid tiles", "Towers shoot enemies in range", "Lives and coins update; waves advance", "Losing all lives shows game over with restart"],
+    look: "addSky plus createRenderPipeline with ssao (top-down boards read better with contact shadows), tuneShadows sized to the map.",
   },
   {
     id: "physics-sandbox",
@@ -152,6 +159,7 @@ export const GENRES: readonly GenrePlaybook[] = [
     modules: ["src/game/levels.ts", "src/game/launcher.ts", "src/game/targets.ts", "src/game/hud.ts", "src/main.ts"],
     pitfalls: ["Jittery stacks (use sleeping and substeps)", "Variable timestep physics", "Too many bodies for the frame budget"],
     acceptance: ["Dragging aims with a preview and releasing launches", "Objects collide and topple believably", "Hitting all targets completes the level", "Out of shots shows retry"],
+    look: "addSky or addRoomEnvironment plus createRenderPipeline with ssao; tuneShadows so stacks read.",
   },
   {
     id: "rhythm",
@@ -171,6 +179,7 @@ export const GENRES: readonly GenrePlaybook[] = [
     modules: ["src/game/song.ts (pattern + sequencer)", "src/game/highway.ts", "src/game/judge.ts (timing, pure)", "src/game/hud.ts", "src/main.ts"],
     pitfalls: ["Syncing to requestAnimationFrame time (drifts)", "Audio not unlocked until a user gesture (start on click/key)", "Unreadable note lanes"],
     acceptance: ["Music starts after the first input", "Notes judged by timing with on-screen feedback", "Combo and score update", "Song end shows results with restart"],
+    look: "createRenderPipeline with strong bloom on notes and beat pulses (setGrade on the beat), dark sky or gradient background.",
   },
   {
     id: "survival",
@@ -190,6 +199,7 @@ export const GENRES: readonly GenrePlaybook[] = [
     modules: ["src/game/player.ts", "src/game/horde.ts (instanced enemies + director)", "src/game/weapons.ts", "src/game/upgrades.ts", "src/game/hud.ts", "src/main.ts"],
     pitfalls: ["One mesh per enemy (use InstancedMesh)", "O(n²) collision", "Upgrades that do nothing visible"],
     acceptance: ["Player moves; weapons fire on their own", "Enemies die with feedback and drop XP", "Level-up offers choices that change play", "Death or survival timer end shows results with restart"],
+    look: "addSky plus createRenderPipeline; InstancedPool for hordes; tuneShadows(sun, game).follow(hero.position).",
   },
   {
     id: "flyer",
@@ -209,6 +219,7 @@ export const GENRES: readonly GenrePlaybook[] = [
     modules: ["src/game/course.ts", "src/game/ship.ts", "src/game/hazards.ts", "src/game/hud.ts", "src/main.ts"],
     pitfalls: ["Inverted controls without telling the player", "No sense of speed", "Course that can't be seen ahead"],
     acceptance: ["Ship steers and banks with input", "Rings and hazards register", "Boost and shield show on the HUD", "Finish or crash shows results with restart"],
+    look: "addSky (high turbidity for haze, or a dark sky for space) plus createRenderPipeline with bloom for engines and rings.",
   },
   {
     id: "brawler",
@@ -228,6 +239,7 @@ export const GENRES: readonly GenrePlaybook[] = [
     modules: ["src/game/fighter.ts (state machine shared by player and enemies)", "src/game/ai.ts", "src/game/arena.ts", "src/game/hud.ts", "src/main.ts"],
     pitfalls: ["Attacks without telegraphs", "Mashing beats everything", "Hitboxes invisible and inconsistent"],
     acceptance: ["Attacks hit enemies in front with feedback", "Dodge avoids damage", "Enemies telegraph before attacking", "Defeat or clearing waves shows a result with restart"],
+    look: "addRoomEnvironment or addSky plus createRenderPipeline (cinematic or vivid grade), tuneShadows, CameraDirector punch and slowMo on big hits.",
   },
 ];
 
@@ -249,5 +261,6 @@ Controls: ${genre.controls}
 Feel: ${genre.feel}
 Physics: ${genre.physics}
 Suggested modules: ${genre.modules.join("; ")}
-Pitfalls: ${genre.pitfalls.join("; ")}`;
+Pitfalls: ${genre.pitfalls.join("; ")}
+Look: ${genre.look}`;
 }

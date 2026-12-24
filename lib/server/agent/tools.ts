@@ -4,11 +4,13 @@ import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 
 import type { SandboxClient } from "@/lib/server/sandbox/client";
+import { readTarGz } from "@/lib/server/sandbox/service";
 import type { GamePlan } from "@/lib/workspace/plan";
 
 import { ELIDE_CHUNK, KEEP_STEPS } from "./compaction";
 import { generateAssetTool, type AssetToolDeps } from "./generate-asset-tool";
-import { applyEdits, editPreview, sliceLines } from "./edits";
+import { applyEdits, editPreview, sliceLines, type EditFailure } from "./edits";
+import { fastCheck } from "./fastcheck";
 import { contentHash } from "./filemap";
 import { assetTools } from "./assets-tool";
 import { ASK_TOOL, BRIEF_TOOL } from "./history";
@@ -45,7 +47,14 @@ export type ToolDeps = {
   step?: () => number;
   /** Generated assets (generate_asset). Without it the tool isn't offered. */
   assets?: AssetToolDeps;
+  fastCheck?: boolean;
+  readGuard?: (path: string) => { note: string; outline?: string } | null;
+  afterChange?: (path: string, content: string | null, check: { errors: string[] }) => Promise<Record<string, unknown> | undefined>;
+  onEditFailure?: (reason: EditFailure | "repeat") => void;
 };
+
+const SHOW_FILE_LINES = 260;
+const CODE_FILE = /\.(ts|tsx|js|mjs)$/;
 
 export type FileChange = { added: number; removed: number };
 
@@ -90,6 +99,55 @@ export function agentTools(deps: ToolDeps) {
     return atStep >= elided;
   };
 
+  let sources: Map<string, string> | null = null;
+  const loadSources = async (): Promise<Map<string, string>> => {
+    if (sources) return sources;
+    const map = new Map<string, string>();
+    try {
+      for (const entry of await readTarGz(await sandbox.archive(gameId))) {
+        const path = entry.path.replace(/^(\.\/)?(workspace\/)?/, "");
+        if (!entry.dir && path.startsWith("src/") && CODE_FILE.test(path)) map.set(path, decoder.decode(entry.data));
+      }
+    } catch {
+      for (const f of await sandbox.listFiles(gameId)) {
+        if (!f.path.startsWith("src/") || !CODE_FILE.test(f.path)) continue;
+        const text = await readText(sandbox, gameId, f.path);
+        if (text !== null) map.set(f.path, text);
+      }
+    }
+    sources = map;
+    return map;
+  };
+  const check = async (file: string, content: string | null): Promise<{ errors: string[] }> => {
+    if (deps.fastCheck === false || !CODE_FILE.test(file)) return { errors: [] };
+    try {
+      const map = await loadSources();
+      if (content === null) map.delete(file);
+      else map.set(file, content);
+      return { errors: fastCheck(file, map).errors };
+    } catch (error) {
+      console.error("[agent] fast check failed", (error as Error)?.message);
+      return { errors: [] };
+    }
+  };
+  const report = async (file: string, content: string | null): Promise<Record<string, unknown>> => {
+    const result = await check(file, content);
+    const extra = (await deps.afterChange?.(file, content, result).catch((error) => {
+      console.error("[agent] afterChange failed", (error as Error)?.message);
+      return undefined;
+    })) ?? {};
+    return {
+      ...(result.errors.length
+        ? { compile: { errors: result.errors, note: "Broken right now: fix these next (fine if you are about to create the missing file)." } }
+        : {}),
+      ...extra,
+    };
+  };
+
+  const failuresByFile = new Map<string, number>();
+  const failedCalls = new Set<string>();
+  const readGuarded = new Set<string>();
+
   const guard = (raw: string): string => {
     const file = clean(raw);
     if (file.split("/").includes("..")) throw new Error(`${raw} is outside the project.`);
@@ -101,8 +159,31 @@ export function agentTools(deps: ToolDeps) {
   const save = async (file: string, before: string, after: string) => {
     await sandbox.writeFile(gameId, file, new TextEncoder().encode(after));
     seen.set(file, { hash: contentHash(after), step: step(), how: "write", reads: 0 });
+    failuresByFile.delete(file);
     deps.onChange?.(file, after);
-    return { path: file, ...lineChange(before, after), lines: after.split("\n").length };
+    return { path: file, ...lineChange(before, after), lines: after.split("\n").length, ...(await report(file, after)) };
+  };
+
+  const editFailure = (file: string, before: string, key: string, error: string, reason: EditFailure): Error => {
+    const repeat = failedCalls.has(key);
+    failedCalls.add(key);
+    const count = (failuresByFile.get(file) ?? 0) + 1;
+    failuresByFile.set(file, count);
+    deps.onEditFailure?.(repeat ? "repeat" : reason);
+    const parts = [repeat ? `You already sent exactly this edit and it failed the same way. Don't send it again. ${error}` : error];
+    const known = seen.get(file);
+    if (known && known.hash !== contentHash(before)) {
+      parts.push(`Note: ${file} changed since you last ${known.how === "read" ? "read" : "wrote"} it, so copied text may be stale.`);
+    }
+    if (count >= 2) {
+      const lines = before.split("\n").length;
+      parts.push(
+        lines <= SHOW_FILE_LINES
+          ? `That is ${count} failed edits on ${file}. Stop patching: rewrite it in one write_file call (whole file). Its exact current content (${lines} lines):\n${before}`
+          : `That is ${count} failed edits on ${file}. Read just the lines you need (read_file with from/to) and copy the find text exactly, or move the change into a new small file.`,
+      );
+    }
+    return new Error(parts.join("\n\n"));
   };
 
   return {
@@ -125,10 +206,15 @@ export function agentTools(deps: ToolDeps) {
       inputSchema: z.object({ path, from: z.number().int().min(1).optional(), to: z.number().int().min(1).optional() }),
       execute: async ({ path: raw, from, to }) => {
         const file = clean(raw);
+        const ranged = from !== undefined || to !== undefined;
+        const guarded = !ranged && !readGuarded.has(file) ? deps.readGuard?.(file) : null;
+        if (guarded) {
+          readGuarded.add(file);
+          return { path: file, templateOwned: true, note: guarded.note, outline: guarded.outline };
+        }
         const text = await readText(sandbox, gameId, file);
         if (text === null) throw new Error(`${file} does not exist. Use list_files to see what exists.`);
         const hash = contentHash(text);
-        const ranged = from !== undefined || to !== undefined;
         const known = seen.get(file);
         if (!ranged && known && known.hash === hash && (known.how === "read" || stillVisible(known.step))) {
           known.reads++;
@@ -187,10 +273,16 @@ export function agentTools(deps: ToolDeps) {
         const before = await readText(sandbox, gameId, file);
         if (before === null) throw new Error(`${file} does not exist. Create it with write_file.`);
         const result = applyEdits(before, edits);
-        if (!result.ok) throw new Error(result.error);
+        if (!result.ok) throw editFailure(file, before, JSON.stringify([file, edits]), result.error, result.reason);
         const saved = await save(file, before, result.content);
         // The edited regions come back numbered: no need to re-read the file to check them.
-        return { ...saved, replaced: result.replaced, hash: contentHash(result.content), preview: editPreview(result.content, edits) };
+        return {
+          ...saved,
+          replaced: result.replaced,
+          hash: contentHash(result.content),
+          ...(result.fuzzy.length ? { matched: result.fuzzy } : {}),
+          preview: editPreview(result.content, edits),
+        };
       },
     }),
     delete_file: tool({
@@ -201,7 +293,7 @@ export function agentTools(deps: ToolDeps) {
         await sandbox.deleteFile(gameId, file);
         seen.delete(file);
         deps.onChange?.(file, null);
-        return { path: file, deleted: true };
+        return { path: file, deleted: true, ...(await report(file, null)) };
       },
     }),
     [ASK_TOOL]: tool({

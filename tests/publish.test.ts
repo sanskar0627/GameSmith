@@ -18,7 +18,7 @@ import { GET as contentRoute } from "@/app/play/[gameId]/b/[key]/[[...path]]/rou
 import { db } from "@/lib/db";
 import { agentRuns, gameBuilds, games, users } from "@/lib/db/schema";
 import { setVisibilityAction } from "@/lib/server/games/actions";
-import { contentHeaders } from "@/lib/server/games/content";
+import { contentHeaders, STORAGE_SHIM, withStorageShim } from "@/lib/server/games/content";
 import { contentPath, playableGame, publishGame } from "@/lib/server/games/publish";
 import { assertKey, LocalDiskStorage, setBuildStorageForTests } from "@/lib/server/games/storage";
 import { SandboxClient } from "@/lib/server/sandbox/client";
@@ -86,7 +86,12 @@ describe("publishing", () => {
     const page = await content(url!);
     expect(page.status).toBe(200);
     expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8");
-    expect(await page.text()).toContain("./assets/index-abc123.js");
+    const html = await page.text();
+    expect(html).toContain("./assets/index-abc123.js");
+    // Storage is made safe before any game script runs (opaque origin).
+    expect(html).toContain(STORAGE_SHIM);
+    expect(html.indexOf(STORAGE_SHIM)).toBeLessThan(html.indexOf("./assets/index-abc123.js"));
+    expect(Number(page.headers.get("content-length"))).toBe(new TextEncoder().encode(html).byteLength);
     const script = await content(url!, "assets/index-abc123.js");
     expect(await script.text()).toBe("/* built */ start()");
     expect(script.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
@@ -189,6 +194,31 @@ describe("publishing", () => {
     expect((await content(url)).status).toBe(404);
     expect(await playableGame(game.id, null)).toMatchObject({ build: null });
     expect(existsSync(path.join(storageDir, game.id))).toBe(false);
+  });
+});
+
+describe("storage shim", () => {
+  it("goes first in <head>, once", () => {
+    expect(withStorageShim('<html><head lang="x"><script src="a.js"></script></head></html>')).toBe(
+      `<html><head lang="x">${STORAGE_SHIM}<script src="a.js"></script></head></html>`,
+    );
+    expect(withStorageShim(withStorageShim("<head></head>"))).toBe(`<head>${STORAGE_SHIM}</head>`);
+    expect(withStorageShim("<p>no head</p>")).toBe(`${STORAGE_SHIM}<p>no head</p>`);
+  });
+
+  it("replaces a blocked localStorage with one in memory", () => {
+    const win: Record<string, unknown> = {};
+    Object.defineProperty(win, "localStorage", { configurable: true, get: () => { throw new Error("SecurityError"); } });
+    Object.defineProperty(win, "sessionStorage", { configurable: true, get: () => { throw new Error("SecurityError"); } });
+    const body = STORAGE_SHIM.replace(/^<script>|<\/script>$/g, "");
+    new Function("window", body)(win);
+    const ls = win.localStorage as Storage;
+    ls.setItem("best", "9");
+    expect(ls.getItem("best")).toBe("9");
+    expect(ls.length).toBe(1);
+    expect(ls.getItem("nope")).toBeNull();
+    ls.clear();
+    expect(ls.length).toBe(0);
   });
 });
 

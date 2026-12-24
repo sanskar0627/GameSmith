@@ -78,6 +78,7 @@ const schema = z.object({
   BLENDER_WORKER_URL: z.url().optional(),
   BLENDER_WORKER_TOKEN: optionalSecret,
   PLAYTEST_CHROME_PATH: optionalSecret,
+  BUTLER_PATH: optionalSecret,
   // Agent runs (Phase 9). "redis": BullMQ queue + worker + Redis Streams.
   // "inline": the run executes in this process (development only).
   AGENT_QUEUE: z.enum(["redis", "inline"]),

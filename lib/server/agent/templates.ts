@@ -28,12 +28,23 @@ import bundled from "./templates.generated.json";
  */
 
 export type TemplateFile = { path: string; content: string };
+export type ChecklistItem = {
+  id: string;
+  label: string;
+  file: string;
+  minChangedLines?: number;
+  gone?: string[];
+  optional?: boolean;
+};
 export type GameTemplate = {
   id: string;
   name: string;
   description: string;
   genres: string[];
   match: string[];
+  editable?: string[];
+  context?: string[];
+  checklist?: ChecklistItem[];
   version: string;
   doc: string;
   files: TemplateFile[];

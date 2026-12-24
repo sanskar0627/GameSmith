@@ -8,6 +8,7 @@ import { db, type Database, type Executor } from "@/lib/db";
 import { gameBuilds, games, users, type BuildFile, type Game, type GameBuild } from "@/lib/db/schema";
 import { serverEnv } from "@/lib/env";
 import type { GameVisibility } from "@/lib/games/types";
+import { syncKit } from "@/lib/server/agent/kit-sync";
 import { archiveName, writeZip, type ArchiveEntry } from "@/lib/server/sandbox/archive";
 import { SandboxError, type SandboxClient } from "@/lib/server/sandbox/client";
 import { readTarGz, recordSandbox, runSandbox } from "@/lib/server/sandbox/service";
@@ -99,6 +100,8 @@ async function ensureRunning(sandbox: SandboxClient, game: Game, database: Execu
 /** Runs the production build in the game's sandbox and returns its files. */
 async function buildFiles(sandbox: SandboxClient, game: Game, database: Executor): Promise<ArchiveEntry[]> {
   await ensureRunning(sandbox, game, database);
+  // Games not edited since the kit changed still have the old kit: build with the current one.
+  await syncKit(sandbox, game.id).catch((error) => console.error("[publish] kit sync failed", (error as Error)?.message));
   let entries: ArchiveEntry[];
   try {
     entries = (await readTarGz(await sandbox.build(game.id))).filter((e) => !e.dir);

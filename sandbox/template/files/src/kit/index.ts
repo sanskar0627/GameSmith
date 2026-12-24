@@ -2,6 +2,9 @@
  * The GameSmith kit. Import from "./kit" (or "../kit" inside src/game/).
  * Docs for every export are in each file; the agent's prompt mirrors them.
  */
+// First: makes localStorage safe in sandboxed iframes before any game code reads it.
+import "./storage";
+
 export { createGame, detectQuality, fixedStep, telemetry, type Game, type GameOptions, type QualityTier, type Telemetry } from "./engine";
 export { Input, type TouchLayout } from "./input";
 export { GameFlow, type FlowState, type FlowOptions } from "./state";
@@ -42,3 +45,4 @@ export { addRoomEnvironment, addSky, createRenderPipeline, GRADES, tuneShadows, 
 export { batchMeshes, cellSeed, ChunkManager, InstancedPool, makeLOD, type ChunkOptions, type InstanceSpec } from "./scale";
 export { CameraDirector } from "./director";
 export { FloatingText, ui, UI_THEMES, type IconName, type MenuItem, type UiTheme } from "./ui";
+export { portal, type Haptic, type PortalEvent, type PortalName } from "./portal";
