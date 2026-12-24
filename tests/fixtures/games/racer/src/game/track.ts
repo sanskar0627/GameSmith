@@ -3,7 +3,7 @@
  */
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, Mesh, MeshStandardMaterial, Vector3, type Scene } from "three";
 
-import { makeTerrain } from "../kit";
+import { makeTerrain, named } from "../kit";
 
 const POINTS: [number, number][] = [
   [0, 0], [40, -10], [70, 15], [60, 55], [20, 70], [-25, 60], [-55, 30], [-50, -15], [-20, -30],
@@ -42,7 +42,7 @@ export class Track {
     geo.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
     geo.setIndex(index);
     geo.computeVertexNormals();
-    const road = new Mesh(geo, new MeshStandardMaterial({ color: "#5a3f3a", roughness: 0.9, side: DoubleSide }));
+    const road = named(new Mesh(geo, new MeshStandardMaterial({ color: "#5a3f3a", roughness: 0.9, side: DoubleSide })), "road");
     road.receiveShadow = true;
     scene.add(road);
 
