@@ -95,7 +95,11 @@ export function buildInfo(build: NativeBuild): NativeBuildInfo {
     finishedAt: build.finishedAt?.toISOString() ?? null,
     installUrl: build.status === "succeeded" && build.installToken ? `${appUrl()}/install/${build.installToken}` : null,
     report: report
-      ? { targetSdk: report.targetSdk, minSdk: report.minSdk, permissions: report.permissions, hasIndexHtml: report.hasIndexHtml, signer: report.signer }
+      ? {
+          targetSdk: report.targetSdk,
+          minSdk: report.minSdk,
+          // AndroidX declares an app-private permission for its own receivers; it isn't a user-facing permission.
+          permissions: report.permissions?.filter((p) => !p.startsWith(`${build.packageId}.`)), hasIndexHtml: report.hasIndexHtml, signer: report.signer }
       : null,
   };
 }

@@ -23,10 +23,10 @@ import { STEP_LABELS } from "./ship-wizard";
 import { Panel, StatusChip, StepFrame, STORE_NAMES } from "./ship-wizard";
 
 const TRACKS = [
-  { id: "internal", label: "Internal testing (up to 100 testers, minutes to go live)" },
-  { id: "alpha", label: "Closed testing (the 12 testers for 14 days requirement)" },
-  { id: "beta", label: "Open testing" },
-  { id: "production", label: "Production" },
+  { id: "internal", label: "Internal testing", hint: "Up to 100 testers you invite. Live in minutes, no review." },
+  { id: "alpha", label: "Closed testing", hint: "The track for Google's 12 testers for 14 days rule." },
+  { id: "beta", label: "Open testing", hint: "Anyone can join from your listing. Reviewed by Google." },
+  { id: "production", label: "Production", hint: "Everyone on Google Play. Reviewed by Google." },
 ] as const;
 
 export function ReleaseStep() {
@@ -194,8 +194,8 @@ function GooglePlay() {
               production. Start it early: share the internal test link or the QR install link with friends.
             </>,
             <>
-              Create the app in the Play Console with package name <code className="font-mono text-[13px]">{state.project.packageId}</code>. Fill in App content: privacy policy (
-              <span className="font-mono text-[13px]">{state.privacyUrl}</span>), ads (No), content rating questionnaire, target audience, data safety.
+              Create the app in the Play Console with package name <code className="font-mono text-[13px] break-all">{state.project.packageId}</code>. Fill in App content: privacy policy (
+              <span className="font-mono text-[13px] break-all">{state.privacyUrl}</span>), ads (No), content rating questionnaire, target audience, data safety.
             </>,
             <>
               <strong className="font-medium">Upload the first AAB by hand</strong> (Testing &gt; Internal testing &gt; Create release). Google&apos;s API can&apos;t create an app or its first
@@ -299,6 +299,7 @@ function GooglePlay() {
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
+              <p className="text-[13px] text-muted-foreground">{TRACKS.find((t) => t.id === track)?.hint}</p>
             </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium">Build</span>
@@ -317,7 +318,7 @@ function GooglePlay() {
               disabled={pending || blocking > 0 || !connection || !state.project.playFirstUploadDone || !lastGood}
               onClick={() => void act(() => uploadToPlayAction(state.gameId, { track, releaseNotes: notes || undefined }), "Uploaded to Google Play")}
             >
-              <Upload data-icon="inline-start" /> Upload to {TRACKS.find((t) => t.id === track)?.label.split(" (")[0]}
+              <Upload data-icon="inline-start" /> Upload to {TRACKS.find((t) => t.id === track)?.label}
             </Button>
             {blocking > 0 && <span className="text-[13px] text-muted-foreground">Fix the must-fix items in the checklist first.</span>}
             {blocking === 0 && !state.project.playFirstUploadDone && <span className="text-[13px] text-muted-foreground">Tick step 4 once the first build is in the console.</span>}
@@ -327,7 +328,7 @@ function GooglePlay() {
               {releases.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-sm">
                   <span>
-                    Build {r.versionCode} → {TRACKS.find((t) => t.id === r.track)?.label.split(" (")[0] ?? r.track}
+                    Build {r.versionCode} → {TRACKS.find((t) => t.id === r.track)?.label ?? r.track}
                     {r.releaseStatus === "draft" && <span className="text-muted-foreground"> (draft: finish it in the console)</span>}
                   </span>
                   <span className={cn("text-[13px]", r.status === "failed" ? "text-destructive" : "text-muted-foreground")}>
@@ -369,8 +370,8 @@ function AppStore() {
               </a>
             </>,
             <>
-              In App Store Connect, create the app with bundle id <code className="font-mono text-[13px]">{state.project.packageId}</code>. Add the privacy policy URL, support URL (
-              <span className="font-mono text-[13px]">{state.supportUrl}</span>) and App Privacy: {state.project.dataSafety.collectsData ? "declare your data types" : "Data Not Collected"}.
+              In App Store Connect, create the app with bundle id <code className="font-mono text-[13px] break-all">{state.project.packageId}</code>. Add the privacy policy URL, support URL (
+              <span className="font-mono text-[13px] break-all">{state.supportUrl}</span>) and App Privacy: {state.project.dataSafety.collectsData ? "declare your data types" : "Data Not Collected"}.
             </>,
             <>
               Download the Xcode project (Build and test step). On a Mac: open it, pick your team, Product &gt; Archive. No Mac: push it to a private GitHub repo; the included workflow

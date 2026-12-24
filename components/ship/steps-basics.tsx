@@ -400,7 +400,7 @@ export function PrivacyStep() {
           </a>
         </div>
         <p className="mt-2 text-[13px] text-muted-foreground">
-          Support URL for the App Store: <span className="font-mono">{state.supportUrl}</span>
+          Support URL for the App Store: <span className="font-mono break-all">{state.supportUrl}</span>
         </p>
       </Panel>
       <div className="grid gap-6 sm:grid-cols-2">

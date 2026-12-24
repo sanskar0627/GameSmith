@@ -155,6 +155,8 @@ function BuildLog({ gameId, build }: { gameId: string; build: NativeBuildInfo })
       const res = await fetch(`/api/games/${gameId}/ship/builds/${build.id}?since=${offset.current}`, { cache: "no-store" }).catch(() => null);
       if (!res?.ok || stop) return;
       const body = (await res.json()) as { log: string; logLength: number; reset: boolean };
+      // Only apply a chunk that starts where we are (overlapping polls must not repeat lines).
+      if (!body.reset && body.logLength - body.log.length !== offset.current) return;
       offset.current = body.logLength;
       setLog((prev) => (body.reset ? body.log : prev + body.log));
     };
@@ -344,8 +346,8 @@ function ProjectsPanel() {
   const { state } = useShip();
   const disabled = !state.published;
   return (
-    <Panel title="Native projects" description="Complete Capacitor projects with your game, icons, splash, app id and version. Yours to open, change and build.">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <Panel title="Projects to download" description="Complete Capacitor projects with your game, icons, splash, app id and version, plus an installable web app. Yours to open, change and build.">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <a
           aria-disabled={disabled}
           href={disabled ? undefined : `/api/games/${state.gameId}/ship/project/android`}
@@ -365,6 +367,16 @@ function ProjectsPanel() {
             <Download className="size-4" /> Xcode project
           </p>
           <p className="mt-1 text-[13px] text-muted-foreground">Needs a Mac with Xcode 27+, or the included GitHub Actions workflow.</p>
+        </a>
+        <a
+          aria-disabled={disabled}
+          href={disabled ? undefined : `/api/games/${state.gameId}/ship/project/pwa`}
+          className={cn("rounded-md border border-border p-3 transition-colors hover:bg-muted", disabled && "pointer-events-none opacity-50")}
+        >
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <Download className="size-4" /> Installable web app
+          </p>
+          <p className="mt-1 text-[13px] text-muted-foreground">A PWA: host it anywhere with HTTPS, players add it to their home screen and play offline.</p>
         </a>
       </div>
     </Panel>

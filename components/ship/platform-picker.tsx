@@ -42,7 +42,7 @@ export function PlatformPicker({
   return (
     <div className={cn("flex flex-col gap-3", compact ? "items-center" : "items-start")}>
       <fieldset className={cn("flex flex-col gap-2", compact && "items-center")} disabled={disabled}>
-        <legend className={cn("mb-2 text-[13px] text-muted-foreground", compact && "mx-auto text-center")}>Where will people play?</legend>
+        <legend className={cn("mb-2 text-[13px] text-muted-foreground", compact ? "mx-auto text-center" : "sr-only")}>Where will people play?</legend>
         <div className="flex flex-wrap justify-center gap-2">
           {TARGETS.map((t) => {
             const Icon = TARGET_ICONS[t];
