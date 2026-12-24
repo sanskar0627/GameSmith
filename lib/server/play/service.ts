@@ -86,8 +86,8 @@ async function liveGame(gameId: string, database: Executor): Promise<LiveGame> {
   return row;
 }
 
-function claimsFor(gameId: string, token: unknown): SessionClaims {
-  const claims = verifySessionToken(token);
+function claimsFor(gameId: string, token: unknown, now = new Date()): SessionClaims {
+  const claims = verifySessionToken(token, now.getTime());
   if (!claims || claims.gid !== gameId) throw new PlayError(401, "Session expired. Start a new one.");
   return claims;
 }
@@ -212,7 +212,7 @@ async function rankOf(gameId: string, board: string, period: string, key: number
 }
 
 export async function submitScore(gameId: string, request: { token: unknown; body: unknown }, database: Executor = db(), now = new Date()) {
-  const claims = claimsFor(gameId, request.token);
+  const claims = claimsFor(gameId, request.token, now);
   const input = parse(scoreBody, request.body);
   await limit(limiters.score, claims.sid, "Too many scores. Slow down.");
   const game = await liveGame(gameId, database);
@@ -404,7 +404,7 @@ const eventsBody = z.object({
 type LevelCounts = { starts: number; completes: number; fails: number; quits: number };
 
 export async function ingestEvents(gameId: string, request: { token: unknown; body: unknown }, database: Executor = db(), now = new Date()) {
-  const claims = claimsFor(gameId, request.token);
+  const claims = claimsFor(gameId, request.token, now);
   const input = parse(eventsBody, request.body);
   await limit(limiters.events, claims.sid, "Too many events. Slow down.");
   await liveGame(gameId, database);
@@ -500,3 +500,8 @@ export async function pruneBatches(olderThanDays = 3, database: Executor = db())
   await database.delete(playBatches).where(sql`${playBatches.createdAt} < now() - make_interval(days => ${olderThanDays})`);
 }
 
+
+export async function servicesTarget(gameId: string, appUrl: string, database: Executor = db()) {
+  const { publicKey } = await ensureServices(gameId, database);
+  return { api: `${new URL(appUrl).origin}/api/v1/play`, game: gameId, key: publicKey };
+}

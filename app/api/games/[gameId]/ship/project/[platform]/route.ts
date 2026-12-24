@@ -1,7 +1,9 @@
+import { serverEnv } from "@/lib/env";
 import { archiveName, writeZip } from "@/lib/server/sandbox/archive";
 import { requireGameAccessFor } from "@/lib/server/games/access";
 import { ensureIcon } from "@/lib/server/ship/assets";
 import { download, notFound, ownerId, shipErrorResponse } from "@/lib/server/ship/http";
+import { servicesTarget } from "@/lib/server/play/service";
 import { projectDownloadEntries } from "@/lib/server/ship/native-project";
 import { readBuildFiles } from "@/lib/server/ship/preview-server";
 import { pwaEntries } from "@/lib/server/ship/pwa";
@@ -52,6 +54,7 @@ export async function GET(_request: Request, { params }: Ctx) {
         versionCode: Math.max(project.versionCode, project.lastBuiltCode + 1),
         orientation: game.orientation,
         brandColor: project.brandColor,
+        services: await servicesTarget(game.id, serverEnv().NEXT_PUBLIC_APP_URL),
       },
       web,
       icon: await ensureIcon(project),
