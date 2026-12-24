@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Copy, ExternalLink, Lock, Sparkles } from "lucide-react";
+import { ArrowRight, Copy, ExternalLink, Lock, RotateCcw, Sparkles, TriangleAlert } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -17,6 +17,7 @@ import {
   savePlatformsAction,
   savePrivacyAction,
 } from "@/lib/server/ship/actions";
+import { dataSafetyWarnings, declaresCollection } from "@/lib/ship/data-use";
 import { LISTING_LIMITS, packageIdProblem, versionNameProblem } from "@/lib/ship/rules";
 import { PLAY_CATEGORIES, type ContentRating, type DataSafety } from "@/lib/ship/types";
 import { cn } from "@/lib/utils";
@@ -358,13 +359,17 @@ export function ListingStep() {
 
 /* --- 5. Privacy --------------------------------------------------------------- */
 
-const SAFETY_QUESTIONS: { key: keyof DataSafety; label: string; hint: string }[] = [
-  { key: "localStorageOnly", label: "Saves progress on the device only", hint: "Scores and settings in local storage. Not \"collected\" under store rules." },
-  { key: "collectsData", label: "Sends any personal data off the device", hint: "Off for GameSmith games unless you added a service." },
-  { key: "sharesData", label: "Shares data with third parties", hint: "" },
-  { key: "usesAnalytics", label: "Uses analytics", hint: "" },
+type SafetyKey = "localStorageOnly" | "collectsData" | "sharesData" | "usesAnalytics" | "usesAds";
+
+const SAFETY_QUESTIONS: { key: SafetyKey; label: string; hint: string }[] = [
+  { key: "localStorageOnly", label: "Saves progress on the device only", hint: "Off when progress is backed up to GameSmith." },
+  { key: "collectsData", label: "Sends any data off the device", hint: "On when the game uses GameSmith services (scores, saves, stats)." },
+  { key: "sharesData", label: "Shares data with third parties", hint: "GameSmith processes data for you as a service provider, which the stores don't count as sharing." },
+  { key: "usesAnalytics", label: "Uses analytics", hint: "GameSmith services count play sessions and levels." },
   { key: "usesAds", label: "Shows ads", hint: "" },
 ];
+
+const sameAnswers = (a: DataSafety, b: DataSafety) => SAFETY_QUESTIONS.every((q) => a[q.key] === b[q.key]);
 
 export function PrivacyStep() {
   const { state, act, fieldError } = useShip();
@@ -375,13 +380,21 @@ export function PrivacyStep() {
     extra: state.project.privacy.extra,
   });
   const [safety, setSafety] = useState(state.project.dataSafety);
-  const collects = safety.collectsData || safety.usesAds || safety.usesAnalytics;
+  const { detected, items, derived } = state.dataUse;
+  const warnings = dataSafetyWarnings(safety, detected);
+  const warningFor = (key: SafetyKey) => warnings.find((w) => w.field === key)?.message;
+  const collects = declaresCollection(safety);
   const err = (field: string) => (fieldError?.field?.endsWith(field) ? fieldError.message : null);
+  const answers = (store: "play" | "apple") => [...new Set(items.map((i) => i[store]))];
 
   return (
     <StepFrame
       title="Privacy policy and data answers"
-      intro="Both stores need a public privacy policy URL and answers about data. GameSmith games collect nothing, so this is mostly confirming."
+      intro={
+        detected?.services
+          ? "Both stores need a public privacy policy and answers about data. Your game uses GameSmith services, so it sends a little anonymous play data. The answers below come from your game's code: check them, then publish."
+          : "Both stores need a public privacy policy URL and answers about data. Your game doesn't use GameSmith services, so it sends nothing and this is mostly confirming."
+      }
       footer={
         <SaveButton
           label="Publish policy and continue"
@@ -403,6 +416,33 @@ export function PrivacyStep() {
           Support URL for the App Store: <span className="font-mono break-all">{state.supportUrl}</span>
         </p>
       </Panel>
+      <Panel
+        title="What your game sends"
+        description={
+          !state.published
+            ? "Publish the game first. GameSmith reads the published version's code to fill these in."
+            : detected?.services
+              ? "Found in your game's code. Sent to GameSmith over HTTPS, never sold, never used for ads."
+              : "Nothing. Your game doesn't call GameSmith services, so no data leaves the device."
+        }
+      >
+        {items.length > 0 && (
+          <ul className="flex flex-col divide-y divide-hairline" aria-label="Data the game sends">
+            {items.map((item) => (
+              <li key={item.id} className="py-2.5">
+                <p className="text-sm font-medium">
+                  {item.label}
+                  {item.optional && <span className="ml-1.5 font-normal text-muted-foreground">(optional)</span>}
+                </p>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">{item.why}</p>
+                <p className="mt-1 text-[12px] text-muted-foreground">
+                  Play: {item.play} · App Store: {item.apple} · For: {item.purposes.join(", ")}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
       <div className="grid gap-6 sm:grid-cols-2">
         <FieldRow id="p-publisher" label="Published by" hint="Your name or studio.">
           <Input id="p-publisher" value={privacy.publisher} onChange={(e) => setPrivacy({ ...privacy, publisher: e.target.value })} />
@@ -414,22 +454,58 @@ export function PrivacyStep() {
       <FieldRow id="p-extra" label="Anything to add (optional)" hint="Appears under the generated policy." error={err("extra")}>
         <Textarea id="p-extra" rows={3} value={privacy.extra} onChange={(e) => setPrivacy({ ...privacy, extra: e.target.value })} />
       </FieldRow>
-      <Panel title="Data safety (Google Play) and App Privacy (App Store)">
+      <Panel
+        title="Data safety (Google Play) and App Privacy (App Store)"
+        description={detected ? "Filled in from your game. Change them if you added something GameSmith can't see, like your own ads." : undefined}
+      >
         <ul className="flex flex-col divide-y divide-hairline">
-          {SAFETY_QUESTIONS.map((q) => (
-            <li key={q.key} className="flex items-center justify-between gap-4 py-2.5">
-              <label htmlFor={`s-${q.key}`} className="text-sm">
-                {q.label}
-                {q.hint && <span className="block text-[13px] text-muted-foreground">{q.hint}</span>}
-              </label>
-              <Switch id={`s-${q.key}`} checked={safety[q.key]} onCheckedChange={(v) => setSafety({ ...safety, [q.key]: v })} />
-            </li>
-          ))}
+          {SAFETY_QUESTIONS.map((q) => {
+            const warning = warningFor(q.key);
+            return (
+              <li key={q.key} className="py-2.5">
+                <div className="flex items-center justify-between gap-4">
+                  <label htmlFor={`s-${q.key}`} className="text-sm">
+                    {q.label}
+                    {q.hint && <span className="block text-[13px] text-muted-foreground">{q.hint}</span>}
+                  </label>
+                  <Switch
+                    id={`s-${q.key}`}
+                    checked={safety[q.key]}
+                    aria-describedby={warning ? `s-${q.key}-warning` : undefined}
+                    onCheckedChange={(v) => setSafety({ ...safety, [q.key]: v })}
+                  />
+                </div>
+                {warning && (
+                  <p id={`s-${q.key}-warning`} className="mt-1.5 flex items-start gap-1.5 text-[13px] text-ember-text">
+                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    {warning}
+                  </p>
+                )}
+              </li>
+            );
+          })}
         </ul>
+        {detected && !sameAnswers(safety, derived) && (
+          <Button variant="ghost" size="sm" className="mt-2" onClick={() => setSafety({ ...derived, usesAds: safety.usesAds, sharesData: safety.sharesData })}>
+            <RotateCcw data-icon="inline-start" /> Use the answers from your game
+          </Button>
+        )}
         <div className="mt-4 rounded-md bg-muted px-3 py-2.5 text-[13px]">
           <p className="font-medium">What to answer in the consoles</p>
           {collects ? (
-            <p className="mt-1 text-muted-foreground">Declare each data type you turned on above, in both consoles, exactly as your policy describes it.</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
+              {items.length > 0 && (
+                <>
+                  <li>
+                    Play Console, Data safety: collects data, Yes. Shares data, {safety.sharesData ? "Yes" : "No"}. Encrypted in transit, Yes. Types: {answers("play").join("; ")}.
+                  </li>
+                  <li>App Store Connect, App Privacy: {answers("apple").join("; ")}. Linked to the user, not used for tracking.</li>
+                  <li>Players can ask for their data to be deleted by emailing {privacy.contactEmail || "your privacy contact"}; the policy says so.</li>
+                </>
+              )}
+              {(safety.usesAds || (safety.collectsData && items.length === 0)) && <li>Declare each other data type you turned on above, in both consoles, exactly as your policy describes it.</li>}
+              <li>Ads: {safety.usesAds ? "Yes" : "No"}. Target audience: {state.project.contentRating.targetsChildren ? "includes children (extra rules apply)" : "13 and over"}.</li>
+            </ul>
           ) : (
             <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
               <li>Play Console, Data safety: &ldquo;Does your app collect or share any of the required user data types?&rdquo; No.</li>

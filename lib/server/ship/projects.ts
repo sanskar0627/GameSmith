@@ -11,6 +11,8 @@ import { appProjects, games, messages, users, type AppProject, type Game } from 
 import { normalizeTargets, type Orientation, type Target } from "@/lib/games/targets";
 import { GameNotFoundError, isUuid, requireGameAccessFor } from "@/lib/server/games/access";
 import { keyring } from "@/lib/server/keys";
+import { publishedServicesUsage } from "@/lib/server/play/usage";
+import { derivedDataSafety } from "@/lib/ship/data-use";
 import {
   bumpVersionName,
   isValidPackageId,
@@ -190,7 +192,7 @@ export async function getOrCreateProject(ownerId: string, gameId: string, databa
       listing: draftListing(game, brief, email),
       contentRating: DEFAULT_RATING,
       privacy: { publisher: owner?.name || "", contactEmail: email, extra: "", updatedAt: null },
-      dataSafety: DEFAULT_DATA_SAFETY,
+      dataSafety: derivedDataSafety(await publishedServicesUsage(game, database), DEFAULT_DATA_SAFETY),
       privacySlug: randomBytes(12).toString("base64url"),
     })
     .onConflictDoNothing({ target: appProjects.gameId })
@@ -329,7 +331,17 @@ export async function savePrivacy(
     extra: input.privacy.extra.trim(),
     updatedAt: new Date().toISOString(),
   };
-  return updateProject(ownerId, gameId, { privacy, dataSafety: input.dataSafety, completedSteps: withStep(project, "privacy") }, database);
+  const game = await ownedGame(ownerId, gameId, database);
+  const usage = await publishedServicesUsage(game, database);
+  const dataSafety: DataSafety = {
+    collectsData: input.dataSafety.collectsData,
+    sharesData: input.dataSafety.sharesData,
+    localStorageOnly: input.dataSafety.localStorageOnly,
+    usesAds: input.dataSafety.usesAds,
+    usesAnalytics: input.dataSafety.usesAnalytics,
+    services: usage,
+  };
+  return updateProject(ownerId, gameId, { privacy, dataSafety, completedSteps: withStep(project, "privacy") }, database);
 }
 
 export async function markStep(ownerId: string, gameId: string, step: WizardStep, database: Executor = db()) {

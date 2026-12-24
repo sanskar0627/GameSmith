@@ -23,6 +23,10 @@ import type {
   WizardStep,
 } from "@/lib/ship/types";
 
+import { publishedServicesUsage, refreshUnreviewedDataSafety } from "@/lib/server/play/usage";
+import { sameUsage, type ServicesUsage } from "@/lib/services/usage";
+import { dataItems, dataSafetyWarnings, derivedDataSafety, type DataItem, type DataSafetyWarning } from "@/lib/ship/data-use";
+
 import { builderConfigured } from "./builder-client";
 import { listConnections } from "./connections";
 import { chromePath, listNativeBuilds, sweepStaleBuilds } from "./jobs";
@@ -64,6 +68,7 @@ export type ShipState = {
     playtest: MobilePlaytestResult | null;
     activity: ShipActivity | null;
   };
+  dataUse: { detected: ServicesUsage | null; items: DataItem[]; warnings: DataSafetyWarning[]; derived: DataSafety };
   privacyUrl: string;
   supportUrl: string;
   builds: NativeBuildInfo[];
@@ -119,7 +124,13 @@ function releaseInfo(r: StoreRelease): StoreReleaseInfo {
 
 export async function shipState(ownerId: string, gameId: string, database: Executor = db()): Promise<ShipState> {
   const game = await requireGameAccessFor(gameId, ownerId, "write", database);
-  const project: AppProject = await getOrCreateProject(ownerId, gameId, database);
+  let project: AppProject = await getOrCreateProject(ownerId, gameId, database);
+  const detected = await publishedServicesUsage(game, database);
+  if (detected && !project.privacy.updatedAt && !sameUsage(project.dataSafety.services ?? null, detected)) {
+    await refreshUnreviewedDataSafety(game.id, detected, database);
+    project = await getOrCreateProject(ownerId, gameId, database);
+  }
+  const warnings = dataSafetyWarnings(project.dataSafety, detected);
   await sweepStaleBuilds(database);
   const [published, builds, releases, connections] = await Promise.all([
     publishedBuildFor(game, database),
@@ -156,6 +167,7 @@ export async function shipState(ownerId: string, gameId: string, database: Execu
       },
       playtest: project.mobilePlaytest ?? null,
       latestBuild: store === "google_play" ? latestSucceeded : null,
+      dataWarnings: warnings.map((w) => w.message),
     }).map((item) =>
       // Without Chrome on this server the playtest can't block: say so, and point at the phone test.
       !playtestAvailable && (item.id === "playtest" || item.id === "console") && !item.ok
@@ -203,6 +215,7 @@ export async function shipState(ownerId: string, gameId: string, database: Execu
       playtest: project.mobilePlaytest ?? null,
       activity: project.activity ?? null,
     },
+    dataUse: { detected, items: dataItems(detected), warnings, derived: derivedDataSafety(detected, project.dataSafety) },
     privacyUrl: `${base}/legal/${project.privacySlug}`,
     supportUrl: `${base}/legal/${project.privacySlug}#support`,
     builds: buildInfos,

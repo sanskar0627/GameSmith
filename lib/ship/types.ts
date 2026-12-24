@@ -1,3 +1,5 @@
+import type { ServicesUsage } from "@/lib/services/usage";
+
 /**
  * Shapes for shipping a game to the app stores. Client safe: the wizard,
  * the server and the database schema share them.
@@ -72,6 +74,7 @@ export type DataSafety = {
   localStorageOnly: boolean;
   usesAds: boolean;
   usesAnalytics: boolean;
+  services?: ServicesUsage | null;
 };
 
 export type ScreenshotDevice = "phone" | "tablet" | "iphone" | "ipad";

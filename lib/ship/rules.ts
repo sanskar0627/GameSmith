@@ -181,6 +181,7 @@ export type ChecklistInput = {
   };
   playtest: MobilePlaytestResult | null;
   latestBuild: NativeBuildInfo | null;
+  dataWarnings?: string[];
 };
 
 /** Play's minimum target API level for new apps and updates (since 2026-08-31). */
@@ -263,6 +264,16 @@ export function checklist(input: ChecklistInput): ChecklistItem[] {
     blocking: true,
     step: "privacy",
   });
+  if (input.dataWarnings?.length) {
+    add({
+      id: "data-match",
+      label: "Data answers match what the game sends",
+      ok: false,
+      blocking: false,
+      hint: input.dataWarnings[0],
+      step: "privacy",
+    });
+  }
 
   // Playtest on a phone-sized touch screen (every store build is a mobile build).
   {

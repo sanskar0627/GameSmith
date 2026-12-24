@@ -22,7 +22,14 @@ import { createServices, memoryStore, type KeyValueStore, type ServicesConfig } 
 import { fakeManager } from "./support/fake-manager";
 import { createGame, createUser } from "./support/factories";
 
-type SaveModule = typeof import("@/sandbox/template/files/templates/runner/src/game/save");
+type RunnerSave = { best: number; coins: number; owned: string[]; skin: string; boards: number; runs: number; savedAt: number; missions: { id: string; progress: number; done: boolean }[] };
+type SaveModule = {
+  loadSave(): RunnerSave;
+  writeSave(save: RunnerSave): void;
+  syncSave(save: RunnerSave): Promise<boolean>;
+  normalizeSave(raw: unknown): RunnerSave;
+  mergeSaves(local: RunnerSave, stored: RunnerSave): RunnerSave;
+};
 type Handler = (request: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
 
 const RUNNER = path.join(process.cwd(), "sandbox/template/files/templates/runner/src");
