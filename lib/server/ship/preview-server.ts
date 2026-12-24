@@ -18,6 +18,11 @@ export async function servePublishedBuild(build: GameBuild): Promise<{ url: stri
     try {
       const raw = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname).replace(/^\/+/, "");
       const path = raw === "" ? "index.html" : raw;
+      // Browsers ask for a favicon; a 404 would read as a console error in the playtest.
+      if (path === "favicon.ico" && !files.has(path)) {
+        res.writeHead(204).end();
+        return;
+      }
       if (!files.has(path) || path.split("/").some((p) => p === ".." || p === ".")) {
         res.writeHead(404).end();
         return;

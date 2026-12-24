@@ -175,35 +175,40 @@ export async function runMobilePlaytest(url: string, gameVersion: number, option
     const context = await browser.newContext({ viewport, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
     await context.addInitScript(PROBE_SCRIPT);
     const page = await context.newPage();
+    // Scripts go to the page as strings: bundlers rewrite functions (helpers like __name) that don't exist there.
+    const consoleErrors: string[] = [];
     page.on("console", (message) => {
-      if (message.type() === "error") void page.evaluate((text) => (window as unknown as { __gsProbe: { errors: string[] } }).__gsProbe.errors.push(text), message.text().slice(0, 300)).catch(() => {});
+      if (message.type() === "error") consoleErrors.push(message.text().slice(0, 300));
     });
+    page.on("pageerror", (error) => consoleErrors.push(String(error.message).slice(0, 300)));
     await page.goto(url, { waitUntil: "load", timeout: options.timeoutMs ?? 30_000 });
     await page.waitForTimeout(2500);
 
-    const frames = async () => page.evaluate(() => (window as unknown as { __gsProbe: { frames: number } }).__gsProbe.frames);
+    const frames = async () => Number(await page.evaluate("window.__gsProbe.frames"));
     const f0 = await frames();
     await page.waitForTimeout(2000);
     const fps = ((await frames()) - f0) / 2;
 
+    const domSize = "document.body.innerHTML.length";
     const before = await page.screenshot({ type: "png" });
-    const domBefore = await page.evaluate(() => document.body.innerHTML.length);
+    const domBefore = await page.evaluate(domSize);
     await page.touchscreen.tap(viewport.width / 2, viewport.height / 2);
     await page.waitForTimeout(1200);
     await page.touchscreen.tap(viewport.width / 2, viewport.height * 0.7);
     await page.waitForTimeout(800);
     const after = await page.screenshot({ type: "png" });
-    const domAfter = await page.evaluate(() => document.body.innerHTML.length);
+    const domAfter = await page.evaluate(domSize);
     const respondedToTap = domBefore !== domAfter || !before.equals(after);
 
     const collected = (await page.evaluate(COLLECT_SCRIPT)) as Omit<MobileObservation, "fps" | "respondedToTap" | "pausesWhenHidden" | "sourceText"> & { domText: string };
+    collected.errors = [...new Set([...collected.errors, ...consoleErrors])].slice(0, 20);
 
-    // Hide the page: a paused game stops scheduling (or slows) frames, or at least listens for it.
-    await page.evaluate(() => {
+    // Hide the page: a game that pauses listens for visibilitychange (or pagehide).
+    await page.evaluate(`(() => {
       Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
       Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
       document.dispatchEvent(new Event("visibilitychange"));
-    });
+    })()`);
     const pausesWhenHidden = collected.listeners.includes("visibilitychange") || collected.listeners.includes("pagehide");
 
     return evaluateMobilePlaytest(
