@@ -118,7 +118,6 @@ export function ModelPicker({
                   <DropdownMenuLinkItem
                     key={model.id}
                     render={<Link href="/settings/keys" />}
-                    aria-label={`${model.label}. ${lockedHint(model)}`}
                     className="items-start py-1.5"
                   >
                     <span className="min-w-0 flex-1">

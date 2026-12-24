@@ -49,7 +49,7 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
           </Link>
         }
       />
-      <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-24 sm:px-6">
+      <div className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-24 sm:px-6">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="font-display text-display-sm">How people play it</h2>
@@ -125,7 +125,7 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
             <Events events={report.events} />
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }
