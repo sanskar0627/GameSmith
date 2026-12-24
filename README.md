@@ -6,7 +6,7 @@ The product is built around a warm, tactile visual system: editorial typography,
 
 ## Status
 
-GameSmith is under active development. Authentication, the public landing experience, the protected workspace shell, game routes, billing foundations, and the visual design system are in place. Game generation and deeper workspace workflows are continuing to evolve.
+GameSmith is under active development. Working end to end today: sign-in, the game library, the AI agent ("Smith") that builds and edits a game in its own Docker sandbox with a live preview, playtests in headless Chrome and saves versions; the live code editor and zip download; publishing to a public play page; BYOK keys and sparks billing (Polar); and app store shipping (Android builds, store assets, Google Play uploads, Xcode project). Deployment to a single VM runs from CI. Genre templates, a 3D asset library and an asset generation pipeline are in progress.
 
 ## Stack
 
@@ -15,6 +15,9 @@ GameSmith is under active development. Authentication, the public landing experi
 - [Clerk](https://clerk.com/) for authentication
 - [AI SDK](https://ai-sdk.dev/) 7 with Anthropic, OpenAI, OpenRouter and Fal providers
 - [PostgreSQL](https://www.postgresql.org/) 18 with [Drizzle ORM](https://orm.drizzle.team/)
+- Redis with [BullMQ](https://docs.bullmq.io/) (agent and ship job queues, live run events, rate limits)
+- Docker sandboxes per game (gVisor in production) running Vite + three.js
+- [Polar](https://polar.sh/) for payments, Playwright + headless Chrome for playtests
 - [Tailwind CSS](https://tailwindcss.com/) 4 with custom design tokens
 - [shadcn/ui](https://ui.shadcn.com/) and Base UI primitives
 - [Lucide](https://lucide.dev/) for interface icons
@@ -74,7 +77,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. Signing in 
 | --- | --- |
 | `npm run dev` | Start the development server with hot reload |
 | `npm run lint` | Run ESLint across the project |
-| `npm run typecheck` | Type-check the project |
+| `npm run typecheck` | Type-check the project (run `npx next typegen` first for route types) |
 | `npm test` | Run the test suite against the `gamesmith_test` database |
 | `npm run db:up` / `db:down` | Start or stop the local Postgres container |
 | `npm run db:generate` | Write a SQL migration after changing `lib/db/schema.ts` |
@@ -82,6 +85,9 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. Signing in 
 | `npm run db:studio` | Browse the database in Drizzle Studio |
 | `npm run redis:up` | Start the local Redis container (agent queue and events) |
 | `npm run worker` | Run the agent worker (when `AGENT_QUEUE=redis`) |
+| `npm run build:worker` | Bundle the worker and the migration script into `dist/` (production image) |
+| `npm run sandbox:install` / `sandbox:build` / `sandbox:up` / `sandbox:down` | Install, build, start or stop the game sandboxes (see `sandbox/README.md`) |
+| `npm run sandbox:test` / `sandbox:smoke` | Sandbox manager unit tests / an end-to-end Docker check |
 | `npm run build` | Create a production build |
 | `npm run start` | Serve the production build locally |
 
@@ -89,28 +95,28 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. Signing in 
 
 ```text
 app/
-	(site)/             Public marketing and entry pages
+	(site)/             Public landing and entry pages
 	(auth)/             Clerk sign-in and sign-up routes
-	(app)/              Protected game workspace
-	play/               Playable game routes
+	(app)/              Protected app: library, new game, workspace (g/[gameId]), ship wizard, settings
+	play/               Public play pages and published game files (play/[gameId]/b/...)
+	install/            Install links for Android builds (QR code)
 	design-system/      Development-only component and token preview
-	api/                Route handlers (health, webhooks)
-components/
-	app/                Workspace UI and product features
-	auth/               Authentication branding components
-	dither/             Dither rendering and procedural scene utilities
-	settings/           Account and billing settings UI
-	ui/                 Shared interface primitives
-docs/
-	architecture.md     Architecture decisions and the phased delivery plan
-drizzle/              SQL migrations (generated, committed)
+	api/                Route handlers: games (runs + SSE, sandbox, files, versions, publish, ship), webhooks, health
+components/           UI by feature (app, workspace, editor, games, ship, settings) and ui/ primitives
 lib/
-	auth.ts             Server-side authentication boundaries
+	auth.ts             Authentication boundary (requireUser, requireApiUser)
+	env.ts              Validated server environment
+	ai/ billing/ games/ ship/ workspace/   Client-safe catalogs, rules and type contracts
 	db/                 Drizzle client and schema
-	server/             Server-only data access (users, game access, webhooks)
+	server/             Server-only data access and services: agent/, sandbox/, games/, ship/, billing/, ai/
+worker/               Agent and ship job worker (BullMQ)
+sandbox/              Sandbox manager + preview proxy, and the per-game template (Vite, three.js, the art kit)
+builders/android/     Android build service (Gradle) used by the ship wizard
+native/               Capacitor template for the Android and iOS apps
+drizzle/              SQL migrations (generated, committed)
+deploy/ docs/         VM deployment (docs/deploy.md); docs/architecture.md is a local-only design doc
 tests/                Vitest integration tests (real Postgres)
-public/               Static assets and standalone previews
-proxy.ts              Clerk request middleware
+proxy.ts              Clerk request proxy (not the authorization boundary)
 ```
 
 ## Authentication
