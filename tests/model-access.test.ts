@@ -7,8 +7,8 @@ import type { VerifyResult } from "@/lib/ai/verify";
 import { createUser } from "./support/factories";
 
 const ok = async (): Promise<VerifyResult> => ({ ok: true });
-const sonnet = getModel("anthropic/claude-sonnet-5-5")!;
-const fable = getModel("anthropic/claude-fable-5-1")!;
+const sonnet = getModel("anthropic/claude-sonnet-5-6")!;
+const fable = getModel("anthropic/claude-fable-5-2")!;
 
 // serverEnv() caches, so tests that change platform keys load fresh modules.
 async function load() {
@@ -94,9 +94,9 @@ describe("listModelOptions", () => {
     await keys.saveProviderKey("user_a", "anthropic", "sk-ant-user-key-0000000000", { verify: ok });
     const options = await access.listModelOptions("user_a");
     const byId = new Map(options.map((o) => [o.id, o.access]));
-    expect(byId.get("anthropic/claude-fable-5-1")).toEqual({ kind: "byok" });
-    expect(byId.get("openai/gpt-6.1-sol")).toEqual({ kind: "credits" });
-    expect(byId.get("openai/gpt-6-astra")).toEqual({ kind: "locked", reason: "needs-key" });
+    expect(byId.get("anthropic/claude-fable-5-2")).toEqual({ kind: "byok" });
+    expect(byId.get("openai/gpt-6.2-sol")).toEqual({ kind: "credits" });
+    expect(byId.get("openai/gpt-6.3-astra")).toEqual({ kind: "locked", reason: "needs-key" });
     expect(byId.get("openrouter/x-ai/grok-4.7")).toEqual({ kind: "locked", reason: "platform-unavailable" });
     const json = JSON.stringify(options);
     expect(json).not.toContain("sk-ant-user-key");

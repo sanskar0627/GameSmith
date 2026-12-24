@@ -7,8 +7,10 @@ import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/settings", label: "General" },
+  { href: "/settings/account", label: "Account" },
   { href: "/settings/keys", label: "API keys" },
-  { href: "/settings/billing", label: "Usage & billing" },
+  { href: "/settings/usage", label: "Usage" },
+  { href: "/settings/billing", label: "Plans & billing" },
 ];
 
 export function SettingsNav() {
@@ -16,7 +18,8 @@ export function SettingsNav() {
   return (
     <nav aria-label="Settings sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 @3xl:mx-0 @3xl:flex-col @3xl:px-0">
       {ITEMS.map((item) => {
-        const active = pathname === item.href;
+        // Account has sub-pages (Clerk's profile routes), so match by prefix there.
+        const active = item.href === "/settings" ? pathname === item.href : pathname.startsWith(item.href);
         return (
           <Link
             key={item.href}

@@ -177,14 +177,102 @@ The standalone preview at [`public/preview-demo.html`](public/preview-demo.html)
 
 ## Deployment
 
-Build and run the production app locally with:
+GameSmith runs on the same VM as PokerLLM and M9M (169.58.4.35), next to them and without touching them:
+
+- `gamesmith.sanskarshukla.com`: the app.
+- `play-gamesmith.sanskarshukla.com`: game previews and published games. Untrusted game code gets its own origin, so it can never read the app's cookies or pages.
+
+The PokerLLM Caddy, which already owns ports 80 and 443, serves both hosts and gets their certificates. GameSmith brings its own Postgres 18, Redis, worker, sandbox manager and preview proxy (`deploy/vm/compose.yml`), on its own networks. Only the app and the preview proxy join `pokerllm_default`, so Caddy can reach them. Every GameSmith service name starts with `gamesmith-`, because on that shared network PokerLLM's `app`, `postgres` and `redis` already answer to the short names.
+
+### How a release works
+
+- Every push to `main` runs lint, typecheck, the tests (with Postgres and Redis) and the build (`.github/workflows/ci.yml`). If they pass, GitHub builds the images and stores them on ghcr.io (`ghcr.io/sanskar0627/gamesmith/{app,worker,sandbox-manager,sandbox,postgres}`), tagged with the commit. It then tells the server to release that commit. The sandbox, manager, Postgres and Android builder images are rebuilt only when their folder changes.
+- The server only runs `/root/gamesmith/deploy.sh` (`scripts/deploy.sh`). The step-by-step log is in `/root/gamesmith/logs/last-deploy.log`:
+  1. Downloads the images.
+  2. Backs up the database. It keeps the last 10 backups in `/root/gamesmith/backups`, and checks each one before going on.
+  3. Updates the database structure.
+  4. Starts the new app and worker next to the old ones. Only when the new app answers `/api/health` (database, Redis, sandboxes) does the old one stop, so a release that fails to start never takes the site down. It is removed, its log is saved, and the old version keeps serving.
+- The old worker stops taking runs and lets running ones finish, for up to `WORKER_DRAIN_SECONDS` (5 minutes). Anything still running then is stopped: its work is saved and its sparks settled.
+- Running game sandboxes keep running through a release. The sandbox manager restarts only when its own code changed: that saves and stops the running games, and players start them again. A new game template is used by games started after the release.
+- Migrations run while the old version is still serving, so they must work with the old code too. Add columns and tables in one release, and drop old ones in a later release.
+- The key GitHub uses can only start that script. Pause releases with `gh variable set AUTO_DEPLOY --body off` (`on` resumes). After changing `scripts/deploy.sh`, run the bootstrap again to install it; a release that carries a newer one says so in its log.
+- After a release GitHub opens the live site: `scripts/check-pages.mjs` checks the public pages, sign-in redirects, security headers and health, and that the game host serves nothing of the app. `node scripts/check-pages.mjs http://localhost:3000 --no-deps` checks a local production build.
+- `.github/workflows/check-site.yml` opens `/api/health` every ten minutes. It reports an outage to Sentry when the `SENTRY_DSN` secret is set (`scripts/check-site.sh`).
+
+### One-time setup
+
+1. **Server.** From the repository, as root on the VM. Make the deploy key first with `ssh-keygen -t ed25519 -N '' -C gamesmith-deploy -f gamesmith_deploy`.
+
+   ```bash
+   tar -c deploy/bootstrap.sh deploy/Caddyfile.gamesmith deploy/vm scripts/deploy.sh |
+     ssh root@169.58.4.35 'rm -rf /root/gamesmith-setup && mkdir -p /root/gamesmith-setup && tar -x -C /root/gamesmith-setup'
+   ssh root@169.58.4.35 bash /root/gamesmith-setup/deploy/bootstrap.sh --caddy --deploy-key "'$(cat gamesmith_deploy.pub)'"
+   ```
+
+   `deploy/bootstrap.sh` is safe to run again. Each step runs only if it is not done yet, and it never stops, restarts or edits another project's containers. At the end it checks that every other container is still the same one, still up.
+
+   - Installs gVisor (`runsc`) and registers it with Docker. It also turns on `live-restore`, so containers keep running whenever Docker itself restarts. Both are applied with a configuration reload (`systemctl reload docker`), not a restart, so PokerLLM and M9M keep serving. The previous `/etc/docker/daemon.json` is saved next to it.
+   - Creates `/root/gamesmith/.env` (chmod 600) with generated passwords, the sandbox token and `KEY_ENCRYPTION_KEYS`. **Copy `KEY_ENCRYPTION_KEYS` into your password manager**: without it, saved API keys are lost. It never overwrites a value. Every setting is described in `deploy/vm/env.example`.
+   - Installs `deploy.sh` and pins the deploy key to it in `/root/.ssh/authorized_keys`, as `command="/root/gamesmith/deploy.sh",no-pty,no-port-forwarding,...`.
+   - Prints the server's host keys for `DEPLOY_KNOWN_HOSTS`.
+   - `--caddy` adds the two GameSmith sites (`deploy/Caddyfile.gamesmith`) to `/root/pokerllm/Caddyfile`, between `# >>> gamesmith` and `# <<< gamesmith` markers. It checks the result with `caddy validate`, then reloads Caddy gracefully, which is the one change to PokerLLM's setup. If validation fails, the file is put back. The file is edited in place, because it is mounted into the container as a single file; an editor that replaces the file (like `sed -i`) would leave Caddy reading the old one. Without `--caddy` it prints the two commands to do it by hand.
+
+2. **DNS** (Vercel, which manages `sanskarshukla.com`):
+
+   ```bash
+   vercel dns add sanskarshukla.com gamesmith A 169.58.4.35
+   vercel dns add sanskarshukla.com play-gamesmith A 169.58.4.35
+   ```
+
+   Caddy gets the certificates by itself once these resolve.
+
+3. **Clerk production instance.** In the Clerk dashboard, create the production instance with the domain `gamesmith.sanskarshukla.com`. Then:
+
+   - Add the CNAMEs from its **Domains** page in Vercel. They are usually `clerk.gamesmith` to `frontend-api.clerk.services`, `accounts.gamesmith` to `accounts.clerk.services`, and `clkmail.gamesmith`, `clk._domainkey.gamesmith` and `clk2._domainkey.gamesmith` to the targets shown there. Copy the exact values from the dashboard.
+   - Turn on Google and GitHub sign-in with your own OAuth apps. The callback URL is shown on each connection's page; production cannot use Clerk's shared credentials.
+   - Add a webhook to `https://gamesmith.sanskarshukla.com/api/webhooks/clerk` for `user.created`, `user.updated` and `user.deleted`.
+   - Under allowed subdomains (Frontend API), allow only `gamesmith.sanskarshukla.com`.
+   - Put `pk_live_...`, `sk_live_...` and the webhook's `whsec_...` into `/root/gamesmith/.env`. The app accepts only session tokens issued for its own origin (`authorizedParties` in `proxy.ts`).
+
+4. **GitHub** (repository settings, environment `production`):
+
+   | Name | Kind | Value |
+   | --- | --- | --- |
+   | `DEPLOY_KEY` | secret | the private key `gamesmith_deploy` |
+   | `DEPLOY_HOST` | variable | `root@169.58.4.35` |
+   | `DEPLOY_KNOWN_HOSTS` | variable | the lines bootstrap printed (`169.58.4.35 ssh-ed25519 AAAA...`) |
+   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | variable | `pk_live_...` (built into the app; the same as on the server) |
+   | `NEXT_PUBLIC_APP_URL`, `SANDBOX_PREVIEW_ORIGIN` | variables, optional | only if the hosts change (defaults: the two above) |
+   | `SENTRY_DSN` | secret, optional | outage reports from the site check |
+
+   Then push to `main`, or run the CI workflow on `main`. The first release starts everything.
+
+### Rollback
+
+- A release that does not become healthy rolls itself back, and the old version never stopped serving.
+- To go back to an earlier commit, use Actions, then CI, then **Run workflow** on `main` with that commit's full sha. It skips the build and releases the images already on ghcr.io. On the server, `/root/gamesmith/deploy.sh <sha>` does the same with images still on the server. The previous release's images are kept.
+- A database backup is made before every release. To restore one, stop the app and worker first, because restoring replaces the data:
+
+  ```bash
+  cd /root/gamesmith
+  docker compose --env-file .env stop gamesmith-app gamesmith-worker
+  docker run --rm -i --network gamesmith_data -e PGPASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)" postgres:18-alpine \
+    pg_restore --clean --if-exists --no-owner -h gamesmith-postgres -U gamesmith -d gamesmith < backups/gamesmith-<time>-<sha>.dump
+  docker compose --env-file .env up -d gamesmith-app gamesmith-worker
+  ```
+
+  Off-site backups with point-in-time restore (pgBackRest to R2) are set up by putting the bucket settings in `/root/gamesmith/.env.backup` (see `docs/deploy.md`).
+
+### Day to day
 
 ```bash
-npm run build
-npm run start
+cd /root/gamesmith
+docker compose --env-file .env ps                        # what runs
+docker compose --env-file .env logs -f gamesmith-app     # also gamesmith-worker, gamesmith-manager
+ssh root@169.58.4.35 check                               # with the deploy key: prints "ready"
 ```
 
-Production runs on a self-managed VM with Docker Compose (Postgres, Redis, the app, the agent worker and isolated sandboxes). See [`docs/architecture.md`](docs/architecture.md) for the plan; the deployment runbook arrives in Phase 12.
+Game sandboxes get one Docker network each. Docker's default address pools allow about 30 networks on the whole VM, so keep `SANDBOX_MAX_RUNNING` at 20 or less (the default is 6, sized for a shared VM). To build the production app locally: `npm run build && npm run start`. For a VM of its own, see `compose.prod.yml` and `docs/deploy.md`.
 
 ## License
 

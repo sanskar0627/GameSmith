@@ -4,29 +4,43 @@ import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 
 import type { SandboxClient } from "@/lib/server/sandbox/client";
+import type { GamePlan } from "@/lib/workspace/plan";
 
+import { ELIDE_CHUNK, KEEP_STEPS } from "./compaction";
+import { applyEdits, editPreview, sliceLines } from "./edits";
+import { contentHash } from "./filemap";
 import { ASK_TOOL, BRIEF_TOOL } from "./history";
 
 /**
  * The agent's tools. File tools run against the game's sandbox (the run
  * already checked ownership). ask_player and propose_brief have no execute:
  * calling one ends the turn and the player's response comes back as the tool
- * result in the next run. checkpoint saves a playable version.
+ * result in the next run. checkpoint verifies and saves a playable version.
  */
 
-const MAX_READ_CHARS = 60_000;
-/** The sandbox needs it to start (see sandbox/template/entrypoint.sh). */
-const LOCKED = new Set(["package.json", "vite.config.ts"]);
+const MAX_READ_CHARS = 40_000;
+const MAX_WRITE_CHARS = 200_000;
+/** The sandbox needs them to start (see sandbox/template/entrypoint.sh). */
+const LOCKED = new Set(["package.json", "vite.config.ts", "package-lock.json"]);
+const PROTECTED = /^(node_modules|\.vite|dist|\.git)(\/|$)/;
 
-const path = z.string().min(1).max(256).describe("Path relative to the project root, like src/main.ts");
+const path = z.string().min(1).max(200).describe("Path relative to the project root, like src/game/player.ts");
 
-export type CheckpointResult = { version: number; label: string };
+export type CheckpointResult =
+  | { saved: true; version: number; label: string; playtest?: string; warnings?: string[]; review?: string[] }
+  | { saved: false; problems: string[]; attempt: number; note: string };
 
 export type ToolDeps = {
   gameId: string;
   sandbox: SandboxClient;
-  /** Saves a version (snapshot + game_versions row). */
+  /** Verifies, then saves a version (snapshot + game_versions row) or returns problems. */
   checkpoint: (label: string) => Promise<CheckpointResult>;
+  /** Called after every successful write/edit/delete with the new content (null when deleted). */
+  onChange?: (path: string, content: string | null) => void;
+  updatePlan?: (changes: Partial<GamePlan>) => Promise<GamePlan>;
+  remember?: (notes: { decisions?: string[]; preferences?: string[]; issues?: string[]; fixed?: string[] }) => Promise<void>;
+  /** The current step number (for the read cache; see compaction.ts). */
+  step?: () => number;
 };
 
 export type FileChange = { added: number; removed: number };
@@ -58,61 +72,130 @@ async function readText(sandbox: SandboxClient, gameId: string, file: string): P
   }
 }
 
+function clean(file: string): string {
+  return file.trim().replace(/^\.\//, "").replace(/^\/+/, "");
+}
+
 export function agentTools(deps: ToolDeps) {
   const { gameId, sandbox } = deps;
-  const guard = (file: string) => {
-    if (LOCKED.has(file.replace(/^\.\//, ""))) throw new Error(`${file} is managed by GameSmith. Leave it as it is.`);
+  const step = deps.step ?? (() => 0);
+  /** What the model has seen in this run: path -> { hash, step, how }. Reads stay in context; written bodies get elided. */
+  const seen = new Map<string, { hash: string; step: number; how: "read" | "write"; reads: number }>();
+  const stillVisible = (atStep: number) => {
+    const elided = Math.max(0, Math.floor((step() - KEEP_STEPS) / ELIDE_CHUNK) * ELIDE_CHUNK);
+    return atStep >= elided;
+  };
+
+  const guard = (raw: string): string => {
+    const file = clean(raw);
+    if (file.split("/").includes("..")) throw new Error(`${raw} is outside the project.`);
+    if (PROTECTED.test(file)) throw new Error(`${file} is generated or managed by GameSmith. Leave it alone.`);
+    if (LOCKED.has(file)) throw new Error(`${file} is managed by GameSmith. Leave it as it is.`);
+    return file;
+  };
+
+  const save = async (file: string, before: string, after: string) => {
+    await sandbox.writeFile(gameId, file, new TextEncoder().encode(after));
+    seen.set(file, { hash: contentHash(after), step: step(), how: "write", reads: 0 });
+    deps.onChange?.(file, after);
+    return { path: file, ...lineChange(before, after), lines: after.split("\n").length };
   };
 
   return {
     list_files: tool({
-      description: "List the project's source files (no node_modules or build output).",
+      description: "List the project's source files with sizes (no node_modules or build output).",
       inputSchema: z.object({}),
-      execute: async () => ({ files: (await sandbox.listFiles(gameId)).map((f) => f.path) }),
+      execute: async () => {
+        const files = await sandbox.listFiles(gameId);
+        const kit = files.filter((f) => f.path.startsWith("src/kit/")).length;
+        return {
+          files: files.filter((f) => !f.path.startsWith("src/kit/")).map((f) => `${f.path} (${f.size} B)`),
+          kit: kit ? `src/kit/ has ${kit} files (the kit, documented in your instructions)` : undefined,
+        };
+      },
     }),
     read_file: tool({
-      description: "Read one text file.",
-      inputSchema: z.object({ path }),
-      execute: async ({ path: file }) => {
+      description:
+        "Read a text file, or only lines from..to (1-based, inclusive, numbered). Reading an unchanged file you already have returns a short note instead.",
+      inputSchema: z.object({ path, from: z.number().int().min(1).optional(), to: z.number().int().min(1).optional() }),
+      execute: async ({ path: raw, from, to }) => {
+        const file = clean(raw);
         const text = await readText(sandbox, gameId, file);
-        if (text === null) throw new Error(`${file} does not exist.`);
-        return text.length > MAX_READ_CHARS
-          ? { path: file, content: text.slice(0, MAX_READ_CHARS), truncated: true }
-          : { path: file, content: text };
+        if (text === null) throw new Error(`${file} does not exist. Use list_files to see what exists.`);
+        const hash = contentHash(text);
+        const ranged = from !== undefined || to !== undefined;
+        const known = seen.get(file);
+        if (!ranged && known && known.hash === hash && (known.how === "read" || stillVisible(known.step))) {
+          known.reads++;
+          return {
+            path: file,
+            hash,
+            unchanged: true,
+            note:
+              known.reads >= 2
+                ? "You already have this file, unchanged, earlier in this turn. Stop re-reading: write or edit the game code now."
+                : "Unchanged since you last read or wrote it in this turn. Use that copy.",
+          };
+        }
+        if (ranged) {
+          const slice = sliceLines(text, from, to);
+          const numbered = slice.text
+            .split("\n")
+            .map((l, i) => `${slice.from + i}| ${l}`)
+            .join("\n");
+          return { path: file, hash, from: slice.from, to: slice.to, totalLines: slice.total, content: numbered.slice(0, MAX_READ_CHARS) };
+        }
+        seen.set(file, { hash, step: step(), how: "read", reads: 0 });
+        if (text.length > MAX_READ_CHARS) {
+          return {
+            path: file,
+            hash,
+            content: text.slice(0, MAX_READ_CHARS),
+            truncated: true,
+            note: `File has ${text.split("\n").length} lines; read the rest with from/to.`,
+          };
+        }
+        return { path: file, hash, content: text };
       },
     }),
     write_file: tool({
       description: "Create or overwrite a file with its complete content. Folders are created as needed.",
-      inputSchema: z.object({ path, content: z.string().max(400_000) }),
-      execute: async ({ path: file, content }) => {
-        guard(file);
+      inputSchema: z.object({ path, content: z.string().max(MAX_WRITE_CHARS) }),
+      execute: async ({ path: raw, content }) => {
+        const file = guard(raw);
         const before = (await readText(sandbox, gameId, file)) ?? "";
-        await sandbox.writeFile(gameId, file, new TextEncoder().encode(content));
-        return { path: file, ...lineChange(before, content) };
+        return save(file, before, content);
       },
     }),
-    replace_text: tool({
+    edit_file: tool({
       description:
-        "Replace exact text in a file. `find` must match the file exactly once (copy it from read_file), unless `all` is true.",
-      inputSchema: z.object({ path, find: z.string().min(1), replace: z.string(), all: z.boolean().optional() }),
-      execute: async ({ path: file, find, replace, all }) => {
-        guard(file);
+        "Change a file with exact-match edits applied in order (all or nothing). Each find must appear exactly once unless all is true. Copy find text exactly from what you read. Returns the edited lines numbered: no need to re-read the file afterwards.",
+      inputSchema: z.object({
+        path,
+        edits: z
+          .array(z.object({ find: z.string().min(1).max(20_000), replace: z.string().max(60_000), all: z.boolean().optional() }))
+          .min(1)
+          .max(20),
+      }),
+      execute: async ({ path: raw, edits }) => {
+        const file = guard(raw);
         const before = await readText(sandbox, gameId, file);
-        if (before === null) throw new Error(`${file} does not exist.`);
-        const matches = before.split(find).length - 1;
-        if (matches === 0) throw new Error(`The text to find is not in ${file}. Read the file again and copy it exactly.`);
-        if (matches > 1 && !all) throw new Error(`The text appears ${matches} times in ${file}. Include more context or set all.`);
-        const after = all ? before.split(find).join(replace) : before.replace(find, () => replace);
-        await sandbox.writeFile(gameId, file, new TextEncoder().encode(after));
-        return { path: file, replaced: all ? matches : 1, ...lineChange(before, after) };
+        if (before === null) throw new Error(`${file} does not exist. Create it with write_file.`);
+        const result = applyEdits(before, edits);
+        if (!result.ok) throw new Error(result.error);
+        const saved = await save(file, before, result.content);
+        // The edited regions come back numbered: no need to re-read the file to check them.
+        return { ...saved, replaced: result.replaced, hash: contentHash(result.content), preview: editPreview(result.content, edits) };
       },
     }),
     delete_file: tool({
       description: "Delete one file.",
       inputSchema: z.object({ path }),
-      execute: async ({ path: file }) => {
-        guard(file);
+      execute: async ({ path: raw }) => {
+        const file = guard(raw);
         await sandbox.deleteFile(gameId, file);
+        seen.delete(file);
+        deps.onChange?.(file, null);
         return { path: file, deleted: true };
       },
     }),
@@ -129,7 +212,8 @@ export function agentTools(deps: ToolDeps) {
       }),
     }),
     [BRIEF_TOOL]: tool({
-      description: "Propose the plan for the first build, then stop and wait for the player to approve or change it.",
+      description:
+        "Propose the plan for the first build, then stop and wait for the player to approve or change it. Put the art direction id first in style and the genre id in loop.",
       inputSchema: z.object({
         brief: z.object({
           title: z.string().min(1).max(60),
@@ -144,8 +228,44 @@ export function agentTools(deps: ToolDeps) {
         }),
       }),
     }),
+    update_plan: tool({
+      description:
+        "Change the build plan before a big change (new mechanic, new controls, different art direction). Give only the fields that change; lists replace the old ones.",
+      // A lean schema keeps the tool definition small (it is sent with every call);
+      // the merged plan is validated against the full schema in updatePlan.
+      inputSchema: z.object({
+        hook: z.string().optional(),
+        coreLoop: z.string().optional(),
+        mechanics: z.array(z.string()).optional(),
+        controls: z.array(z.object({ keys: z.array(z.string()), action: z.string() })).optional(),
+        artDirection: z.string().optional(),
+        winLose: z.string().optional(),
+        files: z.array(z.object({ path: z.string(), purpose: z.string() })).optional(),
+        acceptance: z.array(z.string()).optional(),
+      }),
+      execute: async (changes) => {
+        if (!deps.updatePlan) throw new Error("There is no plan yet. Propose a brief first.");
+        const plan = await deps.updatePlan(changes as Partial<GamePlan>);
+        return { updated: Object.keys(changes), acceptance: plan.acceptance };
+      },
+    }),
+    remember: tool({
+      description:
+        "Save short notes for future turns: decisions the player made, their preferences, known issues you couldn't fix, and issues now fixed.",
+      inputSchema: z.object({
+        decisions: z.array(z.string().min(1).max(200)).max(5).optional(),
+        preferences: z.array(z.string().min(1).max(200)).max(5).optional(),
+        issues: z.array(z.string().min(1).max(200)).max(5).optional(),
+        fixed: z.array(z.string().min(1).max(200)).max(5).optional(),
+      }),
+      execute: async (notes) => {
+        await deps.remember?.(notes);
+        return { saved: true };
+      },
+    }),
     checkpoint: tool({
-      description: "Save the current files as a new playable version, after the change works. Give it a short label.",
+      description:
+        "When the change should work: GameSmith type-checks and playtests the game, then saves a playable version, or returns the problems to fix first. Give it a short label (2 to 5 words).",
       inputSchema: z.object({ label: z.string().min(1).max(60) }),
       execute: async ({ label }) => deps.checkpoint(label),
     }),
@@ -154,4 +274,5 @@ export function agentTools(deps: ToolDeps) {
 
 export type AgentTools = ReturnType<typeof agentTools>;
 
-export const FILE_TOOLS = new Set(["list_files", "read_file", "write_file", "replace_text", "delete_file"]);
+export const FILE_TOOLS = new Set(["list_files", "read_file", "write_file", "replace_text", "edit_file", "delete_file"]);
+export const WRITE_TOOLS = new Set(["write_file", "replace_text", "edit_file", "delete_file"]);

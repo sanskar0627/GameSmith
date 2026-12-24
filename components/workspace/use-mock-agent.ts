@@ -29,6 +29,7 @@ const VERB: Record<ToolPart["tool"], string> = {
   read_file: "Reading",
   write_file: "Writing",
   replace_text: "Editing",
+  edit_file: "Editing",
   delete_file: "Deleting",
 };
 

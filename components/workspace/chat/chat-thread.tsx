@@ -17,6 +17,8 @@ import {
   Checkpoint,
   ErrorBlock,
   Notice,
+  PlanBlock,
+  PlaytestBlock,
   ReasoningBlock,
   TextBlock,
   ToolLog,
@@ -151,6 +153,10 @@ function AgentMessage({
               return <ErrorBlock key={i} part={p} />;
             case "notice":
               return <Notice key={i} part={p} />;
+            case "plan":
+              return <PlanBlock key={i} part={p} />;
+            case "playtest":
+              return <PlaytestBlock key={p.id} part={p} />;
           }
         })}
       </div>

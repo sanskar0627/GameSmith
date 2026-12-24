@@ -19,6 +19,8 @@ const { QUEUE_NAME, closeAgentConnections, redisOptions, runBus } = await import
 const { executeRun } = await import("@/lib/server/agent/runner");
 const { sweepStaleRuns } = await import("@/lib/server/agent/service");
 const { reportError } = await import("@/lib/observability/report");
+// stores: app store shipping jobs (Android builds, mobile playtests, store screenshots).
+const { SHIP_QUEUE, executeShipJob, sweepStaleBuilds, closeShipQueue } = await import("@/lib/server/ship/jobs");
 
 const env = serverEnv();
 if (env.AGENT_QUEUE !== "redis") {
@@ -46,10 +48,19 @@ const worker = new Worker<{ runId: string }>(
 );
 
 worker.on("failed", (job, error) => void reportError(error, { source: "worker", tags: { runId: job?.data.runId } }));
+
+// One ship job at a time: Gradle and headless Chrome are heavy, and the builder takes one build at a time.
+const shipWorker = new Worker(SHIP_QUEUE, async (job) => executeShipJob(job.data), {
+  connection: redisOptions(),
+  concurrency: 1,
+  lockDuration: 60_000,
+  maxStalledCount: 0,
+});
+shipWorker.on("failed", (job, error) => void reportError(error, { source: "worker", tags: { shipJob: job?.name } }));
 worker.on("ready", () => console.log(`[worker] waiting for runs (concurrency ${env.AGENT_CONCURRENCY})`));
 
 const sweep = () =>
-  sweepStaleRuns().then(
+  Promise.all([sweepStaleRuns(), sweepStaleBuilds().catch(() => 0)]).then(([n]) => n).then(
     (n) => n && console.log(`[worker] failed ${n} stale run(s)`),
     (error) => console.error("[worker] sweep failed", error),
   );
@@ -66,14 +77,35 @@ let closing = false;
 async function shutdown(signal: string) {
   if (closing) return;
   closing = true;
-  console.log(`[worker] ${signal}: stopping ${active.size} run(s)`);
   clearInterval(sweeper);
+  // Deploys start the new worker first, then stop this one: it takes no new
+  // runs and lets running ones finish for up to WORKER_DRAIN_SECONDS (0 = stop
+  // them now). Whatever is still running then is asked to stop; each run
+  // saves what it has and settles its sparks. Keep the container's stop grace
+  // period longer than the drain.
+  const drainMs = drainSeconds() * 1000;
+  console.log(`[worker] ${signal}: ${active.size} run(s) active, draining for up to ${drainMs / 1000}s`);
+  const closed = worker.close();
+  if (active.size > 0 && drainMs > 0) {
+    const drained = await Promise.race([
+      closed.then(() => true),
+      new Promise<false>((resolve) => setTimeout(() => resolve(false), drainMs).unref()),
+    ]);
+    if (!drained) console.log(`[worker] drain time is up: stopping ${active.size} run(s)`);
+  }
+  if (active.size > 0) await Promise.all([...active].map((runId) => runBus().cancel(runId)));
+  await closed;
   clearInterval(heartbeat);
-  // Ask running agents to stop; each saves what it has and settles its sparks.
-  await Promise.all([...active].map((runId) => runBus().cancel(runId)));
-  await worker.close();
+  await shipWorker.close();
+  await closeShipQueue();
   await closeAgentConnections();
+  console.log("[worker] stopped");
   process.exit(0);
+}
+
+function drainSeconds(): number {
+  const raw = Number(process.env.WORKER_DRAIN_SECONDS ?? 0);
+  return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 3600) : 0;
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));

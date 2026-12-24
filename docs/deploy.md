@@ -3,6 +3,11 @@
 From a fresh Ubuntu VM to a live site, plus backups, upgrades and rollback.
 Everything runs from `compose.prod.yml` in the repository root.
 
+> **The live site does not use this file.** It runs on the shared VM next to
+> PokerLLM and M9M, behind their Caddy, released by GitHub Actions:
+> see README "Deployment" (`deploy/vm/compose.yml`, `deploy/bootstrap.sh`,
+> `scripts/deploy.sh`). This runbook is for a VM of GameSmith's own.
+
 Steps marked **[your account]** need something only the owner can create:
 a VM, a domain, a Clerk production instance, a Cloudflare R2 bucket, and
 optionally Polar, Sentry and AI provider keys. Nothing else needs an account.
@@ -144,13 +149,16 @@ settings, and print every problem at once, for example:
 Invalid server environment:
   - NEXT_PUBLIC_APP_URL: must be an https:// URL in production (got http://gamesmith.app)
   - SANDBOX_MANAGER_TOKEN: must be at least 32 characters (openssl rand -hex 32)
-  - SANDBOX_PREVIEW_ORIGIN: must be on a separate domain from the app (preview.gamesmith.app and gamesmith.app can share cookies)
+  - SANDBOX_PREVIEW_ORIGIN: must not be a subdomain of the app (play.gamesmith.app is under gamesmith.app); use a sibling like play-gamesmith.<domain> or another domain
 ```
 
 Checked: `DATABASE_URL`, `REDIS_URL`, `KEY_ENCRYPTION_KEYS` (and never the
 public development key), Clerk keys (present, same instance, live unless
-allowed), `NEXT_PUBLIC_APP_URL` and `SANDBOX_PREVIEW_ORIGIN` (https, separate
-sites), the sandbox manager URL and token (32+ characters), Redis-backed
+allowed), `NEXT_PUBLIC_APP_URL` and `SANDBOX_PREVIEW_ORIGIN` (https; a different
+host that is not under the app's host; a sibling on the same site, such as
+play-gamesmith.example.com next to gamesmith.example.com, starts with a
+warning, because only a separate domain also isolates games from every other
+site on that domain), the sandbox manager URL and token (32+ characters), Redis-backed
 rate limits and queue.
 
 **Back up `KEY_ENCRYPTION_KEYS` and the backup cipher passphrase in a password

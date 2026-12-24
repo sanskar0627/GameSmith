@@ -26,7 +26,7 @@ import { fakeSandbox, finish, scriptedModel, text } from "./support/agent";
 import { createGame, createUser } from "./support/factories";
 
 let bus: MemoryBus;
-let running: Promise<void>[];
+let running: Promise<unknown>[];
 let gate: Promise<void>;
 let open: () => void;
 

@@ -24,7 +24,7 @@ const globalForAgent = globalThis as unknown as {
   __gsRedis?: Redis;
   __gsBus?: RunBus;
   __gsQueue?: Queue<RunJob>;
-  __gsInline?: (runId: string) => Promise<void>;
+  __gsInline?: (runId: string) => Promise<unknown>;
 };
 
 export function agentMode(): "redis" | "inline" {
@@ -61,7 +61,7 @@ export function runBus(): RunBus {
 }
 
 /** Tests swap the bus (and the inline executor) in. */
-export function setAgentRuntimeForTests(runtime: { bus?: RunBus; inline?: (runId: string) => Promise<void> } | null) {
+export function setAgentRuntimeForTests(runtime: { bus?: RunBus; inline?: (runId: string) => Promise<unknown> } | null) {
   globalForAgent.__gsBus = runtime?.bus;
   globalForAgent.__gsInline = runtime?.inline;
 }

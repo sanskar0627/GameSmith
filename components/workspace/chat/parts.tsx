@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronRight, FilePen, FilePlus, FileSearch, FileX, FolderTree, TriangleAlert, X } from "lucide-react";
+import { Check, ChevronRight, CircleDashed, ExternalLink, FilePen, FilePlus, FileSearch, FileX, FolderTree, Gamepad2, ListChecks, TriangleAlert, X } from "lucide-react";
 import { PixelLoader } from "@/components/brand/pixel-loader";
 import { Spark } from "@/components/brand/spark";
-import type { CheckpointPart, ErrorPart, NoticePart, ReasoningPart, TextPart, ToolPart } from "@/lib/workspace/types";
+import type { CheckpointPart, ErrorPart, NoticePart, PlanPart, PlaytestPart, ReasoningPart, TextPart, ToolPart } from "@/lib/workspace/types";
 import { cn } from "@/lib/utils";
 
 /* --- Text ---------------------------------------------------------------- */
@@ -57,6 +57,7 @@ const TOOL = {
   read_file: { icon: FileSearch, label: "Read" },
   write_file: { icon: FilePlus, label: "Write" },
   replace_text: { icon: FilePen, label: "Edit" },
+  edit_file: { icon: FilePen, label: "Edit" },
   delete_file: { icon: FileX, label: "Delete" },
 } as const;
 
@@ -166,8 +167,18 @@ export function ErrorBlock({ part, onRetry }: { part: ErrorPart; onRetry?: () =>
       {part.detail && (
         <pre className="mt-2 overflow-x-auto rounded-sm bg-background/70 p-2.5 font-mono text-[12px] text-muted-foreground">{part.detail}</pre>
       )}
+      {part.action && (
+        <a
+          href={part.action.href}
+          {...(part.action.external ? { target: "_blank", rel: "noreferrer" } : {})}
+          className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-ember-text hover:underline"
+        >
+          {part.action.label}
+          {part.action.external && <ExternalLink className="size-3" />}
+        </a>
+      )}
       {onRetry && (
-        <button type="button" onClick={onRetry} className="mt-2 text-[13px] font-medium text-ember-text hover:underline">
+        <button type="button" onClick={onRetry} className="mt-2 block text-[13px] font-medium text-ember-text hover:underline">
           Try again
         </button>
       )}
@@ -177,4 +188,133 @@ export function ErrorBlock({ part, onRetry }: { part: ErrorPart; onRetry?: () =>
 
 export function Notice({ part }: { part: NoticePart }) {
   return <p className="text-[13px] text-muted-foreground italic">{part.text}</p>;
+}
+
+/* --- Build plan ------------------------------------------------------------ */
+
+/** The plan Smith builds from: collapsed to one line, expandable. */
+export function PlanBlock({ part }: { part: PlanPart }) {
+  const [open, setOpen] = useState(false);
+  const { plan } = part;
+  return (
+    <div className="overflow-hidden rounded-lg border border-hairline bg-surface/60">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition-colors hover:bg-muted/60"
+      >
+        <ListChecks className="size-3.5 text-muted-foreground" />
+        <span className="font-medium">Build plan</span>
+        <span className="min-w-0 truncate text-muted-foreground">
+          {plan.genre.replace(/-/g, " ")} · {plan.style.replace(/-/g, " ")} · {plan.files.length} {plan.files.length === 1 ? "file" : "files"}
+        </span>
+        <ChevronRight className={cn("ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
+      </button>
+      {open && (
+        <div className="space-y-2.5 border-t border-hairline px-3 py-2.5 text-[12.5px] leading-relaxed">
+          <p>{plan.coreLoop}</p>
+          <div>
+            <p className="label-pixel mb-1 text-muted-foreground">Checks before saving</p>
+            <ul className="space-y-0.5">
+              {plan.acceptance.map((a) => (
+                <li key={a} className="flex gap-2">
+                  <CircleDashed className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
+                  <span>{a}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <p className="label-pixel mb-1 text-muted-foreground">Files</p>
+            <ul className="space-y-0.5 font-mono text-[11.5px] text-muted-foreground">
+              {plan.files.map((f) => (
+                <li key={f.path} className="truncate">
+                  <span className="text-foreground">{f.path}</span> {f.purpose}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* --- Playtest -------------------------------------------------------------- */
+
+const PLAYTEST_TITLE: Record<PlaytestPart["state"], string> = {
+  running: "Playtesting",
+  passed: "Playtest passed",
+  warned: "Playtest passed with notes",
+  failed: "Playtest found problems",
+  skipped: "Playtest skipped",
+};
+
+/** Automatic check before saving: type check, real browser run, input test. */
+export function PlaytestBlock({ part }: { part: PlaytestPart }) {
+  const [openOverride, setOpenOverride] = useState<boolean | null>(null);
+  const open = openOverride ?? part.state === "failed";
+  const running = part.state === "running";
+  return (
+    <div className="overflow-hidden rounded-lg border border-hairline bg-surface/60" role="status" aria-live="polite">
+      <button
+        type="button"
+        onClick={() => setOpenOverride(!open)}
+        aria-expanded={open}
+        disabled={running}
+        className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition-colors enabled:hover:bg-muted/60"
+      >
+        {running ? (
+          <PixelLoader size="sm" label="Playtesting" />
+        ) : part.state === "failed" ? (
+          <X className="size-3.5 text-destructive" />
+        ) : part.state === "skipped" ? (
+          <Gamepad2 className="size-3.5 text-muted-foreground" />
+        ) : (
+          <Check className="size-3.5 text-muted-foreground" />
+        )}
+        <span className="font-medium">
+          {PLAYTEST_TITLE[part.state]}
+          {part.attempt > 1 && !running ? ` (check ${part.attempt})` : ""}
+        </span>
+        {!running && part.durationMs ? (
+          <span className="font-mono text-[11px] text-muted-foreground">{(part.durationMs / 1000).toFixed(1)}s</span>
+        ) : null}
+        {!running && <ChevronRight className={cn("ml-auto size-3.5 text-muted-foreground transition-transform", open && "rotate-90")} />}
+      </button>
+      {open && !running && (
+        <div className="flex gap-3 border-t border-hairline px-3 py-2.5">
+          {part.thumbnail && (
+            // eslint-disable-next-line @next/next/no-img-element -- small data URL screenshot from the playtest
+            <img src={part.thumbnail} alt="The game during the playtest" className="h-[100px] w-[160px] shrink-0 rounded-sm border border-hairline object-cover" />
+          )}
+          <ul className="min-w-0 flex-1 space-y-1 text-[12.5px]">
+            {part.checks.map((c) => (
+              <li key={c.id} className="flex items-start gap-2">
+                {c.state === "pass" ? (
+                  <Check className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                ) : c.state === "fail" ? (
+                  <X className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+                ) : c.state === "warn" ? (
+                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-ember-text" />
+                ) : (
+                  <CircleDashed className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                )}
+                <span className="min-w-0">
+                  <span className={cn(c.state === "skip" && "text-muted-foreground")}>{c.label}</span>
+                  {c.detail && <span className="block truncate text-[11.5px] text-muted-foreground">{c.detail}</span>}
+                </span>
+              </li>
+            ))}
+            {part.review && part.review.issues.length > 0 && (
+              <li className="pt-1 text-[11.5px] text-muted-foreground">
+                Look review {part.review.score}/10: {part.review.issues.slice(0, 2).join(" ")}
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
 }

@@ -30,7 +30,7 @@ const schema = z.object({
       error: "DATABASE_URL is not set. Add it, or POSTGRES_PASSWORD for the local database, to .env.local (see .env.example).",
     })
     .refine((v) => /^postgres(ql)?:\/\//.test(v), "DATABASE_URL must be a postgres:// URL"),
-  CLERK_WEBHOOK_SIGNING_SECRET: z.string().min(1).optional(),
+  CLERK_WEBHOOK_SIGNING_SECRET: optionalSecret,
   KEY_ENCRYPTION_KEYS: z
     .string({ error: "KEY_ENCRYPTION_KEYS is not set. Generate one (see README) and add it to the environment." })
     .superRefine((v, ctx) => {
@@ -66,6 +66,13 @@ const schema = z.object({
   // still sandboxed by CSP and the iframe.
   PUBLISH_STORAGE_DIR: z.string().min(1).optional(),
   PUBLISH_CONTENT_ORIGIN: z.url().optional(),
+  // App store shipping. The Android builder service (builders/android) makes
+  // signed AAB/APK files; without it the ship page still offers the Android
+  // Studio and Xcode project downloads. Chrome runs the mobile playtest and
+  // captures store screenshots; without it those steps say they're unavailable.
+  ANDROID_BUILDER_URL: z.url().optional(),
+  ANDROID_BUILDER_TOKEN: optionalSecret,
+  PLAYTEST_CHROME_PATH: optionalSecret,
   // Agent runs (Phase 9). "redis": BullMQ queue + worker + Redis Streams.
   // "inline": the run executes in this process (development only).
   AGENT_QUEUE: z.enum(["redis", "inline"]),
@@ -119,7 +126,10 @@ export function serverEnv(): ServerEnv {
     input.REDIS_URL = `redis://:${encodeURIComponent(input.REDIS_PASSWORD)}@127.0.0.1:6379`;
   }
   if (!input.REDIS_URL) delete input.REDIS_URL;
-  for (const name of ["SANDBOX_MANAGER_URL", "SANDBOX_PREVIEW_ORIGIN", "NEXT_PUBLIC_APP_URL"]) if (!input[name]) delete input[name];
+  // An empty line in an env file (KEY=) means "not set", not an invalid value.
+  for (const name of ["SANDBOX_MANAGER_URL", "SANDBOX_PREVIEW_ORIGIN", "NEXT_PUBLIC_APP_URL", "PUBLISH_STORAGE_DIR", "PUBLISH_CONTENT_ORIGIN", "ANDROID_BUILDER_URL"]) {
+    if (!input[name]) delete input[name];
+  }
 
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
@@ -132,6 +142,9 @@ export function serverEnv(): ServerEnv {
   }
   if (problems.length) {
     throw new Error(`Invalid server environment:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
+  }
+  if (parsed.data.NODE_ENV === "production") {
+    for (const warning of productionWarnings(parsed.data, input.NEXT_PUBLIC_APP_URL)) console.warn(`[env] ${warning}`);
   }
   cached = parsed.data;
   return cached;
@@ -205,14 +218,44 @@ function productionProblems(env: ServerEnv, input: Record<string, string | undef
   else if (env.SANDBOX_MANAGER_TOKEN.length < 32) problems.push("SANDBOX_MANAGER_TOKEN: must be at least 32 characters (openssl rand -hex 32)");
   const preview = secureOrigin("SANDBOX_PREVIEW_ORIGIN", env.SANDBOX_PREVIEW_ORIGIN, problems);
   if (app && preview && !isLoopback(preview)) {
-    const a = app.hostname;
-    const p = preview.hostname;
-    // Previews run untrusted game code: they must never share a cookie scope with the app.
-    if (siteOf(p) === siteOf(a)) {
-      problems.push(`SANDBOX_PREVIEW_ORIGIN: must be on a separate domain from the app (${p} and ${a} can share cookies)`);
+    const a = app.hostname.toLowerCase();
+    const p = preview.hostname.toLowerCase();
+    // Previews run untrusted game code. Cookies ignore ports, so the same host
+    // on another port would share every app cookie.
+    if (p === a) {
+      problems.push(`SANDBOX_PREVIEW_ORIGIN: must be a different host from the app (${p}); cookies ignore ports`);
+    } else if (p.endsWith(`.${a}`)) {
+      // Under the app's host, game code would receive cookies scoped to it, and
+      // Clerk's Frontend API accepts requests from any subdomain of the app.
+      problems.push(`SANDBOX_PREVIEW_ORIGIN: must not be a subdomain of the app (${p} is under ${a}); use a sibling like play-${a.split(".")[0]}.<domain> or another domain`);
     }
   }
   return problems;
+}
+
+/**
+ * Production settings that are allowed but weaker than they could be. Printed
+ * once at boot, never fatal.
+ */
+export function productionWarnings(env: Pick<ServerEnv, "SANDBOX_PREVIEW_ORIGIN">, appUrl: string | undefined): string[] {
+  const warnings: string[] = [];
+  if (!appUrl || !env.SANDBOX_PREVIEW_ORIGIN) return warnings;
+  const a = new URL(appUrl);
+  const p = new URL(env.SANDBOX_PREVIEW_ORIGIN);
+  if (isLoopback(p) || p.hostname === a.hostname) return warnings;
+  // A sibling subdomain (play-gamesmith.example.com next to gamesmith.example.com)
+  // is a different ORIGIN, so game code cannot read the app's host-only cookies
+  // (Clerk's __session is host-only; __client lives on clerk.<app host>) or its
+  // pages. It is still the same SITE: SameSite=Lax cookies of every app on the
+  // domain ride along with requests game code sends to them (CSRF against
+  // sibling apps that rely on SameSite), and game code can set cookies on the
+  // parent domain (cookie tossing). A separate registrable domain closes both.
+  if (siteOf(p.hostname) === siteOf(a.hostname)) {
+    warnings.push(
+      `SANDBOX_PREVIEW_ORIGIN: ${p.hostname} is on the same site as the app (${siteOf(a.hostname)}). Game code is isolated by origin only; a separate domain isolates it from every app on ${siteOf(a.hostname)}.`,
+    );
+  }
+  return warnings;
 }
 
 /** Deterministic, public, development-only keyring. Never accepted in production. */

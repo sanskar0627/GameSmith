@@ -5,7 +5,7 @@ import { PACKS, PLANS } from "@/lib/billing/pricing";
 import { getUsageSummary, listPayments } from "@/lib/server/billing/summary";
 import { ensureUser } from "@/lib/server/users";
 
-export const metadata: Metadata = { title: "Usage & billing" };
+export const metadata: Metadata = { title: "Plans & billing" };
 
 export default async function BillingPage() {
   const user = await ensureUser();

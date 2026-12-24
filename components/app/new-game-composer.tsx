@@ -4,10 +4,12 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUp } from "lucide-react";
 import { ModelPicker } from "@/components/ai/model-picker";
+import { PlatformPicker } from "@/components/ship/platform-picker";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Textarea } from "@/components/ui/textarea";
 import type { ModelOption } from "@/lib/ai/models";
+import type { Orientation, Target } from "@/lib/games/targets";
 import { createGameAction } from "@/lib/server/games/actions";
 
 const IDEAS = [
@@ -40,6 +42,8 @@ export function NewGameComposer({
 }) {
   const [value, setValue] = useState(initialPrompt);
   const [model, setModel] = useState(initialModel);
+  // Asked up front: it changes what Smith builds (touch controls, safe areas, phone performance).
+  const [where, setWhere] = useState<{ targets: Target[]; orientation: Orientation }>({ targets: ["web"], orientation: "landscape" });
   const router = useRouter();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [pending, startTransition] = useTransition();
@@ -50,7 +54,7 @@ export function NewGameComposer({
     if (empty || pending) return;
     setError(null);
     startTransition(async () => {
-      const result = await createGameAction(value, model);
+      const result = await createGameAction(value, model, where);
       if (!result.ok) {
         setError(result.error);
         return;
@@ -130,6 +134,10 @@ export function NewGameComposer({
             {idea}
           </button>
         ))}
+      </div>
+
+      <div className="mt-8 border-t border-hairline pt-6">
+        <PlatformPicker targets={where.targets} orientation={where.orientation} onChange={setWhere} disabled={pending} compact />
       </div>
     </div>
   );

@@ -1,10 +1,23 @@
 name: CI
 
+# One pipeline: every push and pull request is linted, typechecked, tested and
+# built. A push to main that passes is then released on the VM (the same one
+# that runs PokerLLM and M9M): images go to ghcr.io, and the server's
+# deploy.sh swaps them in (see README "Deployment").
+#
+# Pause releases:      gh variable set AUTO_DEPLOY --body off
+# Release an older commit (rollback): Actions > CI > Run workflow, with its sha.
+
 on:
   push:
     branches: [main, production]
   pull_request:
   workflow_dispatch:
+    inputs:
+      sha:
+        description: Release this earlier commit instead (full sha; its images must still be on ghcr.io). Empty = the branch head.
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -16,8 +29,10 @@ concurrency:
 env:
   NEXT_TELEMETRY_DISABLED: "1"
   # Public, syntactically valid placeholder so builds work on forks and PRs.
-  # Set the repository variable to build with the real (public) key.
+  # The deploy job requires the real (public) key as a repository variable.
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || 'pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk' }}
+  APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://gamesmith.sanskarshukla.com' }}
+  PLAY_URL: ${{ vars.SANDBOX_PREVIEW_ORIGIN || 'https://play-gamesmith.sanskarshukla.com' }}
 
 jobs:
   check:
@@ -25,8 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -62,8 +77,8 @@ jobs:
       # Turns on the Redis integration tests (agent queue, rate limits, health).
       TEST_REDIS_URL: redis://localhost:6379/15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -78,8 +93,8 @@ jobs:
       run:
         working-directory: sandbox/manager
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -90,104 +105,136 @@ jobs:
       - run: npm run build
 
   build:
-    name: Next build and worker bundle
+    name: Build, then open the public pages
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+        env:
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          SANDBOX_PREVIEW_ORIGIN: http://preview.localhost:3001
       - run: npm run build:worker
+      - name: Deploy scripts (shellcheck)
+        run: shellcheck scripts/*.sh deploy/*.sh
+      - name: Open the public pages (production server, no database)
+        env:
+          NODE_ENV: production
+          PORT: "3000"
+          # Not 127.0.0.1: the server calls itself on "localhost", which may resolve to ::1.
+          HOSTNAME: 0.0.0.0
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          SANDBOX_PREVIEW_ORIGIN: http://preview.localhost:3001
+          DATABASE_URL: postgres://nobody:nothing@127.0.0.1:1/none
+          REDIS_URL: redis://127.0.0.1:1
+          KEY_ENCRYPTION_KEYS: "1:Y2ktb25seS1jaGVjay1rZXktMDEyMzQ1Njc4OWFiY2Q="
+          CLERK_SECRET_KEY: sk_test_only_used_by_this_check
+          CLERK_ALLOW_DEVELOPMENT_KEYS: "true"
+          SANDBOX_MANAGER_URL: http://127.0.0.1:1
+          SANDBOX_MANAGER_TOKEN: only-used-by-this-check-0123456789abcdef
+          PUBLISH_STORAGE_DIR: ${{ runner.temp }}/builds
+        run: |
+          cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
+          node .next/standalone/server.js > "$RUNNER_TEMP/server.log" 2>&1 &
+          node scripts/check-pages.mjs http://localhost:3000 --no-deps || { cat "$RUNNER_TEMP/server.log"; exit 1; }
 
-  images:
-    name: Docker images
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  deploy:
+    name: Release on the VM
     needs: [check, test, sandbox, build]
+    if: >-
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      vars.AUTO_DEPLOY != 'off' && vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: production
+      url: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://gamesmith.sanskarshukla.com' }}
+    concurrency:
+      group: production
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
     env:
-      # Images are pushed to GHCR only from main/production, and only once the
-      # production public settings exist as repository variables (they are
-      # baked into the app image at build time).
-      PUBLISH: ${{ github.event_name == 'push' && vars.NEXT_PUBLIC_APP_URL != '' && vars.SANDBOX_PREVIEW_ORIGIN != '' }}
+      GH_TOKEN: ${{ github.token }}
+      RELEASE: ${{ inputs.sha || github.sha }}
+      ROLLBACK: ${{ inputs.sha != '' && inputs.sha != github.sha }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - name: Log in to GHCR
-        if: env.PUBLISH == 'true'
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Image names
-        id: names
+      - uses: actions/checkout@v5
+      - name: Check the release settings
+        env:
+          PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
         run: |
-          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
-          echo "prefix=$repo" >> "$GITHUB_OUTPUT"
-          echo "sha=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
-      - name: App image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          target: app
-          push: ${{ env.PUBLISH == 'true' }}
-          tags: |
-            ${{ steps.names.outputs.prefix }}/app:${{ steps.names.outputs.sha }}
-            ${{ steps.names.outputs.prefix }}/app:${{ github.ref_name }}
-          build-args: |
-            NEXT_PUBLIC_APP_URL=${{ vars.NEXT_PUBLIC_APP_URL || 'https://gamesmith.example' }}
-            NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${{ env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
-            SANDBOX_PREVIEW_ORIGIN=${{ vars.SANDBOX_PREVIEW_ORIGIN || 'https://preview.gsbox.example' }}
-          cache-from: type=gha,scope=app
-          cache-to: type=gha,mode=max,scope=app
-      - name: Worker image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          target: worker
-          push: ${{ env.PUBLISH == 'true' }}
-          tags: |
-            ${{ steps.names.outputs.prefix }}/worker:${{ steps.names.outputs.sha }}
-            ${{ steps.names.outputs.prefix }}/worker:${{ github.ref_name }}
-          cache-from: type=gha,scope=worker
-          cache-to: type=gha,mode=max,scope=worker
-      - name: Postgres image (pgBackRest)
-        uses: docker/build-push-action@v6
-        with:
-          context: deploy/postgres
-          push: ${{ env.PUBLISH == 'true' }}
-          tags: |
-            ${{ steps.names.outputs.prefix }}/postgres:${{ steps.names.outputs.sha }}
-            ${{ steps.names.outputs.prefix }}/postgres:${{ github.ref_name }}
-          cache-from: type=gha,scope=postgres
-          cache-to: type=gha,mode=max,scope=postgres
-      - name: Sandbox manager image
-        uses: docker/build-push-action@v6
-        with:
-          context: sandbox/manager
-          push: ${{ env.PUBLISH == 'true' }}
-          tags: |
-            ${{ steps.names.outputs.prefix }}/sandbox-manager:${{ steps.names.outputs.sha }}
-            ${{ steps.names.outputs.prefix }}/sandbox-manager:${{ github.ref_name }}
-          cache-from: type=gha,scope=sandbox-manager
-          cache-to: type=gha,mode=max,scope=sandbox-manager
-      - name: Sandbox image
-        uses: docker/build-push-action@v6
-        with:
-          context: sandbox/template
-          push: ${{ env.PUBLISH == 'true' }}
-          tags: |
-            ${{ steps.names.outputs.prefix }}/sandbox:${{ steps.names.outputs.sha }}
-            ${{ steps.names.outputs.prefix }}/sandbox:${{ github.ref_name }}
-          cache-from: type=gha,scope=sandbox
-          cache-to: type=gha,mode=max,scope=sandbox
-      - name: Image sizes
-        if: env.PUBLISH != 'true'
-        run: docker image ls
+          [[ $RELEASE =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The sha must be a full 40-character commit id."; exit 1; }
+          [[ $PUBLISHABLE_KEY == pk_live_* ]] || { echo "::error::Set the repository variable NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY to the Clerk production publishable key (pk_live_...)."; exit 1; }
+          echo "PREFIX=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Log in to ghcr.io
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and store the app and worker
+        if: env.ROLLBACK != 'true'
+        run: |
+          source="org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          docker build --pull --target app --label "$source" \
+            --build-arg NEXT_PUBLIC_APP_URL="$APP_URL" \
+            --build-arg SANDBOX_PREVIEW_ORIGIN="$PLAY_URL" \
+            --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" \
+            -t "$PREFIX/app:$RELEASE" .
+          docker build --target worker --label "$source" -t "$PREFIX/worker:$RELEASE" .
+          docker push -q "$PREFIX/app:$RELEASE"
+          docker push -q "$PREFIX/worker:$RELEASE"
+      - name: Build and store the sandbox, manager, Postgres and Android builder images (only when changed)
+        if: env.ROLLBACK != 'true'
+        run: |
+          # These change rarely and the server restarts them only when their
+          # content changes (stopping the manager stops every running game), so
+          # each is built once per content (git tree) and the commit tag is an
+          # alias of the same image.
+          source="org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          release() { # name, content id, docker build args...
+            local name="$1" tree="$2"
+            shift 2
+            local stored="$PREFIX/$name:tree-$tree"
+            if docker manifest inspect "$stored" > /dev/null 2>&1; then
+              echo "$name: unchanged (tree $tree)"
+            else
+              echo "$name: building (tree $tree)"
+              docker build --pull --label "$source" -t "$stored" "$@"
+              docker push -q "$stored"
+            fi
+            docker buildx imagetools create -t "$PREFIX/$name:$RELEASE" "$stored"
+          }
+          release sandbox-manager "$(git rev-parse HEAD:sandbox/manager)" sandbox/manager
+          release sandbox "$(git rev-parse HEAD:sandbox/template)" sandbox/template
+          release postgres "$(git rev-parse HEAD:deploy/postgres)" deploy/postgres
+          if [ -f builders/android/Dockerfile ]; then
+            # Its build context is the repo root, filtered by its own dockerignore.
+            tree="$(git rev-parse HEAD:builders/android HEAD:native | sha1sum | cut -c1-40)"
+            release android-builder "$tree" -f builders/android/Dockerfile .
+          fi
+      - name: Check that the release's images exist
+        if: env.ROLLBACK == 'true'
+        run: |
+          for name in app worker sandbox-manager sandbox postgres; do
+            docker manifest inspect "$PREFIX/$name:$RELEASE" > /dev/null || { echo "::error::$PREFIX/$name:$RELEASE is not on ghcr.io"; exit 1; }
+          done
+      - name: Update the server
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$GH_TOKEN" | ssh -T -i ~/.ssh/deploy -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 "$DEPLOY_HOST" "$RELEASE"
+      - name: Open the live site
+        run: |
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors --max-time 20 "$APP_URL/api/health"
+          echo
+          node scripts/check-pages.mjs "$APP_URL" "$PLAY_URL"

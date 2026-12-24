@@ -138,16 +138,47 @@ describe("serverEnv", () => {
       expect(await loadEnv()).toThrow(/one is a live key/);
     });
 
-    it("requires sandboxes, with https previews on their own domain", async () => {
+    it("requires sandboxes, with https previews on a host of their own", async () => {
       stubProduction();
       vi.stubEnv("SANDBOX_MANAGER_URL", "");
       expect(await loadEnv()).toThrow(/SANDBOX_MANAGER_URL: required/);
 
       stubProduction();
-      vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "https://preview.gamesmith.app");
-      expect(await loadEnv()).toThrow(/separate domain/);
       vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "https://gamesmith.app");
-      expect(await loadEnv()).toThrow(/separate domain/);
+      expect(await loadEnv()).toThrow(/different host/);
+      // Cookies ignore ports: another port on the app's host is the same jar.
+      vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "https://gamesmith.app:8443");
+      expect(await loadEnv()).toThrow(/different host/);
+      // Under the app's host, game code gets the app's domain cookies and Clerk's FAPI trusts it.
+      vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "https://play.gamesmith.app");
+      expect(await loadEnv()).toThrow(/must not be a subdomain of the app/);
+    });
+
+    it("accepts a sibling subdomain for previews, with a warning about same-site isolation", async () => {
+      stubProduction();
+      vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://gamesmith.sanskarshukla.com");
+      vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "https://play-gamesmith.sanskarshukla.com");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      expect((await loadEnv())().SANDBOX_PREVIEW_ORIGIN).toBe("https://play-gamesmith.sanskarshukla.com");
+      expect(warn).toHaveBeenCalledOnce();
+      expect(String(warn.mock.calls[0]?.[0])).toMatch(/same site as the app \(sanskarshukla\.com\)/);
+    });
+
+    it("treats empty optional settings (KEY= in an env file) as not set", async () => {
+      stubProduction();
+      vi.stubEnv("CLERK_WEBHOOK_SIGNING_SECRET", "");
+      vi.stubEnv("PUBLISH_CONTENT_ORIGIN", "");
+      vi.stubEnv("SENTRY_DSN", "");
+      const env = (await loadEnv())();
+      expect(env.CLERK_WEBHOOK_SIGNING_SECRET).toBeUndefined();
+      expect(env.PUBLISH_CONTENT_ORIGIN).toBeUndefined();
+    });
+
+    it("does not warn when previews are on a separate domain", async () => {
+      stubProduction();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      (await loadEnv())();
+      expect(warn).not.toHaveBeenCalled();
     });
 
     it("requires an https app URL, except on a loopback host", async () => {

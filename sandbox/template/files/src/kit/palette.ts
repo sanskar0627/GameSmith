@@ -36,6 +36,18 @@ export function makePalette(seed: number, harmony: Harmony = "triadic"): Palette
   };
 }
 
+/** Palette from exact hex colours (art direction presets give these). */
+export function paletteFrom(hex: { sky: string; ground: string; primary: string; secondary: string; accent: string; glow: string }): Palette {
+  return {
+    sky: new Color(hex.sky),
+    ground: new Color(hex.ground),
+    primary: new Color(hex.primary),
+    secondary: new Color(hex.secondary),
+    accent: new Color(hex.accent),
+    glow: new Color(hex.glow),
+  };
+}
+
 /** Named palettes for quick starts. */
 export const PRESETS = {
   sunsetIslands: makePalette(7, "split"),

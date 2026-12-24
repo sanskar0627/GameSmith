@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   // A self-contained server (.next/standalone) for the production image.
   output: "standalone",
   poweredByHeader: false,
+  // The ship routes read the Capacitor template from disk; ship it with the standalone server.
+  outputFileTracingIncludes: {
+    "/api/games/[gameId]/ship/**": ["./native/**/*"],
+  },
   logging: {
     // Next logs every Server Function call with its arguments in development.
     // saveKeyAction receives a raw API key, so keep these out of the terminal.
