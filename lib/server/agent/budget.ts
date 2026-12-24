@@ -1,17 +1,34 @@
-export type RunMode = "template" | "scratch" | "edit";
+import type { RunKind } from "@/lib/ai/cost";
+
+export type RunMode = RunKind;
 export type Phase = "plan" | "build" | "verify" | "polish";
 
-export type Budget = { maxSteps: number; plan: number; build: number; wrapUpAt: number };
+export type Budget = { maxSteps: number; plan: number; build: number; wrapUpAt: number; hardCap: number };
 
-export function budgetFor(mode: RunMode, maxSteps?: number): Budget {
-  const total = maxSteps ?? (mode === "scratch" ? 50 : mode === "template" ? 32 : 30);
+export type StepClass = "standard" | "light";
+
+const STEPS: Record<StepClass, Record<RunMode, number>> = {
+  standard: { scratch: 50, template: 32, edit: 30 },
+  light: { scratch: 80, template: 40, edit: 36 },
+};
+
+const HARD_CAP: Record<StepClass, number> = { standard: 80, light: 120 };
+
+export const AUTO_EXTENSION_SHARE = 0.4;
+
+function shares(total: number, mode: RunMode) {
   const share = mode === "template" ? { plan: 0.12, build: 0.45 } : mode === "scratch" ? { plan: 0.1, build: 0.6 } : { plan: 0.15, build: 0.5 };
   return {
-    maxSteps: total,
     plan: Math.max(2, Math.round(total * share.plan)),
     build: Math.max(4, Math.round(total * share.build)),
     wrapUpAt: Math.max(1, Math.floor(total * 0.8)),
   };
+}
+
+export function budgetFor(mode: RunMode, maxSteps?: number, stepClass: StepClass = "standard", hardCap?: number): Budget {
+  const total = maxSteps ?? STEPS[stepClass][mode];
+  const cap = hardCap ?? (maxSteps === undefined ? HARD_CAP[stepClass] : total);
+  return { maxSteps: total, ...shares(total, mode), hardCap: Math.max(total, cap) };
 }
 
 export type RunMetrics = {
@@ -31,10 +48,11 @@ export type RunMetrics = {
   timeToFirstSaveMs: number | null;
   phaseSteps: Record<Phase, number>;
   wrapUpSent: boolean;
+  extensions: number;
 };
 
 export class RunTracker {
-  readonly budget: Budget;
+  budget: Budget;
   private readonly started: number;
   private stepNo = 0;
   private savedAt: number | null = null;
@@ -43,8 +61,8 @@ export class RunTracker {
   private buildNoticeSent = false;
   readonly metrics: RunMetrics;
 
-  constructor(mode: RunMode, maxSteps?: number, now = Date.now()) {
-    this.budget = budgetFor(mode, maxSteps);
+  constructor(mode: RunMode, maxSteps?: number, now = Date.now(), stepClass: StepClass = "standard", hardCap?: number) {
+    this.budget = budgetFor(mode, maxSteps, stepClass, hardCap);
     this.started = now;
     this.metrics = {
       mode,
@@ -63,6 +81,7 @@ export class RunTracker {
       timeToFirstSaveMs: null,
       phaseSteps: { plan: 0, build: 0, verify: 0, polish: 0 },
       wrapUpSent: false,
+      extensions: 0,
     };
   }
 
@@ -114,6 +133,17 @@ export class RunTracker {
 
   get saved(): boolean {
     return this.savedAt !== null;
+  }
+
+  extend(): number {
+    const { maxSteps, hardCap } = this.budget;
+    const extra = Math.min(hardCap - maxSteps, Math.max(1, Math.ceil(maxSteps * AUTO_EXTENSION_SHARE)));
+    if (extra <= 0) return 0;
+    const total = maxSteps + extra;
+    this.budget = { ...this.budget, maxSteps: total, wrapUpAt: Math.max(1, Math.floor(total * 0.8)) };
+    this.metrics.maxSteps = total;
+    this.metrics.extensions++;
+    return extra;
   }
 
   get wrapUp(): boolean {

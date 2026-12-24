@@ -133,7 +133,7 @@ const rethemed = () =>
     .replace("Dodge the trains. Grab the coins. Don't get caught.", "Dash the rooftops. Grab data chips.")
     .replace(/#[0-9a-f]{6}/g, "#ff2bd6");
 
-describe("runs converge (scripted failure modes)", () => {
+describe("runs converge (scripted failure modes)", { timeout: 30_000 }, () => {
   it("a model that reads everything gets outlines, a budget nudge, and still ends with a saved version", async () => {
     const owned = runner.files.map((f) => f.path).filter((p) => p.startsWith("src/game/") && !["src/game/theme.ts", "src/game/config.ts", "src/game/hook.ts", "src/game/missions.ts", "src/game/powerups.ts", "src/game/ui.ts"].includes(p));
     const reads = ["src/main.ts", ...owned].map((p, i) => [call(`r${i}`, "read_file", { path: p }), finish("tool-calls")]);

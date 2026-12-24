@@ -6,14 +6,14 @@ import { generateText, hasToolCall, isStepCount, streamText, type LanguageModel,
 import { eq, max } from "drizzle-orm";
 
 import { describeProviderError, type ProviderErrorInfo } from "@/lib/ai/errors";
-import { getModel, modelOrDefault, type ModelSpec } from "@/lib/ai/models";
+import { getModel, modelOrDefault, stepClass, type ModelSpec } from "@/lib/ai/models";
 import { chatModel } from "@/lib/ai/providers";
 import { accumulateUsage } from "@/lib/ai/usage";
 import { costMicroUsd, runBudgetSparks, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
 import { db, type Database } from "@/lib/db";
 import { agentRuns, gameVersions, games, messages, type AgentRun } from "@/lib/db/schema";
 import { resolveRunCredentials } from "@/lib/server/ai/access";
-import { extendRun, finishRun, runAllowance } from "@/lib/server/billing/runs";
+import { extendRun, finishRun, runAllowance, SETTLE_FAILED_MESSAGE, settleRun } from "@/lib/server/billing/runs";
 import { recordRunUsage } from "@/lib/server/billing/usage";
 import { listMessages, toChatMessage } from "@/lib/server/games/queries";
 import type { SandboxClient } from "@/lib/server/sandbox/client";
@@ -82,6 +82,8 @@ export type RunnerDeps = {
   /** Fix rounds driven by a failed visual review (default 1). */
   maxReviewRounds?: number;
   maxSteps?: number;
+  hardMaxSteps?: number;
+  settleDelaysMs?: readonly number[];
   /** Wall-clock cap for one run. */
   timeoutMs?: number;
   heartbeatMs?: number;
@@ -399,7 +401,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   }
 
   const runMode: RunMode = activeTemplate ? (freshTemplate ? "template" : "edit") : game.currentVersion > 0 ? "edit" : "scratch";
-  const tracker = new RunTracker(runMode, deps.maxSteps);
+  const tracker = new RunTracker(runMode, deps.maxSteps, Date.now(), stepClass(spec), deps.hardMaxSteps);
   const touched = new Set<string>();
   const tasks = (): Task[] =>
     activeTemplate ? templateChecklist(activeTemplate, currentFiles) : runMode === "scratch" ? planChecklist(memory.plan, currentFiles, touched) : [];
@@ -718,6 +720,10 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     outOfSparks = left <= needed;
     return outOfSparks;
   };
+  const stopForBudget = async () => {
+    segmentBase = { ...usage };
+    return budget({ steps: [] } as unknown as Parameters<typeof budget>[0]);
+  };
   let toolFailures = 0;
   let stuck = false;
   let idleSteps = 0;
@@ -838,14 +844,12 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       return note && output && typeof output === "object" && !Array.isArray(output) ? { ...output, budget: note } : output;
     };
   }
-  const maxSteps = tracker.budget.maxSteps;
   let conversation = history;
+  let cutOffContinuations = 0;
 
   try {
-    // Usually one segment. A step cut off at the output limit (models that draft whole files in
-    // their reasoning) ends the SDK's loop; continue a bounded number of times with a nudge.
-    for (let segment = 0; segment <= MAX_CONTINUATIONS; segment++) {
-      const stepsLeft = maxSteps - stepCount;
+    for (;;) {
+      const stepsLeft = tracker.budget.maxSteps - stepCount;
       if (stepsLeft <= 0) break;
       let lastFinish: string | undefined;
       segmentBase = { ...usage };
@@ -975,17 +979,22 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
             break;
         }
       }
-      if (errorMessage || abort.signal.aborted || stuck || outOfSparks || lastFinish !== "length") break;
+      if (errorMessage || abort.signal.aborted || stuck || outOfSparks) break;
+      let nudge: string | null = null;
+      if (lastFinish === "length" && cutOffContinuations < MAX_CONTINUATIONS && stepCount < tracker.budget.maxSteps) {
+        cutOffContinuations++;
+        nudge =
+          "(GameSmith: your last reply was cut off at the output limit and its unfinished tool call was dropped. Don't draft code in your reasoning: write each file directly with write_file, one module per call, each under ~400 lines. Continue.)";
+      } else if (stepCount >= tracker.budget.maxSteps && wantsFirstVersion() && !(await stopForBudget())) {
+        const extra = tracker.extend();
+        if (extra > 0) {
+          activity({ state: "working", detail: "Still building" });
+          nudge = `(GameSmith: the step budget ran out before a playable version was saved, so you get ${extra} more steps (${tracker.budget.maxSteps} in total, the hard limit is ${tracker.budget.hardCap}). Finish the core loop, call checkpoint as soon as it runs, then stop.)`;
+        }
+      }
+      if (!nudge) break;
       const response = await result.response;
-      conversation = [
-        ...conversation,
-        ...response.messages,
-        {
-          role: "user",
-          content:
-            "(GameSmith: your last reply was cut off at the output limit and its unfinished tool call was dropped. Don't draft code in your reasoning: write each file directly with write_file, one module per call, each under ~400 lines. Continue.)",
-        },
-      ];
+      conversation = [...conversation, ...response.messages, { role: "user", content: nudge }];
     }
   } catch (error) {
     if (!abort.signal.aborted) {
@@ -1028,8 +1037,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     pushPart({ type: "notice", text: "Paused: this run used up its sparks. Top up or switch to your own API key to continue." });
   } else if (stuck) {
     pushPart({ type: "notice", text: "Stopped: Smith was going in circles (failed edits or re-reading without changes). Ask again and it will take a fresh look." });
-  } else if (stepCount >= maxSteps && saves === 0) {
-    pushPart({ type: "notice", text: `Paused after ${maxSteps} steps without a saved version. Say "keep going" and Smith picks up where it left off.` });
+  } else if (stepCount >= tracker.budget.maxSteps && savedVersion() === null) {
+    pushPart({ type: "notice", text: `Paused after ${tracker.budget.maxSteps} steps without a saved version. Say "keep going" and Smith picks up where it left off.` });
   }
   if (changed.size > 0) {
     pushPart({ type: "notice", text: "Some changes are live in the preview but not saved as a version yet." });
@@ -1049,10 +1058,29 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       .set({ status: (await currentVersion(database, game.id)) > 0 ? "ready" : "draft" })
       .where(eq(games.id, game.id));
   } finally {
-    await finishRun(
-      { runId, spec, usage: combinedUsage(), outcome, error: errorMessage?.message, errorCode: errorMessage?.code },
+    const settled = await settleRun(
+      {
+        runId,
+        spec,
+        usage: combinedUsage(),
+        outcome,
+        error: errorMessage?.message,
+        errorCode: errorMessage?.code,
+        runMode: tracker.metrics.writes > 0 ? runMode : null,
+      },
       database,
+      deps.settleDelaysMs ? { delaysMs: deps.settleDelaysMs } : {},
     );
+    if (settled.how !== "settled") {
+      outcome = "failed";
+      const part: MessagePart = { type: "error", message: SETTLE_FAILED_MESSAGE, retry: "Keep going" };
+      pushPart(part);
+      await database
+        .insert(messages)
+        .values({ id: messageId, gameId: game.id, runId, role: "assistant", parts: [...finalParts, part] })
+        .onConflictDoUpdate({ target: messages.id, set: { parts: [...finalParts, part] } })
+        .catch((error) => console.error("[agent] could not save the settle notice", (error as Error)?.message ?? error));
+    }
     await recordHelperUsage(outcome);
   }
   await Promise.resolve(deps.onUsage?.(runId, runUsage)).catch((error) => console.error("[agent] usage hook failed", error));
