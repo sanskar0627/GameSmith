@@ -6,6 +6,7 @@ import { ASSET_KINDS, ASSET_SPECS, type AssetKind } from "@/lib/assets/catalog";
 import { db, type Executor } from "@/lib/db";
 import { GameNotFoundError, requireGameAccessFor } from "@/lib/server/games/access";
 import { RateLimiter, tooManyRequests } from "@/lib/server/rate-limit";
+import { SandboxNotConfiguredError } from "@/lib/server/sandbox/service";
 
 import { AssetError, assetAvailability, assetTotals, estimateAsset, listAssets, toAssetView, type AssetAvailability, type AssetView } from "./service";
 
@@ -37,6 +38,7 @@ export function assetErrorResponse(error: unknown): Response {
     if (error.status === 404) return notFound();
     return Response.json({ error: error.message, code: error.code }, { status: error.status, headers: privateHeaders });
   }
+  if (error instanceof SandboxNotConfiguredError) return Response.json({ error: error.message }, { status: 503, headers: privateHeaders });
   console.error("[assets] unexpected error", error);
   return Response.json({ error: "Something went wrong." }, { status: 500, headers: privateHeaders });
 }

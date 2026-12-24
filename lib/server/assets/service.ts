@@ -712,8 +712,8 @@ export async function deleteAsset(ownerId: string, gameId: string, assetId: stri
     throw new AssetError(409, "Wait for this asset to finish first.");
   }
   if (asset.status === "ready") {
-    const sandbox = deps.sandbox ?? runSandbox();
     try {
+      const sandbox = deps.sandbox ?? runSandbox();
       await awakeSandbox(sandbox, gameId, database);
       for (const file of [asset.path, ...asset.extraPaths]) if (file) await sandbox.deleteFile(gameId, file).catch(() => {});
     } catch (error) {
