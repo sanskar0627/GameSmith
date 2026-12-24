@@ -398,6 +398,31 @@ describe("store connections and Play upload", () => {
   });
 });
 
+describe("installable web app (PWA)", () => {
+  it("adds a manifest, icons and an offline service worker over every file", async () => {
+    const { pwaEntries } = await import("@/lib/server/ship/pwa");
+    const icon = await masterIcon("#123456");
+    const entries = await pwaEntries(
+      [
+        { path: "index.html", data: Buffer.from(INDEX) },
+        { path: "assets/index.js", data: Buffer.from("x") },
+      ],
+      icon,
+      { appName: "Sky Runner", shortName: "Sky Runner", description: "Run", brandColor: "#123456", orientation: "landscape" },
+    );
+    const text = (p: string) => entries.find((e) => e.path === p)!.data.toString();
+    const manifest = JSON.parse(text("manifest.webmanifest"));
+    expect(manifest).toMatchObject({ name: "Sky Runner", start_url: "./", display: "fullscreen", orientation: "landscape", theme_color: "#123456" });
+    expect(manifest.icons.map((i: { purpose: string; sizes: string }) => `${i.sizes} ${i.purpose}`)).toEqual(["192x192 any", "512x512 any", "512x512 maskable"]);
+    const html = text("index.html");
+    expect(html).toContain('<link rel="manifest" href="manifest.webmanifest" />');
+    expect(html).toContain('navigator.serviceWorker.register("sw.js")');
+    const sw = text("sw.js");
+    for (const f of ["./index.html", "./assets/index.js", "./icons/icon-512.png", "./manifest.webmanifest"]) expect(sw).toContain(`"${f}"`);
+    expect(() => new Function(sw.replace(/self\.addEventListener/g, "void"))).not.toThrow();
+  });
+});
+
 describe("hosted privacy policy", () => {
   it("is public by slug, says nothing is collected, and disappears with the game", async () => {
     await createUser("user_a");

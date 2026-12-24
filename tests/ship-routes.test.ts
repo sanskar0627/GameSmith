@@ -95,6 +95,7 @@ const routes: [string, Call][] = [
   ["GET APK", (gameId, x) => buildFileRoute(req(), { params: Promise.resolve({ gameId, buildId: x.buildId, file: "app.apk" }) })],
   ["GET Android project", (gameId) => projectRoute(req(), { params: Promise.resolve({ gameId, platform: "android" }) })],
   ["GET Xcode project", (gameId) => projectRoute(req(), { params: Promise.resolve({ gameId, platform: "ios" }) })],
+  ["GET web app (PWA)", (gameId) => projectRoute(req(), { params: Promise.resolve({ gameId, platform: "pwa" }) })],
   ["POST keystore backup", (gameId) => keystoreRoute(req("http://x/", { method: "POST" }), { params: Promise.resolve({ gameId }) })],
 ];
 
