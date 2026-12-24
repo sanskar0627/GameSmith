@@ -21,6 +21,9 @@ const { sweepStaleRuns } = await import("@/lib/server/agent/service");
 const { reportError } = await import("@/lib/observability/report");
 // stores: app store shipping jobs (Android builds, mobile playtests, store screenshots).
 const { SHIP_QUEUE, executeShipJob, sweepStaleBuilds, closeShipQueue } = await import("@/lib/server/ship/jobs");
+// assets: panel generations/uploads, and the Blender step every generated model goes through.
+const { ASSET_QUEUE, BLENDER_QUEUE, executeBlenderJob, closeAssetQueues } = await import("@/lib/server/assets/jobs");
+const { runAssetJob, sweepStaleAssets } = await import("@/lib/server/assets/service");
 
 const env = serverEnv();
 if (env.AGENT_QUEUE !== "redis") {
@@ -57,10 +60,25 @@ const shipWorker = new Worker(SHIP_QUEUE, async (job) => executeShipJob(job.data
   maxStalledCount: 0,
 });
 shipWorker.on("failed", (job, error) => void reportError(error, { source: "worker", tags: { shipJob: job?.name } }));
+// Fal calls mostly wait on the network: two at a time. Blender is CPU and memory heavy: one at a time.
+const assetWorker = new Worker(ASSET_QUEUE, async (job) => void (await runAssetJob(job.data.assetId)), {
+  connection: redisOptions(),
+  concurrency: 2,
+  lockDuration: 60_000,
+  maxStalledCount: 0,
+});
+assetWorker.on("failed", (job, error) => void reportError(error, { source: "worker", tags: { assetJob: job?.data.assetId } }));
+const blenderWorker = new Worker(BLENDER_QUEUE, async (job) => executeBlenderJob(job.data), {
+  connection: redisOptions(),
+  concurrency: 1,
+  lockDuration: 120_000,
+  maxStalledCount: 0,
+});
+blenderWorker.on("failed", (job, error) => void reportError(error, { source: "worker", tags: { blenderJob: job?.id } }));
 worker.on("ready", () => console.log(`[worker] waiting for runs (concurrency ${env.AGENT_CONCURRENCY})`));
 
 const sweep = () =>
-  Promise.all([sweepStaleRuns(), sweepStaleBuilds().catch(() => 0)]).then(([n]) => n).then(
+  Promise.all([sweepStaleRuns(), sweepStaleBuilds().catch(() => 0), sweepStaleAssets().catch(() => 0)]).then(([n]) => n).then(
     (n) => n && console.log(`[worker] failed ${n} stale run(s)`),
     (error) => console.error("[worker] sweep failed", error),
   );
@@ -98,6 +116,8 @@ async function shutdown(signal: string) {
   clearInterval(heartbeat);
   await shipWorker.close();
   await closeShipQueue();
+  await Promise.all([assetWorker.close(), blenderWorker.close()]);
+  await closeAssetQueues();
   await closeAgentConnections();
   console.log("[worker] stopped");
   process.exit(0);
