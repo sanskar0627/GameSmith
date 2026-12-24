@@ -174,7 +174,7 @@ describe("running custom models", () => {
     const options = await access.listModelOptions("user_a");
     const option = options.find((o) => o.id === id);
     expect(option).toMatchObject({ custom: true, access: { kind: "byok" } });
-    expect(option?.estimate.highMicroUsd).toBeGreaterThan(0);
+    expect(option?.estimate.firstBuild.highMicroUsd).toBeGreaterThan(0);
     expect((await access.listModelOptions("user_b")).some((o) => o.id === id)).toBe(false);
   });
 

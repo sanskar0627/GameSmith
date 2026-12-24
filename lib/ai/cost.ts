@@ -1,4 +1,4 @@
-import type { ModelSpec, RunEstimate, TokenPrices } from "./models";
+import type { ModelSpec, RunEstimate, RunEstimates, TokenPrices } from "./models";
 
 /**
  * Cost math for model calls. Safe on the client. Integers only: prices are
@@ -45,24 +45,30 @@ export function requestCostMicroUsd(spec: Pick<ModelSpec, "price" | "longContext
   return Math.ceil(total / 1_000_000);
 }
 
-/**
- * Typical token counts for one agent message, measured from settled runs
- * (lib/server/billing/usage.ts) or these defaults until there is enough data.
- * Each step re-sends the conversation, so input dominates.
- */
+export type RunKind = "template" | "scratch" | "edit";
+export const RUN_KINDS: readonly RunKind[] = ["template", "scratch", "edit"];
+
 export type RunProfile = {
   low: UsageTokens;
   high: UsageTokens;
   basis: RunEstimate["basis"];
 };
 
-export const DEFAULT_RUN_PROFILE: RunProfile = {
-  // A small edit: a few steps over a short thread.
-  low: { inputTokens: 40_000, outputTokens: 3_000, cacheReadTokens: 20_000 },
-  // A first build: many steps writing several files.
-  high: { inputTokens: 350_000, outputTokens: 30_000, cacheReadTokens: 200_000 },
-  basis: "default",
+export type RunProfiles = Record<RunKind, RunProfile>;
+
+const tokens = (inputTokens: number, outputTokens: number, cacheShare: number): UsageTokens => ({
+  inputTokens,
+  outputTokens,
+  cacheReadTokens: Math.round(inputTokens * cacheShare),
+});
+
+export const DEFAULT_RUN_PROFILES: RunProfiles = {
+  template: { low: tokens(200_000, 15_000, 0.7), high: tokens(1_500_000, 60_000, 0.85), basis: "default" },
+  scratch: { low: tokens(1_500_000, 50_000, 0.85), high: tokens(7_000_000, 150_000, 0.85), basis: "default" },
+  edit: { low: tokens(120_000, 5_000, 0.65), high: tokens(1_200_000, 40_000, 0.85), basis: "default" },
 };
+
+export const DEFAULT_RUN_PROFILE: RunProfile = DEFAULT_RUN_PROFILES.scratch;
 
 /**
  * Agent runs are many requests, each priced on its own, so a run's total
@@ -96,6 +102,23 @@ export function estimateRun(
     highSparks: sparksForCost(high),
     basis: profile.basis,
   };
+}
+
+export function estimateRuns(
+  spec: Pick<ModelSpec, "price" | "longContext">,
+  profiles: RunProfiles,
+  sparksForCost: (micro: number) => number,
+): RunEstimates {
+  const template = estimateRun(spec, profiles.template, sparksForCost);
+  const scratch = estimateRun(spec, profiles.scratch, sparksForCost);
+  const firstBuild: RunEstimate = {
+    lowMicroUsd: Math.min(template.lowMicroUsd, scratch.lowMicroUsd),
+    highMicroUsd: Math.max(template.highMicroUsd, scratch.highMicroUsd),
+    lowSparks: Math.min(template.lowSparks, scratch.lowSparks),
+    highSparks: Math.max(template.highSparks, scratch.highSparks),
+    basis: template.basis === "history" && scratch.basis === "history" ? "history" : "default",
+  };
+  return { firstBuild, edit: estimateRun(spec, profiles.edit, sparksForCost) };
 }
 
 /** "$0.04", "$1.20", "<$0.01". */

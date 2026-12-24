@@ -224,30 +224,36 @@ describe("usage report", () => {
     expect(report.byGame.some((g) => g.title === "Not yours")).toBe(false);
   });
 
-  it("uses measured run sizes once there are enough runs, defaults before", async () => {
+  it("uses measured run sizes per run kind once there are enough runs, defaults before", async () => {
     const { usage } = await load();
     await createUser("user_a");
     usage.resetRunProfileCache();
-    expect((await usage.typicalRunProfile()).basis).toBe("default");
+    const before = await usage.typicalRunProfiles();
+    expect(before.scratch.basis).toBe("default");
+    expect(before.edit.basis).toBe("default");
+    const rows = (runMode: "scratch" | "edit" | null, count: number, scale: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        userId: "user_a",
+        provider: "anthropic" as const,
+        modelId: sonnet.id,
+        paidWith: "byok" as const,
+        outcome: "settled" as const,
+        inputTokens: (i + 1) * scale,
+        outputTokens: (i + 1) * (scale / 10),
+        cacheReadTokens: (i + 1) * (scale / 2),
+        runMode,
+      }));
     await db()
       .insert(runUsage)
-      .values(
-        Array.from({ length: 25 }, (_, i) => ({
-          userId: "user_a",
-          provider: "anthropic" as const,
-          modelId: sonnet.id,
-          paidWith: "byok" as const,
-          outcome: "settled" as const,
-          inputTokens: (i + 1) * 10_000,
-          outputTokens: (i + 1) * 1_000,
-          cacheReadTokens: (i + 1) * 5_000,
-        })),
-      );
+      .values([...rows("scratch", 25, 100_000), ...rows("edit", 25, 10_000), ...rows(null, 40, 1_000), ...rows("edit", 0, 1)]);
     usage.resetRunProfileCache();
-    const profile = await usage.typicalRunProfile();
-    expect(profile.basis).toBe("history");
-    expect(profile.low.inputTokens).toBe(70_000);
-    expect(profile.high.inputTokens).toBe(226_000);
-    expect(profile.low.cacheReadTokens).toBe(35_000);
+    const profiles = await usage.typicalRunProfiles();
+    expect(profiles.scratch.basis).toBe("history");
+    expect(profiles.scratch.low.inputTokens).toBe(700_000);
+    expect(profiles.scratch.high.inputTokens).toBe(2_260_000);
+    expect(profiles.scratch.low.cacheReadTokens).toBe(350_000);
+    expect(profiles.edit.basis).toBe("history");
+    expect(profiles.edit.low.inputTokens).toBe(70_000);
+    expect(profiles.template.basis).toBe("default");
   });
 });

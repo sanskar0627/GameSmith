@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_RUN_PROFILE, estimateRun, formatUsd, formatUsdRange, requestCostMicroUsd } from "@/lib/ai/cost";
+import { DEFAULT_RUN_PROFILE, DEFAULT_RUN_PROFILES, estimateRun, estimateRuns, formatUsd, formatUsdRange, requestCostMicroUsd } from "@/lib/ai/cost";
 import { getModel, MODELS } from "@/lib/ai/models";
 import { accumulateUsage } from "@/lib/ai/usage";
 import { costMicroUsd, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
@@ -99,6 +99,17 @@ describe("estimateRun", () => {
     const top = estimateRun(getModel("anthropic/claude-fable-5-2")!, DEFAULT_RUN_PROFILE, sparksForCost);
     expect(cheap.highMicroUsd).toBeLessThan(mid.highMicroUsd);
     expect(mid.highMicroUsd).toBeLessThan(top.highMicroUsd);
+  });
+
+  it("matches measured first builds on a cheap model and keeps edits cheaper", () => {
+    const deepseek = getModel("openrouter/deepseek/deepseek-v4.1-flash")!;
+    const e = estimateRuns(deepseek, DEFAULT_RUN_PROFILES, sparksForCost);
+    const measuredScratch = requestCostMicroUsd(deepseek, { inputTokens: 2_840_000, outputTokens: 117_000, cacheReadTokens: 2_560_000 });
+    const measuredTemplate = requestCostMicroUsd(deepseek, { inputTokens: 196_000, outputTokens: 18_000, cacheReadTokens: 134_000 });
+    expect(e.firstBuild.lowSparks).toBeLessThanOrEqual(sparksForCost(measuredTemplate));
+    expect(e.firstBuild.highSparks).toBeGreaterThanOrEqual(sparksForCost(measuredScratch));
+    expect(e.edit.highSparks).toBeLessThan(e.firstBuild.highSparks);
+    expect(e.edit.lowSparks).toBeLessThanOrEqual(e.firstBuild.lowSparks);
   });
 
   it("formats dollars for people", () => {

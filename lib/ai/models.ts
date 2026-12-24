@@ -310,6 +310,12 @@ export function modelOrDefault(id: string | null | undefined): ModelSpec {
   return getModel(id) ?? BY_ID.get(DEFAULT_MODEL_ID)!;
 }
 
+const LIGHT_OUTPUT_PRICE = usd(1);
+
+export function stepClass(spec: Pick<ModelSpec, "price">): "standard" | "light" {
+  return spec.price.output <= LIGHT_OUTPUT_PRICE ? "light" : "standard";
+}
+
 /** How a model can be used by a given user right now. */
 export type ModelAccess =
   | { kind: "byok" }
@@ -324,9 +330,11 @@ export type ModelOption = {
   blurb: string;
   access: ModelAccess;
   /** Cost of one message on this model, from typical runs (lib/ai/cost.ts). */
-  estimate: RunEstimate;
+  estimate: RunEstimates;
   custom?: boolean;
 };
+
+export type RunEstimates = { firstBuild: RunEstimate; edit: RunEstimate };
 
 /** Expected cost of one agent message, low to high, from typical token counts. */
 export type RunEstimate = {

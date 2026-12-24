@@ -1,12 +1,12 @@
 import "server-only";
 
-import { estimateRun } from "@/lib/ai/cost";
+import { estimateRuns } from "@/lib/ai/cost";
 import { isUsableKey, type ProviderKeySummary } from "@/lib/ai/keys";
 import { getModel, MODELS, type ModelAccess, type ModelOption, type ModelSpec, type ProviderId } from "@/lib/ai/models";
 import { sparksForCost } from "@/lib/billing/pricing";
 import { db, type Executor } from "@/lib/db";
 import { serverEnv } from "@/lib/env";
-import { typicalRunProfile } from "@/lib/server/billing/usage";
+import { typicalRunProfiles } from "@/lib/server/billing/usage";
 import { listProviderKeys, readProviderKey } from "@/lib/server/keys";
 
 import { findCustomModel, listCustomModels, specFromCustomModel } from "./custom-models";
@@ -50,10 +50,10 @@ export function decideAccess(
  * models, each with its access and a cost estimate for one message.
  */
 export async function listModelOptions(userId: string, database: Executor = db()): Promise<ModelOption[]> {
-  const [keyList, custom, profile] = await Promise.all([
+  const [keyList, custom, profiles] = await Promise.all([
     listProviderKeys(userId, database),
     listCustomModels(userId, database),
-    typicalRunProfile(database),
+    typicalRunProfiles(database),
   ]);
   const keys = new Map(keyList.map((k) => [k.provider, k]));
   const specs: ModelSpec[] = [...MODELS, ...custom.map(specFromCustomModel)];
@@ -63,7 +63,7 @@ export async function listModelOptions(userId: string, database: Executor = db()
     label: spec.label,
     blurb: spec.blurb,
     access: decideAccess(spec, keys.get(spec.provider), !!platformKey(spec.provider)),
-    estimate: estimateRun(spec, profile, sparksForCost),
+    estimate: estimateRuns(spec, profiles, sparksForCost),
     ...(spec.custom ? { custom: true } : {}),
   }));
 }
