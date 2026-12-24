@@ -93,6 +93,8 @@ const DELTA_FLUSH_MS = 40;
 const BUILD_STEPS = ["Reading the project", "Writing code", "Playtesting", "Saving the version"];
 /** Consecutive failing tool calls before the run stops (no infinite fix loops). */
 const MAX_TOOL_FAILURES = 6;
+/** Times a run continues after a step was cut off at the output limit. */
+const MAX_CONTINUATIONS = 2;
 /** Consecutive steps without writing anything before the run stops (re-reading loops). */
 const MAX_IDLE_STEPS = 18;
 /** Summaries of aged-out turns go to the helper model above this size; below it, extractive is enough. */
@@ -481,8 +483,10 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   /* --- The loop ---------------------------------------------------------- */
 
   let outOfSparks = false;
+  let segmentBase: TokenUsage = { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
   const budget: StopCondition<ReturnType<typeof agentTools>> = ({ steps: done }) => {
-    const sofar: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+    // Earlier segments (see MAX_CONTINUATIONS) plus this segment's steps plus helpers.
+    const sofar: TokenUsage = { inputTokens: segmentBase.inputTokens, outputTokens: segmentBase.outputTokens, costMicroUsd: segmentBase.costMicroUsd ?? 0 };
     for (const s of done) accumulateUsage(sofar, s, spec);
     sofar.costMicroUsd = (sofar.costMicroUsd ?? 0) + helperCost();
     const last = done.at(-1);
@@ -512,144 +516,168 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const initialCount = history.length;
   const cacheable = spec.provider === "anthropic" || spec.provider === "openrouter";
 
-  try {
-    const result = streamText({
-      model: codeModel,
-      instructions: agentInstructions(context),
-      messages: history,
-      tools: agentTools({
-        gameId: game.id,
-        sandbox,
-        checkpoint,
-        step: () => currentStep,
-        onChange: (path, content) => {
-          changed.add(path);
-          memory.fileMap = content === null ? noteDelete(memory.fileMap, path) : noteWrite(memory.fileMap, path, content);
-        },
-        updatePlan: async (changes) => {
-          if (!memory.plan) throw new Error("There is no plan yet. Propose a brief first.");
-          // Plans saved before hooks existed get one from the core loop.
-          memory.plan = planSchema.parse({ ...memory.plan, hook: memory.plan.hook || memory.plan.coreLoop.slice(0, 240), ...changes });
-          pushPart({ type: "plan", plan: memory.plan, source: "model" });
-          return memory.plan;
-        },
-        remember: async (notes) => {
-          if (notes.decisions) memory.notes = addNotes(memory.notes, "decisions", notes.decisions);
-          if (notes.preferences) memory.notes = addNotes(memory.notes, "preferences", notes.preferences);
-          if (notes.issues) memory.notes = addNotes(memory.notes, "issues", notes.issues);
-          if (notes.fixed) memory.notes = removeNotes(memory.notes, "issues", notes.fixed);
-        },
-      }),
-      prepareStep: ({ messages: stepMessages, stepNumber }) => {
-        currentStep = stepNumber;
-        let next = compactSteps(stepMessages, initialCount, stepNumber);
-        if (cacheable) next = withCacheBreakpoint(next);
-        return next === stepMessages ? undefined : { messages: next };
-      },
-      stopWhen: [isStepCount(deps.maxSteps ?? MAX_STEPS), hasToolCall(ASK_TOOL, BRIEF_TOOL), budget, notStuck],
-      abortSignal: abort.signal,
-      // Without a cap, OpenRouter reserves the model's whole output window per call (and refuses
-      // when the account can't cover it). 24K covers a large file write plus some reasoning.
-      maxOutputTokens: Math.min(spec.maxOutput, MAX_OUTPUT_TOKENS),
-      // Transient provider errors (429, 5xx, overloaded) retry with exponential backoff.
-      maxRetries: 3,
-    });
+  const tools = agentTools({
+    gameId: game.id,
+    sandbox,
+    checkpoint,
+    step: () => currentStep,
+    onChange: (path, content) => {
+      changed.add(path);
+      memory.fileMap = content === null ? noteDelete(memory.fileMap, path) : noteWrite(memory.fileMap, path, content);
+    },
+    updatePlan: async (changes) => {
+      if (!memory.plan) throw new Error("There is no plan yet. Propose a brief first.");
+      // Plans saved before hooks existed get one from the core loop.
+      memory.plan = planSchema.parse({ ...memory.plan, hook: memory.plan.hook || memory.plan.coreLoop.slice(0, 240), ...changes });
+      pushPart({ type: "plan", plan: memory.plan, source: "model" });
+      return memory.plan;
+    },
+    remember: async (notes) => {
+      if (notes.decisions) memory.notes = addNotes(memory.notes, "decisions", notes.decisions);
+      if (notes.preferences) memory.notes = addNotes(memory.notes, "preferences", notes.preferences);
+      if (notes.issues) memory.notes = addNotes(memory.notes, "issues", notes.issues);
+      if (notes.fixed) memory.notes = removeNotes(memory.notes, "issues", notes.fixed);
+    },
+  });
+  const maxSteps = deps.maxSteps ?? MAX_STEPS;
+  let conversation = history;
 
-    for await (const part of result.stream) {
-      switch (part.type) {
-        case "text-start":
-          textIndex.set(part.id, pushPart({ type: "text", text: "", streaming: true }));
-          break;
-        case "text-delta": {
-          const index = textIndex.get(part.id) ?? pushPart({ type: "text", text: "", streaming: true });
-          textIndex.set(part.id, index);
-          appendText(index, part.text);
-          break;
-        }
-        case "text-end": {
-          const index = textIndex.get(part.id);
-          const current = index === undefined ? undefined : parts[index];
-          if (index !== undefined && current?.type === "text") setPart(index, { type: "text", text: current.text.trim() ? current.text : "" });
-          break;
-        }
-        case "reasoning-start":
-          reasoningStart.set(part.id, Date.now());
-          textIndex.set(`r:${part.id}`, pushPart({ type: "reasoning", text: "", streaming: true }));
-          activity({ state: "thinking" });
-          break;
-        case "reasoning-delta": {
-          const index = textIndex.get(`r:${part.id}`);
-          if (index !== undefined) appendText(index, part.text);
-          break;
-        }
-        case "reasoning-end": {
-          const index = textIndex.get(`r:${part.id}`);
-          const current = index === undefined ? undefined : parts[index];
-          if (index !== undefined && current?.type === "reasoning") {
-            const seconds = Math.max(1, Math.round((Date.now() - (reasoningStart.get(part.id) ?? Date.now())) / 1000));
-            setPart(index, { type: "reasoning", text: current.text, seconds });
+  try {
+    // Usually one segment. A step cut off at the output limit (models that draft whole files in
+    // their reasoning) ends the SDK's loop; continue a bounded number of times with a nudge.
+    for (let segment = 0; segment <= MAX_CONTINUATIONS; segment++) {
+      const stepsLeft = maxSteps - stepCount;
+      if (stepsLeft <= 0) break;
+      let lastFinish: string | undefined;
+      segmentBase = { ...usage };
+      const result = streamText({
+        model: codeModel,
+        instructions: agentInstructions(context),
+        messages: conversation,
+        tools,
+        prepareStep: ({ messages: stepMessages, stepNumber }) => {
+          currentStep = stepNumber;
+          let next = compactSteps(stepMessages, initialCount, stepNumber);
+          if (cacheable) next = withCacheBreakpoint(next);
+          return next === stepMessages ? undefined : { messages: next };
+        },
+        stopWhen: [isStepCount(stepsLeft), hasToolCall(ASK_TOOL, BRIEF_TOOL), budget, notStuck],
+        abortSignal: abort.signal,
+        // Without a cap, OpenRouter reserves the model's whole output window per call (and refuses
+        // when the account can't cover it). 24K covers a large file write plus some reasoning.
+        maxOutputTokens: Math.min(spec.maxOutput, MAX_OUTPUT_TOKENS),
+        // Transient provider errors (429, 5xx, overloaded) retry with exponential backoff.
+        maxRetries: 3,
+      });
+
+      for await (const part of result.stream) {
+        switch (part.type) {
+          case "text-start":
+            textIndex.set(part.id, pushPart({ type: "text", text: "", streaming: true }));
+            break;
+          case "text-delta": {
+            const index = textIndex.get(part.id) ?? pushPart({ type: "text", text: "", streaming: true });
+            textIndex.set(part.id, index);
+            appendText(index, part.text);
+            break;
           }
-          break;
-        }
-        case "tool-call": {
-          const input = (part.input ?? {}) as Record<string, unknown>;
-          if (FILE_TOOLS.has(part.toolName)) {
-            const tool = part.toolName as FileTool;
-            const file = typeof input.path === "string" ? input.path : "";
-            toolIndex.set(part.toolCallId, pushPart({ type: "tool", id: part.toolCallId, tool, state: "running", path: file }));
-            activity({ state: "working", detail: file ? `${VERB[tool]} ${file}` : VERB[tool] });
-            if (WRITE_TOOLS.has(tool) && (build as BuildState).status !== "building") {
-              setBuild({ status: "building", version: (previous ?? 0) + 1, steps: steps(1), previousVersion: previous });
+          case "text-end": {
+            const index = textIndex.get(part.id);
+            const current = index === undefined ? undefined : parts[index];
+            if (index !== undefined && current?.type === "text") setPart(index, { type: "text", text: current.text.trim() ? current.text : "" });
+            break;
+          }
+          case "reasoning-start":
+            reasoningStart.set(part.id, Date.now());
+            textIndex.set(`r:${part.id}`, pushPart({ type: "reasoning", text: "", streaming: true }));
+            activity({ state: "thinking" });
+            break;
+          case "reasoning-delta": {
+            const index = textIndex.get(`r:${part.id}`);
+            if (index !== undefined) appendText(index, part.text);
+            break;
+          }
+          case "reasoning-end": {
+            const index = textIndex.get(`r:${part.id}`);
+            const current = index === undefined ? undefined : parts[index];
+            if (index !== undefined && current?.type === "reasoning") {
+              const seconds = Math.max(1, Math.round((Date.now() - (reasoningStart.get(part.id) ?? Date.now())) / 1000));
+              setPart(index, { type: "reasoning", text: current.text, seconds });
             }
-          } else if (part.toolName === ASK_TOOL) {
-            pushPart({
-              type: "ask",
-              id: part.toolCallId,
-              question: String(input.question ?? ""),
-              hint: typeof input.hint === "string" ? input.hint : undefined,
-              options: Array.isArray(input.options) ? (input.options as { id: string; label: string; description?: string }[]) : [],
-            });
-            activity({ state: "waiting" });
-          } else if (part.toolName === BRIEF_TOOL) {
-            const brief = (input as { brief?: unknown }).brief;
-            if (brief) pushPart({ type: "brief", brief: brief as Extract<MessagePart, { type: "brief" }>["brief"], status: "proposed" });
-            activity({ state: "waiting" });
+            break;
           }
-          break;
-        }
-        case "tool-result": {
-          toolFailures = 0;
-          const index = toolIndex.get(part.toolCallId);
-          const output = (part.output ?? {}) as { added?: number; removed?: number; path?: string };
-          if (index !== undefined) {
-            const current = parts[index];
-            if (current?.type === "tool") setPart(index, { ...current, state: "done", path: output.path ?? current.path, added: output.added, removed: output.removed });
+          case "tool-call": {
+            const input = (part.input ?? {}) as Record<string, unknown>;
+            if (FILE_TOOLS.has(part.toolName)) {
+              const tool = part.toolName as FileTool;
+              const file = typeof input.path === "string" ? input.path : "";
+              toolIndex.set(part.toolCallId, pushPart({ type: "tool", id: part.toolCallId, tool, state: "running", path: file }));
+              activity({ state: "working", detail: file ? `${VERB[tool]} ${file}` : VERB[tool] });
+              if (WRITE_TOOLS.has(tool) && (build as BuildState).status !== "building") {
+                setBuild({ status: "building", version: (previous ?? 0) + 1, steps: steps(1), previousVersion: previous });
+              }
+            } else if (part.toolName === ASK_TOOL) {
+              pushPart({
+                type: "ask",
+                id: part.toolCallId,
+                question: String(input.question ?? ""),
+                hint: typeof input.hint === "string" ? input.hint : undefined,
+                options: Array.isArray(input.options) ? (input.options as { id: string; label: string; description?: string }[]) : [],
+              });
+              activity({ state: "waiting" });
+            } else if (part.toolName === BRIEF_TOOL) {
+              const brief = (input as { brief?: unknown }).brief;
+              if (brief) pushPart({ type: "brief", brief: brief as Extract<MessagePart, { type: "brief" }>["brief"], status: "proposed" });
+              activity({ state: "waiting" });
+            }
+            break;
           }
-          activity({ state: "thinking" });
-          break;
+          case "tool-result": {
+            toolFailures = 0;
+            const index = toolIndex.get(part.toolCallId);
+            const output = (part.output ?? {}) as { added?: number; removed?: number; path?: string };
+            if (index !== undefined) {
+              const current = parts[index];
+              if (current?.type === "tool") setPart(index, { ...current, state: "done", path: output.path ?? current.path, added: output.added, removed: output.removed });
+            }
+            activity({ state: "thinking" });
+            break;
+          }
+          case "tool-error": {
+            toolFailures++;
+            const index = toolIndex.get(part.toolCallId);
+            const message = part.error instanceof Error ? part.error.message : String(part.error);
+            const current = index === undefined ? undefined : parts[index];
+            if (index !== undefined && current?.type === "tool") setPart(index, { ...current, state: "error", error: message.split("\n")[0]!.slice(0, 200) });
+            activity({ state: "thinking" });
+            break;
+          }
+          case "finish-step":
+            lastFinish = part.finishReason;
+            stepCount++;
+            accumulateUsage(usage, part, spec);
+            recordUsage(runUsage, spec.id, "code", part.usage as SdkUsage);
+            beat();
+            break;
+          case "error":
+            errorMessage = friendlyError(part.error, spec, creds.mode);
+            console.error("[agent] model error", run.id, (part.error as Error)?.message ?? part.error);
+            break;
+          case "abort":
+            break;
         }
-        case "tool-error": {
-          toolFailures++;
-          const index = toolIndex.get(part.toolCallId);
-          const message = part.error instanceof Error ? part.error.message : String(part.error);
-          const current = index === undefined ? undefined : parts[index];
-          if (index !== undefined && current?.type === "tool") setPart(index, { ...current, state: "error", error: message.split("\n")[0]!.slice(0, 200) });
-          activity({ state: "thinking" });
-          break;
-        }
-        case "finish-step":
-          stepCount++;
-          accumulateUsage(usage, part, spec);
-          recordUsage(runUsage, spec.id, "code", part.usage as SdkUsage);
-          beat();
-          break;
-        case "error":
-          errorMessage = friendlyError(part.error, spec, creds.mode);
-          console.error("[agent] model error", run.id, (part.error as Error)?.message ?? part.error);
-          break;
-        case "abort":
-          break;
       }
+      if (errorMessage || abort.signal.aborted || stuck || outOfSparks || lastFinish !== "length") break;
+      const response = await result.response;
+      conversation = [
+        ...conversation,
+        ...response.messages,
+        {
+          role: "user",
+          content:
+            "(GameSmith: your last reply was cut off at the output limit and its unfinished tool call was dropped. Don't draft code in your reasoning: write each file directly with write_file, one module per call, each under ~400 lines. Continue.)",
+        },
+      ];
     }
   } catch (error) {
     if (!abort.signal.aborted) {

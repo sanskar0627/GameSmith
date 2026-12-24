@@ -286,6 +286,21 @@ describe("memory and context", () => {
     expect((await lastAssistant(game.id)).at(-1)).toMatchObject({ type: "notice", text: expect.stringMatching(/going in circles/) });
   });
 
+  it("continues after a step is cut off at the output limit", async () => {
+    const game = await createGame("user_a");
+    const { model, calls } = scriptedModel([
+      [...text("t", "Planning the whole game in my head..."), { type: "finish", finishReason: { unified: "length", raw: "length" }, usage: { inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 24000, text: 24000, reasoning: undefined } } }],
+      [call("w", "write_file", { path: "src/main.ts", content: "start()" }), finish("tool-calls")],
+      [...text("t2", "Done."), finish("stop")],
+    ]);
+    use(model);
+    await createRun("user_a", game.id, { kind: "prompt", text: "build" });
+    await settled();
+    expect(calls()).toBe(3);
+    expect(JSON.stringify(model.doStreamCalls[1]!.prompt.at(-1))).toContain("cut off at the output limit");
+    expect(sandbox.files.get("src/main.ts")).toBe("start()");
+  });
+
   it("stops after repeated failing edits instead of looping", async () => {
     const game = await createGame("user_a");
     const bad = [call("e", "edit_file", { path: "src/main.ts", edits: [{ find: "nope", replace: "x" }] }), finish("tool-calls")];
