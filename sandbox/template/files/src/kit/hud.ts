@@ -22,14 +22,18 @@ export class Hud {
     this.root = document.createElement("div");
     this.root.className = "gs-hud";
     this.root.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:10;font-family:${theme.font ?? "system-ui, sans-serif"};color:${theme.color ?? "#fff"};text-shadow:${theme.shadow ?? "0 2px 6px rgba(0,0,0,.45)"}`;
-    const corner = (css: string) => {
+    // Corners are shared with ui.chip() (same ids), so chips and stats stack instead of overlapping.
+    const corner = (css: string, id?: string) => {
+      const existing = id ? (document.getElementById(id) as HTMLDivElement | null) : null;
+      if (existing) return existing;
       const el = document.createElement("div");
+      if (id) el.id = id;
       el.style.cssText = `position:absolute;display:flex;flex-direction:column;gap:8px;${css}`;
       this.root.appendChild(el);
       return el;
     };
-    this.left = corner("left:max(16px,env(safe-area-inset-left));top:16px;align-items:flex-start");
-    this.right = corner("right:max(16px,env(safe-area-inset-right));top:16px;align-items:flex-end");
+    this.left = corner("left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));align-items:flex-start", "gs-corner-left");
+    this.right = corner("right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));align-items:flex-end", "gs-corner-right");
     this.center = corner("left:50%;top:22%;transform:translateX(-50%);align-items:center");
     const style = document.createElement("style");
     style.textContent = "@keyframes gs-toast{0%{opacity:0;transform:translateY(12px) scale(.9)}15%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}";

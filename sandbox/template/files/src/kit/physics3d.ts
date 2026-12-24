@@ -160,7 +160,7 @@ export type Physics = {
 
 let loading: Promise<Rapier> | null = null;
 
-/** Loads Rapier once (about 1.2 MB gzipped, from the bundle, no network). */
+/** Loads Rapier once (its own 4.3 MB chunk, about 1.7 MB gzipped; bundled, no network). */
 export function loadRapier(): Promise<Rapier> {
   loading ??= import("@dimforge/rapier3d-compat").then(async (mod) => {
     const R: Rapier = mod.default ?? mod;

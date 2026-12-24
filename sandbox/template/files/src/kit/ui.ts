@@ -243,13 +243,13 @@ export const ui = {
     const value = c.querySelector("span")!;
     let parent = options.parent;
     if (!parent) {
-      const id = `gs-chips-${options.corner ?? "left"}`;
+      const id = `gs-corner-${options.corner ?? "left"}`;
       parent = document.getElementById(id) ?? undefined;
       if (!parent) {
         parent = el("div", "gs-ui");
         parent.id = id;
         const side = options.corner === "right" ? "right:max(16px,env(safe-area-inset-right))" : "left:max(16px,env(safe-area-inset-left))";
-        parent.style.cssText = `position:fixed;top:max(16px,env(safe-area-inset-top));${side};display:flex;flex-direction:column;gap:10px;align-items:${options.corner === "right" ? "flex-end" : "flex-start"};z-index:11;pointer-events:none`;
+        parent.style.cssText = `position:fixed;top:max(16px,env(safe-area-inset-top));${side};display:flex;flex-direction:column;gap:8px;align-items:${options.corner === "right" ? "flex-end" : "flex-start"};z-index:11;pointer-events:none`;
         document.body.appendChild(parent);
       }
     }

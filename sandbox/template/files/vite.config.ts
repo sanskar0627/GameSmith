@@ -76,6 +76,15 @@ export default defineConfig({
       "three/examples/jsm/utils/BufferGeometryUtils.js",
       "three/examples/jsm/environments/RoomEnvironment.js",
       "three/examples/jsm/geometries/RoundedBoxGeometry.js",
+      // Kit engine layer (render pipeline, sky, animation) and Rapier physics.
+      "three/examples/jsm/postprocessing/FXAAPass.js",
+      "three/examples/jsm/postprocessing/SMAAPass.js",
+      "three/examples/jsm/postprocessing/GTAOPass.js",
+      "three/examples/jsm/postprocessing/OutlinePass.js",
+      "three/examples/jsm/objects/Sky.js",
+      "three/examples/jsm/utils/SkeletonUtils.js",
+      "three/examples/jsm/loaders/GLTFLoader.js",
+      "@dimforge/rapier3d-compat",
     ],
   },
   // three.js alone is ~700 kB; that's expected for a 3D game.
