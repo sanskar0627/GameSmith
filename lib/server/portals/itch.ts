@@ -1,6 +1,6 @@
 import "server-only";
 
-import { spawn as nodeSpawn } from "node:child_process";
+import { spawn as nodeSpawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 
 import { serverEnv } from "@/lib/env";
@@ -80,8 +80,10 @@ export type ButlerPush = {
   apiKey: string;
   home: string;
   timeoutMs?: number;
-  spawn?: typeof nodeSpawn;
+  spawn?: Spawn;
 };
+
+export type Spawn = (command: string, args: string[], options: SpawnOptions) => ChildProcess;
 
 export function scrub(text: string, secret: string): string {
   return secret ? text.split(secret).join("[key]") : text;
@@ -90,14 +92,14 @@ export function scrub(text: string, secret: string): string {
 export function butlerPush(input: ButlerPush): Promise<{ ok: boolean; log: string }> {
   if (!ITCH_TARGET.test(input.target)) return Promise.resolve({ ok: false, log: "Invalid itch.io game." });
   if (!ITCH_CHANNEL.test(input.channel)) return Promise.resolve({ ok: false, log: "Invalid channel name." });
-  const spawn = input.spawn ?? nodeSpawn;
+  const spawn: Spawn = input.spawn ?? nodeSpawn;
   return new Promise((resolve) => {
     let log = "";
     const append = (chunk: Buffer | string) => {
       log = (log + scrub(chunk.toString(), input.apiKey)).slice(-20_000);
     };
     const child = spawn(input.butler, ["push", input.zipPath, `${input.target}:${input.channel}`, "--userversion", input.userVersion, "--if-changed"], {
-      env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: input.home, BUTLER_API_KEY: input.apiKey, BUTLER_NO_TELEMETRY: "1" },
+      env: { NODE_ENV: "production", PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: input.home, BUTLER_API_KEY: input.apiKey, BUTLER_NO_TELEMETRY: "1" },
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
     });
@@ -111,12 +113,12 @@ export function butlerPush(input: ButlerPush): Promise<{ ok: boolean; log: strin
     }, input.timeoutMs ?? 10 * 60_000);
     child.stdout?.on("data", append);
     child.stderr?.on("data", append);
-    child.on("error", (error) => {
+    child.on("error", (error: Error) => {
       clearTimeout(timer);
       append(`\n${error.message}\n`);
       resolve({ ok: false, log });
     });
-    child.on("close", (code) => {
+    child.on("close", (code: number | null) => {
       clearTimeout(timer);
       resolve({ ok: code === 0, log });
     });
