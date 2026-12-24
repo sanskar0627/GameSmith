@@ -14,11 +14,20 @@ export const ease = {
   outCubic: (k: number) => 1 - (1 - k) ** 3,
   outBack: (k: number) => 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2,
   inOutSine: (k: number) => -(Math.cos(Math.PI * k) - 1) / 2,
+  outElastic: (k: number) => (k === 0 || k === 1 ? k : Math.pow(2, -10 * k) * Math.sin((k * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1),
+  outQuad: (k: number) => 1 - (1 - k) * (1 - k),
 };
 
 export const juice = {
-  tween(duration: number, step: (k: number) => void, done?: () => void) {
-    tweens.push({ t: 0, duration, step, done });
+  /** Calls step(k) with k going 0..1 over `duration` seconds (pass an ease to shape it). */
+  tween(duration: number, step: (k: number) => void, done?: () => void, easing: (k: number) => number = (k) => k) {
+    tweens.push({ t: 0, duration, step: (k) => step(easing(k)), done });
+  },
+  /** Removes all running tweens (level reset). */
+  clear() {
+    tweens.length = 0;
+    shake = 0;
+    hitStop = 0;
   },
   /** Squash on impact, then spring back. */
   squash(object: Object3D, amount = 0.3, duration = 0.25) {
@@ -41,10 +50,18 @@ export const juice = {
   hitStop(seconds = 0.06) {
     hitStop = Math.max(hitStop, seconds);
   },
-  /** Returns the dt the game should use (0 during hit-stop). */
+  /** Current shake strength (FollowCamera applies it on its own). */
+  shakeAmount(): number {
+    return shake;
+  },
+  /**
+   * Advances tweens, shake decay and hit-stop. Returns the dt the game should
+   * use (0 during hit-stop). Pass the camera only when NOT using FollowCamera
+   * (the rig applies shake itself, after smoothing).
+   */
   update(dt: number, camera?: Camera): number {
     for (let i = tweens.length - 1; i >= 0; i--) {
-      const tw = tweens[i];
+      const tw = tweens[i]!;
       tw.t = Math.min(tw.duration, tw.t + dt);
       tw.step(tw.t / tw.duration);
       if (tw.t >= tw.duration) {
@@ -52,9 +69,11 @@ export const juice = {
         tw.done?.();
       }
     }
-    if (camera && shake > 0) {
-      camera.position.x += (Math.random() - 0.5) * shake;
-      camera.position.y += (Math.random() - 0.5) * shake;
+    if (shake > 0) {
+      if (camera) {
+        camera.position.x += (Math.random() - 0.5) * shake;
+        camera.position.y += (Math.random() - 0.5) * shake;
+      }
       shake = Math.max(0, shake - dt * 1.5);
     }
     if (hitStop > 0) {

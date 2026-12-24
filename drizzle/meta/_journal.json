@@ -36,6 +36,13 @@
       "when": 1792166986664,
       "tag": "0004_agent_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798120017002,
+      "tag": "0005_game_memory",
+      "breakpoints": true
     }
   ]
 }

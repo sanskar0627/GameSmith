@@ -34,13 +34,13 @@ const sonnet = getModel("anthropic/claude-sonnet-5-5")!;
 
 let bus: MemoryBus;
 let sandbox: ReturnType<typeof fakeSandbox>;
-let running: Promise<void>[];
+let running: Promise<unknown>[];
 
 function useModel(model: ReturnType<typeof scriptedModel>["model"], options: { cancelPollMs?: number } = {}) {
   setAgentRuntimeForTests({
     bus,
     inline: (runId) => {
-      const p = executeRun(runId, { bus, modelFor: () => model, sandbox: () => sandbox.client, heartbeatMs: 50, ...options });
+      const p = executeRun(runId, { bus, modelFor: () => model, sandbox: () => sandbox.client, heartbeatMs: 50, playtest: null, ...options });
       running.push(p);
       return p;
     },

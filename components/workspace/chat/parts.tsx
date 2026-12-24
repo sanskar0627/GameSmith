@@ -57,6 +57,7 @@ const TOOL = {
   read_file: { icon: FileSearch, label: "Read" },
   write_file: { icon: FilePlus, label: "Write" },
   replace_text: { icon: FilePen, label: "Edit" },
+  edit_file: { icon: FilePen, label: "Edit" },
   delete_file: { icon: FileX, label: "Delete" },
 } as const;
 

@@ -1,0 +1,109 @@
+import "server-only";
+
+import { generateText, Output, type LanguageModel } from "ai";
+
+import { planSchema, type GamePlan } from "@/lib/workspace/plan";
+import type { GameBrief } from "@/lib/workspace/types";
+
+import { GENRES, genreCatalog, getGenre, renderGenre, type GenrePlaybook } from "./knowledge/genres";
+import { STYLES, styleCatalog, getStyle } from "./knowledge/styles";
+import type { SdkUsage } from "./usage";
+
+/**
+ * Turns an approved brief into a structured build plan: genre playbook,
+ * art direction, mechanics, controls, files and an acceptance checklist.
+ * A cheap model does it (router task "plan"); if that fails, a
+ * deterministic plan from the brief and the playbook is used instead, so
+ * a build never waits on the helper.
+ */
+
+const KEYWORDS: Record<string, RegExp> = {
+  platformer: /platform|jump|mario|collect.*(coin|star)/i,
+  "endless-runner": /runner|endless|lane|dodge.*(run|forward)|subway/i,
+  "arena-shooter": /shoot|shooter|twin.?stick|bullet|blaster|asteroids/i,
+  puzzle: /puzzle|sokoban|match.?3|grid|tile|push.*box|connect/i,
+  racing: /rac(e|ing|er)|kart|drift|car|lap/i,
+  "tower-defense": /tower|defen[cs]e|creep|waves.*path/i,
+  "physics-sandbox": /physics|topple|stack|launch|catapult|slingshot|knock/i,
+  rhythm: /rhythm|beat|music|dance|notes/i,
+  survival: /survivor|survival|horde|roguelite|vampire/i,
+  flyer: /fly|flight|plane|space ?ship|rings|jet/i,
+  brawler: /brawl|fight|melee|punch|combo|beat.?em/i,
+};
+
+export function detectGenre(text: string): GenrePlaybook | undefined {
+  const explicit = GENRES.find((g) => new RegExp(`\\b${g.id}\\b`, "i").test(text));
+  if (explicit) return explicit;
+  for (const [id, re] of Object.entries(KEYWORDS)) if (re.test(text)) return getGenre(id);
+  return undefined;
+}
+
+export function detectStyle(text: string) {
+  const explicit = STYLES.find((s) => new RegExp(`\\b${s.id}\\b`, "i").test(text));
+  if (explicit) return explicit;
+  const loose = STYLES.find((s) => text.toLowerCase().includes(s.name.toLowerCase()));
+  return loose;
+}
+
+/** Deterministic plan from a brief (no model). Pure. */
+export function planFromBrief(brief: GameBrief): GamePlan {
+  const text = [brief.title, brief.pitch, brief.loop, brief.goal, brief.challenge, brief.world, brief.style, brief.feel].join(" \n");
+  const genre = detectGenre(text);
+  const style = detectStyle(brief.style) ?? detectStyle(text);
+  const controls = brief.controls.length
+    ? brief.controls.map((c) => ({ keys: c.keys.slice(0, 6), action: c.action }))
+    : [{ keys: ["WASD"], action: "Move" }];
+  return planSchema.parse({
+    genre: genre?.id ?? "custom",
+    style: style?.id ?? "custom",
+    title: brief.title,
+    coreLoop: brief.loop || genre?.loop || brief.pitch,
+    mechanics: [...(genre?.mechanics.slice(0, 3) ?? []), brief.challenge].filter(Boolean).slice(0, 12),
+    controls,
+    camera: genre?.camera ?? "Follow camera that keeps the player and what's ahead in view.",
+    physics: genre?.physics ?? "Simple overlap tests from the kit.",
+    artDirection: `${style?.name ?? "Custom"}: ${brief.style}. ${brief.world}`.slice(0, 400),
+    audio: "Kit sfx for every action; a Sequencer loop if music fits.",
+    winLose: brief.goal || "Win by reaching the goal; lose on running out of health or time.",
+    files: (genre?.modules ?? ["src/game/world.ts (level)", "src/game/player.ts", "src/game/hud.ts", "src/main.ts"]).map((m) => {
+      const [path, ...rest] = m.split(" ");
+      return { path: path!, purpose: rest.join(" ").replace(/^\(|\)$/g, "") || "Game module" };
+    }),
+    acceptance: [...(genre?.acceptance ?? ["Player controls respond immediately", "There is a way to win or lose", "Restart works"]), "Title screen starts on any key or tap"].slice(0, 12),
+  });
+}
+
+const PLANNER = `You are the planner for GameSmith, which builds small polished three.js browser games with a fixed kit.
+Expand the approved brief into a build plan. Choose genre and style ids from the catalogs ("custom" only if nothing fits).
+Keep it buildable in one session by one agent: 4 to 8 files under src/game/ plus src/main.ts. Mechanics are concrete (numbers where useful). Acceptance items are observable checks a playtester could verify.
+
+Genres:
+${genreCatalog()}
+
+Art directions:
+${styleCatalog()}`;
+
+export type PlanResult = { plan: GamePlan; source: "model" | "fallback"; usage?: SdkUsage; error?: string };
+
+export async function expandBrief(brief: GameBrief, model: LanguageModel | null, abortSignal?: AbortSignal): Promise<PlanResult> {
+  const fallback = planFromBrief(brief);
+  if (!model) return { plan: fallback, source: "fallback" };
+  try {
+    const genre = getGenre(fallback.genre);
+    const result = await generateText({
+      model,
+      instructions: PLANNER,
+      prompt: `Brief:\n${JSON.stringify(brief, null, 1)}${genre ? `\n\nLikely playbook:\n${renderGenre(genre)}` : ""}`,
+      output: Output.object({ schema: planSchema }),
+      maxRetries: 2,
+      abortSignal: abortSignal ?? AbortSignal.timeout(60_000),
+    });
+    const plan = result.output as GamePlan;
+    // Unknown ids fall back to what the brief implies.
+    if (!getGenre(plan.genre)) plan.genre = fallback.genre;
+    if (!getStyle(plan.style)) plan.style = fallback.style;
+    return { plan, source: "model", usage: result.totalUsage as SdkUsage };
+  } catch (error) {
+    return { plan: fallback, source: "fallback", error: (error as Error).message?.slice(0, 200) };
+  }
+}

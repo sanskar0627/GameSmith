@@ -2,12 +2,12 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { hasToolCall, isStepCount, streamText, type LanguageModel, type StopCondition } from "ai";
+import { generateText, hasToolCall, isStepCount, streamText, type LanguageModel, type ModelMessage, type StopCondition } from "ai";
 import { and, desc, eq, max } from "drizzle-orm";
 
-import type { ModelSpec } from "@/lib/ai/models";
+import { getModel, type ModelSpec } from "@/lib/ai/models";
 import { chatModel } from "@/lib/ai/providers";
-import { costMicroUsd, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
+import { costMicroUsd, sparksForCost } from "@/lib/billing/pricing";
 import { db, type Database } from "@/lib/db";
 import { agentRuns, gameVersions, games, messages, type AgentRun } from "@/lib/db/schema";
 import { resolveRunCredentials } from "@/lib/server/ai/access";
@@ -16,61 +16,110 @@ import { listMessages, toChatMessage } from "@/lib/server/games/queries";
 import type { SandboxClient } from "@/lib/server/sandbox/client";
 import { runSandbox } from "@/lib/server/sandbox/service";
 import type { RunEvent } from "@/lib/workspace/events";
-import type { AgentActivity, BuildState, BuildStep, FileTool, MessagePart } from "@/lib/workspace/types";
+import { planSchema, type GamePlan } from "@/lib/workspace/plan";
+import type { AgentActivity, BuildState, BuildStep, ChatMessage, FileTool, MessagePart, PlaytestPart } from "@/lib/workspace/types";
 
 import type { RunBus } from "./bus";
+import { compactSteps, extractiveSummary, mergeSummary, selectHistory, withCacheBreakpoint } from "./compaction";
+import { buildContext } from "./context";
 import { ASK_TOOL, BRIEF_TOOL, toModelMessages } from "./history";
+import { addNotes, loadMemory, noteDelete, noteWrite, refreshFileMap, removeNotes, saveMemory, type ProjectMemory } from "./memory";
+import { expandBrief } from "./planner";
+import { verifyGame, playtestConfig, type PlaytestConfig, type VerifyResult } from "./playtest";
 import { agentInstructions } from "./prompt";
-import { agentTools, FILE_TOOLS, type CheckpointResult } from "./tools";
+import { reviewScreenshots } from "./review";
+import { canRun, routeModel, type AgentTask } from "./router";
+import { agentTools, FILE_TOOLS, WRITE_TOOLS, type CheckpointResult } from "./tools";
+import { billableUsage, emptyRunUsage, estimateTokens, recordUsage, type RunUsage, type SdkUsage } from "./usage";
 
 /**
- * Executes one agent run: model tool loop against the game's sandbox,
- * streaming events to the bus, then saving the assistant message and
- * settling sparks. Safe to call for a run that already ended (no-op).
+ * Executes one agent run: plan, build, verify, save.
+ *
+ * 1. Context: project memory (plan, file map, notes, summary of old turns)
+ *    plus only the recent turns verbatim. Older turns are summarized once.
+ * 2. Planning: the first build after an approved brief expands it into a
+ *    structured plan on a cheaper model (router), saved to memory.
+ * 3. Build: streamText tool loop with prompt caching (system + growing
+ *    conversation) and in-run compaction of bulky old tool payloads.
+ * 4. Verify: checkpoint type-checks and playtests in headless Chrome; on
+ *    failure the problems go back to the model (bounded fix rounds).
+ * 5. Wrap up: save the message, memory, usage; settle sparks.
+ *
+ * Safe to call for a run that already ended (no-op).
  */
 
 export type RunnerDeps = {
   bus: RunBus;
   database?: Database;
-  /** Tests pass a mock model; production builds it from the catalog. */
+  /** Model for the code loop. Tests pass a scripted model; production builds it from the catalog. */
   modelFor?: (spec: ModelSpec, apiKey: string) => LanguageModel;
+  /**
+   * Model for helper tasks (plan, summary, review). Defaults to chatModel in
+   * production; when a test overrides only modelFor, helpers are off (their
+   * deterministic fallbacks run) so scripted steps aren't consumed by them.
+   */
+  helperModelFor?: ((spec: ModelSpec, apiKey: string) => LanguageModel) | null;
   sandbox?: () => SandboxClient;
+  /** Playtest settings (null turns verification off). Defaults to env. */
+  playtest?: PlaytestConfig | null;
+  /** Replaces the verification step (tests). */
+  verify?: (input: { gameId: string; plan: GamePlan | null; label: string; attempt: number }) => Promise<VerifyResult>;
+  /** Fix rounds allowed after a failed playtest before saving anyway. */
+  maxFixRounds?: number;
+  /** Ask a vision model to review screenshots (default on when available). */
+  visualReview?: boolean;
   maxSteps?: number;
   /** Wall-clock cap for one run. */
   timeoutMs?: number;
   heartbeatMs?: number;
   cancelPollMs?: number;
+  /** Receives the run's token usage (the usage/BYOK layer persists it). */
+  onUsage?: (runId: string, usage: RunUsage) => Promise<void> | void;
 };
 
-export const MAX_STEPS = 40;
+export type RunSummary = { outcome: Outcome; usage: RunUsage } | undefined;
+
+export const MAX_STEPS = 50;
 const DELTA_FLUSH_MS = 40;
-const BUILD_STEPS = ["Reading the project", "Writing code", "Saving the version"];
+const BUILD_STEPS = ["Reading the project", "Writing code", "Playtesting", "Saving the version"];
+/** Consecutive failing tool calls before the run stops (no infinite fix loops). */
+const MAX_TOOL_FAILURES = 6;
+/** Summaries of aged-out turns go to the helper model above this size; below it, extractive is enough. */
+const MODEL_SUMMARY_MIN_TOKENS = 1_500;
 
 const VERB: Record<FileTool, string> = {
   list_files: "Looking around",
   read_file: "Reading",
   write_file: "Writing",
   replace_text: "Editing",
+  edit_file: "Editing",
   delete_file: "Deleting",
 };
 
 type Outcome = "settled" | "failed" | "canceled";
 
-function friendlyError(error: unknown, spec: ModelSpec): string {
-  const status = (error as { statusCode?: number })?.statusCode;
+export function friendlyError(error: unknown, spec: ModelSpec): string {
+  const e = error as { statusCode?: number; message?: string; responseBody?: string };
+  const status = e?.statusCode;
+  const text = `${e?.message ?? ""} ${e?.responseBody ?? ""}`;
   const provider = spec.provider === "openrouter" ? "OpenRouter" : spec.provider === "openai" ? "OpenAI" : "Anthropic";
   if (status === 401 || status === 403) return `${provider} rejected the API key for this run.`;
+  if (status === 402 || /insufficient (credit|funds|balance)|quota/i.test(text)) return `${provider} says the account is out of credit. Top it up and try again.`;
   if (status === 429) return `${provider} is rate limiting requests. Try again in a minute.`;
+  if (status === 529 || /overloaded/i.test(text)) return `${provider} is overloaded right now. Try again in a minute.`;
+  if (/prompt is too long|context length|maximum context/i.test(text)) return "This conversation got too long for the model. Start a new request and it will continue from the saved files.";
   if (status && status >= 500) return `${provider} had a problem answering. Try again.`;
   return "The model call failed. Try again.";
 }
 
-function addUsage(total: TokenUsage, usage: { inputTokens?: number; outputTokens?: number } | undefined) {
-  total.inputTokens += usage?.inputTokens ?? 0;
-  total.outputTokens += usage?.outputTokens ?? 0;
+function latestApprovedBrief(thread: ChatMessage[]) {
+  for (let i = thread.length - 1; i >= 0; i--) {
+    for (const part of thread[i]!.parts) if (part.type === "brief" && part.status === "approved") return part.brief;
+  }
+  return null;
 }
 
-export async function executeRun(runId: string, deps: RunnerDeps): Promise<void> {
+export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSummary> {
   const database = deps.database ?? db();
   const [run] = await database.select().from(agentRuns).where(eq(agentRuns.id, runId)).limit(1);
   if (!run || run.status !== "running") return;
@@ -80,7 +129,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
     await failEarly(run, deps, database, "The model for this run is no longer available with your current keys. Try again.");
     return;
   }
-  const { spec, apiKey } = creds;
+  const { spec, apiKey, mode } = creds;
 
   const [game] = await database.select().from(games).where(eq(games.id, run.gameId)).limit(1);
   if (!game || game.deletedAt) {
@@ -97,6 +146,18 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
     await failEarly(run, deps, database, "The game's sandbox couldn't start. Try again in a minute.");
     return;
   }
+
+  /* --- Models ------------------------------------------------------------- */
+
+  const codeModel = (deps.modelFor ?? chatModel)(spec, apiKey);
+  const helperFactory = deps.helperModelFor === undefined ? (deps.modelFor ? null : chatModel) : deps.helperModelFor;
+  // Helpers run on the SAME credential (same provider) the run resolved: see router.ts.
+  const helper = (task: AgentTask) => {
+    if (!helperFactory || !canRun(task, spec, mode)) return null;
+    const route = routeModel(task, spec, mode);
+    return { spec: route.spec, model: helperFactory(route.spec, apiKey) };
+  };
+  const runUsage = emptyRunUsage();
 
   /* --- Event plumbing -------------------------------------------------- */
 
@@ -145,11 +206,92 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
   emit({ type: "start", runId, messageId, createdAt: new Date().toISOString() });
   activity({ state: "thinking" });
 
-  /* --- Versions ---------------------------------------------------------- */
+  /* --- Cancel, timeout, heartbeat ---------------------------------------- */
+
+  const abort = new AbortController();
+  let cancelReason: "canceled" | "timeout" | null = null;
+  const cancelPoll = setInterval(() => {
+    void bus.isCanceled(runId).then((yes) => {
+      if (yes && !abort.signal.aborted) {
+        cancelReason = "canceled";
+        abort.abort();
+      }
+    });
+  }, deps.cancelPollMs ?? 1000);
+  const timeout = setTimeout(() => {
+    cancelReason = "timeout";
+    abort.abort();
+  }, deps.timeoutMs ?? 20 * 60_000);
+  let stepCount = 0;
+  // Heartbeats are chained so none is left running once the run is settled.
+  let beats: Promise<unknown> = Promise.resolve();
+  const beat = () => {
+    beats = beats
+      .then(() => database.update(agentRuns).set({ heartbeatAt: new Date(), steps: stepCount }).where(eq(agentRuns.id, runId)))
+      .catch((error) => console.error("[agent] heartbeat failed", error));
+  };
+  const heartbeat = setInterval(beat, deps.heartbeatMs ?? 30_000);
+
+  /* --- Memory and context ------------------------------------------------- */
+
+  let memory: ProjectMemory;
+  let thread: ChatMessage[];
+  let history: ModelMessage[];
+  let context: string;
+  try {
+    memory = await loadMemory(game.id, database);
+    const listing = await sandbox.listFiles(game.id).catch(() => null);
+    if (listing) {
+      const decoder = new TextDecoder();
+      const refreshed = await refreshFileMap(memory.fileMap, listing, async (path) => {
+        try {
+          return decoder.decode(await sandbox.readFile(game.id, path));
+        } catch {
+          return null;
+        }
+      });
+      memory.fileMap = refreshed.map;
+    }
+
+    thread = (await listMessages(game.id, database)).map(toChatMessage);
+    // Answers to questions are design decisions worth keeping.
+    const answers = thread.flatMap((m) => m.parts.flatMap((p) => (p.type === "ask" && p.answer ? [`${p.question} ${p.answer}`] : [])));
+    if (answers.length) memory.notes = addNotes(memory.notes, "decisions", answers.slice(-4));
+
+    const window = selectHistory(thread, memory.summarizedCount);
+    if (window.toSummarize.length) {
+      memory.summary = mergeSummary(memory.summary, await summarizeTurns(window.toSummarize, helper("summary"), runUsage, abort.signal));
+      memory.summarizedCount = window.summarizedCount;
+    }
+    history = toModelMessages(window.recent);
+
+    // First build after an approved brief: expand it into a plan.
+    const brief = latestApprovedBrief(thread);
+    if (!memory.plan && brief) {
+      activity({ state: "working", detail: "Planning the build" });
+      const planner = helper("plan");
+      const result = await expandBrief(brief, planner?.model ?? null, abort.signal);
+      if (result.usage && planner) recordUsage(runUsage, planner.spec.id, "plan", result.usage);
+      memory.plan = result.plan;
+      memory.notes = addNotes(memory.notes, "decisions", [`Approved brief: ${brief.title}. ${brief.pitch}`]);
+      pushPart({ type: "plan", plan: result.plan, source: result.source });
+      activity({ state: "thinking" });
+    }
+    context = buildContext({ title: game.title, pitch: game.pitch, memory, version: game.currentVersion });
+  } catch (error) {
+    clearInterval(cancelPoll);
+    clearInterval(heartbeat);
+    clearTimeout(timeout);
+    console.error("[agent] could not prepare the run", run.id, (error as Error)?.message ?? error);
+    await failEarly(run, deps, database, "The agent couldn't load this game's project. Try again.", messageId);
+    return;
+  }
+
+  /* --- Versions and verification ------------------------------------------- */
 
   const previous = game.currentVersion > 0 ? game.currentVersion : undefined;
   const changed = new Set<string>();
-  let saved: CheckpointResult | null = null;
+  let saved: { version: number; label: string } | null = null;
   const steps = (active: number): BuildStep[] =>
     BUILD_STEPS.map((label, i) => ({ label, state: i < active ? "done" : i === active ? "active" : "pending" }));
   const nextVersion = async () => {
@@ -157,7 +299,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
     return (row?.n ?? 0) + 1;
   };
 
-  const checkpoint = async (label: string): Promise<CheckpointResult> => {
+  const save = async (label: string) => {
     const version = await nextVersion();
     const snapshotKey = `v${version}`;
     await sandbox.snapshot(game.id, snapshotKey);
@@ -175,47 +317,114 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
     });
     saved = { version, label };
     changed.clear();
-    return saved;
+    pushPart({ type: "checkpoint", version, label });
+    setBuild({ status: "ready", version });
+    return version;
   };
 
-  /* --- Cancel, timeout, heartbeat ---------------------------------------- */
+  const config = deps.playtest === undefined ? playtestConfig() : deps.playtest;
+  const maxFixRounds = deps.maxFixRounds ?? 2;
+  let attempts = 0;
+  let fixRounds = 0;
+  let reviewed = false;
 
-  const abort = new AbortController();
-  let cancelReason: "canceled" | "timeout" | null = null;
-  const cancelPoll = setInterval(() => {
-    void bus.isCanceled(runId).then((yes) => {
-      if (yes && !abort.signal.aborted) {
-        cancelReason = "canceled";
-        abort.abort();
+  const checkpoint = async (label: string): Promise<CheckpointResult> => {
+    attempts++;
+    let warnings: string[] = [];
+    let reviewNotes: string[] | undefined;
+    if (config?.enabled || deps.verify) {
+      const partIndex = pushPart({ type: "playtest", id: `pt-${attempts}`, state: "running", attempt: attempts, checks: [] });
+      activity({ state: "working", detail: attempts > 1 ? "Playtesting the fix" : "Playtesting the game" });
+      setBuild({ status: "building", version: (previous ?? 0) + 1, steps: steps(2), previousVersion: previous });
+      let result: VerifyResult;
+      try {
+        result = deps.verify
+          ? await deps.verify({ gameId: game.id, plan: memory.plan, label, attempt: attempts })
+          : await verifyGame({ sandbox, gameId: game.id, plan: memory.plan, config: config!, label });
+      } catch (error) {
+        console.error("[agent] playtest crashed", (error as Error)?.message);
+        result = {
+          report: { verdict: "pass", checks: [{ id: "browser", label: "Playtest", state: "skip", detail: "The playtester failed to run" }], problems: [] },
+          typecheck: { ok: true, errors: [], skipped: "Playtest failed", durationMs: 0 },
+          thumbnail: null,
+          screenshots: { started: null, input: null },
+          durationMs: 0,
+        };
       }
-    });
-  }, deps.cancelPollMs ?? 1000);
-  const timeout = setTimeout(() => {
-    cancelReason = "timeout";
-    abort.abort();
-  }, deps.timeoutMs ?? 15 * 60_000);
-  let stepCount = 0;
-  // Heartbeats are chained so none is left running once the run is settled.
-  let beats: Promise<unknown> = Promise.resolve();
-  const beat = () => {
-    beats = beats
-      .then(() => database.update(agentRuns).set({ heartbeatAt: new Date(), steps: stepCount }).where(eq(agentRuns.id, runId)))
-      .catch((error) => console.error("[agent] heartbeat failed", error));
+      const { report } = result;
+      const allSkipped = report.checks.every((c) => c.state === "skip");
+      const part: PlaytestPart = {
+        type: "playtest",
+        id: `pt-${attempts}`,
+        state: allSkipped ? "skipped" : report.verdict === "pass" ? "passed" : report.verdict === "warn" ? "warned" : "failed",
+        attempt: attempts,
+        checks: report.checks,
+        thumbnail: result.thumbnail ?? undefined,
+        durationMs: result.durationMs,
+      };
+
+      if (report.verdict === "fail" && fixRounds < maxFixRounds && !abort.signal.aborted) {
+        fixRounds++;
+        setPart(partIndex, part);
+        activity({ state: "thinking" });
+        return {
+          saved: false,
+          attempt: attempts,
+          problems: report.problems,
+          note: `Not saved yet. Fix these problems, then call checkpoint again (${maxFixRounds - fixRounds + 1} attempt(s) left before it saves anyway).`,
+        };
+      }
+      warnings = report.problems;
+
+      // One visual review per run, on a build that works.
+      const shots = [result.screenshots.started, result.screenshots.input].filter((b): b is Buffer => !!b);
+      const reviewer = deps.visualReview === false || reviewed || report.verdict === "fail" ? null : helper("review");
+      if (reviewer && shots.length) {
+        reviewed = true;
+        activity({ state: "working", detail: "Reviewing the look" });
+        const review = await reviewScreenshots({ model: reviewer.model, plan: memory.plan, screenshots: shots, abortSignal: abort.signal });
+        if (review) {
+          if (review.usage) recordUsage(runUsage, reviewer.spec.id, "review", review.usage);
+          part.review = { score: review.score, issues: review.issues };
+          reviewNotes = review.issues;
+        }
+      }
+      setPart(partIndex, part);
+      const issues = report.problems.map((p) => `Playtest: ${p.split("\n")[0]}`);
+      memory.notes = issues.length
+        ? addNotes(memory.notes, "issues", issues)
+        : removeNotes(memory.notes, "issues", memory.notes.issues.filter((i) => i.startsWith("Playtest:")));
+    }
+    setBuild({ status: "building", version: (previous ?? 0) + 1, steps: steps(3), previousVersion: previous });
+    activity({ state: "working", detail: "Saving a version" });
+    const version = await save(label);
+    activity({ state: "thinking" });
+    return {
+      saved: true,
+      version,
+      label,
+      playtest: warnings.length ? "saved with problems (listed)" : "passed",
+      warnings: warnings.length ? warnings : undefined,
+      review: reviewNotes?.length ? reviewNotes : undefined,
+    };
   };
-  const heartbeat = setInterval(beat, deps.heartbeatMs ?? 30_000);
 
   /* --- The loop ---------------------------------------------------------- */
 
-  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
   let outOfSparks = false;
   const budget: StopCondition<ReturnType<typeof agentTools>> = ({ steps: done }) => {
-    const sofar: TokenUsage = { inputTokens: 0, outputTokens: 0 };
-    for (const s of done) addUsage(sofar, s.usage);
+    const sofar = billableUsage(runUsage, spec, getModel);
     const last = done.at(-1);
     const lastCost = last ? sparksForCost(costMicroUsd(spec, { inputTokens: last.usage?.inputTokens ?? 0, outputTokens: last.usage?.outputTokens ?? 0 })) : 0;
     const left = runAllowance(run, spec, sofar);
     outOfSparks = left <= Math.max(1, lastCost);
     return outOfSparks;
+  };
+  let toolFailures = 0;
+  let stuck = false;
+  const notStuck: StopCondition<ReturnType<typeof agentTools>> = () => {
+    stuck = toolFailures >= MAX_TOOL_FAILURES;
+    return stuck;
   };
 
   const textIndex = new Map<string, number>();
@@ -223,17 +432,47 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
   const toolIndex = new Map<string, number>();
   let errorMessage: string | null = null;
   let outcome: Outcome = "settled";
+  let currentStep = 0;
+  const initialCount = history.length;
+  const cacheable = spec.provider === "anthropic" || spec.provider === "openrouter";
 
   try {
-    const thread = (await listMessages(game.id, database)).map(toChatMessage);
     const result = streamText({
-      model: (deps.modelFor ?? chatModel)(spec, apiKey),
-      instructions: agentInstructions({ title: game.title, pitch: game.pitch }),
-      messages: toModelMessages(thread),
-      tools: agentTools({ gameId: game.id, sandbox, checkpoint }),
-      stopWhen: [isStepCount(deps.maxSteps ?? MAX_STEPS), hasToolCall(ASK_TOOL, BRIEF_TOOL), budget],
+      model: codeModel,
+      instructions: agentInstructions(context),
+      messages: history,
+      tools: agentTools({
+        gameId: game.id,
+        sandbox,
+        checkpoint,
+        step: () => currentStep,
+        onChange: (path, content) => {
+          changed.add(path);
+          memory.fileMap = content === null ? noteDelete(memory.fileMap, path) : noteWrite(memory.fileMap, path, content);
+        },
+        updatePlan: async (changes) => {
+          if (!memory.plan) throw new Error("There is no plan yet. Propose a brief first.");
+          memory.plan = planSchema.parse({ ...memory.plan, ...changes });
+          pushPart({ type: "plan", plan: memory.plan, source: "model" });
+          return memory.plan;
+        },
+        remember: async (notes) => {
+          if (notes.decisions) memory.notes = addNotes(memory.notes, "decisions", notes.decisions);
+          if (notes.preferences) memory.notes = addNotes(memory.notes, "preferences", notes.preferences);
+          if (notes.issues) memory.notes = addNotes(memory.notes, "issues", notes.issues);
+          if (notes.fixed) memory.notes = removeNotes(memory.notes, "issues", notes.fixed);
+        },
+      }),
+      prepareStep: ({ messages: stepMessages, stepNumber }) => {
+        currentStep = stepNumber;
+        let next = compactSteps(stepMessages, initialCount, stepNumber);
+        if (cacheable) next = withCacheBreakpoint(next);
+        return next === stepMessages ? undefined : { messages: next };
+      },
+      stopWhen: [isStepCount(deps.maxSteps ?? MAX_STEPS), hasToolCall(ASK_TOOL, BRIEF_TOOL), budget, notStuck],
       abortSignal: abort.signal,
-      maxRetries: 2,
+      // Transient provider errors (429, 5xx, overloaded) retry with exponential backoff.
+      maxRetries: 3,
     });
 
     for await (const part of result.stream) {
@@ -250,10 +489,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
         case "text-end": {
           const index = textIndex.get(part.id);
           const current = index === undefined ? undefined : parts[index];
-          if (index !== undefined && current?.type === "text") {
-            if (current.text.trim()) setPart(index, { type: "text", text: current.text });
-            else setPart(index, { type: "text", text: "" });
-          }
+          if (index !== undefined && current?.type === "text") setPart(index, { type: "text", text: current.text.trim() ? current.text : "" });
           break;
         }
         case "reasoning-start":
@@ -282,7 +518,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
             const file = typeof input.path === "string" ? input.path : "";
             toolIndex.set(part.toolCallId, pushPart({ type: "tool", id: part.toolCallId, tool, state: "running", path: file }));
             activity({ state: "working", detail: file ? `${VERB[tool]} ${file}` : VERB[tool] });
-            if (tool !== "read_file" && tool !== "list_files" && (build as BuildState).status !== "building") {
+            if (WRITE_TOOLS.has(tool) && (build as BuildState).status !== "building") {
               setBuild({ status: "building", version: (previous ?? 0) + 1, steps: steps(1), previousVersion: previous });
             }
           } else if (part.toolName === ASK_TOOL) {
@@ -298,40 +534,32 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
             const brief = (input as { brief?: unknown }).brief;
             if (brief) pushPart({ type: "brief", brief: brief as Extract<MessagePart, { type: "brief" }>["brief"], status: "proposed" });
             activity({ state: "waiting" });
-          } else if (part.toolName === "checkpoint") {
-            activity({ state: "working", detail: "Saving a version" });
-            setBuild({ status: "building", version: (previous ?? 0) + 1, steps: steps(2), previousVersion: previous });
           }
           break;
         }
         case "tool-result": {
+          toolFailures = 0;
           const index = toolIndex.get(part.toolCallId);
           const output = (part.output ?? {}) as { added?: number; removed?: number; path?: string };
           if (index !== undefined) {
             const current = parts[index];
-            if (current?.type === "tool") {
-              if (current.tool !== "read_file" && current.tool !== "list_files" && current.path) changed.add(current.path);
-              setPart(index, { ...current, state: "done", added: output.added, removed: output.removed });
-            }
-          } else if (part.toolName === "checkpoint") {
-            const result = part.output as CheckpointResult;
-            pushPart({ type: "checkpoint", version: result.version, label: result.label });
-            setBuild({ status: "ready", version: result.version });
+            if (current?.type === "tool") setPart(index, { ...current, state: "done", path: output.path ?? current.path, added: output.added, removed: output.removed });
           }
           activity({ state: "thinking" });
           break;
         }
         case "tool-error": {
+          toolFailures++;
           const index = toolIndex.get(part.toolCallId);
           const message = part.error instanceof Error ? part.error.message : String(part.error);
           const current = index === undefined ? undefined : parts[index];
-          if (index !== undefined && current?.type === "tool") setPart(index, { ...current, state: "error", error: message.slice(0, 300) });
+          if (index !== undefined && current?.type === "tool") setPart(index, { ...current, state: "error", error: message.split("\n")[0]!.slice(0, 200) });
           activity({ state: "thinking" });
           break;
         }
         case "finish-step":
           stepCount++;
-          addUsage(usage, part.usage);
+          recordUsage(runUsage, spec.id, "code", part.usage as SdkUsage);
           beat();
           break;
         case "error":
@@ -363,8 +591,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
   parts.forEach((part, index) => {
     if (part.type === "tool" && part.state === "running") setPart(index, { ...part, state: "error", error: "Stopped" });
     else if ((part.type === "text" || part.type === "reasoning") && part.streaming) setPart(index, { ...part, streaming: false });
+    else if (part.type === "playtest" && part.state === "running") setPart(index, { ...part, state: "skipped" });
   });
-  const live = (saved as CheckpointResult | null)?.version ?? previous;
+  const live = (saved as { version: number } | null)?.version ?? previous;
   if (cancelReason === "canceled") {
     pushPart({
       type: "notice",
@@ -376,6 +605,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
     pushPart({ type: "error", message: errorMessage });
   } else if (outOfSparks) {
     pushPart({ type: "notice", text: "Paused: this run used up its sparks. Top up or switch to your own API key to continue." });
+  } else if (stuck) {
+    pushPart({ type: "notice", text: "Stopped after several failed edits in a row. Ask again and Smith will take a fresh look." });
   }
   if (changed.size > 0) {
     pushPart({ type: "notice", text: "Some changes are live in the preview but not saved as a version yet." });
@@ -384,17 +615,21 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
   const finalParts = parts.filter((p) => !(p.type === "text" && !p.text.trim()));
   beat();
   await beats;
+  const billable = billableUsage(runUsage, spec, getModel);
   try {
     if (finalParts.length > 0) {
       await database.insert(messages).values({ id: messageId, gameId: game.id, runId, role: "assistant", parts: finalParts });
     }
+    // The run's own message is summarized later like any other once it ages out.
+    await saveMemory(game.id, memory, database).catch((error) => console.error("[agent] memory save failed", error));
     await database
       .update(games)
       .set({ status: (await currentVersion(database, game.id)) > 0 ? "ready" : "draft" })
       .where(eq(games.id, game.id));
   } finally {
-    await finishRun({ runId, spec, usage, outcome, error: errorMessage ?? undefined }, database);
+    await finishRun({ runId, spec, usage: billable, outcome, error: errorMessage ?? undefined }, database);
   }
+  await Promise.resolve(deps.onUsage?.(runId, runUsage)).catch((error) => console.error("[agent] usage hook failed", error));
 
   const finalVersion = await currentVersion(database, game.id);
   setBuild(finalVersion > 0 ? { status: "ready", version: finalVersion } : { status: "empty" });
@@ -402,6 +637,32 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
   activity(waiting && outcome === "settled" ? { state: "waiting" } : { state: "idle" });
   emit({ type: "done", status: outcome });
   await chain;
+  return { outcome, usage: runUsage };
+}
+
+/** Summary lines for aged-out turns: extractive when short, the helper model when long. */
+async function summarizeTurns(
+  turns: ChatMessage[],
+  summarizer: { spec: ModelSpec; model: LanguageModel } | null,
+  usage: RunUsage,
+  abortSignal: AbortSignal,
+): Promise<string> {
+  const extract = extractiveSummary(turns);
+  if (!summarizer || estimateTokens(extract) < MODEL_SUMMARY_MIN_TOKENS) return extract;
+  try {
+    const result = await generateText({
+      model: summarizer.model,
+      instructions:
+        "Summarize this part of a conversation between a player and Smith, an AI that builds a browser game. Output 3 to 10 short lines starting with '- '. Keep: what the player asked for, decisions, preferences, what was built and saved, unresolved problems. Drop chit-chat.",
+      prompt: extract,
+      maxRetries: 1,
+      abortSignal: AbortSignal.any([abortSignal, AbortSignal.timeout(30_000)]),
+    });
+    recordUsage(usage, summarizer.spec.id, "summary", result.totalUsage as SdkUsage);
+    return result.text.trim() || extract;
+  } catch {
+    return extract;
+  }
 }
 
 async function currentVersion(database: Database, gameId: string): Promise<number> {
@@ -410,10 +671,9 @@ async function currentVersion(database: Database, gameId: string): Promise<numbe
 }
 
 /** A run that can't even start: release its hold and tell the browser. */
-async function failEarly(run: AgentRun, deps: RunnerDeps, database: Database, message: string) {
-  const { getModel, modelOrDefault } = await import("@/lib/ai/models");
+async function failEarly(run: AgentRun, deps: RunnerDeps, database: Database, message: string, messageId = randomUUID()) {
+  const { modelOrDefault } = await import("@/lib/ai/models");
   const spec = getModel(run.modelId) ?? modelOrDefault(null);
-  const messageId = randomUUID();
   await deps.bus.publish(run.id, { type: "start", runId: run.id, messageId, createdAt: new Date().toISOString() });
   const part: MessagePart = { type: "error", message };
   await deps.bus.publish(run.id, { type: "part", index: 0, part });

@@ -20,6 +20,7 @@ const VERB = {
   read_file: "read",
   write_file: "wrote",
   replace_text: "edited",
+  edit_file: "edited",
   delete_file: "deleted",
 } as const;
 
@@ -56,6 +57,11 @@ export function toModelMessages(thread: ChatMessage[]): ModelMessage[] {
     for (const part of message.parts) {
       if (part.type === "text" && part.text.trim()) content.push({ type: "text", text: part.text });
       if (part.type === "checkpoint") content.push({ type: "text", text: `(Saved checkpoint v${part.version}: ${part.label}.)` });
+      if (part.type === "plan") content.push({ type: "text", text: `(Build plan saved: ${part.plan.genre} / ${part.plan.style}.)` });
+      if (part.type === "playtest" && part.state !== "running") {
+        const bad = part.checks.filter((c) => c.state === "fail" || c.state === "warn").map((c) => `${c.label}: ${c.detail ?? c.state}`);
+        content.push({ type: "text", text: `(Playtest ${part.state}${bad.length ? `: ${bad.join("; ")}` : ""}.)` });
+      }
       if (part.type === "ask") {
         content.push({
           type: "tool-call",

@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import type { FileMap, GamePlan, MemoryNotes } from "@/lib/workspace/plan";
 import type { Attachment, MessagePart } from "@/lib/workspace/types";
 
 /**
@@ -355,3 +356,27 @@ export type ProviderKeyRow = typeof providerKeys.$inferSelect;
 export type Wallet = typeof wallets.$inferSelect;
 export type AgentRun = typeof agentRuns.$inferSelect;
 export type Purchase = typeof purchases.$inferSelect;
+
+/**
+ * The agent's durable memory of one game: the build plan, a file map with
+ * one-line summaries and content hashes, design notes, and a summary of
+ * older chat turns. Injected compactly into each run instead of replaying
+ * the whole thread. Lives in the database (not the workspace) so players
+ * can't break it by editing files, it never ships in downloads or
+ * published games, and updates are transactional.
+ */
+export const gameMemory = pgTable("game_memory", {
+  gameId: uuid("game_id")
+    .primaryKey()
+    .references(() => games.id, { onDelete: "cascade" }),
+  plan: jsonb("plan").$type<GamePlan | null>(),
+  fileMap: jsonb("file_map").$type<FileMap>().notNull().default({}),
+  notes: jsonb("notes").$type<MemoryNotes>().notNull().default({ decisions: [], issues: [], preferences: [] }),
+  /** Summary of chat turns older than the ones replayed verbatim. */
+  summary: text("summary").notNull().default(""),
+  /** Messages (oldest first) already folded into `summary`. */
+  summarizedCount: integer("summarized_count").notNull().default(0),
+  updatedAt: updatedAt(),
+});
+
+export type GameMemory = typeof gameMemory.$inferSelect;

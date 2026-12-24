@@ -6,7 +6,7 @@ import postgres from "postgres";
 export default async function setup() {
   const url = process.env.TEST_DATABASE_URL;
   if (!url) throw new Error("TEST_DATABASE_URL is not set");
-  if (!/_test\b|\/test\b/.test(new URL(url).pathname)) {
+  if (!/_test(_[a-z0-9]+)?$|\/test$/.test(new URL(url).pathname)) {
     // Tests truncate tables. Refuse anything that does not look like a test database.
     throw new Error(`Refusing to run tests against "${new URL(url).pathname}". Use a database whose name ends in _test.`);
   }
