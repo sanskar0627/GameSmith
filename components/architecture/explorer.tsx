@@ -105,6 +105,7 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
   const still = useReducedMotion();
   const { ref: canvasRef, view } = useViewSize();
   const notesRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLElement>(null);
 
   const routed = useMemo(() => new Map(boards.map((b) => [b.id, routeBoard(b)])), [boards]);
   const story = stories[place.story];
@@ -165,6 +166,11 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
     },
     [goTo, stories],
   );
+
+  // Keep the current board's tab visible when the tab row scrolls (phones).
+  useEffect(() => {
+    tabsRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [board.id]);
 
   // Deep links: #story-step.
   useEffect(() => {
@@ -232,7 +238,7 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
           <h1 className="sr-only shrink-0 font-display text-[22px] leading-none xl:not-sr-only xl:mr-4 xl:border-r xl:border-hairline xl:pr-5">
             {title}
           </h1>
-          <nav aria-label="Boards" className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
+          <nav ref={tabsRef} aria-label="Boards" className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
             {boards.map((b, i) => {
               const current = b.id === board.id;
               return (
