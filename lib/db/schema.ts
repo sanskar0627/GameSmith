@@ -421,6 +421,12 @@ export const runUsage = pgTable(
     sparksCharged: integer("sparks_charged").notNull().default(0),
     /** Why the run failed, as a ProviderErrorCode (lib/ai/errors.ts). */
     errorCode: text("error_code"),
+    /**
+     * Non-token usage (generated assets): how many `unit`s were billed, like
+     * 1 "model", 2 "megapixel" (rounded up) or 12 "second". Zero for chat runs.
+     */
+    units: integer("units").notNull().default(0),
+    unit: text("unit"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -428,7 +434,7 @@ export const runUsage = pgTable(
     index("run_usage_user_created_idx").on(t.userId, t.createdAt),
     check(
       "run_usage_nonneg",
-      sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0 and ${t.cacheReadTokens} >= 0 and ${t.cacheWriteTokens} >= 0 and ${t.reasoningTokens} >= 0 and ${t.costMicroUsd} >= 0 and ${t.sparksCharged} >= 0`,
+      sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0 and ${t.cacheReadTokens} >= 0 and ${t.cacheWriteTokens} >= 0 and ${t.reasoningTokens} >= 0 and ${t.costMicroUsd} >= 0 and ${t.sparksCharged} >= 0 and ${t.units} >= 0`,
     ),
   ],
 );
@@ -667,6 +673,67 @@ export const storeReleases = pgTable(
   },
   (t) => [index("store_releases_game_created_idx").on(t.gameId, t.createdAt.desc())],
 );
+
+/* --- Game assets (generated art and audio) ------------------------------------ */
+
+export const assetKindEnum = pgEnum("asset_kind", ["model", "texture", "skybox", "icon", "sfx", "music"]);
+export const assetStatusEnum = pgEnum("asset_status", ["queued", "generating", "processing", "ready", "failed"]);
+export const assetSourceEnum = pgEnum("asset_source", ["generated", "uploaded"]);
+
+/**
+ * Art and audio made for one game (Fal generation, or the owner's upload).
+ * The playable file lives in the game's workspace at `path` (written through
+ * the sandbox manager, because sandboxes have no network). The original
+ * download and the thumbnail are kept in build storage under
+ * `assets/<gameId>/<assetId>/` so an asset can be re-processed or shown while
+ * the sandbox sleeps. Billing: `sparks_charged` is what the wallet paid
+ * (0 for BYOK); the same figures go to run_usage.
+ */
+export const gameAssets = pgTable(
+  "game_assets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The agent run that asked for it (null when made from the Assets panel). */
+    runId: uuid("run_id").references(() => agentRuns.id, { onDelete: "set null" }),
+    kind: assetKindEnum("kind").notNull(),
+    source: assetSourceEnum("source").notNull().default("generated"),
+    status: assetStatusEnum("status").notNull().default("queued"),
+    /** Short display name, also the file name stem. */
+    name: text("name").notNull(),
+    prompt: text("prompt").notNull().default(""),
+    /** Art direction hints the prompt was combined with. */
+    style: text("style").notNull().default(""),
+    /** Fal endpoint id that made it (null for uploads). */
+    model: text("model"),
+    /** Workspace path of the playable file, like public/assets/gen/fox.glb. */
+    path: text("path"),
+    /** Extra files in the workspace (LODs). */
+    extraPaths: jsonb("extra_paths").$type<string[]>().notNull().default([]),
+    contentType: text("content_type"),
+    bytes: integer("bytes"),
+    paidWith: billingModeEnum("paid_with"),
+    costMicroUsd: integer("cost_micro_usd").notNull().default(0),
+    sparksCharged: integer("sparks_charged").notNull().default(0),
+    /** Facts from processing: triangles before/after, LODs, texture sizes, durations, rig. */
+    meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+    error: text("error"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("game_assets_game_created_idx").on(t.gameId, t.createdAt.desc()),
+    check("game_assets_nonneg", sql`${t.costMicroUsd} >= 0 and ${t.sparksCharged} >= 0`),
+    check("game_assets_name_len", sql`char_length(${t.name}) between 1 and 60`),
+  ],
+);
+
+export type GameAsset = typeof gameAssets.$inferSelect;
 
 export type AppProject = typeof appProjects.$inferSelect;
 export type NativeBuild = typeof nativeBuilds.$inferSelect;
