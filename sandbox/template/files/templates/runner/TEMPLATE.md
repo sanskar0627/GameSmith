@@ -32,5 +32,5 @@ rewrite it from scratch, and do not ship it unchanged.
 ## Rules
 - Write model ids as full string literals ("pack/name"); never build them from pieces (the publish build copies only ids it can see).
 - Keep: the title screen start on tap/Space, pause, game over with restart, `telemetry()` updates in main.ts, instancing (`Props`) for anything repeated, the draw-call budget (`window.__gamesmith.data.drawCalls` under ~150).
-- Keep files under ~400 lines. Read a file before editing it; prefer edit_file.
+- Keep files under ~400 lines. Read a file before editing it; prefer edit_file (at most 20 edits per call: split theme changes over two calls).
 - Don't touch src/kit, vite.config.ts or package.json.
