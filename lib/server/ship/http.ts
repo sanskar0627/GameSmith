@@ -2,6 +2,7 @@ import "server-only";
 
 import { auth } from "@clerk/nextjs/server";
 
+import { crossOriginRequest } from "@/lib/auth";
 import { GameNotFoundError } from "@/lib/server/games/access";
 
 import { BuilderUnavailableError } from "./builder-client";
@@ -14,6 +15,8 @@ import { ShipError } from "./projects";
 export class NotFound extends Error {}
 
 export async function ownerId(): Promise<string> {
+  // Requests from other origins (same-site game previews included) count as signed out.
+  if (await crossOriginRequest()) throw new NotFound();
   const { userId } = await auth();
   if (!userId) throw new NotFound();
   return userId;
