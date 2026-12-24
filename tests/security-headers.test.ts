@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clerkFrontendApiOrigin, contentSecurityPolicy, securityHeaders } from "@/lib/security-headers";
+import { APP_PATHS, clerkFrontendApiOrigin, contentSecurityPolicy, securityHeaders } from "@/lib/security-headers";
 
 const pk = `pk_test_${Buffer.from("happy-cat-1.clerk.accounts.dev$").toString("base64")}`;
 
@@ -43,7 +43,7 @@ describe("security headers", () => {
 
   it("forbids framing the app, except the demo build by the app itself", () => {
     const rules = securityHeaders({ clerkPublishableKey: pk, dev: false });
-    const all = rules.find((r) => r.source === "/:path*")!;
+    const all = rules.find((r) => r.source === APP_PATHS)!;
     const demo = rules.find((r) => r.source === "/preview-demo.html")!;
     const get = (r: typeof all, k: string) => r.headers.find((h) => h.key === k)?.value;
     expect(get(all, "X-Frame-Options")).toBe("DENY");
@@ -54,5 +54,12 @@ describe("security headers", () => {
     expect(directive(get(demo, "Content-Security-Policy")!, "frame-ancestors")).toEqual(["'self'"]);
     // The demo rule comes last so it wins for that path.
     expect(rules.indexOf(demo)).toBeGreaterThan(rules.indexOf(all));
+  });
+
+  it("leaves published game files to their own route's headers", async () => {
+    const { getPathMatch } = await import("next/dist/shared/lib/router/utils/path-match");
+    const match = getPathMatch(APP_PATHS, { removeUnnamedParams: true, strict: true });
+    for (const path of ["/", "/games", "/g/abc/files", "/play/abc", "/api/games/abc/publish", "/sign-in/factor-one"]) expect(match(path), path).toBeTruthy();
+    for (const path of ["/play/abc/b/key/index.html", "/play/abc/b/key/assets/index-1.js"]) expect(match(path), path).toBeFalsy();
   });
 });

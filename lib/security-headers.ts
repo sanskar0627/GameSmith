@@ -80,6 +80,9 @@ export function contentSecurityPolicy(options: SecurityHeaderOptions, frameAnces
   return parts.join("; ");
 }
 
+/** Every path but published game content (see app/play/[gameId]/b). */
+export const APP_PATHS = "/:path((?!play/[^/]+/b/).*)";
+
 export function securityHeaders(options: SecurityHeaderOptions): HeaderRule[] {
   const common = [
     { key: "X-Content-Type-Options", value: "nosniff" },
@@ -91,7 +94,10 @@ export function securityHeaders(options: SecurityHeaderOptions): HeaderRule[] {
   ];
   return [
     {
-      source: "/:path*",
+      // Everything except published game files (/play/<id>/b/...): that route sends its own
+      // strict headers (sandbox CSP, framing by the play page). These would replace them
+      // (the last matching header wins), and frame-ancestors 'none' blocked every published game.
+      source: APP_PATHS,
       headers: [
         ...common,
         { key: "Content-Security-Policy", value: contentSecurityPolicy(options, "'none'") },
