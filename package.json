@@ -23,7 +23,9 @@
     "sandbox:build": "docker compose --env-file .env.local --profile build --profile sandbox build sandbox-image sandbox-manager",
     "sandbox:up": "docker compose --env-file .env.local --profile sandbox up -d --wait sandbox-manager sandbox-proxy",
     "sandbox:down": "docker compose --env-file .env.local --profile sandbox stop sandbox-manager sandbox-proxy",
-    "sandbox:smoke": "node --env-file=.env.local sandbox/smoke.mjs"
+    "sandbox:smoke": "node --env-file=.env.local sandbox/smoke.mjs",
+    "lint:comments": "node scripts/strip-comments.mjs",
+    "strip:comments": "node scripts/strip-comments.mjs --write"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.78",

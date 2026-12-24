@@ -40,6 +40,8 @@ jobs:
         run: npx next typegen
       - run: npm run typecheck
       - run: npm run lint
+      - name: No code comments
+        run: npm run lint:comments
 
   test:
     name: Tests (Postgres + Redis)
