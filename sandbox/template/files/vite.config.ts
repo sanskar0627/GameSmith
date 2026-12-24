@@ -17,11 +17,17 @@ const hmrPort = Number(process.env.GS_HMR_CLIENT_PORT) || undefined;
  */
 const RUNTIME = "virtual:gamesmith-runtime";
 let previewBase = "/";
+let previewRoot = process.cwd();
 const runtimeReporter: Plugin = {
   name: "gamesmith-runtime",
   apply: "serve",
   configResolved: (config) => {
     previewBase = config.base;
+    previewRoot = config.root;
+  },
+  transform(code, id) {
+    if (!id.endsWith("/src/main.ts") || !existsSync(join(previewRoot, "src/kit/bridge.ts"))) return undefined;
+    return { code: `import { installBridge as __gsInstallBridge } from "/src/kit/bridge.ts"; __gsInstallBridge(); ${code}`, map: null };
   },
   resolveId: (id) => (id === RUNTIME ? `\0${RUNTIME}` : undefined),
   load: (id) =>
@@ -32,7 +38,6 @@ const report = (message, stack) =>
   post("gamesmith:error", { message: String(message || "Unknown error").slice(0, 2000), stack: stack ? String(stack).slice(0, 4000) : undefined });
 addEventListener("error", (e) => { if (e.error || e.message) report(e.message || e.error?.message, e.error?.stack); });
 addEventListener("unhandledrejection", (e) => report(e.reason?.message ?? e.reason, e.reason?.stack));
-if (parent !== window) import(${JSON.stringify(previewBase + "src/kit/bridge.ts")}).then((m) => m.installBridge?.()).catch(() => {});
 if (import.meta.hot) {
   import.meta.hot.on("vite:error", (p) => report(p.err?.message, p.err?.frame || p.err?.stack));
   import.meta.hot.on("vite:afterUpdate", () => post("gamesmith:ok"));

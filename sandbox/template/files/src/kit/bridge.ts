@@ -15,6 +15,7 @@ const FILE_PATTERN = /^src\/(?!kit\/)[A-Za-z0-9_\-/.]+\.ts$/;
 const SAFE_SEGMENT = /^[A-Za-z0-9_$]{1,64}$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 const HIGHLIGHT = "#e4663a";
+const gameModules = import.meta.glob<Record<string, unknown>>(["/src/**/*.ts", "!/src/kit/**"]);
 
 let installed = false;
 let target: InspectTarget | null = null;
@@ -59,9 +60,13 @@ function recolorScene(from: Color, to: Color) {
     const mesh = o as Mesh;
     if (!mesh.isMesh) return;
     for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-      const m = material as Material & { color?: Color; emissive?: Color };
+      const m = material as Material & { color?: Color; emissive?: Color; uniforms?: Record<string, { value: unknown }> };
       if (same(m.color)) m.color!.copy(to);
       if (same(m.emissive)) m.emissive!.copy(to);
+      for (const uniform of Object.values(m.uniforms ?? {})) {
+        const value = uniform?.value as Color | undefined;
+        if (value?.isColor && same(value)) value.copy(to);
+      }
     }
   });
 }
@@ -70,7 +75,9 @@ async function tune(data: Record<string, unknown>) {
   const file = typeof data.file === "string" && FILE_PATTERN.test(data.file) && !data.file.includes("..") ? data.file : null;
   const path = safeSegments(data.livePath);
   if (!file || !path) return;
-  const exports = (await import(/* @vite-ignore */ `${import.meta.env.BASE_URL}${file}`)) as Record<string, unknown>;
+  const load = gameModules[`/${file}`];
+  if (!load) return;
+  const exports = await load();
   let holder: unknown = exports[path[0]!];
   for (const segment of path.slice(1, -1)) {
     if (typeof holder !== "object" || holder === null) return;
