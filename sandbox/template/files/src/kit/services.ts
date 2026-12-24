@@ -146,7 +146,7 @@ function bridgeStore(fallback: KeyValueStore): KeyValueStore | null {
   });
   const ping = setInterval(() => window.parent.postMessage({ type: BRIDGE, id: "ping", op: "get", key: "__ping" }, "*"), 250);
   window.parent.postMessage({ type: BRIDGE, id: "ping", op: "get", key: "__ping" }, "*");
-  const giveUp = setTimeout(() => markReady(false), 3000);
+  const giveUp = setTimeout(() => markReady(false), 10_000);
   void ready.then(() => {
     clearInterval(ping);
     clearTimeout(giveUp);
