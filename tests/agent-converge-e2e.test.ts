@@ -209,6 +209,7 @@ describe("runs converge (scripted failure modes)", () => {
       ["src/game/hud.ts", "export function hud() {}\n"],
     ];
     const steps = [
+      [call("r0", "read_file", { path: "src/kit/engine.ts" }), finish("tool-calls")],
       ...files.map(([path, content], i) => [call(`f${i}`, "write_file", { path, content }), finish("tool-calls")]),
       [call("k", "checkpoint", { label: "Hive" }), finish("tool-calls")],
       [...text("t", "Built Hive Breaker."), finish("stop")],
@@ -216,7 +217,9 @@ describe("runs converge (scripted failure modes)", () => {
     const { versions, model, metrics } = await briefAndApprove(shooterBrief, steps);
     expect(metrics.mode).toBe("scratch");
     expect(versions.map((v) => v.label)).toEqual(["First playable build", "Hive"]);
-    expect(JSON.stringify(model.model.doStreamCalls[5]!.prompt)).toContain("saved v1 automatically");
+    expect(JSON.stringify(model.model.doStreamCalls[1]!.prompt)).toContain("is the GameSmith kit, documented in your instructions");
+    expect(JSON.stringify(model.model.doStreamCalls[1]!.prompt)).toContain("function createGame(");
+    expect(JSON.stringify(model.model.doStreamCalls[6]!.prompt)).toContain("saved v1 automatically");
     expect(metrics.autosaves).toBe(1);
   });
 

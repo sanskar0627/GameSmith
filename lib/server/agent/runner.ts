@@ -30,7 +30,7 @@ import { ASK_TOOL, BRIEF_TOOL, toModelMessages } from "./history";
 import { addNotes, loadMemory, noteDelete, noteWrite, refreshFileMap, removeNotes, saveMemory, type ProjectMemory } from "./memory";
 import { expandBrief } from "./planner";
 import { verifyGame, playtestConfig, type PlaytestConfig, type VerifyResult } from "./playtest";
-import { syncKit } from "./kit-sync";
+import { localKit, syncKit } from "./kit-sync";
 import { ASSETS_DOCS } from "./assets-tool";
 import { applyTemplate, planForTemplate, selectTemplate, workspaceTemplate, type GameTemplate } from "./templates";
 import { isTemplateOwned, planChecklist, renderTasks, templateChecklist, templateContext, templateOriginal, type Task } from "./template-context";
@@ -109,6 +109,7 @@ const MAX_SAVES_PER_RUN = 2;
 /** Consecutive steps without writing anything before the run stops (re-reading loops). */
 const MAX_IDLE_STEPS = 18;
 const MAX_AUTOSAVES = 2;
+const AUTOSAVE_RETRY_AFTER_WRITES = 3;
 const VERDICT_RANK = { fail: 0, warn: 1, pass: 2 } as const;
 /** Summaries of aged-out turns go to the helper model above this size; below it, extractive is enough. */
 const MODEL_SUMMARY_MIN_TOKENS = 1_500;
@@ -581,11 +582,19 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   };
 
   let autosaves = 0;
+  let writesSinceFailedAutosave = Infinity;
+  let forcedAutosaveDone = false;
   let autosaveDirty = true;
   const wantsFirstVersion = () => game.currentVersion === 0 && savedVersion() === null;
-  const autosave = async (label: string): Promise<string | undefined> => {
-    if (!wantsFirstVersion() || autosaves >= MAX_AUTOSAVES || !autosaveDirty || abort.signal.aborted) return undefined;
-    autosaves++;
+  const autosave = async (label: string, forced = false): Promise<string | undefined> => {
+    if (!wantsFirstVersion() || !autosaveDirty || abort.signal.aborted) return undefined;
+    if (forced) {
+      if (forcedAutosaveDone) return undefined;
+      forcedAutosaveDone = true;
+    } else {
+      if (autosaves >= MAX_AUTOSAVES || writesSinceFailedAutosave < AUTOSAVE_RETRY_AFTER_WRITES) return undefined;
+      autosaves++;
+    }
     autosaveDirty = false;
     if (!verifying()) {
       await save(label, true);
@@ -594,6 +603,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     }
     const { result } = await verifyOnce(label);
     if (result.report.verdict === "fail") {
+      writesSinceFailedAutosave = 0;
       activity({ state: "thinking" });
       return `Automatic save skipped: the playtest found problems. Fix them next: ${result.report.problems.slice(0, 3).join(" | ")}`;
     }
@@ -715,6 +725,16 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const initialCount = history.length;
   const cacheable = spec.provider === "anthropic" || spec.provider === "openrouter";
 
+  const templateReadGuard = (path: string) => {
+    const template = activeTemplate;
+    if (!template || !isTemplateOwned(template, path)) return null;
+    tracker.onRead(true);
+    const original = templateOriginal(template, path) ?? "";
+    return {
+      note: `${path} is template-owned and works as is: you don't need its code. Restyle through theme.ts/config.ts and put new behavior in the editable files (see the template instructions), using the public API below. If you truly need its code, ask for it again or read a line range.`,
+      outline: outline(path, original).join("\n"),
+    };
+  };
   const assetsMode = await assetAvailability(run.userId, database)
     .then((a) => a.mode)
     .catch(() => "unavailable" as const);
@@ -727,6 +747,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       changed.add(path);
       touched.add(path);
       autosaveDirty = true;
+      writesSinceFailedAutosave++;
       if (content === null) currentFiles.delete(path);
       else currentFiles.set(path, content);
       memory.fileMap = content === null ? noteDelete(memory.fileMap, path) : noteWrite(memory.fileMap, path, content);
@@ -742,18 +763,19 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       if (list.length) out.tasks = renderTasks(list, savedVersion());
       return out;
     },
-    readGuard: activeTemplate
-      ? (path) => {
-          const template = activeTemplate!;
-          if (!isTemplateOwned(template, path) || changed.has(path)) return null;
-          tracker.onRead(true);
-          const original = templateOriginal(template, path) ?? "";
-          return {
-            note: `${path} is template-owned and works as is: you don't need its code. Restyle through theme.ts/config.ts and put new behavior in the editable files (see the template instructions), using the public API below. If you truly need its code, ask for it again or read a line range.`,
-            outline: outline(path, original).join("\n"),
-          };
-        }
-      : undefined,
+    readGuard: (path) => {
+      if (changed.has(path)) return null;
+      if (path.startsWith("src/kit/") && path.endsWith(".ts")) {
+        const source = localKit()?.files.find((f) => f.path === path);
+        if (!source) return null;
+        tracker.onRead(true);
+        return {
+          note: `${path} is the GameSmith kit, documented in your instructions: use it, don't read it. Its exports are below. If you truly need its code, ask for it again or read a line range.`,
+          outline: outline(path, source.content).join("\n"),
+        };
+      }
+      return templateReadGuard(path);
+    },
     onEditFailure: (reason) => tracker.onEditFailure(reason),
     updatePlan: async (changes) => {
       if (!memory.plan) throw new Error("There is no plan yet. Propose a brief first.");
@@ -827,7 +849,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         tools,
         prepareStep: async ({ messages: stepMessages, stepNumber }) => {
           currentStep = stepNumber;
-          if (tracker.wrapUp && changed.size > 0) await autosave("Playable build");
+          if (tracker.wrapUp && changed.size > 0) await autosave("Playable build", true);
           let next = compactSteps(stepMessages, initialCount, stepNumber);
           if (cacheable) next = withCacheBreakpoint(next);
           return next === stepMessages ? undefined : { messages: next };
