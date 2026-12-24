@@ -220,6 +220,9 @@ export class Services {
       setInterval(() => void this.flush(), EVENT_FLUSH_MS);
       window.addEventListener("online", () => void this.flush());
       window.addEventListener("pagehide", () => this.end());
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) this.resume();
+      });
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden") void this.flush(true);
       });
@@ -573,7 +576,30 @@ export class Services {
     if (this.ended || !this.config) return;
     this.ended = true;
     this.push({ type: "session_end", at: this.now() });
-    void this.flush(true);
+    if (!this.token || this.flushing) {
+      void this.flush(true);
+      return;
+    }
+    const events = this.events.splice(0, this.events.length).slice(-50);
+    const config = this.config;
+    void this.fetcher(`${config.api}/${config.game}/events`, {
+      method: "POST",
+      headers: { "content-type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify({ token: this.token, batch: randomId(12), events }),
+      keepalive: true,
+      credentials: "omit",
+    }).catch(() => {
+      this.events.unshift(...events);
+      void this.flush(true);
+    });
+  }
+
+  resume() {
+    if (!this.ended) return;
+    this.ended = false;
+    this.token = null;
+    this.opening = null;
+    void this.ready();
   }
 
   pendingEvents() {

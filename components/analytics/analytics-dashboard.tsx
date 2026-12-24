@@ -29,8 +29,8 @@ function duration(ms: number | null) {
 }
 
 function scoreText(score: number, unit: string) {
-  if (unit === "milliseconds") return duration(score);
-  if (unit === "seconds") return duration(score * 1000);
+  const seconds = unit === "milliseconds" ? score / 1000 : unit === "seconds" ? score : null;
+  if (seconds !== null) return seconds < 60 ? `${seconds.toFixed(seconds < 10 ? 2 : 1)}s` : duration(seconds * 1000);
   return fmt(Math.round(score * 100) / 100);
 }
 

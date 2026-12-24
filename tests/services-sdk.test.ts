@@ -137,6 +137,31 @@ describe("services sdk against the real api", () => {
     expect(Object.fromEntries(levels.map((l) => [l.level, [l.starts, l.completes, l.fails, l.quits]]))).toEqual({ "1": [1, 1, 0, 0], "2": [1, 0, 1, 1] });
   });
 
+  it("sends the last events with keepalive the moment the page goes away", async () => {
+    const calls: { path: string; keepalive?: boolean; body: string }[] = [];
+    const real = apiFetch();
+    const sdk = createServices({
+      config,
+      storage: memoryStore(),
+      autoFlush: false,
+      fetch: (input, init) => {
+        calls.push({ path: new URL(input).pathname.split("/").pop()!, keepalive: init?.keepalive, body: String(init?.body ?? "") });
+        return real(input, init);
+      },
+    });
+    await sdk.ready();
+    await sdk.flush();
+    sdk.levelStart(3);
+    sdk.end();
+    const sent = calls.filter((c) => c.path === "events");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.keepalive).toBe(true);
+    expect(JSON.parse(sent[0]!.body).events.map((e: { type: string }) => e.type)).toEqual(["level_start", "session_end"]);
+    await new Promise((r) => setTimeout(r, 300));
+    const levels = await db().select().from(playLevelDaily).where(eq(playLevelDaily.gameId, config.game));
+    expect(levels.find((l) => l.level === "3")).toMatchObject({ starts: 1, quits: 1 });
+  });
+
   it("queues scores while offline and delivers them when the network is back", async () => {
     const down = { offline: true };
     const storage = memoryStore();
