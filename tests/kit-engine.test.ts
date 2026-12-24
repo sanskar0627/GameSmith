@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 /**
  * Engine-layer kit modules (Rapier physics, animation, scale helpers). They
@@ -9,7 +9,12 @@ import { describe, expect, it } from "vitest";
  */
 const templateInstalled = existsSync("sandbox/template/files/node_modules/@dimforge/rapier3d-compat") && existsSync("sandbox/template/files/node_modules/three");
 
-describe.skipIf(!templateInstalled)("kit physics3d (Rapier)", () => {
+describe.skipIf(!templateInstalled)("kit physics3d (Rapier)", { timeout: 60_000 }, () => {
+  // Vitest transforms Rapier's 4 MB module (inlined WASM) on first import: slow on a busy machine.
+  beforeAll(async () => {
+    await (await import("@/sandbox/template/files/src/kit/physics3d")).loadRapier();
+  }, 300_000);
+
   it("drops a box onto the ground, reports the hit and interpolates the mesh", async () => {
     const THREE = await import("../sandbox/template/files/node_modules/three/build/three.module.js");
     const { createPhysics } = await import("@/sandbox/template/files/src/kit/physics3d");
@@ -90,5 +95,110 @@ describe.skipIf(!templateInstalled)("kit physics3d (Rapier)", () => {
     expect(high?.point.y).toBeCloseTo(1.9, 1);
     expect(low?.point.y).toBeCloseTo(0, 1);
     physics.dispose();
+  });
+});
+
+const T = "../sandbox/template/files/node_modules/three/build/three.module.js";
+
+describe.skipIf(!templateInstalled)("kit animation", () => {
+  async function rig() {
+    const THREE = await import(T);
+    const root = new THREE.Object3D();
+    const hips = new THREE.Bone();
+    hips.name = "hips";
+    root.add(hips);
+    const track = (name: string, v: number) => new THREE.NumberKeyframeTrack(`hips.scale[x]`, [0, 1], [v, v]);
+    const clips = [
+      new THREE.AnimationClip("Idle", 1, [track("idle", 1)]),
+      new THREE.AnimationClip("Walk", 1, [track("walk", 2), new THREE.VectorKeyframeTrack("hips.position", [0, 1], [0, 1, 0, 3, 1.2, 5])]),
+      new THREE.AnimationClip("Run", 1, [track("run", 3)]),
+      new THREE.AnimationClip("Attack", 0.5, [track("attack", 4)]),
+    ];
+    return { THREE, root, hips, clips };
+  }
+
+  it("crossfades between states and blends locomotion by speed", async () => {
+    const { AnimationController } = await import("@/sandbox/template/files/src/kit/animation");
+    const { root, clips } = await rig();
+    const anim = new AnimationController(root, clips, { states: { idle: "idle", walk: "walk", run: "run", attack: { clip: "attack", loop: false } }, fade: 0.2 });
+    expect(anim.current).toBe("idle");
+    expect(anim.weight("idle")).toBe(1);
+    anim.play("walk");
+    anim.update(0.1);
+    expect(anim.weight("walk")).toBeCloseTo(0.5, 2);
+    expect(anim.weight("idle")).toBeCloseTo(0.5, 2);
+    anim.update(0.2);
+    expect(anim.weight("walk")).toBe(1);
+    expect(anim.weight("idle")).toBe(0);
+    anim.locomotion([["idle", 0], ["walk", 2], ["run", 6]]);
+    anim.setSpeed(4);
+    for (let i = 0; i < 30; i++) anim.update(1 / 30);
+    expect(anim.weight("walk")).toBeCloseTo(0.5, 2);
+    expect(anim.weight("run")).toBeCloseTo(0.5, 2);
+    expect(anim.weight("idle")).toBe(0);
+  });
+
+  it("plays a one-shot and returns to locomotion", async () => {
+    const { AnimationController } = await import("@/sandbox/template/files/src/kit/animation");
+    const { root, clips } = await rig();
+    const anim = new AnimationController(root, clips, { states: { idle: "Idle", walk: "Walk", attack: { clip: "Attack", loop: false } } });
+    anim.locomotion([["idle", 0], ["walk", 2]]);
+    let done = 0;
+    anim.oneShot("attack", { onDone: () => done++ });
+    expect(anim.busy).toBe(true);
+    for (let i = 0; i < 40; i++) anim.update(1 / 30);
+    expect(done).toBe(1);
+    expect(anim.busy).toBe(false);
+    expect(anim.weight("idle")).toBe(1);
+    expect(anim.weight("attack")).toBe(0);
+  });
+
+  it("strips horizontal root motion but keeps the bob", async () => {
+    const { stripRootMotion } = await import("@/sandbox/template/files/src/kit/animation");
+    const { clips } = await rig();
+    const walk = stripRootMotion(clips[1]!.clone());
+    const pos = walk.tracks.find((t) => t.name === "hips.position")!;
+    [0, 1, 0, 0, 1.2, 0].forEach((v, i) => expect(pos.values[i]).toBeCloseTo(v, 5));
+  });
+});
+
+describe.skipIf(!templateInstalled)("kit scale", () => {
+  it("streams nearest chunks first within budget and drops far ones", async () => {
+    const THREE = await import(T);
+    const { ChunkManager, cellSeed } = await import("@/sandbox/template/files/src/kit/scale");
+    const scene = new THREE.Scene();
+    const built: string[] = [];
+    let disposed = 0;
+    const chunks = new ChunkManager(scene, { size: 10, radius: [0, 2], budget: 2, build: (cx, cz) => built.push(`${cx},${cz}`), dispose: () => disposed++ });
+    chunks.update({ x: 5, z: 5 });
+    expect(built[0]).toBe("0,0");
+    expect(built).toHaveLength(2);
+    for (let i = 0; i < 5; i++) chunks.update({ x: 5, z: 5 });
+    expect(chunks.chunks.size).toBe(5);
+    expect(scene.children).toHaveLength(5);
+    for (let i = 0; i < 5; i++) chunks.update({ x: 5, z: 105 });
+    expect(disposed).toBe(5);
+    expect([...chunks.chunks.values()].every((c) => c.cz >= 8)).toBe(true);
+    expect(cellSeed(3, 4)).toBe(cellSeed(3, 4));
+    expect(cellSeed(3, 4)).not.toBe(cellSeed(4, 3));
+  });
+
+  it("recycles instanced pool slots and hides released ones", async () => {
+    const THREE = await import(T);
+    const { InstancedPool } = await import("@/sandbox/template/files/src/kit/scale");
+    const pool = new InstancedPool(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
+    const a = pool.spawn({ position: { x: 1, y: 2, z: 3 }, color: "#ff0000" });
+    const b = pool.spawn({ position: { x: 0, y: 0, z: 0 } });
+    expect(pool.spawn({ position: { x: 0, y: 0, z: 0 } })).toBe(-1);
+    expect(pool.position(a).toArray()).toEqual([1, 2, 3]);
+    pool.release(a);
+    expect(pool.count).toBe(1);
+    const m = new THREE.Matrix4();
+    pool.mesh.getMatrixAt(a, m);
+    expect(new THREE.Vector3().setFromMatrixScale(m).length()).toBe(0);
+    expect(pool.spawn({ position: { x: 5, y: 0, z: 0 } })).toBe(a);
+    pool.update();
+    expect(pool.mesh.count).toBe(2);
+    expect(b).toBe(1);
   });
 });
