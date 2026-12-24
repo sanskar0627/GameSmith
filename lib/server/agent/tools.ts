@@ -47,20 +47,12 @@ export type ToolDeps = {
   step?: () => number;
   /** Generated assets (generate_asset). Without it the tool isn't offered. */
   assets?: AssetToolDeps;
-  /** Run the fast compile guard after each change (default true; fastcheck.ts). */
   fastCheck?: boolean;
-  /**
-   * A short note instead of the code for files Smith shouldn't read (template-owned modules).
-   * Asking for the same file again (or a line range) still reads it.
-   */
   readGuard?: (path: string) => { note: string; outline?: string } | null;
-  /** Extra fields for a write/edit/delete result (task progress, automatic save). */
   afterChange?: (path: string, content: string | null, check: { errors: string[] }) => Promise<Record<string, unknown> | undefined>;
-  /** Called on every failed edit (run metrics). */
   onEditFailure?: (reason: EditFailure | "repeat") => void;
 };
 
-/** Files at or under this many lines come back whole after repeated failed edits. */
 const SHOW_FILE_LINES = 260;
 const CODE_FILE = /\.(ts|tsx|js|mjs)$/;
 
@@ -107,7 +99,6 @@ export function agentTools(deps: ToolDeps) {
     return atStep >= elided;
   };
 
-  /** Every code file's current content, for the fast compile guard (loaded once per run, then kept in step). */
   let sources: Map<string, string> | null = null;
   const loadSources = async (): Promise<Map<string, string>> => {
     if (sources) return sources;
@@ -118,7 +109,6 @@ export function agentTools(deps: ToolDeps) {
         if (!entry.dir && path.startsWith("src/") && CODE_FILE.test(path)) map.set(path, decoder.decode(entry.data));
       }
     } catch {
-      // No archive endpoint (or it failed): read the files one by one.
       for (const f of await sandbox.listFiles(gameId)) {
         if (!f.path.startsWith("src/") || !CODE_FILE.test(f.path)) continue;
         const text = await readText(sandbox, gameId, f.path);
@@ -140,7 +130,6 @@ export function agentTools(deps: ToolDeps) {
       return { errors: [] };
     }
   };
-  /** After a change: the fast check plus whatever the run adds (progress, autosave). */
   const report = async (file: string, content: string | null): Promise<Record<string, unknown>> => {
     const result = await check(file, content);
     const extra = (await deps.afterChange?.(file, content, result).catch((error) => {
@@ -155,7 +144,6 @@ export function agentTools(deps: ToolDeps) {
     };
   };
 
-  /** Failed edits per file, and the exact calls that failed (a model resending the same broken edit). */
   const failuresByFile = new Map<string, number>();
   const failedCalls = new Set<string>();
   const readGuarded = new Set<string>();
@@ -176,7 +164,6 @@ export function agentTools(deps: ToolDeps) {
     return { path: file, ...lineChange(before, after), lines: after.split("\n").length, ...(await report(file, after)) };
   };
 
-  /** A failed edit's message, with what helps the model out of the loop. */
   const editFailure = (file: string, before: string, key: string, error: string, reason: EditFailure): Error => {
     const repeat = failedCalls.has(key);
     failedCalls.add(key);
@@ -222,7 +209,6 @@ export function agentTools(deps: ToolDeps) {
         const ranged = from !== undefined || to !== undefined;
         const guarded = !ranged && !readGuarded.has(file) ? deps.readGuard?.(file) : null;
         if (guarded) {
-          // Once: a second request for the same file reads it (the model insisted).
           readGuarded.add(file);
           return { path: file, templateOwned: true, note: guarded.note, outline: guarded.outline };
         }

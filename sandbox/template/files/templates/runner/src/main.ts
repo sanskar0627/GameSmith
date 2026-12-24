@@ -108,7 +108,6 @@ missions.onComplete = (m) => {
 };
 missions.onSetComplete = (level) => ui.toast(`Multiplier up: x${level + 1}`);
 
-// The game's signature idea lives in game/hook.ts; these calls are its only wiring.
 const hook = createHook({
   scene: game.scene,
   camera: game.camera,

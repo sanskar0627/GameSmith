@@ -96,7 +96,6 @@ export type RunnerDeps = {
 
 export type RunSummary = { outcome: Outcome; usage: RunUsage; metrics: RunMetrics } | undefined;
 
-/** Step cap for a from-scratch build; template builds and edits get less (budget.ts). */
 export const MAX_STEPS = 50;
 export const MAX_OUTPUT_TOKENS = 24_000;
 const DELTA_FLUSH_MS = 40;
@@ -109,7 +108,6 @@ const MAX_CONTINUATIONS = 2;
 const MAX_SAVES_PER_RUN = 2;
 /** Consecutive steps without writing anything before the run stops (re-reading loops). */
 const MAX_IDLE_STEPS = 18;
-/** Automatic save attempts per run (each one type-checks and playtests). */
 const MAX_AUTOSAVES = 2;
 const VERDICT_RANK = { fail: 0, warn: 1, pass: 2 } as const;
 /** Summaries of aged-out turns go to the helper model above this size; below it, extractive is enough. */
@@ -317,7 +315,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let context: string;
   let freshTemplate: GameTemplate | null = null;
   let activeTemplate: GameTemplate | null = null;
-  /** Current text of the files the checklist and the template context look at (kept in step with writes). */
   const currentFiles = new Map<string, string>();
   try {
     memory = await loadMemory(game.id, database);
@@ -378,7 +375,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     context = buildContext({ title: game.title, pitch: game.pitch, memory, version: game.currentVersion });
     activeTemplate = freshTemplate ?? workspaceTemplate([...Object.keys(memory.fileMap), ...(listing ?? []).map((f) => f.path)]);
     if (activeTemplate) {
-      // The editable files as they are now (the template's copy on a fresh build), for the instructions and the checklist.
       const wanted = new Set([...(activeTemplate.context ?? []), ...(activeTemplate.checklist ?? []).map((c) => c.file)]);
       for (const path of wanted) {
         const text = freshTemplate
@@ -399,11 +395,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     return;
   }
 
-  /* --- Budget and progress ------------------------------------------------- */
-
   const runMode: RunMode = activeTemplate ? (freshTemplate ? "template" : "edit") : game.currentVersion > 0 ? "edit" : "scratch";
   const tracker = new RunTracker(runMode, deps.maxSteps);
-  /** Files written in this run (from-scratch checklist). */
   const touched = new Set<string>();
   const tasks = (): Task[] =>
     activeTemplate ? templateChecklist(activeTemplate, currentFiles) : runMode === "scratch" ? planChecklist(memory.plan, currentFiles, touched) : [];
@@ -453,7 +446,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let reviews = 0;
   const maxReviewRounds = deps.maxReviewRounds ?? 1;
 
-  /** One verification pass (type check + playtest), shown as a playtest part. */
   const verifyOnce = async (label: string) => {
     attempts++;
     const partIndex = pushPart({ type: "playtest", id: `pt-${attempts}`, state: "running", attempt: attempts, checks: [] });
@@ -531,7 +523,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
           note: `Not saved yet. Fix these problems, then call checkpoint again (${maxFixRounds - fixRounds + 1} attempt(s) left before it saves anyway).`,
         };
       }
-      // Later checkpoints only when they are at least as good as the version this run saved.
       if (current && lastSavedVerdict && VERDICT_RANK[report.verdict] < VERDICT_RANK[lastSavedVerdict]) {
         activity({ state: "thinking" });
         return {
@@ -589,12 +580,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     };
   };
 
-  /* --- Automatic saves ------------------------------------------------------ */
-
   let autosaves = 0;
-  /** changed-set size at the last automatic attempt: don't retry an unchanged game. */
   let autosaveDirty = true;
-  /** A game with no version yet gets one as soon as it plays (runs no model step). */
   const wantsFirstVersion = () => game.currentVersion === 0 && savedVersion() === null;
   const autosave = async (label: string): Promise<string | undefined> => {
     if (!wantsFirstVersion() || autosaves >= MAX_AUTOSAVES || !autosaveDirty || abort.signal.aborted) return undefined;
@@ -616,7 +603,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     activity({ state: "thinking" });
     return `GameSmith saved v${savedVersion()} automatically (it plays${result.report.verdict === "warn" ? ", with warnings" : ""}). Keep improving; call checkpoint only when it is meaningfully better.`;
   };
-  /** The first meaningful edits are in and the code compiles: time for an automatic first version. */
   const readyForAutosave = (compileErrors: number) => {
     if (compileErrors > 0 || !wantsFirstVersion()) return false;
     const list = tasks();
@@ -626,14 +612,11 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     return required.length > 0 && required.filter((t) => t.done).length / required.length >= 0.75;
   };
 
-  /* --- Final save (and salvage) --------------------------------------------- */
-
   const restore = async (paths: Iterable<string>) => {
     const done: string[] = [];
     for (const path of paths) {
       const original = activeTemplate ? templateOriginal(activeTemplate, path) : undefined;
       if (original === undefined) {
-        // A file this run created that breaks the build: nothing in the template needs it.
         await sandbox.deleteFile(game.id, path).catch(() => null);
         currentFiles.delete(path);
         memory.fileMap = noteDelete(memory.fileMap, path);
@@ -661,7 +644,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const finalizeVersion = async () => {
     if (savedVersion() !== null) return;
     if (game.currentVersion > 0) {
-      // An edit that ended without a checkpoint: keep it if it still plays.
       if (changed.size > 0 && verifying()) await trySave("Latest changes", "edit");
       return;
     }
@@ -669,7 +651,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     const first = await trySave("First playable", "as-is");
     if (first.saved || !activeTemplate) return;
 
-    // Template builds always end playable: undo what broke it, smallest undo first.
     const template = activeTemplate;
     const errorFiles = (errors: string[]) => new Set(errors.map((e) => e.split(":")[0]!).filter((p) => p.startsWith("src/")));
     const steps: { how: string; paths: () => string[] }[] = [
@@ -804,7 +785,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       if (notes.fixed) memory.notes = removeNotes(memory.notes, "issues", notes.fixed);
     },
   });
-  // Budget notes ride on every tool result (they persist in the conversation, unlike a per-step message).
   for (const [name, t] of Object.entries(tools) as [string, { execute?: (input: unknown, options: unknown) => Promise<unknown> }][]) {
     const execute = t.execute;
     if (!execute) continue;
@@ -847,7 +827,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         tools,
         prepareStep: async ({ messages: stepMessages, stepNumber }) => {
           currentStep = stepNumber;
-          // At the wrap-up mark a game with no version gets one without waiting for the model.
           if (tracker.wrapUp && changed.size > 0) await autosave("Playable build");
           let next = compactSteps(stepMessages, initialCount, stepNumber);
           if (cacheable) next = withCacheBreakpoint(next);
@@ -984,10 +963,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     flush();
   }
 
-  /* --- Never end without a version ------------------------------------------ */
-
-  // Whatever stopped the loop (done, out of steps, going in circles, a provider error, the clock),
-  // a game that plays gets saved. Only the player's own Stop skips this.
   if (cancelReason !== "canceled") {
     await finalizeVersion().catch((error) => console.error("[agent] final save failed", (error as Error)?.message ?? error));
   }

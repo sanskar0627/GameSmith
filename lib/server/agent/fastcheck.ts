@@ -4,20 +4,6 @@ import { join, posix } from "node:path";
 
 import { templateDir } from "./playtest/typecheck";
 
-/**
- * Fast compile guard, run after every write or edit (milliseconds, no tsc
- * process): syntax errors in the changed file, relative imports that point
- * at files that don't exist, names imported that the target module doesn't
- * export, and other files that import a name the change removed. The full
- * strict type check still runs at checkpoint; this catches the classic
- * "edited main.ts and broke an import" at the edit, while the model still
- * has the file in mind.
- *
- * TypeScript is loaded at runtime from the playtest toolchain (the template's
- * node_modules, same version the sandbox uses) or the app's own install; if
- * neither exists the check is skipped.
- */
-
 import type * as ts from "typescript";
 
 type TS = typeof ts;
@@ -25,7 +11,6 @@ type TS = typeof ts;
 let loaded: TS | null | undefined;
 export function loadTypescript(): TS | null {
   if (loaded !== undefined) return loaded;
-  // getBuiltinModule keeps bundlers from trying to bundle the compiler.
   const { createRequire } = process.getBuiltinModule("node:module") as typeof import("node:module");
   const require = createRequire(join(process.cwd(), "package.json"));
   for (const id of [join(templateDir(), "node_modules/typescript"), "typescript"]) {
@@ -33,7 +18,6 @@ export function loadTypescript(): TS | null {
       loaded = require(id) as TS;
       return loaded;
     } catch {
-      // try the next one
     }
   }
   loaded = null;
@@ -94,7 +78,6 @@ function moduleInfo(ts: TS, path: string, content: string): ModuleInfo {
   return info;
 }
 
-/** The workspace file a relative import points at, or null. */
 export function resolveImport(from: string, spec: string, exists: (path: string) => boolean): string | null {
   if (!spec.startsWith(".")) return null;
   const base = posix.normalize(posix.join(posix.dirname(from), spec));
@@ -105,7 +88,6 @@ export function resolveImport(from: string, spec: string, exists: (path: string)
   return null;
 }
 
-/** Syntax errors only (transpile diagnostics), as "line N: message". */
 function syntaxErrors(ts: TS, path: string, content: string): string[] {
   const out = ts.transpileModule(content, {
     fileName: path,
@@ -118,11 +100,6 @@ function syntaxErrors(ts: TS, path: string, content: string): string[] {
   });
 }
 
-/**
- * Checks one changed file against the rest of the project. `sources` holds
- * every code file's current content (path -> text), the changed one
- * included (or absent when it was deleted). Pure apart from the compiler.
- */
 export function fastCheck(changed: string, sources: Map<string, string>): FastCheck {
   const started = Date.now();
   if (!CODE.test(changed)) return { errors: [], durationMs: 0 };
@@ -173,7 +150,6 @@ export function fastCheck(changed: string, sources: Map<string, string>): FastCh
     errors.push(...syntaxErrors(ts, changed, content));
     errors.push(...importErrors(changed));
   }
-  // Files that import the changed one (a removed or renamed export, or a deleted file).
   const existedOrExists = (path: string) => path === changed || sources.has(path);
   for (const path of sources.keys()) {
     if (path === changed || !CODE.test(path) || path.startsWith("src/kit/")) continue;
@@ -188,7 +164,6 @@ export function fastCheck(changed: string, sources: Map<string, string>): FastCh
   return { errors: errors.slice(0, 8), durationMs: Date.now() - started };
 }
 
-/** Outline of a module: exported declarations and public class members, one per line. Pure. */
 export function outline(path: string, content: string): string[] {
   const ts = loadTypescript();
   if (!ts) return [];

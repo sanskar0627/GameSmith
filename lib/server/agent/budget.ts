@@ -1,20 +1,8 @@
-/**
- * Step budget and run metrics. Pure (no I/O): the runner feeds it steps and
- * events, and it says which phase the run is in, whether a phase is over
- * its budget, and when to tell the model to wrap up.
- *
- * Phases: plan (looking around before the first write), build (writing
- * until the first saved version), verify (checkpoint in progress), polish
- * (after a version is saved). Budgets are per mode: a template build should
- * be short (customize a working game), a from-scratch build longer.
- */
-
 export type RunMode = "template" | "scratch" | "edit";
 export type Phase = "plan" | "build" | "verify" | "polish";
 
 export type Budget = { maxSteps: number; plan: number; build: number; wrapUpAt: number };
 
-/** Steps for a run of this mode (maxSteps overrides the total; phases scale with it). */
 export function budgetFor(mode: RunMode, maxSteps?: number): Budget {
   const total = maxSteps ?? (mode === "scratch" ? 50 : mode === "template" ? 32 : 30);
   const share = mode === "template" ? { plan: 0.12, build: 0.45 } : mode === "scratch" ? { plan: 0.1, build: 0.6 } : { plan: 0.15, build: 0.5 };
@@ -40,7 +28,6 @@ export type RunMetrics = {
   salvaged: string | null;
   firstWriteStep: number | null;
   firstSaveStep: number | null;
-  /** Milliseconds from the start of the run to its first saved version. */
   timeToFirstSaveMs: number | null;
   phaseSteps: Record<Phase, number>;
   wrapUpSent: boolean;
@@ -90,7 +77,6 @@ export class RunTracker {
     return this.stepNo;
   }
 
-  /** A model step finished. */
   onStep(): void {
     this.metrics.phaseSteps[this.phase]++;
     this.stepNo++;
@@ -130,15 +116,10 @@ export class RunTracker {
     return this.savedAt !== null;
   }
 
-  /** At or past the wrap-up mark (80% of the steps). */
   get wrapUp(): boolean {
     return this.stepNo >= this.budget.wrapUpAt;
   }
 
-  /**
-   * A budget note for the model, or null. Each phase note is sent once;
-   * the wrap-up note repeats on every result from 80% on.
-   */
   notice(versionSaved: number | null): string | null {
     const { maxSteps, plan, build, wrapUpAt } = this.budget;
     const left = Math.max(0, maxSteps - this.stepNo);

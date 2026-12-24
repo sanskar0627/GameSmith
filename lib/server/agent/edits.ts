@@ -10,7 +10,6 @@
 
 export type Edit = { find: string; replace: string; all?: boolean };
 
-
 const MAX_HINT_LINES = 12;
 
 function lineOf(text: string, offset: number): number {
@@ -54,14 +53,12 @@ function excerpt(content: string, from: number, to: number): string {
   return shown.join("\n");
 }
 
-/** Why an edit didn't apply (tools.ts uses it to tailor guidance and the run's metrics count it). */
 export type EditFailure = "empty" | "noop" | "not-found" | "ambiguous";
 
 export type EditOutcome =
-  | { ok: true; content: string; replaced: number; /** How non-exact matches were made, one line per edit that needed it. */ fuzzy: string[] }
+  | { ok: true; content: string; replaced: number; fuzzy: string[] }
   | { ok: false; error: string; editIndex: number; reason: EditFailure };
 
-/** Collapses whitespace runs to one space; map[i] is the original offset of normalized char i. */
 function normalize(text: string): { text: string; map: number[] } {
   let out = "";
   const map: number[] = [];
@@ -87,16 +84,11 @@ function indexesOf(haystack: string, needle: string): number[] {
   return at;
 }
 
-/** Leading whitespace of the line containing offset, and of the first line of text. */
 function indentAt(content: string, offset: number): string {
   const lineStart = content.lastIndexOf("\n", offset - 1) + 1;
   return /^[ \t]*/.exec(content.slice(lineStart))![0];
 }
 
-/**
- * Re-indents a replacement written for a find whose indentation was off:
- * every line moves by the difference between the file's and the find's indentation.
- */
 function reindent(replace: string, findIndent: string, fileIndent: string): string {
   if (findIndent === fileIndent) return replace;
   const lines = replace.split("\n");
@@ -110,7 +102,6 @@ function reindent(replace: string, findIndent: string, fileIndent: string): stri
     .join("\n");
 }
 
-/** Lines copied from a numbered read or preview ("  12| code"): strip the numbers. */
 function stripLineNumbers(text: string): string | null {
   const lines = text.split("\n");
   const numbered = /^\s*\d+\| ?/;
@@ -118,7 +109,6 @@ function stripLineNumbers(text: string): string | null {
   return lines.map((l) => l.replace(numbered, "")).join("\n");
 }
 
-/** Text a model double-escaped (JSON inside JSON): \\n, \\", \\t. */
 function unescape(text: string): string | null {
   if (!/\\[nt"'\\]/.test(text)) return null;
   return text.replace(/\\(["'\\nt])/g, (_, c: string) => (c === "n" ? "\n" : c === "t" ? "\t" : c));
@@ -130,11 +120,6 @@ function straightQuotes(text: string): string | null {
 
 type Match = { start: number; end: number; replace: string; how?: string } | { ambiguous: number[] } | null;
 
-/**
- * Finds `find` in content: exactly first, then forgiving the usual model
- * slips (line-number prefixes, double escaping, curly quotes, whitespace and
- * indentation). A forgiving match must still be unique.
- */
 function locate(content: string, find: string, replace: string): Match {
   const exact = indexesOf(content, find);
   if (exact.length === 1) return { start: exact[0]!, end: exact[0]! + find.length, replace };
@@ -152,7 +137,6 @@ function locate(content: string, find: string, replace: string): Match {
     if (at.length === 1) return { start: at[0]!, end: at[0]! + v.find.length, replace: v.replace, how: v.how };
   }
 
-  // Whitespace-insensitive, on the original find and each variant.
   const haystack = normalize(content);
   for (const v of [{ find, replace, how: "" }, ...variants]) {
     const needle = normalize(v.find).text.trim();
