@@ -1,15 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, Code2, ExternalLink, Maximize2, MousePointerClick, RotateCw, TriangleAlert } from "lucide-react";
+import { Check, Code2, Crosshair, ExternalLink, Maximize2, MousePointerClick, RotateCw, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { PixelLoader, DitherProgress } from "@/components/brand/pixel-loader";
 import { Spark } from "@/components/brand/spark";
 import { DitherField } from "@/components/dither/dither-field";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useIsMobile } from "@/hooks/use-mobile";
+import type { GameVersion } from "@/lib/games/types";
+import { readBridgeMessage, sendToGame, type OutboundMessage } from "@/lib/tweaks/bridge";
+import type { SelectedObject } from "@/lib/tweaks/types";
 import type { BuildState, BuildStep, RuntimeError } from "@/lib/workspace/types";
 import { cn } from "@/lib/utils";
+import { InspectCard } from "../tweaks/inspect-card";
+import { TweakPanel } from "../tweaks/tweak-panel";
+import { useTweaks } from "../tweaks/use-tweaks";
 
 /**
  * The game stage. Always Night: games read best in a dark frame.
@@ -32,6 +40,10 @@ export function PreviewPanel({
   onRecovered,
   asleep = false,
   onWake,
+  gameId,
+  busy = false,
+  onAskSmith,
+  onTweaksSaved,
 }: {
   build: BuildState;
   onFix: () => void;
@@ -48,6 +60,10 @@ export function PreviewPanel({
   /** The idle sandbox went to sleep (saved games). */
   asleep?: boolean;
   onWake?: () => void;
+  gameId?: string;
+  busy?: boolean;
+  onAskSmith?: (text: string, object: SelectedObject) => void;
+  onTweaksSaved?: (version: GameVersion) => void;
 }) {
   const frameSrc = src === undefined ? DEMO_SRC : src;
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -86,6 +102,95 @@ export function PreviewPanel({
   }, [frameSrc]);
   const stageRef = useRef<HTMLDivElement>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const isMobile = useIsMobile();
+  const [tweakOpen, setTweakOpen] = useState(false);
+  const [inspecting, setInspecting] = useState(false);
+  const [bridge, setBridge] = useState<{ inspect: boolean } | null>(null);
+  const [selection, setSelection] = useState<SelectedObject | null>(null);
+  const located = useRef(new Map<string, { file: string; line: number } | null>());
+  const send = useCallback((message: OutboundMessage) => sendToGame(frameRef.current?.contentWindow, message), []);
+  const tweaks = useTweaks(gameId, send);
+  const live = useRef({ inspecting, tweaks });
+  useEffect(() => {
+    live.current = { inspecting, tweaks };
+  });
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const message = readBridgeMessage(event, frameRef.current?.contentWindow, frameRef.current?.src);
+      if (!message) return;
+      switch (message.type) {
+        case "gamesmith:bridge":
+          setBridge({ inspect: message.inspect });
+          live.current.tweaks.resend();
+          live.current.tweaks.discardObjects();
+          if (live.current.inspecting) send({ type: "gamesmith:inspect", on: true });
+          break;
+        case "gamesmith:select":
+          setSelection(message.object);
+          break;
+        case "gamesmith:object":
+          if (!message.name) break;
+          if (message.op === "scale" && typeof message.value === "number") live.current.tweaks.recordObject(message.name, { scale: message.value });
+          if (message.op === "color" && typeof message.value === "string") live.current.tweaks.recordObject(message.name, { color: message.value });
+          if (message.op === "hide") live.current.tweaks.recordObject(message.name, { hidden: true });
+          if (message.op === "duplicate" && message.copy) live.current.tweaks.recordObject(message.name, { copies: [message.copy] });
+          break;
+        case "gamesmith:inspect-exit":
+          setInspecting(false);
+          setSelection(null);
+          break;
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [send]);
+
+  useEffect(() => {
+    send({ type: "gamesmith:inspect", on: inspecting });
+  }, [inspecting, send]);
+  const setInspect = (on: boolean) => {
+    setInspecting(on);
+    if (!on) setSelection(null);
+  };
+
+  const selectedName = selection?.name;
+  const selectedFile = selection?.file;
+  useEffect(() => {
+    if (!gameId || !selectedName || selection?.line) return;
+    const key = `${selectedName}|${selectedFile ?? ""}`;
+    const apply = (found: { file: string; line: number } | null) => {
+      if (found) setSelection((s) => (s && s.name === selectedName ? { ...s, file: found.file, line: found.line } : s));
+    };
+    if (located.current.has(key)) return apply(located.current.get(key) ?? null);
+    const query = new URLSearchParams({ name: selectedName, ...(selectedFile ? { file: selectedFile } : {}) });
+    let cancelled = false;
+    void fetch(`/api/games/${gameId}/tweaks/locate?${query}`, { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ location: { file: string; line: number } | null }>) : { location: null }))
+      .then(({ location }) => {
+        located.current.set(key, location);
+        if (!cancelled) apply(location);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [gameId, selectedName, selectedFile, selection?.line]);
+
+  const saveTweaks = async () => {
+    try {
+      const version = await tweaks.save();
+      toast.add({ type: "success", title: `Saved as v${version.version}`, description: "No sparks used." });
+      onTweaksSaved?.(version);
+      void tweaks.load();
+    } catch (e) {
+      toast.add({ type: "error", title: "Couldn’t save", description: (e as Error).message });
+    }
+  };
+
+  const objectOp = (op: "scale" | "color" | "hide" | "duplicate", value?: number | string) => {
+    if (selection) send({ type: "gamesmith:object", id: selection.id, op, value });
+  };
 
   const playableVersion =
     build.status === "ready" || build.status === "crashed"
@@ -94,12 +199,52 @@ export function PreviewPanel({
         ? build.previousVersion
         : undefined;
 
+  const editable = Boolean(gameId) && playableVersion !== undefined && Boolean(frameSrc);
+  const panel = editable && tweakOpen && (
+    <TweakPanel
+      tweaks={tweaks}
+      live={bridge !== null}
+      busy={busy}
+      onSave={() => void saveTweaks()}
+      onClose={() => setTweakOpen(false)}
+      className={
+        isMobile
+          ? "absolute inset-x-0 bottom-0 z-20 max-h-[62%] rounded-t-xl border-t border-border shadow-float"
+          : "w-[300px] shrink-0 border-l border-hairline"
+      }
+    />
+  );
+
   return (
     <section aria-label="Game preview" className="dark flex h-full min-h-0 flex-col bg-background text-foreground">
       {/* Toolbar */}
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline px-3">
         <StatusChip build={build} />
         <div className="ml-auto flex items-center gap-0.5">
+          {gameId && (
+            <>
+              <ToolbarButton
+                label={inspecting ? "Stop inspecting" : bridge && !bridge.inspect ? "Inspect needs the kit’s game loop" : "Inspect objects"}
+                aria-pressed={inspecting}
+                disabled={!editable || (bridge !== null && !bridge.inspect)}
+                onClick={() => setInspect(!inspecting)}
+                className={cn("text-muted-foreground", inspecting && "bg-ember/15 text-ember-text hover:bg-ember/20 hover:text-ember-text")}
+              >
+                <Crosshair />
+              </ToolbarButton>
+              <ToolbarButton
+                label={tweakOpen ? "Hide tweaks" : "Tweak settings"}
+                aria-pressed={tweakOpen}
+                disabled={!editable}
+                onClick={() => setTweakOpen((v) => !v)}
+                className={cn("relative text-muted-foreground", tweakOpen && "bg-ember/15 text-ember-text hover:bg-ember/20 hover:text-ember-text")}
+              >
+                <SlidersHorizontal />
+                {tweaks.dirty > 0 && <span className="absolute top-1 right-1 size-1.5 rounded-[1px] bg-ember" />}
+              </ToolbarButton>
+              <span className="mx-1 h-4 w-px bg-hairline" />
+            </>
+          )}
           <ToolbarButton label="Reload game" disabled={!playableVersion} onClick={() => setReloadKey((k) => k + 1)}>
             <RotateCw />
           </ToolbarButton>
@@ -116,11 +261,11 @@ export function PreviewPanel({
         </div>
       </div>
 
-      {/* Stage */}
-      <div className="min-h-0 flex-1 p-2 sm:p-3">
+      <div className="relative flex min-h-0 flex-1">
+      <div className="min-h-0 min-w-0 flex-1 p-2 sm:p-3">
         <div
           ref={stageRef}
-          className="relative isolate size-full overflow-hidden rounded-xl bg-night ring-1 ring-border"
+          className={cn("relative isolate size-full overflow-hidden rounded-xl bg-night ring-1 ring-border", inspecting && "ring-2 ring-ember/70")}
         >
           {playableVersion !== undefined && !frameSrc && <StartingStage problem={problem} asleep={asleep} onWake={onWake} />}
           {playableVersion !== undefined && frameSrc && (
@@ -131,6 +276,10 @@ export function PreviewPanel({
               title={`Game preview, version ${playableVersion}`}
               sandbox="allow-scripts allow-pointer-lock"
               allow="fullscreen; gamepad; autoplay"
+              onLoad={() => {
+                setBridge(null);
+                send({ type: "gamesmith:ping" });
+              }}
               className={cn(
                 "absolute inset-0 size-full border-0 transition-[filter,opacity] duration-300",
                 (build.status === "building" || build.status === "crashed") && "opacity-40 saturate-50",
@@ -144,8 +293,43 @@ export function PreviewPanel({
           {build.status === "crashed" && (
             <CrashOverlay error={build.error} onFix={onFix} onReload={() => setReloadKey((k) => k + 1)} />
           )}
-          {build.status === "ready" && <PlayHint />}
+          {build.status === "ready" && !inspecting && <PlayHint />}
+          {inspecting && !selection && (
+            <div className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-md bg-night/85 px-2.5 py-1 text-[12px] text-foreground backdrop-blur">
+              <Crosshair className="size-3.5 text-ember-text" /> Click anything in the game · Esc to stop
+            </div>
+          )}
+          {inspecting && selection && (
+            <InspectCard
+              key={selection.id}
+              object={selection}
+              busy={busy}
+              className={cn("absolute z-10", isMobile && tweakOpen ? "top-3 left-3" : "bottom-3 left-3")}
+              onScale={(f) => objectOp("scale", f)}
+              onColor={(c) => objectOp("color", c)}
+              onHide={() => objectOp("hide")}
+              onDuplicate={() => objectOp("duplicate")}
+              onClose={() => send({ type: "gamesmith:deselect" })}
+              onAsk={(text) => {
+                onAskSmith?.(text, selection);
+                setInspect(false);
+              }}
+            />
+          )}
+          {inspecting && tweaks.objectCount > 0 && !tweakOpen && (
+            <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5 rounded-lg border border-border bg-night/95 p-1 pl-2.5 text-[12px] shadow-float">
+              {tweaks.objectCount} unsaved
+              <Button variant="ghost" size="xs" onClick={() => setReloadKey((k) => k + 1)}>
+                Discard
+              </Button>
+              <Button variant="ember" size="xs" disabled={tweaks.saving || busy} onClick={() => void saveTweaks()}>
+                Save
+              </Button>
+            </div>
+          )}
         </div>
+      </div>
+      {panel}
       </div>
     </section>
   );

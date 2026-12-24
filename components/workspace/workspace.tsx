@@ -27,6 +27,7 @@ import type { ModelOption } from "@/lib/ai/models";
 import type { GameVersion, GameVisibility } from "@/lib/games/types";
 import type { Attachment, BriefPart, RuntimeError, WorkspaceSnapshot } from "@/lib/workspace/types";
 import { setGameModelAction, setVisibilityAction } from "@/lib/server/games/actions";
+import { describeSelection } from "@/lib/tweaks/bridge";
 import { cn } from "@/lib/utils";
 import { ChatThread } from "./chat/chat-thread";
 import { Composer } from "./chat/composer";
@@ -217,6 +218,13 @@ function WorkspaceView({
       onRecovered={agent.clearCrash}
       asleep={sandbox.asleep}
       onWake={sandbox.wake}
+      gameId={game.isDemo ? undefined : game.id}
+      busy={busy}
+      onAskSmith={(text, object) => {
+        send(text, [{ kind: "selection", object, message: describeSelection(object) }]);
+        selectTab("chat");
+      }}
+      onTweaksSaved={(v) => setRestored(v.version)}
     />
   );
 
