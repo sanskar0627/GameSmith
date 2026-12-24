@@ -1,3 +1,6 @@
+/* Clerk's styles sit in their own layer below utilities, so the appearance
+   classes in components/auth/clerk-appearance.ts can override them. */
+@layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";

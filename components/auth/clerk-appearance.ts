@@ -32,7 +32,7 @@ export const authAppearance: Appearance = {
     dividerLine: "bg-border",
     dividerText: "font-pixel text-micro uppercase tracking-[0.08em] text-muted-foreground",
     formFieldLabel: "text-[13px] font-medium text-foreground",
-    formFieldInput: "h-10 rounded-md border-input bg-card shadow-none",
+    formFieldInput: "h-10 rounded-md border border-input bg-card shadow-none",
     formButtonPrimary: "h-10 rounded-md text-sm font-medium shadow-none",
     formFieldAction: "text-ember-text hover:text-ember-text/80",
     footer: "mt-1 bg-none p-0 [background:none]",
@@ -57,8 +57,9 @@ export const profileAppearance: ProfileAppearance = {
     fontSize: "0.875rem",
   },
   elements: {
-    rootBox: "w-full",
-    cardBox: "w-full max-w-none rounded-xl border border-border shadow-none",
+    // Clerk sizes the card for a modal; let it fill the settings column instead.
+    rootBox: "!w-full !max-w-full min-w-0",
+    cardBox: "!w-full !max-w-full min-w-0 rounded-xl border border-border !shadow-none",
     navbar: "border-r border-hairline bg-surface",
     navbarButton: "text-sm",
     scrollBox: "rounded-none bg-card",
@@ -66,8 +67,8 @@ export const profileAppearance: ProfileAppearance = {
     headerTitle: "font-display text-display-sm font-normal tracking-normal",
     profileSectionTitleText: "text-[13px] font-medium",
     formButtonPrimary: "h-9 rounded-md text-sm font-medium shadow-none",
-    formFieldInput: "h-10 rounded-md border-input bg-card shadow-none",
+    formFieldInput: "h-10 rounded-md border border-input bg-card shadow-none",
     badge: "rounded-sm font-pixel text-micro uppercase tracking-[0.08em]",
-    profileSection__danger: "hidden",
+    profileSection__danger: "!hidden",
   },
 };

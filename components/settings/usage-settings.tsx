@@ -202,7 +202,10 @@ function DailyChart({ report, metric }: { report: UsageReport; metric: Metric })
           width={44}
           tickLine={false}
           axisLine={false}
-          tickFormatter={(v: number) => (metric === "byok" ? `$${v < 1 ? v.toFixed(2) : v.toFixed(0)}` : compact(v))}
+          allowDecimals={metric === "byok"}
+          tickFormatter={(v: number) =>
+            metric === "byok" ? `$${v === 0 ? "0" : v < 0.1 ? v.toFixed(3) : v < 10 ? v.toFixed(2) : v.toFixed(0)}` : compact(v)
+          }
         />
         <ChartTooltip
           cursor={false}
