@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join, normalize } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
 /**
@@ -42,8 +44,84 @@ if (import.meta.hot) {
   ],
 };
 
+
+/**
+ * The CC0 3D asset library baked into the sandbox image (read-only, at
+ * GS_ASSETS_DIR, /opt/assets in the image). Games load models by id with
+ * loadModel("kenney-train/train-locomotive-a") from the kit, which requests
+ * <base>gs-assets/<id>.glb.
+ * - Dev server: those URLs are served straight from the library.
+ * - vite build: only the models the game's code mentions (any string that is
+ *   a library id, e.g. in theme.ts) are copied into dist/gs-assets, with
+ *   their thumbnails, so published games stay small.
+ */
+const ASSETS_DIR = process.env.GS_ASSETS_DIR || "/opt/assets";
+const ASSETS_PREFIX = "gs-assets/";
+const ASSET_TYPES: Record<string, string> = { ".glb": "model/gltf-binary", ".png": "image/png", ".json": "application/json" };
+let assetIds: Set<string> | null = null;
+function libraryIds(): Set<string> {
+  if (assetIds) return assetIds;
+  try {
+    const manifest = JSON.parse(readFileSync(join(ASSETS_DIR, "manifest.json"), "utf8")) as { assets: { id: string }[] };
+    assetIds = new Set(manifest.assets.map((a) => a.id));
+  } catch {
+    assetIds = new Set();
+  }
+  return assetIds;
+}
+/** A library file for a request path, or null (no traversal, known types only). */
+function libraryFile(rel: string): string | null {
+  let clean: string;
+  try {
+    clean = normalize(decodeURIComponent(rel.split("?")[0] ?? "")).replace(/^([/\\])+/, "");
+  } catch {
+    return null;
+  }
+  if (!clean || clean.startsWith("..") || clean.includes("\0")) return null;
+  const type = ASSET_TYPES[clean.slice(clean.lastIndexOf("."))];
+  const file = join(ASSETS_DIR, clean);
+  if (!type || !file.startsWith(join(ASSETS_DIR, "/")) || !existsSync(file) || !statSync(file).isFile()) return null;
+  return file;
+}
+const assetLibrary: Plugin = {
+  name: "gamesmith-assets",
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const url = req.url ?? "";
+      const at = url.indexOf(`/${ASSETS_PREFIX}`);
+      if (at < 0) return next();
+      const file = libraryFile(url.slice(at + ASSETS_PREFIX.length + 1));
+      if (!file) {
+        res.statusCode = 404;
+        res.end("Not in the asset library");
+        return;
+      }
+      res.setHeader("Content-Type", ASSET_TYPES[file.slice(file.lastIndexOf("."))] ?? "application/octet-stream");
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      res.end(readFileSync(file));
+    });
+  },
+  generateBundle() {
+    const ids = libraryIds();
+    if (!ids.size) return;
+    const used = new Set<string>();
+    const literal = /["'`]([a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*)["'`]/g;
+    for (const id of this.getModuleIds()) {
+      const code = this.getModuleInfo(id)?.code;
+      if (!code) continue;
+      for (const m of code.matchAll(literal)) if (ids.has(m[1]!)) used.add(m[1]!);
+    }
+    for (const id of used) {
+      for (const rel of [`${id}.glb`, `thumbs/${id}.png`]) {
+        const file = libraryFile(rel);
+        if (file) this.emitFile({ type: "asset", fileName: `${ASSETS_PREFIX}${rel}`, source: readFileSync(file) });
+      }
+    }
+  },
+};
+
 export default defineConfig({
-  plugins: [runtimeReporter],
+  plugins: [runtimeReporter, assetLibrary],
   base: process.env.GS_BASE ?? "/",
   // node_modules comes read-only from the image; keep Vite's cache in the workspace.
   cacheDir: ".vite",
@@ -76,6 +154,9 @@ export default defineConfig({
       "three/examples/jsm/utils/BufferGeometryUtils.js",
       "three/examples/jsm/environments/RoomEnvironment.js",
       "three/examples/jsm/geometries/RoundedBoxGeometry.js",
+      "three/examples/jsm/loaders/GLTFLoader.js",
+      "three/examples/jsm/libs/meshopt_decoder.module.js",
+      "three/examples/jsm/utils/SkeletonUtils.js",
     ],
   },
   // three.js alone is ~700 kB; that's expected for a 3D game.
