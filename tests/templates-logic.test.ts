@@ -9,6 +9,8 @@ const platformer = (name: string) => load(`sandbox/template/files/templates/plat
 
 type V3 = [number, number, number];
 type Box = { min: V3; max: V3 };
+type PlatformData = { at: V3; size: [number, number]; depth?: number; kind?: string };
+type LevelData = { id: string; platforms: PlatformData[]; movers: { from: V3; to: V3; size: [number, number] }[]; coins: V3[]; stars: V3[]; checkpoints: V3[]; springs: V3[]; hazards: V3[]; goal: V3; start: V3 };
 
 describe("kart track layout", () => {
   it("the default circuit is a clean closed loop with room between its parts", async () => {
@@ -90,6 +92,7 @@ describe("kart track layout", () => {
 
 describe("platformer levels", async () => {
   const { LEVELS } = await platformer("levels");
+  const levels = LEVELS as LevelData[];
   const { CONFIG } = await platformer("config");
   const jump = CONFIG.player.jumpSpeed ** 2 / (2 * -CONFIG.player.gravity);
   const springHeight = CONFIG.player.springSpeed ** 2 / (2 * -CONFIG.player.gravity);
@@ -107,7 +110,7 @@ describe("platformer levels", async () => {
     expect(new Set(LEVELS.map((l: { id: string }) => l.id)).size).toBe(3);
   });
 
-  it.each(LEVELS.map((l: { id: string }) => [l.id, l]))("%s: moving platforms never pass through solid platforms", (_id, level) => {
+  for (const level of levels) it(`${level.id}: moving platforms never pass through solid platforms`, () => {
     for (const m of level.movers) {
       const half = [m.size[0] / 2, 0.25, m.size[1] / 2];
       const swept: Box = {
@@ -118,7 +121,7 @@ describe("platformer levels", async () => {
     }
   });
 
-  it.each(LEVELS.map((l: { id: string }) => [l.id, l]))("%s: every pickup, spring, spike and the goal stands on something", (_id, level) => {
+  for (const level of levels) it(`${level.id}: every pickup, spring, spike and the goal stands on something`, () => {
     const surfaces: Box[] = [
       ...level.platforms.map(boxOf),
       ...level.movers.map((m: { from: V3; to: V3; size: [number, number] }) => ({
@@ -134,7 +137,7 @@ describe("platformer levels", async () => {
     for (const p of [...level.checkpoints, ...level.springs, ...level.hazards, level.goal, level.start]) expect(supported(p, 0.2, 0), `${level.id} ${p}`).toBe(true);
   });
 
-  it.each(LEVELS.map((l: { id: string }) => [l.id, l]))("%s: every platform can be reached by a jump, a mover or a spring", (_id, level) => {
+  for (const level of levels) it(`${level.id}: every platform can be reached by a jump, a mover or a spring`, () => {
     const boxes = level.platforms.map(boxOf);
     const movers: Box[] = level.movers.flatMap((m: { from: V3; to: V3; size: [number, number] }) =>
       [m.from, m.to].map((p) => ({ min: [p[0] - m.size[0] / 2, p[1] - 0.5, p[2] - m.size[1] / 2] as V3, max: [p[0] + m.size[0] / 2, p[1], p[2] + m.size[1] / 2] as V3 })),
