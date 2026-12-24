@@ -90,6 +90,7 @@ export function fakeManager() {
             ["index.html", `<!doctype html><script type="module" crossorigin src="./assets/index-abc123.js"></script>`],
             ["assets/index-abc123.js", `/* built */ ${main}`],
             ["assets/sprite.png", "PNGDATA"],
+            ...(state.files.has("public/gamesmith.json") ? [["gamesmith.json", state.files.get("public/gamesmith.json")!] as [string, string]] : []),
           ]),
         ),
       );
