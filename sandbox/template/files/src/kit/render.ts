@@ -2,6 +2,7 @@ import {
   ACESFilmicToneMapping,
   AgXToneMapping,
   Color,
+  CubeCamera,
   HalfFloatType,
   MathUtils,
   NeutralToneMapping,
@@ -9,6 +10,7 @@ import {
   Scene,
   Vector2,
   Vector3,
+  WebGLCubeRenderTarget,
   WebGLRenderTarget,
   type DirectionalLight,
   type Object3D,
@@ -323,8 +325,13 @@ export type SkyOptions = {
   rayleigh?: number;
   /** 0..1 procedural clouds (default 0.35). */
   clouds?: number;
-  /** Show the sky dome as the background (default true). */
+  /** Show the sky as the background (default true). */
   background?: boolean;
+  /**
+   * Bake the sky into a cube texture once instead of shading the dome every
+   * frame (default: on the "low" tier). Much cheaper on phones; clouds stop drifting.
+   */
+  baked?: boolean;
   /** Environment light strength for PBR materials (default 1). */
   envIntensity?: number;
   /** Sky brightness (default 0.5; the raw sky is very bright and washes scenes out). Kept below 1 (hue preserved) so the sky never blooms. */
@@ -346,7 +353,7 @@ function makeSky(): Sky {
   return sky;
 }
 
-export function addSky(game: Pick<Game, "renderer" | "scene" | "camera">, options: SkyOptions = {}) {
+export function addSky(game: Pick<Game, "renderer" | "scene" | "camera"> & Partial<Pick<Game, "quality">>, options: SkyOptions = {}) {
   const sky = makeSky();
   sky.scale.setScalar(Math.min(4500, game.camera.far * 0.9));
   const sun = new Vector3();
@@ -356,6 +363,7 @@ export function addSky(game: Pick<Game, "renderer" | "scene" | "camera">, option
   envSky.scale.setScalar(10);
   envScene.add(envSky);
   let env: WebGLRenderTarget | null = null;
+  let cube: WebGLCubeRenderTarget | null = null;
   let current: SkyOptions = { ...options };
 
   const update = (next: SkyOptions = {}) => {
@@ -380,7 +388,19 @@ export function addSky(game: Pick<Game, "renderer" | "scene" | "camera">, option
     env = pmrem.fromScene(envScene, 0, 0.1, 1000);
     game.scene.environment = env.texture;
     game.scene.environmentIntensity = o.envIntensity ?? 1;
-    if (o.background !== false) {
+    const bake = o.baked ?? game.quality === "low";
+    if (o.background !== false && bake) {
+      sky.removeFromParent();
+      cube ??= new WebGLCubeRenderTarget(256, { type: HalfFloatType });
+      const bakeScene = new Scene();
+      const bakeSky = makeSky();
+      bakeSky.scale.setScalar(10);
+      for (const [k, u] of Object.entries(sky.material.uniforms)) bakeSky.material.uniforms[k]!.value = u.value;
+      bakeScene.add(bakeSky);
+      new CubeCamera(0.1, 100, cube).update(game.renderer, bakeScene);
+      bakeSky.material.dispose();
+      game.scene.background = cube.texture;
+    } else if (o.background !== false) {
       if (!sky.parent) game.scene.add(sky);
       game.scene.background = null;
     } else sky.removeFromParent();
