@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, Color, PCFSoftShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Timer, WebGLRenderer } from "three";
+import { ACESFilmicToneMapping, Color, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Timer, WebGLRenderer } from "three";
 
 /**
  * The game loop and renderer, set up the way every game needs it:
@@ -114,7 +114,7 @@ export function createGame(options: GameOptions = {}): Game {
   renderer.setSize(window.innerWidth, window.innerHeight);
   if (options.shadows !== false) {
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = PCFSoftShadowMap;
+    renderer.shadowMap.type = PCFShadowMap; // soft via light.shadow.radius (PCFSoft was removed in r18x)
   }
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = "none";

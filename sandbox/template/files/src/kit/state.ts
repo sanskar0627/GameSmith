@@ -43,14 +43,19 @@ export class GameFlow {
   ) {
     const t = options.theme ?? {};
     this.root = document.createElement("div");
+    this.root.className = "gs-flow";
     this.root.style.cssText = `position:fixed;inset:0;display:grid;place-items:center;z-index:30;pointer-events:none;font-family:${t.font ?? "system-ui, sans-serif"};color:${t.color ?? "#fff"};text-align:center`;
     const panel = document.createElement("div");
+    panel.className = "gs-flow-panel";
     panel.style.cssText = `padding:28px 36px;border-radius:16px;background:${t.panel ?? "rgba(0,0,0,.45)"};backdrop-filter:blur(6px);max-width:min(560px,90vw)`;
     this.heading = document.createElement("div");
+    this.heading.className = "gs-flow-title";
     this.heading.style.cssText = "font-size:clamp(28px,6vw,56px);font-weight:800;letter-spacing:.02em;line-height:1.05";
     this.body = document.createElement("div");
+    this.body.className = "gs-flow-body";
     this.body.style.cssText = "margin-top:10px;font-size:clamp(14px,2.4vw,18px);opacity:.9;line-height:1.5";
     this.hint = document.createElement("div");
+    this.hint.className = "gs-flow-hint";
     this.hint.style.cssText = `margin-top:18px;font-size:14px;font-weight:700;color:${t.accent ?? "#ffd23f"};animation:gs-blink 1.2s steps(2) infinite`;
     const style = document.createElement("style");
     style.textContent = "@keyframes gs-blink{50%{opacity:.35}}";

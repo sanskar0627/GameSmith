@@ -20,6 +20,7 @@ export class Hud {
 
   constructor(private readonly theme: HudTheme = {}) {
     this.root = document.createElement("div");
+    this.root.className = "gs-hud";
     this.root.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:10;font-family:${theme.font ?? "system-ui, sans-serif"};color:${theme.color ?? "#fff"};text-shadow:${theme.shadow ?? "0 2px 6px rgba(0,0,0,.45)"}`;
     const corner = (css: string) => {
       const el = document.createElement("div");
@@ -40,6 +41,7 @@ export class Hud {
   stat(id: string, label: string, initial: number | string = 0, side: "left" | "right" = "left") {
     const el = document.createElement("div");
     el.dataset.hud = id;
+    el.className = "gs-hud-stat";
     el.style.cssText = `font-size:clamp(14px,2.2vw,20px);font-weight:700;letter-spacing:.04em;padding:6px 12px;border-radius:10px;background:${this.theme.panel ?? "rgba(0,0,0,.25)"}`;
     (side === "left" ? this.left : this.right).appendChild(el);
     const set = (value: number | string) => {
@@ -55,8 +57,10 @@ export class Hud {
   bar(id: string, color = this.theme.accent ?? "#ffd23f", width = 180, side: "left" | "right" = "left") {
     const outer = document.createElement("div");
     outer.dataset.hud = id;
+    outer.className = "gs-hud-bar";
     outer.style.cssText = `width:${width}px;height:12px;border-radius:6px;background:rgba(0,0,0,.35);overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.25)`;
     const inner = document.createElement("div");
+    inner.className = "gs-hud-fill";
     inner.style.cssText = `height:100%;width:100%;background:${color};transition:width .15s ease-out`;
     outer.appendChild(inner);
     (side === "left" ? this.left : this.right).appendChild(outer);
@@ -74,6 +78,7 @@ export class Hud {
   toast(text: string, seconds = 1.6) {
     const el = document.createElement("div");
     el.textContent = text;
+    el.className = "gs-toast";
     el.style.cssText = `font-size:clamp(22px,5vw,44px);font-weight:900;color:${this.theme.accent ?? "#ffd23f"};animation:gs-toast ${seconds}s ease-out forwards`;
     this.center.appendChild(el);
     setTimeout(() => el.remove(), seconds * 1000);
@@ -82,6 +87,7 @@ export class Hud {
   /** Controls hint at the bottom, fades after `seconds`. */
   controls(lines: string[], seconds = 6) {
     const el = document.createElement("div");
+    el.className = "gs-hud-controls";
     el.style.cssText = "position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:14px;opacity:.85;transition:opacity 1s;white-space:nowrap;padding:6px 14px;border-radius:999px;background:rgba(0,0,0,.3)";
     el.textContent = lines.join("   ·   ");
     this.root.appendChild(el);
