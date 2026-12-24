@@ -370,7 +370,8 @@ export const runStories: Story[] = [
         file: "lib/server/agent/runner.ts",
         hops: [
           { edge: "loop-model", label: "tool call" },
-          { edge: "loop-sandbox", label: "edit_file" },
+          // Mid-edge, the tag would sit on the Model box; rest it on the drop to the sandbox.
+          { edge: "loop-sandbox", label: "edit_file", restAt: 0.9 },
           { edge: "loop-stream", label: "part", together: true },
         ],
       },

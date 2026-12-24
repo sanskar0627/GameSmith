@@ -238,7 +238,7 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
           <h1 className="sr-only shrink-0 font-display text-[22px] leading-none xl:not-sr-only xl:mr-4 xl:border-r xl:border-hairline xl:pr-5">
             {title}
           </h1>
-          <nav ref={tabsRef} aria-label="Boards" className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
+          <nav ref={tabsRef} aria-label="Boards" className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto py-2 [scrollbar-width:none] max-lg:pr-6 max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]">
             {boards.map((b, i) => {
               const current = b.id === board.id;
               return (
@@ -336,7 +336,7 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
                 </button>
               ))}
             </div>
-            <div className="mt-3 flex gap-1" role="group" aria-label="Steps">
+            <div className="mt-1.5 flex gap-1" role="group" aria-label="Steps">
               {story.steps.map((s, i) => (
                 <button
                   key={s.title}
@@ -347,7 +347,7 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
                     setPlaying(false);
                     goTo({ ...place, step: i });
                   }}
-                  className="group flex-1 py-1.5"
+                  className="group flex-1 py-2.5"
                 >
                   <span
                     className={cn(

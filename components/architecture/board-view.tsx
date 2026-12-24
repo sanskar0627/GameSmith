@@ -4,7 +4,7 @@ import { memo, useMemo, type KeyboardEvent } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { pointAlong, type Camera } from "./geometry";
+import { pointAlong, tagObstacles, type Camera } from "./geometry";
 import { numberHops } from "./playback";
 import { Packets } from "./packets";
 import type { Board, BoardNode, BoardZone, Hop, RoutedEdge } from "./types";
@@ -96,12 +96,14 @@ const NodeBox = memo(function NodeBox({ node, lit, dim, selected, onSelect }: No
       select();
     }
   };
-  const label = `${node.title}${node.planned ? " (planned)" : ""}. ${node.about}`;
+  // The name comes from the box's own text (kind, title, lines), so what a
+  // screen reader says matches what is on screen; the longer note is the description.
+  const descId = `node-about-${node.id}`;
   return (
     <g
       role="button"
       tabIndex={0}
-      aria-label={label}
+      aria-describedby={descId}
       aria-pressed={selected}
       data-node={node.id}
       onClick={select}
@@ -111,6 +113,7 @@ const NodeBox = memo(function NodeBox({ node, lit, dim, selected, onSelect }: No
         dim && "opacity-35",
       )}
     >
+      <desc id={descId}>{node.about}</desc>
       {/* Focus and selection ring */}
       <rect
         x={x - 5}
@@ -274,6 +277,7 @@ export function BoardView({ board, edges, hops, lit, camera, view, playing, stil
   // A packet's tag says more than the edge's own label; show one, not both.
   const tagged = new Set(hops.filter((h) => h.label).map((h) => h.edge));
   const byId = useMemo(() => new Map(edges.map((edge) => [edge.id, edge])), [edges]);
+  const obstacles = useMemo(() => tagObstacles(board.nodes), [board.nodes]);
   return (
     <svg
       viewBox={`0 0 ${view.width} ${view.height}`}
@@ -328,7 +332,7 @@ export function BoardView({ board, edges, hops, lit, camera, view, playing, stil
                 );
               })
             : null}
-          <Packets key={stepKey} hops={hops} edges={byId} playing={playing} still={still} speed={speed} onTrip={onTrip} />
+          <Packets key={stepKey} hops={hops} edges={byId} playing={playing} still={still} speed={speed} obstacles={obstacles} onTrip={onTrip} />
         </g>
       </g>
     </svg>

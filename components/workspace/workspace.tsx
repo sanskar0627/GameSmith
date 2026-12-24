@@ -20,8 +20,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useSidebar } from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/toast";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useIsMobile, useIsSpanned, useMediaQuery } from "@/hooks/use-mobile";
 import type { ModelOption } from "@/lib/ai/models";
 import type { GameVersion, GameVisibility } from "@/lib/games/types";
 import type { Attachment, BriefPart, RuntimeError, WorkspaceSnapshot } from "@/lib/workspace/types";
@@ -98,7 +99,13 @@ function WorkspaceView({
 }: WorkspaceProps & { agent: AgentHandle }) {
   const { messages, build, activity, send, answer, approveBrief, stop } = agent;
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const isMobile = useIsMobile();
+  const phone = useIsMobile();
+  const spanned = useIsSpanned();
+  const { state: sidebarState } = useSidebar();
+  // Side by side needs room for both panes (chat 360px + preview 320px). A
+  // tablet in portrait with the sidebar open gets the phone's tabs instead.
+  const narrow = useMediaQuery("(max-width: 959px)");
+  const isMobile = phone || (!spanned && narrow && sidebarState === "expanded");
   const [tab, setTab] = useState<"chat" | "play">("chat");
   const [seenVersion, setSeenVersion] = useState<number | null>(null);
   const [historyOpen, setHistoryOpen] = useState(initialPanel === "versions");
@@ -194,7 +201,7 @@ function WorkspaceView({
         crash={crash}
         onSend={send}
         onStop={stop}
-        tools={<ModelPicker options={models} value={modelId} onChange={changeModel} disabled={busy} />}
+        tools={<ModelPicker options={models} value={modelId} onChange={changeModel} disabled={busy} className="min-w-0 shrink" />}
       />
     </div>
   );
@@ -340,6 +347,13 @@ function WorkspaceView({
             {tab === "chat" ? chat : preview}
           </div>
         </>
+      ) : spanned ? (
+        // Spanned across a hinge: chat on the left screen, the game on the right.
+        // The chat pads itself clear of the hinge; nothing interactive sits on it.
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_env(viewport-segment-width_1_0)]">
+          <div className="min-h-0 pr-[calc(env(viewport-segment-left_1_0)_-_env(viewport-segment-right_0_0))]">{chat}</div>
+          <div className="min-h-0">{preview}</div>
+        </div>
       ) : (
         <ResizablePanelGroup
           orientation="horizontal"

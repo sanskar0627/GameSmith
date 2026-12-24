@@ -42,11 +42,11 @@ export function EmptyLibrary() {
             Forge your first game
           </Link>
 
-          <div className="mt-14 w-full">
+          <div className="@container mt-14 w-full">
             <p className="label-pixel mb-3 text-left text-muted-foreground">
               Or start from an idea
             </p>
-            <ul className="grid gap-3 sm:grid-cols-3">
+            <ul className="grid gap-3 @2xl:grid-cols-3">
               {STARTERS.map((s) => (
                 <li key={s.prompt}>
                   <Link

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { pointAlong } from "./geometry";
+import { type Area, placeTag, pointAlong, tagBox } from "./geometry";
 import { hopProgress, restingProgress, timeHops } from "./playback";
 import type { Hop, RoutedEdge } from "./types";
 
@@ -17,12 +17,10 @@ import type { Hop, RoutedEdge } from "./types";
 
 // The 7x7 spark from components/brand/spark.tsx, centered on 0,0.
 const SPARK = "M-1.5 -1.5h3v3h-3zM-2.5 -0.5h1v1h-1zM1.5 -0.5h1v1h-1zM-0.5 -2.5h1v1h-1zM-0.5 1.5h1v1h-1zM-3.5 -0.5h1v1h-1zM2.5 -0.5h1v1h-1zM-0.5 -3.5h1v1h-1zM-0.5 2.5h1v1h-1z";
-const CHAR_WIDTH = 7.9;
-
-function Tag({ label }: { label: string }) {
-  const width = Math.round(label.length * CHAR_WIDTH + 16);
+function Tag({ label, tagRef }: { label: string; tagRef: (node: SVGGElement | null) => void }) {
+  const { x, y, w: width } = tagBox(label, { x: 0, y: 0 });
   return (
-    <g transform={`translate(${-width / 2} -40)`}>
+    <g ref={tagRef} transform={`translate(${x} ${y})`}>
       <rect width={width} height={22} rx={3} className="fill-background stroke-ember" strokeWidth={1.5} />
       <text x={width / 2} y={15.5} textAnchor="middle" className="fill-foreground font-mono" fontSize={13} fontWeight={500}>
         {label}
@@ -37,6 +35,7 @@ export function Packets({
   playing,
   still,
   speed,
+  obstacles,
   onTrip,
 }: {
   hops: Hop[];
@@ -44,14 +43,17 @@ export function Packets({
   playing: boolean;
   still: boolean;
   speed: number;
+  /** Box areas a resting tag should avoid covering (see tagObstacles). */
+  obstacles?: Area[];
   /** Which hop group is travelling (null when packets rest). Used by the phone camera. */
   onTrip?: (hop: number | null) => void;
 }) {
   const refs = useRef<(SVGGElement | null)[]>([]);
+  const tagRefs = useRef<(SVGGElement | null)[]>([]);
 
   useEffect(() => {
     const usable = hops.map((hop) => edges.get(hop.edge));
-    const place = (index: number, progress: number | null) => {
+    const place = (index: number, progress: number | null, resting = false) => {
       const node = refs.current[index];
       const edge = usable[index];
       if (!node || !edge) return;
@@ -62,9 +64,16 @@ export function Packets({
       const at = pointAlong(edge.points, edge.length * (hops[index].back ? 1 - progress : progress));
       node.setAttribute("transform", `translate(${at.x} ${at.y})`);
       node.style.opacity = "1";
+      // A travelling tag rides above its packet; a resting one moves off any box it would cover.
+      const tag = tagRefs.current[index];
+      const label = hops[index].label;
+      if (tag && label) {
+        const box = resting && obstacles ? placeTag(label, at, obstacles) : tagBox(label, at);
+        tag.setAttribute("transform", `translate(${box.x - at.x} ${box.y - at.y})`);
+      }
     };
     const resting = restingProgress(hops);
-    const rest = () => hops.forEach((hop, i) => place(i, hop.back ? 1 - resting[i] : resting[i]));
+    const rest = () => hops.forEach((hop, i) => place(i, hop.back ? 1 - resting[i] : resting[i], true));
 
     if (still || hops.length === 0) {
       rest();
@@ -99,7 +108,7 @@ export function Packets({
     hops.forEach((_, i) => place(i, null));
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [hops, edges, playing, still, speed, onTrip]);
+  }, [hops, edges, playing, still, speed, onTrip, obstacles]);
 
   return (
     <g pointerEvents="none" aria-hidden="true">
@@ -113,7 +122,14 @@ export function Packets({
         >
           <rect x={-9} y={-9} width={18} height={18} rx={2} className="fill-background stroke-ember" strokeWidth={1.5} />
           <path d={SPARK} transform="scale(2)" className="fill-ember" shapeRendering="crispEdges" />
-          {hop.label ? <Tag label={hop.label} /> : null}
+          {hop.label ? (
+            <Tag
+              label={hop.label}
+              tagRef={(node) => {
+                tagRefs.current[i] = node;
+              }}
+            />
+          ) : null}
         </g>
       ))}
     </g>

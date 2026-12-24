@@ -66,7 +66,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
                   type="button"
                   aria-label="Remove error"
                   onClick={() => setDropCrashFor(crash.message)}
-                  className="rounded-sm p-0.5 hover:bg-destructive/10"
+                  className="-my-1 grid size-6 shrink-0 place-items-center rounded-sm hover:bg-destructive/10"
                 >
                   <X className="size-3" />
                 </button>
@@ -99,11 +99,11 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
               {tools}
             </span>
             {busy ? (
-              <Button type="button" variant="outline" size="sm" onClick={onStop}>
+              <Button type="button" variant="outline" size="sm" onClick={onStop} className="shrink-0">
                 <Square className="fill-current" data-icon="inline-start" /> Stop
               </Button>
             ) : (
-              <Button type="submit" variant="ember" size="icon-sm" aria-label="Send" disabled={!canSend}>
+              <Button type="submit" variant="ember" size="icon-sm" aria-label="Send" disabled={!canSend} className="shrink-0">
                 <ArrowUp />
               </Button>
             )}

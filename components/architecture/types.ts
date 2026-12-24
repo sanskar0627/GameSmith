@@ -85,6 +85,8 @@ export type Hop = {
   label?: string;
   back?: boolean;
   together?: boolean;
+  /** Where the packet rests along its edge (0..1) when paused, if the middle would put its tag on a box. */
+  restAt?: number;
 };
 
 export type StoryStep = {

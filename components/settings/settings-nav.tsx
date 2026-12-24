@@ -14,7 +14,7 @@ const ITEMS = [
 export function SettingsNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Settings sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 md:mx-0 md:flex-col md:px-0">
+    <nav aria-label="Settings sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 @3xl:mx-0 @3xl:flex-col @3xl:px-0">
       {ITEMS.map((item) => {
         const active = pathname === item.href;
         return (
@@ -25,7 +25,7 @@ export function SettingsNav() {
             className={cn(
               "relative shrink-0 rounded-md px-2.5 py-1.5 text-sm transition-colors",
               active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
-              active && "md:before:absolute md:before:inset-y-2 md:before:left-0 md:before:w-0.5 md:before:rounded-full md:before:bg-ember",
+              active && "@3xl:before:absolute @3xl:before:inset-y-2 @3xl:before:left-0 @3xl:before:w-0.5 @3xl:before:rounded-full @3xl:before:bg-ember",
             )}
           >
             {item.label}

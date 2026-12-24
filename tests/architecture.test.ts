@@ -13,6 +13,9 @@ import {
   routeBoard,
   routePoints,
   simplify,
+  overlapArea,
+  placeTag,
+  tagObstacles,
 } from "@/components/architecture/geometry";
 import {
   findActive,
@@ -310,5 +313,48 @@ describe("data model board", () => {
     expect(shown.slice(0, 2).map((c) => c.name)).toEqual(["id", "owner"]);
     expect(shown.length + hidden).toBe(12);
     expect(hidden).toBeGreaterThan(0);
+  });
+});
+
+describe("architecture packet tags", () => {
+  it("moves a resting tag off the box it would cover", () => {
+    const box = { x: 0, y: 0, w: 200, h: 60 };
+    // Packet just under the box: above would cover it, below is clear.
+    const tag = placeTag("edit_file", { x: 100, y: 80 }, [box]);
+    expect(overlapArea(tag, box)).toBe(0);
+    expect(tag.y).toBe(98);
+  });
+
+  it("rests every packet tag on the boards clear of box text", () => {
+    const overlaps: string[] = [];
+    for (const board of DRAWN_BOARDS) {
+      const edges = new Map(routeBoard(board).map((e) => [e.id, e]));
+      const obstacles = tagObstacles(board.nodes);
+      for (const story of STORIES.filter((s) => s.board === board.id)) {
+        for (const step of story.steps) {
+          const hops = step.hops ?? [];
+          const resting = restingProgress(hops);
+          hops.forEach((hop, i) => {
+            const edge = edges.get(hop.edge);
+            if (!hop.label || !edge) return;
+            const at = pointAlong(edge.points, edge.length * (hop.back ? 1 - resting[i] : resting[i]));
+            const tag = placeTag(hop.label, at, obstacles);
+            const covered = obstacles.reduce((sum, o) => sum + overlapArea(tag, o), 0);
+            // A sliver across a box border is fine; covering a line of text is not.
+            if (covered > tag.h * 24) overlaps.push(`${board.id} / ${step.title}: "${hop.label}"`);
+          });
+        }
+      }
+    }
+    // Packets on a short edge between two side-by-side boxes: the gap is narrower
+    // than the tag, so it has to cross a box edge. Anything new here is a regression.
+    expect(overlaps).toEqual([
+      'system / Runs go to a queue: "agent_runs"',
+      'system / Money only moves on signed webhooks: "ledger + wallet"',
+      'system / Published games need no sandbox: "/play/<id>/b/<key>/"',
+      'run / A worker dies: "stale"',
+      'security / And the browser side: "/p/<id>-<secret>/"',
+      'security / Signed, then recorded once: "order.paid"',
+    ]);
   });
 });

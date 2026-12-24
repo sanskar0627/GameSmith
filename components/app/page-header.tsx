@@ -29,7 +29,7 @@ export function PageHeader({
     >
       <SidebarTrigger className="-ml-1 text-muted-foreground hover:text-foreground" />
       {/* Phones: the sidebar (and its wordmark) lives in a sheet, so keep the mark visible. */}
-      <Link href="/games" aria-label="GameSmith home" className="rounded-sm p-1 md:hidden">
+      <Link href="/games" aria-label="GameSmith home" className="rounded-sm p-[5px] md:hidden">
         <Spark size={14} />
       </Link>
       <Separator orientation="vertical" className="mx-1 h-4 data-vertical:self-center" />

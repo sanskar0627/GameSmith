@@ -87,6 +87,7 @@ export function focusArea(board: Pick<Board, "width" | "height" | "nodes" | "zon
 /** Resting spots (0..1) for packets when they don't travel: spread out when several share an edge. */
 export function restingProgress(hops: Hop[]): number[] {
   return hops.map((hop, i) => {
+    if (hop.restAt !== undefined) return hop.restAt;
     const same = hops.filter((h) => h.edge === hop.edge);
     if (same.length === 1) return 0.5;
     const k = hops.slice(0, i).filter((h) => h.edge === hop.edge).length;

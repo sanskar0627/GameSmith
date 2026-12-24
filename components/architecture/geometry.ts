@@ -1,4 +1,4 @@
-import type { Anchor, Board, BoardEdge, Point, RoutedEdge, Side } from "./types";
+import type { Anchor, Board, BoardEdge, BoardNode, Point, RoutedEdge, Side } from "./types";
 
 /**
  * Pure geometry for the architecture boards: anchors on box sides,
@@ -204,4 +204,48 @@ export function clampCamera(camera: Camera, board: { width: number; height: numb
     return round(Math.min(margin, Math.max(room - scaled - margin, offset)));
   };
   return { scale: camera.scale, x: axis(camera.x, board.width, view.width), y: axis(camera.y, board.height, view.height) };
+}
+
+/** A packet's tag: by default a label box centred 40px above the packet (see packets.tsx). */
+export const TAG_CHAR_WIDTH = 7.9;
+export function tagBox(label: string, at: Point): Area {
+  const w = Math.round(label.length * TAG_CHAR_WIDTH + 16);
+  return { x: at.x - w / 2, y: at.y - 40, w, h: 22 };
+}
+
+/** What a resting tag must not cover: whole boxes, but only the header strip of a container (its inside holds other boxes). */
+export function tagObstacles(nodes: Pick<BoardNode, "x" | "y" | "w" | "h" | "kind">[]): Area[] {
+  return nodes.map((n) => (n.kind === "container" ? { x: n.x, y: n.y, w: n.w, h: Math.min(n.h, 44) } : n));
+}
+
+export function overlapArea(a: Area, b: Area): number {
+  const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return dx > 0 && dy > 0 ? dx * dy : 0;
+}
+
+/**
+ * Where a resting packet's tag goes: above it unless that covers a box, then
+ * below, right, left or a step further out, whichever covers the least.
+ */
+export function placeTag(label: string, at: Point, obstacles: Area[]): Area {
+  const above = tagBox(label, at);
+  const { w, h } = above;
+  const candidates = [
+    above,
+    { x: above.x, y: at.y + 18, w, h },
+    { x: at.x + 16, y: at.y - h / 2, w, h },
+    { x: at.x - 16 - w, y: at.y - h / 2, w, h },
+    // A little further out, for packets squeezed between two boxes.
+    { x: above.x, y: at.y - 62, w, h },
+    { x: above.x, y: at.y + 40, w, h },
+  ];
+  let best = above;
+  let bestCost = Infinity;
+  for (const box of candidates) {
+    const cost = obstacles.reduce((sum, o) => sum + overlapArea(box, o), 0);
+    if (cost < bestCost) [best, bestCost] = [box, cost];
+    if (cost === 0) break;
+  }
+  return best;
 }

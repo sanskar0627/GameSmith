@@ -51,7 +51,7 @@ export default async function GameFilesPage({ params }: { params: Promise<{ game
             <>
               {!isDemo && <EditorActions gameId={game.id} />}
               <Link href={`/g/${game.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                <ArrowLeft data-icon="inline-start" /> Back to game
+                <ArrowLeft data-icon="inline-start" /> <span className="max-md:sr-only">Back to game</span>
               </Link>
             </>
           }
