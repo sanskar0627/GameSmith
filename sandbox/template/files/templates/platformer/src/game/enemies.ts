@@ -4,6 +4,7 @@ import { AnimationController, cloneModel, procedural, type Model } from "../kit"
 import { CONFIG } from "./config";
 import type { Patrol } from "./levels";
 import { tintModel } from "./models";
+import { blobShadow } from "./shadow";
 import { THEME } from "./theme";
 
 export type Enemy = {
@@ -44,6 +45,9 @@ export class Enemies {
         root.add(body);
         anim = new AnimationController(body, this.template.animations, { states: { walk: THEME.enemy.walk, die: { clip: THEME.enemy.die, loop: false } }, initial: "walk" });
       }
+      const shadow = blobShadow(1.2);
+      shadow.position.y = 0.04;
+      root.add(shadow);
       root.position.copy(from);
       this.scene.add(root);
       this.list.push({ root, position: from.clone(), from, to, speed: p.speed ?? CONFIG.enemy.speed, t: (i * 0.37) % 1, dir: 1, alive: true, squash: 0, anim, wobble: i });

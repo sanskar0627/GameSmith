@@ -1,4 +1,4 @@
-import { Mesh, Object3D, Vector3 } from "three";
+import { Color, Mesh, Object3D, Vector3 } from "three";
 
 import { CameraDirector, createGame, FollowCamera, Input, isTouchDevice, preloadModels, setupMobile, telemetry, type Model } from "./kit";
 import { Driver } from "./game/ai";
@@ -94,7 +94,7 @@ async function kartModel(racer: Racer): Promise<Model> {
   const cached = models.get(key);
   if (cached) return { ...cached, scene: cached.scene.clone() };
   const model = await safeModel(racer.model, { height: THEME.kartHeight });
-  tintModel(model.scene, racer.tint);
+  tintModel(model.scene, racer.tint ?? new Color("#ffffff").lerp(new Color(racer.color), THEME.colorStrength).getStyle());
   model.scene.traverse((o) => {
     if ((o as Mesh).isMesh) o.castShadow = true;
   });

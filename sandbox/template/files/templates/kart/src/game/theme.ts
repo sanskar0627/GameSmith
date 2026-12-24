@@ -70,6 +70,7 @@ export const THEME = {
     { id: "nova", name: "Nova", model: "kenney-car/kart-ooli", tint: "#ff9ad8", color: "#ff9ad8" },
   ] satisfies Racer[] as Racer[],
   kartHeight: 1.25,
+  colorStrength: 0.5,
   modelYaw: 0,
 
   scenery: {

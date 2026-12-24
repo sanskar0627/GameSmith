@@ -1,7 +1,8 @@
-import { Group, Mesh, Vector3, type Scene } from "three";
+import { Group, Mesh, Vector3, type MeshBasicMaterial, type Scene } from "three";
 
 import { AnimationController, procedural, type Character, type Model, type Physics } from "../kit";
 import { CONFIG } from "./config";
+import { blobShadow } from "./shadow";
 import { THEME } from "./theme";
 
 const P = CONFIG.player;
@@ -9,6 +10,7 @@ const P = CONFIG.player;
 export class Player {
   readonly root = new Group();
   readonly holder = new Group();
+  readonly shadow = blobShadow(1.1);
   character: Character;
   anim: AnimationController | null = null;
   hearts: number = P.hearts;
@@ -30,7 +32,7 @@ export class Player {
   ) {
     this.root.add(this.holder);
     this.root.position.copy(start);
-    scene.add(this.root);
+    scene.add(this.root, this.shadow);
     this.character = physics.character(this.root, {
       radius: P.radius,
       height: P.height,
@@ -127,6 +129,17 @@ export class Player {
     const v = this.character.velocity.clone();
     this.character.teleport({ x: this.position.x + delta.x, y: this.position.y + delta.y, z: this.position.z + delta.z });
     this.character.velocity.copy(v);
+  }
+
+  placeShadow() {
+    const p = this.position;
+    const hit = this.physics.raycast({ x: p.x, y: p.y + 0.3, z: p.z }, { x: 0, y: -1, z: 0 }, 30, this.character.body);
+    this.shadow.visible = !!hit && !this.dead;
+    if (!hit) return;
+    const gap = Math.max(0, p.y - hit.point.y);
+    this.shadow.position.set(p.x, hit.point.y + 0.03, p.z);
+    this.shadow.scale.setScalar(Math.max(0.35, 1 - gap * 0.08));
+    (this.shadow.material as MeshBasicMaterial).opacity = Math.max(0.25, 1 - gap * 0.07);
   }
 
   cheer() {

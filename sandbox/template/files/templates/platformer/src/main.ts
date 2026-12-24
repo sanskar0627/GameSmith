@@ -420,6 +420,7 @@ game.onUpdate((dt) => {
   enemies.update(dt, time);
   if (physics) physics.step(dt);
   carry();
+  player?.placeShadow();
   fx.update(dt);
   if (player) world.follow(player.position);
   director.update();

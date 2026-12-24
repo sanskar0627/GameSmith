@@ -4,6 +4,7 @@ import type { Model } from "../kit";
 import { CONFIG } from "./config";
 import { project, type TrackHit, type TrackLayout } from "./layout";
 import type { Racer } from "./theme";
+import { blobShadow } from "./shadow";
 import { THEME } from "./theme";
 
 export type Controls = { steer: number; throttle: number; brake: number; drift: boolean };
@@ -54,7 +55,9 @@ export class Kart {
     readonly racer: Racer,
     readonly isPlayer: boolean,
   ) {
-    this.root.add(this.body);
+    const shadow = blobShadow(1.9, 2.4);
+    shadow.position.y = 0.07;
+    this.root.add(this.body, shadow);
     scene.add(this.root);
   }
 
