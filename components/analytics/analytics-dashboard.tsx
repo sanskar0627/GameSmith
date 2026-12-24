@@ -81,7 +81,7 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
           </p>
         )}
 
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Tile label="Plays" value={compact(t.plays)} hint={`${fmt(t.newPlayers)} first-time ${t.newPlayers === 1 ? "player" : "players"}`} accent />
           <Tile label="Players" value={compact(t.players)} hint="unique devices" />
           <Tile label="Avg session" value={duration(t.avgSessionMs)} hint="from start to closing the game" />
@@ -118,9 +118,9 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
           )}
         </section>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
           <Levels levels={report.levels} />
-          <div className="flex flex-col gap-6">
+          <div className="flex min-w-0 flex-col gap-6">
             <Boards boards={report.boards} />
             <Events events={report.events} />
           </div>
@@ -134,7 +134,7 @@ function Tile({ label, value, hint, accent }: { label: string; value: string; hi
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <dt className="label-pixel text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-2 font-pixel text-3xl tabular-nums", accent && "text-ember-text")}>{value}</dd>
+      <dd className={cn("mt-2 font-pixel text-2xl tabular-nums sm:text-3xl", accent && "text-ember-text")}>{value}</dd>
       <dd className="mt-1 text-[12px] text-muted-foreground">{hint}</dd>
     </div>
   );
@@ -144,7 +144,7 @@ function Levels({ levels }: { levels: AnalyticsReport["levels"] }) {
   const max = Math.max(1, ...levels.map((l) => l.starts));
   const worst = levels.filter((l) => l.starts >= 5).sort((a, b) => b.quits / b.starts - a.quits / a.starts)[0];
   return (
-    <section className="rounded-xl border border-border bg-card p-4" aria-labelledby="levels">
+    <section className="min-w-0 rounded-xl border border-border bg-card p-4" aria-labelledby="levels">
       <h3 id="levels" className="label-pixel text-muted-foreground">Levels</h3>
       {levels.length === 0 ? (
         <p className="py-8 text-center text-[13px] text-muted-foreground">No level data yet. Smith adds level tracking when it builds levels.</p>
