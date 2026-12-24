@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Code2, History, Share2 } from "lucide-react";
+import { Code2, History, Rocket, Share2 } from "lucide-react";
 import { ModelPicker } from "@/components/ai/model-picker";
 import { PageHeader } from "@/components/app/page-header";
 import { Spark } from "@/components/brand/spark";
@@ -282,6 +282,21 @@ function WorkspaceView({
             >
               <Share2 data-icon="inline-start" /> Share
             </Button>
+            {!game.isDemo && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Link
+                      href={`/g/${game.id}/ship`}
+                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                    />
+                  }
+                >
+                  <Rocket data-icon="inline-start" /> <span className="max-sm:sr-only">Ship</span>
+                </TooltipTrigger>
+                <TooltipContent>Publish to Google Play and the App Store</TooltipContent>
+              </Tooltip>
+            )}
           </>
         }
       />
