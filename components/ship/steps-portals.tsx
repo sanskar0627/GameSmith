@@ -23,7 +23,7 @@ import type { ItchGame } from "@/lib/server/portals/itch";
 import { markStepAction } from "@/lib/server/ship/actions";
 import { cn } from "@/lib/utils";
 import { useShip } from "./ship-context";
-import { Panel, StepFrame } from "./ship-wizard";
+import { Panel, StepFrame } from "./parts";
 
 const STATUS_LABEL: Record<PortalCard["status"], string> = {
   blocked: "Needs work",

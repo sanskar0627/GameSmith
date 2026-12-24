@@ -19,8 +19,7 @@ import {
 import type { ChecklistItem, StoreKind } from "@/lib/ship/types";
 import { cn } from "@/lib/utils";
 import { useShip } from "./ship-context";
-import { STEP_LABELS } from "./ship-wizard";
-import { Panel, StatusChip, StepFrame, STORE_NAMES } from "./ship-wizard";
+import { Panel, StatusChip, STEP_LABELS, StepFrame, STORE_NAMES } from "./parts";
 
 const TRACKS = [
   { id: "internal", label: "Internal testing", hint: "Up to 100 testers you invite. Live in minutes, no review." },

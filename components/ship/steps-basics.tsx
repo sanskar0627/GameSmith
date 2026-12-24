@@ -22,7 +22,7 @@ import { PLAY_CATEGORIES, type ContentRating, type DataSafety } from "@/lib/ship
 import { cn } from "@/lib/utils";
 import { PlatformPicker } from "./platform-picker";
 import { useShip } from "./ship-context";
-import { nextStep, Panel, StepFrame } from "./ship-wizard";
+import { nextStep, Panel, StepFrame } from "./parts";
 
 function useNext() {
   const { step, go } = useShip();
