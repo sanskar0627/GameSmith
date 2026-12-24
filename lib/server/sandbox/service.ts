@@ -4,11 +4,12 @@ import { db, type Executor } from "@/lib/db";
 import { sandboxes } from "@/lib/db/schema";
 import { serverEnv } from "@/lib/env";
 import { requireGameAccessFor } from "@/lib/server/games/access";
+import { assertNoLiveRun } from "@/lib/server/games/lock";
 import { RateLimiter } from "@/lib/server/rate-limit";
 
 import { gunzipSync } from "node:zlib";
 
-import { archiveName, readTar, writeZip } from "./archive";
+import { archiveName, readTar, writeZip, type ArchiveEntry } from "./archive";
 import { SandboxClient, SandboxError, type SandboxFile } from "./client";
 
 /**
@@ -91,6 +92,11 @@ export type SandboxView = { running: false } | { running: true; previewUrl: stri
 // Starting a sandbox is the expensive call; cap it per user.
 const starts = new RateLimiter(30, 10 * 60_000);
 
+/** Notes the sandbox's state for the UI (the manager is the source of truth). */
+export async function recordSandbox(gameId: string, status: "running" | "stopped", database: Executor = db()) {
+  return record(gameId, status, database);
+}
+
 async function record(gameId: string, status: "running" | "stopped", database: Executor) {
   const now = new Date();
   const times = status === "running" ? { startedAt: now } : { stoppedAt: now };
@@ -124,9 +130,14 @@ export async function getSandbox(userId: string, gameId: string, database: Execu
     : { running: false };
 }
 
-/** File operations start the sandbox when it's asleep. */
-async function awake(userId: string, gameId: string, database: Executor) {
+/**
+ * File operations start the sandbox when it's asleep. Changes (`edit`) are
+ * refused while the agent is writing files, so a hand edit and the agent
+ * can't overwrite each other.
+ */
+async function awake(userId: string, gameId: string, database: Executor, { edit = false } = {}) {
   await requireGameAccessFor(gameId, userId, "write", database);
+  if (edit) await assertNoLiveRun(gameId, database);
   const c = client();
   const status = await c.status(gameId);
   if (!status.running) {
@@ -153,13 +164,13 @@ export async function writeGameFile(
   database: Executor = db(),
 ) {
   if (data.byteLength > MAX_FILE_BYTES) throw new SandboxError(413, "File too large");
-  await (await awake(userId, gameId, database)).writeFile(gameId, path, data);
+  await (await awake(userId, gameId, database, { edit: true })).writeFile(gameId, path, data);
 }
 
 export async function deleteGameFile(userId: string, gameId: string, path: string, database: Executor = db()) {
   const target = normalizeFilePath(path);
   assertUnlocked(target);
-  await (await awake(userId, gameId, database)).deleteFile(gameId, target);
+  await (await awake(userId, gameId, database, { edit: true })).deleteFile(gameId, target);
 }
 
 /**
@@ -177,7 +188,7 @@ export async function renameGameFile(
   const target = normalizeFilePath(to);
   assertUnlocked(source);
   if (source === target) return target;
-  const c = await awake(userId, gameId, database);
+  const c = await awake(userId, gameId, database, { edit: true });
   const files = await c.listFiles(gameId);
   if (!files.some((f) => f.path === source)) throw new SandboxError(404, "File not found");
   if (files.some((f) => f.path === target)) throw new SandboxError(409, "A file with that name already exists.");
@@ -186,6 +197,18 @@ export async function renameGameFile(
   await c.writeFile(gameId, target, data);
   await c.deleteFile(gameId, source);
   return target;
+}
+
+/** Reads a gzip tar from the manager (source, snapshot or build) into entries, within the size cap. */
+export async function readTarGz(stream: ReadableStream<Uint8Array>): Promise<ArchiveEntry[]> {
+  const gz = await readAll(stream, MAX_ARCHIVE_BYTES);
+  let tar: Buffer;
+  try {
+    tar = gunzipSync(gz, { maxOutputLength: MAX_ARCHIVE_BYTES });
+  } catch {
+    throw new SandboxError(502, "The game's files could not be read.");
+  }
+  return readTar(tar);
 }
 
 async function readAll(stream: ReadableStream<Uint8Array>, limit: number): Promise<Buffer> {
@@ -228,14 +251,20 @@ export async function downloadGameZip(
   return { filename: `${name}.zip`, data: writeZip(readTar(tar), name) };
 }
 
-/** Gives a duplicated game a copy of the source's files (best effort). */
-export async function copyGameFiles(fromGameId: string, toGameId: string): Promise<boolean> {
+/**
+ * Gives a duplicated game a copy of the source's files (best effort): the
+ * latest workspace snapshot plus the named version snapshots, so the copy's
+ * versions can be restored too.
+ */
+export async function copyGameFiles(fromGameId: string, toGameId: string, versionSnapshots: string[] = []): Promise<boolean> {
   if (!sandboxesConfigured()) return false;
   try {
     const c = client();
     // Capture unsaved work first when the source is running.
     if ((await c.status(fromGameId)).running) await c.snapshot(fromGameId, "latest");
-    return (await c.copySnapshot(fromGameId, toGameId)).copied;
+    const names = ["latest", ...versionSnapshots.filter((n) => n !== "latest")];
+    const result = await c.copySnapshot(fromGameId, toGameId, names);
+    return result.names ? result.names.includes("latest") : result.copied;
   } catch (error) {
     console.error("[sandbox] copying files for a duplicate failed", error);
     return false;
