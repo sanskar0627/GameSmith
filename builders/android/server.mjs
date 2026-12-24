@@ -13,7 +13,7 @@
 
 import { spawn } from "node:child_process";
 import { timingSafeEqual, randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, stat, symlink } from "node:fs/promises";
+import { mkdir, readFile, rm, stat } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 
@@ -80,10 +80,19 @@ function run(cmd, args, { cwd, env, onLine, timeoutMs, input }) {
     child.stderr.on("data", feed);
     if (input) child.stdin.end(input);
     else child.stdin.end();
-    child.on("close", (code) => {
+    let settled = false;
+    const done = (code) => {
+      if (settled) return;
+      settled = true;
       if (timer) clearTimeout(timer);
       resolve({ code: timedOut ? -1 : code, timedOut, out });
+    };
+    // A command that can't start (missing, not executable) must not crash the server.
+    child.on("error", (error) => {
+      out += `\n${error.message}`;
+      done(-2);
     });
+    child.on("close", (code) => done(code));
   });
 }
 
@@ -140,13 +149,17 @@ async function build(archive, send) {
     if (untar.code !== 0) throw new Error("Could not unpack the project: " + untar.out.slice(-300));
     const android = path.join(dir, "android");
     if (!(await exists(path.join(android, "gradlew")))) throw new Error("The project has no android/gradlew");
-    await symlink(NODE_MODULES, path.join(dir, "node_modules"));
-    await run("chmod", ["+x", path.join(android, "gradlew")], { cwd: android });
+    // Gradle writes build output inside included projects, so Capacitor's Android library gets a
+    // writable copy per job (the image's node_modules is read-only). The build cache keeps it fast.
+    await mkdir(path.join(dir, "node_modules", "@capacitor"), { recursive: true });
+    const copy = await run("cp", ["-r", path.join(NODE_MODULES, "@capacitor", "android"), path.join(dir, "node_modules", "@capacitor", "android")], { cwd: dir, timeoutMs: 60_000 });
+    if (copy.code !== 0) throw new Error("Could not prepare the Capacitor library: " + copy.out.slice(-300));
 
     send({ type: "phase", phase: "gradle" });
+    // Through sh: the work dir may be a noexec tmpfs, and the exec bit may not survive packing.
     const gradle = await run(
-      "./gradlew",
-      ["--offline", "--no-daemon", "--console=plain", "--max-workers=2", "bundleRelease", "assembleRelease"],
+      "sh",
+      ["./gradlew", "--offline", "--no-daemon", "--build-cache", "--console=plain", "--max-workers=2", "bundleRelease", "assembleRelease"],
       {
         cwd: android,
         env: { GRADLE_OPTS: "-Xmx256m", JAVA_TOOL_OPTIONS: "" },

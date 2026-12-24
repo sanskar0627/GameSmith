@@ -46,7 +46,9 @@ RUN curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-
   && rm /tmp/tools.zip
 
 RUN yes | JAVA_TOOL_OPTIONS="${JAVA_PROXY_OPTS}" sdkmanager --licenses > /dev/null \
-  && JAVA_TOOL_OPTIONS="${JAVA_PROXY_OPTS}" sdkmanager "platform-tools" "${ANDROID_PLATFORM}" "build-tools;${BUILD_TOOLS}" > /dev/null
+  && JAVA_TOOL_OPTIONS="${JAVA_PROXY_OPTS}" sdkmanager "platform-tools" "${ANDROID_PLATFORM}" "build-tools;${BUILD_TOOLS}" > /dev/null \
+  # sdkmanager unpacks tools as owner-only executables; the builder runs as a non-root user.
+  && chmod -R a+rX "${ANDROID_HOME}"
 
 COPY --from=deps /opt/native/node_modules /opt/native/node_modules
 
@@ -59,15 +61,16 @@ RUN if [ -n "${MAVEN_CENTRAL_MIRROR}" ]; then mkdir -p "${GRADLE_USER_HOME}/init
   "gradle.beforeProject { p -> fix(p.buildscript.repositories); fix(p.repositories) }" \
   > "${GRADLE_USER_HOME}/init.d/maven-mirror.gradle"; fi
 
-# Pre-warm the Gradle cache by building the template once (debug and release,
-# bundle and apk), then throw the project away. Jobs reuse this cache offline.
+# Pre-warm the Gradle caches (dependencies and the build cache) by building
+# the template once, laid out exactly like a job, then throw the project away.
+# Jobs run offline from these caches.
 COPY native/template/android /opt/native/warm/android
 RUN cd /opt/native/warm \
-  && ln -s /opt/native/node_modules node_modules \
+  && mkdir -p node_modules/@capacitor && cp -r /opt/native/node_modules/@capacitor/android node_modules/@capacitor/ \
   && mkdir -p android/app/src/main/assets/public \
   && printf '<!doctype html><title>warm</title>' > android/app/src/main/assets/public/index.html \
   && cd android && chmod +x gradlew \
-  && JAVA_TOOL_OPTIONS="${JAVA_PROXY_OPTS}" ./gradlew --no-daemon --console=plain bundleRelease assembleRelease assembleDebug \
+  && JAVA_TOOL_OPTIONS="${JAVA_PROXY_OPTS}" ./gradlew --no-daemon --build-cache --console=plain bundleRelease assembleRelease \
   && cd / && rm -rf /opt/native/warm /tmp/* \
   && rm -rf "${GRADLE_USER_HOME}/daemon" "${GRADLE_USER_HOME}/.tmp"
 
