@@ -38,7 +38,7 @@ export function ReasoningBlock({ part }: { part: ReasoningPart }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="group flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+        className="group flex min-h-6 items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
       >
         <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} />
         Thought for {part.seconds ?? 1}s

@@ -22,7 +22,7 @@ const STARTERS = [
 export function EmptyLibrary() {
   return (
     <>
-      <div className="relative flex flex-1 flex-col">
+      <div className="spanned-right relative flex flex-1 flex-col">
         <section className="relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-[12vh] pb-16 text-center">
           <Spark size={28} />
           <h2 className="mt-5 font-display text-display-md sm:text-display-lg">
@@ -42,11 +42,11 @@ export function EmptyLibrary() {
             Forge your first game
           </Link>
 
-          <div className="mt-14 w-full">
+          <div className="@container mt-14 w-full">
             <p className="label-pixel mb-3 text-left text-muted-foreground">
               Or start from an idea
             </p>
-            <ul className="grid gap-3 sm:grid-cols-3">
+            <ul className="grid gap-3 @2xl:grid-cols-3">
               {STARTERS.map((s) => (
                 <li key={s.prompt}>
                   <Link

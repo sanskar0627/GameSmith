@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUp } from "lucide-react";
 import { ModelPicker } from "@/components/ai/model-picker";
 import { PlatformPicker } from "@/components/ship/platform-picker";
+import { useModKey } from "@/hooks/use-mod-key";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,6 +42,7 @@ export function NewGameComposer({
   initialModel: string;
 }) {
   const [value, setValue] = useState(initialPrompt);
+  const modKey = useModKey();
   const [model, setModel] = useState(initialModel);
   // Asked up front: it changes what Smith builds (touch controls, safe areas, phone performance).
   const [where, setWhere] = useState<{ targets: Target[]; orientation: Orientation }>({ targets: ["web"], orientation: "landscape" });
@@ -96,10 +98,10 @@ export function NewGameComposer({
           placeholder="A knight crossing floating islands, collecting crystals before the sun sets…"
           className="min-h-24 resize-none border-0 bg-transparent px-2.5 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
         />
-        <div className="flex items-center justify-between gap-2 px-1 pt-1">
+        <div className="@container flex items-center justify-between gap-2 px-1 pt-1">
           <ModelPicker options={models} value={model} onChange={setModel} disabled={pending} side="bottom" />
           <span className="ml-auto hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
-            <Kbd>⌘</Kbd>
+            <Kbd>{modKey}</Kbd>
             <Kbd>Enter</Kbd>
             <span className="ml-1">to forge</span>
           </span>

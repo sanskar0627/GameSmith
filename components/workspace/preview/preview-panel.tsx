@@ -288,7 +288,7 @@ function CrashOverlay({ error, onFix, onReload }: { error: { message: string; st
           <TriangleAlert className="size-3.5" /> Runtime error
         </p>
         <p className="mt-3 font-display text-display-sm">The game crashed.</p>
-        <pre className="mt-3 max-h-36 overflow-auto rounded-md bg-background/70 p-3 font-mono text-[12px] leading-relaxed text-muted-foreground">
+        <pre tabIndex={0} aria-label="Error details" className="mt-3 max-h-36 overflow-auto rounded-md bg-background/70 p-3 font-mono text-[12px] leading-relaxed text-muted-foreground">
           {error.message}
           {error.stack ? `\n  ${error.stack.replaceAll("\n", "\n  ")}` : ""}
         </pre>

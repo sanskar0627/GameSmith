@@ -17,7 +17,7 @@ export default async function NewGamePage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="New game" />
-      <div className="flex flex-1 items-start justify-center px-4 pt-[14vh] pb-16">
+      <div className="spanned-right flex flex-1 items-start justify-center px-4 pt-[14vh] pb-16">
         <div className="flex w-full max-w-2xl flex-col items-center text-center">
           <Spark size={28} />
           <h2 className="mt-5 font-display text-display-md sm:text-display-lg">

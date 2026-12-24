@@ -1,15 +1,15 @@
 import { formatDistanceToNowStrict } from "date-fns";
 
-/** "2h ago", "3d ago". Short, for dense metadata rows. */
 export function timeAgo(iso: string) {
+  const seconds = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (seconds < 60) return "just now";
   const s = formatDistanceToNowStrict(new Date(iso), { roundingMethod: "floor" });
   return (
     s
-      .replace(/ seconds?/, "s")
-      .replace(/ minutes?/, "m")
+      .replace(/ minutes?/, " min")
       .replace(/ hours?/, "h")
       .replace(/ days?/, "d")
-      .replace(/ months?/, "mo")
+      .replace(/ months?/, " mo")
       .replace(/ years?/, "y") + " ago"
   );
 }
