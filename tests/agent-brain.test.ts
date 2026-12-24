@@ -15,6 +15,7 @@ import { analyze, inputsFromControls, keysForControl, type Observation } from "@
 import { decodePng, imageDiff, imageStats } from "@/lib/server/agent/playtest/png";
 import { parseTscOutput } from "@/lib/server/agent/playtest/typecheck";
 import { detectGenre, planFromBrief } from "@/lib/server/agent/planner";
+import { reviewPasses } from "@/lib/server/agent/review";
 import { blendedPrice, canRun, routeModel } from "@/lib/server/agent/router";
 import { effectiveInputTokens, emptyRunUsage, recordUsage } from "@/lib/server/agent/usage";
 import { planSchema } from "@/lib/workspace/plan";
@@ -304,6 +305,23 @@ describe("playtest analysis", () => {
     expect(analyze({ ...baseObservation, after: { state: "title" } }).checks.find((c) => c.id === "input")!.state).toBe("fail");
     // A score change counts as a reaction even with little visual change.
     expect(analyze({ ...baseObservation, inputDiff: 0.001, before: { state: "playing", score: 0 }, after: { state: "playing", score: 5 } }).verdict).toBe("pass");
+  });
+
+  it("requires a title screen, a HUD and sound", () => {
+    const complete = analyze({ ...baseObservation, boot: { state: "title", overlayChars: 40 }, hudChars: 12, audioContexts: 1 });
+    expect(complete.verdict).toBe("pass");
+    const bare = analyze({ ...baseObservation, boot: { state: null, overlayChars: 0 }, hudChars: 0, audioContexts: 0 });
+    expect(bare.verdict).toBe("fail");
+    expect(bare.checks.filter((c) => c.state === "fail").map((c) => c.id)).toEqual(["title", "hud", "audio"]);
+    // Overlay text alone counts as a title screen (games that don't use GameFlow).
+    expect(analyze({ ...baseObservation, boot: { state: null, overlayChars: 30 } }).checks.find((c) => c.id === "title")!.state).toBe("pass");
+  });
+
+  it("holds the visual review to the rubric", () => {
+    const good = { readability: 4, distinctiveness: 4, polish: 3, feel: 4, completeness: 4 };
+    expect(reviewPasses({ scores: good })).toBe(true);
+    expect(reviewPasses({ scores: { ...good, distinctiveness: 2 } })).toBe(false);
+    expect(reviewPasses({ scores: { readability: 3, distinctiveness: 3, polish: 3, feel: 3, completeness: 4 } })).toBe(false);
   });
 
   it("is lenient on frame time with software rendering", () => {

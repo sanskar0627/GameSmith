@@ -100,3 +100,24 @@ describe("kit docs stay in sync with the kit", () => {
     for (const name of KIT_EXPORTS) if (!types.has(name)) expect(KIT_DOCS, name).toContain(name);
   });
 });
+
+describe("kit sync", () => {
+  it("ships a version marker that matches the kit", async () => {
+    const { localKit } = await import("@/lib/server/agent/kit-sync");
+    const marker = JSON.parse(readFileSync("sandbox/template/files/src/kit/version.json", "utf8")) as { version: string };
+    // Run `npx tsx --conditions=react-server scripts/brain/kit-version.mts` after editing the kit.
+    expect(marker.version).toBe(localKit()!.version);
+  });
+
+  it("rewrites an outdated kit once, then leaves it alone", async () => {
+    const { syncKit, localKit, KIT_VERSION_FILE } = await import("@/lib/server/agent/kit-sync");
+    const { fakeSandbox } = await import("./support/agent");
+    const sandbox = fakeSandbox({ "package.json": "{}", "src/kit/index.ts": "export {};" });
+    await sandbox.client.start("g1");
+    const kit = localKit()!;
+    expect(await syncKit(sandbox.client, "g1")).toBe(kit.files.length + 1);
+    expect(sandbox.files.get("src/kit/index.ts")).toBe(kit.files.find((f) => f.path === "src/kit/index.ts")!.content);
+    expect(JSON.parse(sandbox.files.get(KIT_VERSION_FILE)!).version).toBe(kit.version);
+    expect(await syncKit(sandbox.client, "g1")).toBe(0);
+  });
+});

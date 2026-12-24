@@ -158,6 +158,50 @@ const brief: GameBrief = {
   feel: "Bouncy",
 };
 
+describe("visual review", () => {
+  it("sends a below-the-bar review back as problems once, then saves", async () => {
+    const { MockLanguageModelV4 } = await import("ai/test");
+    const game = await createGame("user_a");
+    const reviews = [
+      { scores: { readability: 4, distinctiveness: 2, polish: 2, feel: 3, completeness: 3 }, matchesArtDirection: false, issues: ["Grey default boxes: use the palette"] },
+      { scores: { readability: 4, distinctiveness: 4, polish: 4, feel: 4, completeness: 4 }, matchesArtDirection: true, issues: [] },
+    ];
+    let n = 0;
+    const reviewer = new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: "text", text: JSON.stringify(reviews[Math.min(n++, 1)]) }],
+        finishReason: { unified: "stop", raw: undefined },
+        usage: { inputTokens: { total: 1500, noCache: 1500, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 80, text: 80, reasoning: undefined } },
+        warnings: [],
+      }),
+    });
+    const { model } = scriptedModel([
+      [call("c1", "checkpoint", { label: "a" }), finish("tool-calls")],
+      [call("c2", "checkpoint", { label: "b" }), finish("tool-calls")],
+      [...text("t", "Done."), finish("stop")],
+    ]);
+    const png = Buffer.from("png");
+    const verify = async (): Promise<VerifyResult> => ({
+      report: passing,
+      typecheck: { ok: true, errors: [], durationMs: 1 },
+      thumbnail: null,
+      screenshots: { started: png, input: png },
+      durationMs: 1,
+    });
+    use(model, { verify, helperModelFor: () => reviewer });
+    await createRun("user_a", game.id, { kind: "prompt", text: "go" });
+    await settled();
+    expect(n).toBe(2);
+    const first = toolResultFor(model.doStreamCalls[1]!.prompt, "checkpoint");
+    expect(first).toContain("Visual review below the bar (distinctiveness 2/5, polish 2/5)");
+    expect(first).toContain("Grey default boxes");
+    const versions = await db().select().from(gameVersions).where(eq(gameVersions.gameId, game.id));
+    expect(versions.map((v) => v.label)).toEqual(["b"]);
+    const parts = await lastAssistant(game.id);
+    expect(parts.filter((p) => p.type === "playtest").map((p) => (p.type === "playtest" ? p.review?.score : 0))).toEqual([5.6, 8]);
+  });
+});
+
 describe("memory and context", () => {
   it("plans from the approved brief, stores memory and injects it next run", async () => {
     const game = await createGame("user_a");
