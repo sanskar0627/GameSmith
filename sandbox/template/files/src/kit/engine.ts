@@ -24,9 +24,34 @@ export type GameOptions = {
   shadows?: boolean;
   /** Largest dt passed to updates, in seconds (default 0.05). */
   maxDelta?: number;
-  /** Lower pixel ratio automatically when frames are slow (default true). */
+  /** Lower pixel ratio, then the quality tier, automatically when frames are slow (default true). */
   autoQuality?: boolean;
+  /** Starting quality tier (default "auto": detected from the device; `?quality=low|med|high` in the URL wins). */
+  quality?: QualityTier | "auto";
 };
+
+/** Rendering quality tier. RenderPipeline, shadows and effects read it; auto quality only lowers it. */
+export type QualityTier = "low" | "med" | "high";
+
+/** Best-guess tier for this device: phones and software GL get "low", big desktops "high". */
+export function detectQuality(renderer?: WebGLRenderer): QualityTier {
+  const forced = new URLSearchParams(location.search).get("quality");
+  if (forced === "low" || forced === "med" || forced === "high") return forced;
+  let gpu = "";
+  try {
+    const gl = renderer?.getContext();
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    gpu = String((info && gl?.getParameter(info.UNMASKED_RENDERER_WEBGL)) ?? "");
+  } catch {
+    gpu = "";
+  }
+  if (/swiftshader|llvmpipe|software|basic render/i.test(gpu)) return "low";
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const cores = navigator.hardwareConcurrency || 4;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+  if (touch) return cores >= 8 && memory >= 6 && Math.min(screen.width, screen.height) >= 700 ? "med" : "low";
+  return cores >= 8 && memory >= 8 ? "high" : "med";
+}
 
 export type UpdateFn = (dt: number, elapsed: number) => void;
 
@@ -36,6 +61,7 @@ export type Telemetry = {
   state: string;
   score: number;
   pixelRatio: number;
+  quality: QualityTier;
   /** Free-form values a game wants the playtester to see. */
   data: Record<string, number | string | boolean>;
 };
@@ -47,7 +73,7 @@ declare global {
 }
 
 export function telemetry(): Telemetry {
-  window.__gamesmith ??= { fps: 0, frames: 0, state: "boot", score: 0, pixelRatio: 1, data: {} };
+  window.__gamesmith ??= { fps: 0, frames: 0, state: "boot", score: 0, pixelRatio: 1, quality: "med", data: {} };
   return window.__gamesmith;
 }
 
@@ -65,6 +91,13 @@ export type Game = {
   paused: boolean;
   /** Multiplies dt (slow motion: 0.3, normal: 1). */
   timeScale: number;
+  /** Last frame's real (unscaled, clamped) dt in seconds. */
+  rawDelta: number;
+  /** Current quality tier (see QualityTier). */
+  quality: QualityTier;
+  setQuality(tier: QualityTier): void;
+  /** Called when the tier changes (auto quality or setQuality). Returns an unsubscribe. */
+  onQuality(fn: (tier: QualityTier) => void): () => void;
   start(): void;
   stop(): void;
   width: number;
@@ -100,6 +133,9 @@ export function createGame(options: GameOptions = {}): Game {
 
   let ratio = renderer.getPixelRatio();
   stats.pixelRatio = ratio;
+  const qualityFns = new Set<(tier: QualityTier) => void>();
+  const initialQuality = !options.quality || options.quality === "auto" ? detectQuality(renderer) : options.quality;
+  stats.quality = initialQuality;
   const game: Game = {
     renderer,
     scene,
@@ -107,6 +143,18 @@ export function createGame(options: GameOptions = {}): Game {
     timer,
     paused: false,
     timeScale: 1,
+    rawDelta: 0,
+    quality: initialQuality,
+    setQuality(tier) {
+      if (tier === game.quality) return;
+      game.quality = tier;
+      stats.quality = tier;
+      qualityFns.forEach((fn) => fn(tier));
+    },
+    onQuality(fn) {
+      qualityFns.add(fn);
+      return () => qualityFns.delete(fn);
+    },
     width: window.innerWidth,
     height: window.innerHeight,
     onUpdate(fn) {
@@ -152,7 +200,8 @@ export function createGame(options: GameOptions = {}): Game {
   const frame = (time: number) => {
     timer.update(time);
     const raw = timer.getDelta();
-    const dt = Math.min(raw, maxDelta) * game.timeScale;
+    game.rawDelta = Math.min(raw, maxDelta);
+    const dt = game.rawDelta * game.timeScale;
     stats.frames++;
     windowTime += raw;
     windowFrames++;
@@ -163,6 +212,9 @@ export function createGame(options: GameOptions = {}): Game {
         slowWindows = avg > 1 / 40 ? slowWindows + 1 : 0;
         if (slowWindows >= 1 && ratio > 0.75) {
           game.setPixelRatio(ratio - 0.25);
+          slowWindows = 0;
+        } else if (slowWindows >= 2 && game.quality !== "low") {
+          game.setQuality(game.quality === "high" ? "med" : "low");
           slowWindows = 0;
         }
       }
