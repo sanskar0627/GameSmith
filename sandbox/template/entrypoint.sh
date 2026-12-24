@@ -13,6 +13,7 @@ if [ ! -e /workspace/node_modules ]; then
   ln -s /opt/template/node_modules /workspace/node_modules
 fi
 
-# --base wins over vite.config.ts, so the preview keeps working even if the
+# --configLoader runner: the default loader writes a temp file into node_modules,
+# which is read-only (baked into the image). --base wins over vite.config.ts,
 # game's config is edited.
-exec /opt/template/node_modules/.bin/vite --host 0.0.0.0 --port 5173 --strictPort --base "${GS_BASE:-/}"
+exec /opt/template/node_modules/.bin/vite --configLoader runner --host 0.0.0.0 --port 5173 --strictPort --base "${GS_BASE:-/}"

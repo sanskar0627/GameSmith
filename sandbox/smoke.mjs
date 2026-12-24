@@ -102,7 +102,8 @@ try {
   }
 
   console.log("Stop, snapshot and restore");
-  check((await api("POST", `/v1/sandboxes/${a}/stop`, {})).ok, "stop A (snapshots first)");
+  const stopA = await api("POST", `/v1/sandboxes/${a}/stop`, {});
+  check(stopA.ok, `stop A (snapshots first) ${stopA.ok ? "" : await stopA.text()}`);
   check((await fetch(`${PREVIEW}${statusA.previewPath}`)).status === 404, "the old preview link is dead");
   execFileSync("docker", ["volume", "rm", `gs-ws-${a}`]);
   ok("workspace volume removed (simulates a new host)");
@@ -111,7 +112,7 @@ try {
   const restored = await api("GET", `/v1/sandboxes/${a}/files/src/smoke.ts`);
   check((await restored.text()) === "export const smoke = 1;\n", "the edited file came back from the snapshot");
 } catch (error) {
-  fail("unexpected error", error.message);
+  fail("unexpected error", `${error.message} ${error.cause?.code ?? ""} ${error.cause?.message ?? ""}`);
 } finally {
   for (const id of [a, b]) {
     await api("POST", `/v1/sandboxes/${id}/stop`, { snapshot: false }).catch(() => {});

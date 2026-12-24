@@ -30,6 +30,11 @@ export function encodePath(path: string): string {
     .join("/");
 }
 
+function isStaleSocket(error: unknown): boolean {
+  const cause = (error as { cause?: { code?: string } } | undefined)?.cause;
+  return cause?.code === "UND_ERR_SOCKET" || cause?.code === "ECONNRESET";
+}
+
 export class SandboxClient {
   constructor(
     private readonly baseUrl: string,
@@ -38,17 +43,26 @@ export class SandboxClient {
   ) {}
 
   private async request(method: string, path: string, body?: BodyInit, timeoutMs = 90_000): Promise<Response> {
-    let res: Response;
-    try {
-      res = await this.fetchImpl(`${this.baseUrl.replace(/\/$/, "")}${path}`, {
+    const send = () =>
+      this.fetchImpl(`${this.baseUrl.replace(/\/$/, "")}${path}`, {
         method,
         headers: { authorization: `Bearer ${this.token}` },
         body,
         cache: "no-store",
         signal: AbortSignal.timeout(timeoutMs),
       });
-    } catch {
-      throw new SandboxError(503, "The sandbox service is unreachable.");
+    let res: Response;
+    try {
+      res = await send();
+    } catch (error) {
+      // A pooled keep-alive socket the manager already closed fails before the
+      // request is sent; that one case is safe to retry once.
+      if (!isStaleSocket(error)) throw new SandboxError(503, "The sandbox service is unreachable.");
+      try {
+        res = await send();
+      } catch {
+        throw new SandboxError(503, "The sandbox service is unreachable.");
+      }
     }
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
