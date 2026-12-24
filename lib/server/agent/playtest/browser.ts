@@ -111,7 +111,8 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
     // Everything except the preview host goes to a proxy that doesn't exist.
     "--proxy-server=http://127.0.0.1:9",
-    `--proxy-bypass-list=${target.host};<-loopback>`,
+    // "<-loopback>" must come first (it removes the implicit loopback bypass), then the one allowed host:port.
+    `--proxy-bypass-list=<-loopback>;${target.host}`,
   ];
   // Chrome refuses its own sandbox as root (dev boxes); production workers run unprivileged.
   if (typeof process.getuid === "function" && process.getuid() === 0) args.push("--no-sandbox");
@@ -145,7 +146,8 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     });
     page.on("requestfailed", (r) => {
       const failure = r.failure()?.errorText ?? "";
-      if (failure.includes("BLOCKED_BY_CLIENT")) return;
+      // Aborts come from navigations (Vite reloads after optimizing a new dependency), not missing files; 404s are caught below.
+      if (failure.includes("BLOCKED_BY_CLIENT") || failure.includes("ERR_ABORTED")) return;
       obs.failedRequests.push(`${r.url().replace(origin, "")} (${failure})`);
     });
     page.on("response", (r) => {
@@ -160,8 +162,18 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
       obs.loadError = (error as Error).message.split("\n")[0];
       return;
     }
+    // Vite reloads the page once when it discovers a dependency it hasn't pre-bundled yet.
+    let navigations = 0;
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) navigations++;
+    });
     await page.waitForSelector("canvas", { timeout: 12_000 }).catch(() => null);
     await sleep(1500);
+    if (navigations > 0) {
+      await page.waitForLoadState("load", { timeout: 30_000 }).catch(() => null);
+      await page.waitForSelector("canvas", { timeout: 12_000 }).catch(() => null);
+      await sleep(1500);
+    }
     obs.hasCanvas = (await page.$("canvas")) !== null;
     obs.softwareGL = await page
       .evaluate(() => {

@@ -121,7 +121,8 @@ export function analyze(o: Observation): PlaytestReport {
     add("loop", "Game loop runs", "fail", "No animation frames", "requestAnimationFrame never fired: the game loop is not running (call game.start()).");
   } else if (o.frameMs) {
     const fps = Math.round(1000 / Math.max(1, o.frameMs.median));
-    const slow = o.frameMs.median > (o.softwareGL ? 120 : 34);
+    // Software WebGL on a shared CPU is 5 to 20x slower than any real GPU: only flag extreme cases there.
+    const slow = o.frameMs.median > (o.softwareGL ? 200 : 34);
     const detail = `${fps} fps median, p95 ${Math.round(o.frameMs.p95)} ms${o.softwareGL ? " (software rendering)" : ""}`;
     add(
       "fps",
