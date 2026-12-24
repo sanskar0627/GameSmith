@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
   // The ship routes read the Capacitor template from disk; ship it with the standalone server.
   outputFileTracingIncludes: {
     "/api/games/[gameId]/ship/**": ["./native/**/*"],
+    "/api/games/[gameId]/portals": ["./lib/server/portals/vendor/**/*"],
+    "/api/games/[gameId]/portals/**": ["./lib/server/portals/vendor/**/*"],
+    "/g/[gameId]/ship": ["./lib/server/portals/vendor/**/*"],
   },
   logging: {
     // Next logs every Server Function call with its arguments in development.
