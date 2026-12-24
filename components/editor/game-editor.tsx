@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ExternalLink,
@@ -41,9 +42,15 @@ import {
 } from "@/lib/games/files-api";
 import type { RunEvent } from "@/lib/workspace/events";
 import { cn } from "@/lib/utils";
-import { CodeEditor } from "./code-editor";
 import { DeleteFileDialog, PathDialog } from "./editor-dialogs";
 import { useEditorSession } from "./editor-session";
+
+// CodeMirror (all language modes) is the heaviest part of this page: its own chunk,
+// fetched in parallel, so the file tree and preview don't wait for it.
+const CodeEditor = dynamic(() => import("./code-editor").then((m) => m.CodeEditor), {
+  ssr: false,
+  loading: () => <div className="h-full w-full bg-background" aria-hidden />,
+});
 
 /**
  * The live editor (Phase 8): the game's real files from its sandbox, a
