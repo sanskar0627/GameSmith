@@ -21,6 +21,7 @@ import type { AgentActivity, BuildState, BuildStep, FileTool, MessagePart } from
 import type { RunBus } from "./bus";
 import { ASK_TOOL, BRIEF_TOOL, toModelMessages } from "./history";
 import { agentInstructions } from "./prompt";
+import { briefAdditions, targetInstructions } from "./prompt-targets";
 import { agentTools, FILE_TOOLS, type CheckpointResult } from "./tools";
 
 /**
@@ -228,7 +229,11 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
     const thread = (await listMessages(game.id, database)).map(toChatMessage);
     const result = streamText({
       model: (deps.modelFor ?? chatModel)(spec, apiKey),
-      instructions: agentInstructions({ title: game.title, pitch: game.pitch }),
+      instructions:
+        agentInstructions({ title: game.title, pitch: game.pitch }) +
+        // stores: platform-specific rules (touch, safe areas, orientation) from lib/server/agent/prompt-targets.ts
+        targetInstructions(game.targets, game.orientation) +
+        briefAdditions(game.targets, game.orientation),
       messages: toModelMessages(thread),
       tools: agentTools({ gameId: game.id, sandbox, checkpoint }),
       stopWhen: [isStepCount(deps.maxSteps ?? MAX_STEPS), hasToolCall(ASK_TOOL, BRIEF_TOOL), budget],
