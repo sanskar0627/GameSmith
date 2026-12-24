@@ -40,7 +40,7 @@ import type { BriefPart, GameBrief } from "@/lib/workspace/types";
 
 export class ShipError extends Error {
   constructor(
-    readonly status: 400 | 404 | 409 | 422 | 503,
+    readonly status: 400 | 404 | 409 | 422 | 429 | 503,
     message: string,
     readonly field?: string,
   ) {

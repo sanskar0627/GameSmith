@@ -144,6 +144,7 @@ export async function refreshShipAction(id: string) {
 
 export async function regenerateIconAction(id: string) {
   return run("icon", async (userId) => {
+    await limited(userId, "task");
     await regenerateIcon(userId, gameId.parse(id));
     return shipState(userId, id);
   });
