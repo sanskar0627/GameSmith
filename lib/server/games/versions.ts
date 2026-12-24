@@ -5,6 +5,7 @@ import { and, eq, max } from "drizzle-orm";
 import { db, type Database, type Executor } from "@/lib/db";
 import { gameVersions, games, type Game, type GameVersionRow } from "@/lib/db/schema";
 import type { GameVersion } from "@/lib/games/types";
+import { syncKit } from "@/lib/server/agent/kit-sync";
 import type { ArchiveEntry } from "@/lib/server/sandbox/archive";
 import { SandboxError, type SandboxClient } from "@/lib/server/sandbox/client";
 import { normalizeFilePath, readTarGz, recordSandbox, runSandbox } from "@/lib/server/sandbox/service";
@@ -309,6 +310,9 @@ export async function restoreVersion(
         throw error;
       }
       await recordSandbox(game.id, "running", tx);
+      // An old version carries the kit of its day: bring it up to date (the kit is
+      // backwards compatible), so the restored game runs like it did, minus old kit bugs.
+      await syncKit(sandbox, game.id).catch((error) => console.error("[versions] kit sync failed", (error as Error)?.message));
       const restoredNumber = await nextNumber(game.id, tx);
       await sandbox.snapshot(game.id, snapshotName(restoredNumber));
       await sandbox.snapshot(game.id, "latest");
