@@ -1,3 +1,5 @@
+import type { GameVersion } from "./types";
+
 /**
  * Browser-side calls to the game file and sandbox routes
  * (app/api/games/[gameId]/...). Every route checks ownership on the server;
@@ -12,6 +14,8 @@ export class FilesApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    /** Machine-readable reason, e.g. "busy" while the agent is working on the game. */
+    public readonly code?: string,
   ) {
     super(message);
     this.name = "FilesApiError";
@@ -31,8 +35,8 @@ async function call(url: string, init?: RequestInit): Promise<Response> {
     throw new FilesApiError(0, "You seem to be offline. Check your connection and try again.");
   }
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new FilesApiError(res.status, body.error ?? `Request failed (${res.status})`);
+    const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    throw new FilesApiError(res.status, body.error ?? `Request failed (${res.status})`, body.code);
   }
   return res;
 }
@@ -88,3 +92,67 @@ export function decodeText(bytes: Uint8Array): string | null {
 
 /** Same limit as the server (lib/server/sandbox/service.ts). */
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+/* --- Versions, publishing and runs (owner-only routes) -------------------- */
+
+
+export type FileDiff = { path: string; status: "added" | "removed" | "changed"; added: number; removed: number };
+export type VersionDetail = {
+  version: GameVersion;
+  files: { path: string; size: number }[];
+  diff: { files: FileDiff[]; added: number; removed: number; changed: number } | null;
+  comparedTo: number | null;
+};
+export type PublishInfo = {
+  published: boolean;
+  version: number | null;
+  publishedAt: string | null;
+  playPath: string;
+  files: number;
+  bytes: number;
+  currentVersion: number;
+};
+
+const json = { "content-type": "application/json" };
+
+export async function listVersions(gameId: string): Promise<GameVersion[]> {
+  return ((await (await call(`${base(gameId)}/versions`)).json()) as { versions: GameVersion[] }).versions;
+}
+
+export async function saveVersion(gameId: string, label: string): Promise<GameVersion> {
+  const res = await call(`${base(gameId)}/versions`, { method: "POST", headers: json, body: JSON.stringify({ label }) });
+  return ((await res.json()) as { version: GameVersion }).version;
+}
+
+export async function versionDetail(gameId: string, version: number): Promise<VersionDetail> {
+  return (await call(`${base(gameId)}/versions/${version}`)).json();
+}
+
+export async function readVersionFile(gameId: string, version: number, path: string): Promise<Uint8Array> {
+  return new Uint8Array(await (await call(`${base(gameId)}/versions/${version}/files/${encodePath(path)}`)).arrayBuffer());
+}
+
+export async function restoreVersion(gameId: string, version: number): Promise<{ version: GameVersion; kept: GameVersion | null }> {
+  return (await call(`${base(gameId)}/versions/${version}/restore`, { method: "POST" })).json();
+}
+
+export async function publishInfo(gameId: string): Promise<PublishInfo> {
+  return (await call(`${base(gameId)}/publish`)).json();
+}
+
+export async function publish(gameId: string): Promise<PublishInfo> {
+  return (await call(`${base(gameId)}/publish`, { method: "POST" })).json();
+}
+
+export async function unpublish(gameId: string): Promise<PublishInfo> {
+  return (await call(`${base(gameId)}/publish`, { method: "DELETE" })).json();
+}
+
+export function playableDownloadUrl(gameId: string): string {
+  return `${base(gameId)}/download?kind=build`;
+}
+
+/** The game's running agent run, if any. */
+export async function activeRunId(gameId: string): Promise<string | null> {
+  return ((await (await call(`${base(gameId)}/runs`)).json()) as { runId: string | null }).runId;
+}

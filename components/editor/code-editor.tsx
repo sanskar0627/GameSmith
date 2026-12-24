@@ -8,7 +8,7 @@ import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { Compartment, EditorState, type Extension } from "@codemirror/state";
+import { Annotation, Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
@@ -89,6 +89,9 @@ const theme = EditorView.theme({
   ".cm-panels input, .cm-panels button": { fontFamily: "var(--font-sans)", fontSize: "12px" },
 });
 
+/** Marks transactions that replace the document from outside. */
+const external = Annotation.define<boolean>();
+
 const highlight = HighlightStyle.define([
   { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword], color: "var(--ember-text)" },
   { tag: [t.string, t.special(t.string), t.regexp], color: "var(--ember-text)", fontStyle: "italic" },
@@ -166,7 +169,10 @@ export function CodeEditor({
           EditorView.contentAttributes.of({ "aria-label": `Editing ${path}` }),
           readOnlyCompartment.current.of([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) handlers.current.onChange?.(update.state.doc.toString());
+            if (!update.docChanged) return;
+            // Content pushed in from outside (the agent changed the file) is not a user edit.
+            if (update.transactions.some((tr) => tr.annotation(external))) return;
+            handlers.current.onChange?.(update.state.doc.toString());
           }),
         ],
       }),
@@ -174,6 +180,17 @@ export function CodeEditor({
     // A new document only when the key changes; typing must not reset the view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docKey]);
+
+  // The value changed outside the editor (e.g. Smith rewrote the file): show
+  // it without resetting the view. Typing never gets here, because the value
+  // already matches the document.
+  useEffect(() => {
+    const v = view.current;
+    if (!v) return;
+    const current = v.state.doc.toString();
+    if (current === value) return;
+    v.dispatch({ changes: { from: 0, to: current.length, insert: value }, annotations: external.of(true) });
+  }, [value]);
 
   useEffect(() => {
     view.current?.dispatch({
