@@ -32,7 +32,7 @@ import { expandBrief } from "./planner";
 import { verifyGame, playtestConfig, type PlaytestConfig, type VerifyResult } from "./playtest";
 import { syncKit } from "./kit-sync";
 import { ASSETS_DOCS } from "./assets-tool";
-import { applyTemplate, planForTemplate, selectTemplate, templateInstructions, workspaceTemplate, type GameTemplate } from "./templates";
+import { applyTemplate, planForTemplate, selectTemplate, TEMPLATE_MARKER, TEMPLATE_META_PATH, templateInstructions, workspaceTemplate, type GameTemplate } from "./templates";
 import { agentInstructions } from "./prompt";
 import { reviewPasses, reviewScreenshots } from "./review";
 import { canRun, routeModel, type AgentTask } from "./router";
@@ -367,7 +367,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       activity({ state: "thinking" });
     }
     context = buildContext({ title: game.title, pitch: game.pitch, memory, version: game.currentVersion });
-    activeTemplate = freshTemplate ?? workspaceTemplate([...Object.keys(memory.fileMap), ...(listing ?? []).map((f) => f.path)]);
+    const knownPaths = [...Object.keys(memory.fileMap), ...(listing ?? []).map((f) => f.path)];
+    const templateMeta = !freshTemplate && knownPaths.includes(TEMPLATE_MARKER) ? await sandbox.readFile(game.id, TEMPLATE_META_PATH).then((b) => new TextDecoder().decode(b)).catch(() => null) : null;
+    activeTemplate = freshTemplate ?? workspaceTemplate(knownPaths, templateMeta);
   } catch (error) {
     clearInterval(cancelPoll);
     clearInterval(heartbeat);

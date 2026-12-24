@@ -1,0 +1,19 @@
+{
+  "id": "kart",
+  "name": "Kart racer",
+  "description": "Arcade kart racer in the class of Mario Kart: a closed spline track with curbs, sand runoff, walls and scenery, four AI rivals on racing lines with rubber-banding, drift with three-level mini-turbo, boost pads, rocket start, countdown, laps and positions HUD, wrong-way warning, results table, racer select and touch steering.",
+  "genres": ["racing"],
+  "match": ["\\bkart", "mario\\s*kart", "crash\\s*team", "arcade\\s*rac", "drift\\s*rac", "\\bracing\\b", "\\brace\\b.*\\blaps?\\b", "\\blaps?\\b.*\\brace\\b", "grand\\s*prix", "go-?kart"],
+  "exclude": ["top[- ]?down", "\\b2d\\b", "side[- ]?scroll", "endless", "drag\\s*race", "horse", "rhythm"],
+  "purposes": {
+    "src/main.ts": "Wires the systems; race state machine (title, countdown, racing, results)",
+    "src/game/theme.ts": "Names, palette, sky, track colors, racers and their karts, scenery models, music (customize first)",
+    "src/game/config.ts": "Laps, track shape (control points), kart handling, drift, boosts, AI skill",
+    "src/game/ui.ts": "Title, racer select, HUD, countdown, pause, results, touch pads",
+    "src/game/track.ts": "Track meshes from the layout: road, curbs, runoff, walls, start line, boost pads",
+    "src/game/layout.ts": "Track math: spline, projection, racing line, standings (pure)",
+    "src/game/kart.ts": "Kart handling, drift, boosts, walls, laps",
+    "src/game/ai.ts": "AI drivers on the racing line with rubber-banding",
+    "src/game/scenery.ts": "Instanced trees, stands, tents, flags, billboards, start gantry"
+  }
+}
