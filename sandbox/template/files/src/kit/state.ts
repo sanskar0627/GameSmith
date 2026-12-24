@@ -1,5 +1,6 @@
 import { telemetry } from "./engine";
 import type { Input } from "./input";
+import { portal } from "./portal";
 
 /**
  * Game flow: title -> playing <-> paused -> over/won -> (restart) playing.
@@ -36,6 +37,7 @@ export class GameFlow {
   private readonly body: HTMLDivElement;
   private readonly hint: HTMLDivElement;
   private armed = 0;
+  private breaking = false;
 
   constructor(
     private readonly input: Input,
@@ -63,6 +65,8 @@ export class GameFlow {
     this.root.append(style, panel);
     document.body.appendChild(this.root);
     // Deferred so flow.on("start", ...) registered right after the constructor still fires.
+    portal.on("pause", () => this.pause());
+    queueMicrotask(() => portal.ready());
     if (options.autoStart) queueMicrotask(() => this.state === "title" && this.start());
     else this.show(options.title, [options.subtitle ?? "", ...(options.controls ?? [])].filter(Boolean).join("<br>"), "Press any key or tap to start");
   }
@@ -91,8 +95,21 @@ export class GameFlow {
   }
 
   private set(state: FlowState) {
+    const was = this.state;
     this.state = state;
     telemetry().state = state;
+    if (state === "playing" && was !== "playing") portal.gameplayStart();
+    else if (was === "playing" && state !== "playing") portal.gameplayStop();
+  }
+
+  private afterBreak(next: () => void) {
+    if (!portal.active) return next();
+    this.breaking = true;
+    this.hide();
+    void portal.commercialBreak().then(() => {
+      this.breaking = false;
+      next();
+    });
   }
 
   start() {
@@ -109,10 +126,12 @@ export class GameFlow {
   }
 
   resume() {
-    if (this.state !== "paused") return;
-    this.hide();
-    this.set("playing");
-    this.emit("resume");
+    if (this.state !== "paused" || this.breaking) return;
+    this.afterBreak(() => {
+      this.hide();
+      this.set("playing");
+      this.emit("resume");
+    });
   }
 
   gameOver(detail = "") {
@@ -130,14 +149,18 @@ export class GameFlow {
   }
 
   restart() {
-    this.hide();
-    this.set("playing");
-    this.emit("restart");
-    this.emit("start");
+    if (this.breaking) return;
+    this.afterBreak(() => {
+      this.hide();
+      this.set("playing");
+      this.emit("restart");
+      this.emit("start");
+    });
   }
 
   /** Call every frame BEFORE input.endFrame(). */
   update() {
+    if (this.breaking) return;
     if (this.armed > 0) {
       this.armed--;
       return;

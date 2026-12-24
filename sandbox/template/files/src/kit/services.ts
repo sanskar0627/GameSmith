@@ -89,7 +89,12 @@ export function memoryStore(): KeyValueStore {
   };
 }
 
+function opaqueOrigin(): boolean {
+  return typeof globalThis.origin === "string" && globalThis.origin === "null";
+}
+
 function localStore(): KeyValueStore | null {
+  if (opaqueOrigin()) return null;
   try {
     const storage = globalThis.localStorage;
     const probe = "__gs_probe";

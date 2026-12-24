@@ -91,6 +91,45 @@ export async function startRun(
   return { run, apiKey: creds.apiKey, spec };
 }
 
+/**
+ * Holds more sparks for a running credits run whose hold is nearly spent.
+ * One run's budget is an estimate; agent builds on cheap models often need
+ * more steps than it covers. As long as the wallet has sparks, the run takes
+ * another chunk instead of stopping. Returns the updated run (unchanged when
+ * the wallet is empty, the run isn't running, or it isn't a credits run).
+ */
+export async function extendRun(
+  input: { runId: string; spec: ModelSpec; sparks?: number; now?: Date },
+  database: Executor = db(),
+): Promise<{ run: AgentRun; added: number }> {
+  return runInTransaction(database, async (tx) => {
+    const [current] = await tx.select().from(agentRuns).where(eq(agentRuns.id, input.runId)).for("update").limit(1);
+    if (!current) throw new Error("Run not found");
+    if (current.status !== "running" || current.billingMode !== "credits") return { run: current, added: 0 };
+    const wallet = await lockWallet(tx, current.userId, input.now);
+    const add = Math.min(wallet.granted + wallet.purchased, Math.max(MIN_RUN_SPARKS, input.sparks ?? runBudgetSparks(input.spec)));
+    if (add < 1) return { run: current, added: 0 };
+    const fromGranted = Math.min(wallet.granted, add);
+    const fromPurchased = add - fromGranted;
+    const held = current.reservedGranted + current.reservedPurchased;
+    const [updated] = await tx
+      .update(agentRuns)
+      .set({ reservedGranted: current.reservedGranted + fromGranted, reservedPurchased: current.reservedPurchased + fromPurchased })
+      .where(eq(agentRuns.id, current.id))
+      .returning();
+    await applyLedger(tx, {
+      userId: current.userId,
+      reason: "reserve",
+      granted: -fromGranted,
+      purchased: -fromPurchased,
+      // Unique per hold size, so a retried extension can't reserve twice.
+      key: `run:${current.id}:reserve:${held}`,
+      runId: current.id,
+    });
+    return { run: updated!, added: add };
+  });
+}
+
 /** Sparks the run may still spend given its usage so far. Infinity for BYOK. */
 export function runAllowance(run: AgentRun, spec: ModelSpec, usageSoFar: TokenUsage): number {
   if (run.billingMode === "byok") return Number.POSITIVE_INFINITY;

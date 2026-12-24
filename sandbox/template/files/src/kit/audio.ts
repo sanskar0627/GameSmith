@@ -4,17 +4,19 @@
  * gesture, so the context starts (or resumes) on the first key/click/tap.
  * Press M to mute (remembered in localStorage).
  */
+import "./storage";
+
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-function storedMute(): boolean {
+let muted = readMuted();
+
+function readMuted(): boolean {
   try {
-    return globalThis.localStorage?.getItem("gs-muted") === "1";
+    return localStorage.getItem("gs-muted") === "1";
   } catch {
     return false;
   }
 }
-
-let muted = storedMute();
 
 export function audioContext(): AudioContext | null {
   if (!ctx && typeof AudioContext !== "undefined") {
@@ -41,18 +43,13 @@ if (typeof window !== "undefined") {
   });
 }
 
-function rememberMute(value: boolean) {
-  try {
-    globalThis.localStorage?.setItem("gs-muted", value ? "1" : "0");
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function setMuted(value: boolean) {
   muted = value;
-  rememberMute(value);
+  try {
+    localStorage.setItem("gs-muted", value ? "1" : "0");
+  } catch {
+    /* storage can be blocked in iframes */
+  }
   if (master) master.gain.value = value ? 0 : 1;
 }
 

@@ -2,6 +2,60 @@
   "id": "runner",
   "name": "Endless lane runner",
   "description": "Three-lane endless runner in the class of Subway Surfers: rigged runner with run, jump and roll, trains with ramps you can run on, barriers to jump or roll under, coins with a magnet, jetpack and 2x power-ups, a chaser, hoverboards, missions, a shop, title, pause and game over screens.",
-  "genres": ["endless-runner"],
-  "match": ["subway\\s*surf", "temple\\s*run", "endless\\s*run", "lane\\s*run", "infinite\\s*run", "auto\\s*-?\\s*run", "\\brunner\\b", "dodge (the )?trains"]
+  "genres": [
+    "endless-runner"
+  ],
+  "match": [
+    "subway\\s*surf",
+    "temple\\s*run",
+    "endless\\s*run",
+    "lane\\s*run",
+    "infinite\\s*run",
+    "auto\\s*-?\\s*run",
+    "\\brunner\\b",
+    "dodge (the )?trains"
+  ],
+  "editable": [
+    "src/game/theme.ts",
+    "src/game/config.ts",
+    "src/game/hook.ts",
+    "src/game/missions.ts",
+    "src/game/powerups.ts",
+    "src/game/ui.ts"
+  ],
+  "context": [
+    "src/game/theme.ts",
+    "src/game/config.ts",
+    "src/game/hook.ts"
+  ],
+  "checklist": [
+    {
+      "id": "retheme",
+      "label": "Re-theme the world in theme.ts (palette, sky, fog, light, models, music)",
+      "file": "src/game/theme.ts",
+      "minChangedLines": 12
+    },
+    {
+      "id": "copy",
+      "label": "Title and copy (THEME.id, title, tagline, words)",
+      "file": "src/game/theme.ts",
+      "gone": [
+        "\"Rail Rush\"",
+        "Dodge the trains. Grab the coins."
+      ]
+    },
+    {
+      "id": "hook",
+      "label": "The hook: the signature idea in src/game/hook.ts",
+      "file": "src/game/hook.ts",
+      "minChangedLines": 4
+    },
+    {
+      "id": "feel",
+      "label": "Tune the feel in config.ts if the brief asks (optional)",
+      "file": "src/game/config.ts",
+      "minChangedLines": 1,
+      "optional": true
+    }
+  ]
 }

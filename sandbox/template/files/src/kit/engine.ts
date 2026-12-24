@@ -1,4 +1,5 @@
 import { ACESFilmicToneMapping, Color, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Timer, WebGLRenderer } from "three";
+import { portal } from "./portal";
 
 /**
  * The game loop and renderer, set up the way every game needs it:
@@ -224,6 +225,18 @@ export function createGame(options: GameOptions = {}): Game {
     if (!game.paused) for (const fn of updates) fn(dt, timer.getElapsed());
     draw(dt);
   };
+
+  let pausedByPortal = false;
+  portal.on("pause", () => {
+    if (game.paused) return;
+    game.paused = true;
+    pausedByPortal = true;
+  });
+  portal.on("resume", () => {
+    if (!pausedByPortal) return;
+    game.paused = false;
+    pausedByPortal = false;
+  });
 
   return game;
 }

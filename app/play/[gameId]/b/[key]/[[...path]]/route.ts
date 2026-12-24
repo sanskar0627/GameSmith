@@ -1,5 +1,5 @@
 import { serverEnv } from "@/lib/env";
-import { contentHeaders } from "@/lib/server/games/content";
+import { contentHeaders, contentType, withStorageShim } from "@/lib/server/games/content";
 import { buildFile, contentPath } from "@/lib/server/games/publish";
 import { ensureServices } from "@/lib/server/play/service";
 import { injectServicesMeta, servicesApiBase } from "@/lib/services/inject";
@@ -34,10 +34,13 @@ export async function GET(_request: Request, { params }: Ctx) {
   const appUrl = serverEnv().NEXT_PUBLIC_APP_URL;
   const appOrigin = new URL(appUrl).origin;
   let data: Uint8Array = file.data;
-  if (file.path === "index.html") {
-    const { publicKey } = await ensureServices(gameId);
-    const html = injectServicesMeta(Buffer.from(file.data).toString("utf8"), { api: servicesApiBase(appUrl), game: gameId, key: publicKey, platform: "web" });
-    data = Buffer.from(html, "utf8");
+  if (contentType(file.path).startsWith("text/html")) {
+    let html = withStorageShim(new TextDecoder().decode(file.data));
+    if (file.path === "index.html") {
+      const { publicKey } = await ensureServices(gameId);
+      html = injectServicesMeta(html, { api: servicesApiBase(appUrl), game: gameId, key: publicKey, platform: "web" });
+    }
+    data = new TextEncoder().encode(html);
   }
   return new Response(data as BodyInit, {
     headers: { ...contentHeaders(file.path, appOrigin), "content-length": String(data.byteLength) },

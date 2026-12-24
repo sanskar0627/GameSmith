@@ -45,6 +45,7 @@ export const KIT_EXPORTS = [
   "batchMeshes", "cellSeed", "ChunkManager", "InstancedPool", "makeLOD", "ChunkOptions", "InstanceSpec",
   "CameraDirector",
   "FloatingText", "ui", "UI_THEMES", "IconName", "MenuItem", "UiTheme",
+  "portal", "Haptic", "PortalEvent", "PortalName",
   "createServices", "services", "Achievement", "DailyChallenge", "LeaderboardWindow", "SaveResult", "ScoreEntry", "ScoreResult", "Services", "ServicesMode", "ServicesPlayer",
 ] as const;
 
@@ -96,6 +97,8 @@ Mobile (phone and tablet games; see the platform section when the game ships as 
 - setupMobile({ orientation?: Orientation ("portrait"|"landscape"|"both"), renderer?, maxPixelRatio?=2, onPause?, onResume? }) -> MobileRuntime { touch, paused, safeArea() -> { top, right, bottom, left }, frame(dt), dispose() }. Viewport, notch cover, audio unlock on first touch, pause when backgrounded, orientation lock or "turn your device" card, adaptive pixel ratio. isTouchDevice(), unlockAudio().
 - new VirtualJoystick({ side?: "left"|"right", radius?=56, deadZone?=0.12, always?, color? }) { x, y (-1..1, y down), active }. new TouchButton({ label, onPress?, onRelease?, corner?, slot?, size?=64, always?, color? }) { pressed, element }.
 - onSwipe(target, (dir: SwipeDirection) => void, { minDistance?, maxTime? }) and onTap(target, ({ x, y }) => void, opts?) return an unsubscribe function. pauseButton(onToggle) adds a safe-area pause button. hudFontSize(minPx?, maxPx?) and safePadding(extraPx?) return CSS values for readable, notch-safe HUDs.
+Web portals (Poki, CrazyGames, YouTube Playables, Telegram, Discord). GameFlow already reports loading done, gameplay start/stop and plays an ad break before restart and resume, so most games need nothing more. In previews every call is a harmless stub.
+- portal.name: PortalName ("none" in previews), portal.active, portal.loading(0..1) while preloading, portal.ready() when the first screen is interactive (GameFlow does it), portal.gameplayStart()/gameplayStop() (GameFlow does it), await portal.commercialBreak() at natural breaks, const ok = await portal.rewardedBreak() for an optional reward the player asked for (grant only when ok; previews grant), portal.happyTime() after a big moment, portal.haptic(kind: Haptic = "light"|"medium"|"heavy"|"success"|"warning"|"error"|"select"), portal.onBack(fn) -> unsubscribe (Telegram back button), portal.on(event: PortalEvent = "pause"|"resume", fn). Never load portal SDK scripts yourself: GameSmith adds them when packaging.
 Models: loadModel(id, { height?, fit?, ground? }) -> Promise<{ scene, animations, clip(...names), size }>, preloadModels(ids), assetUrl(id, "model"|"thumb"); ids from search_assets (see the asset library section).
 Online services (free for every game: leaderboards, cloud saves, achievements, daily challenge, analytics). The ONLY network the game may use; it handles itself.
 - import { services } from "./kit" (one shared instance; createServices() makes a separate one, rarely needed). Works everywhere: on the published game and in the apps it talks to GameSmith; in the preview (no network) services.mode is "local" and everything still works from local storage, so never branch on it. Never await services calls inside the frame loop; fire and forget or await in menus.

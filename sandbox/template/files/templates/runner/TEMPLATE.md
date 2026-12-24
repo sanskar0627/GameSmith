@@ -11,21 +11,21 @@ rewrite it from scratch, and do not ship it unchanged.
 |---|---|---|
 | src/game/theme.ts | Names, UI colors and fonts, sky, fog, light, grading, track look, every model id, skins, music | YES: most of the work is here |
 | src/game/config.ts | Tuning: speeds, jump, spawn chances, coin layout, power-up durations, camera | YES: to change the feel |
+| src/game/hook.ts | The game's signature idea. main.ts already calls start/update/coin/powerup/crash/end/home | YES: write the hook here (write_file the whole file) |
 | src/game/ui.ts | All DOM screens (title, HUD, pause, game over, shop, missions) | Copy and small layout tweaks only |
 | src/game/powerups.ts | Power-up icons built from primitives (magnet, jetpack, 2x) | Restyle `powerupIcon` to fit the world |
 | src/game/missions.ts | Mission list (texts, goals, rewards) | Rename to fit the world |
-| src/game/track.ts | Track bed, sidewalks, instanced buildings, street props, skyline | Only for new scenery ideas |
-| src/game/obstacles.ts | Rows of trains, barriers, ramps; collisions | Only to add a new obstacle kind |
-| src/game/player.ts, animator.ts, chaser.ts | Runner movement, animation states, chaser | Rarely |
-| src/game/models.ts, world.ts, fx.ts, coins.ts, sound.ts, save.ts | Instancing, sky/post, juice and camera, coins, audio, saves | Rarely |
-| src/main.ts | Wires everything; run state machine | Only for new mechanics |
+| src/main.ts, track.ts, obstacles.ts, player.ts, animator.ts, chaser.ts, models.ts, world.ts, fx.ts, coins.ts, sound.ts, save.ts | The template's systems (wiring, track, obstacles, runner, camera, post, audio) | No: template-owned. Use their public API from hook.ts (outlines are in your instructions) |
 
-## Fast path (a first build should take about 10 tool calls)
-1. search_assets for the hero, chaser, obstacles and scenery the brief implies (2 to 4 searches).
-2. read_file src/game/theme.ts, then rewrite it with write_file (one call: every value re-themed).
-3. edit_file src/game/config.ts if the feel should change.
-4. The hook: one small new module, wired into main.ts with one edit_file (read main.ts first and copy text exactly).
-5. checkpoint. You do NOT need to read ui.ts, world.ts, track.ts, obstacles.ts or the kit to re-theme.
+## Fast path (a first build takes about 6 tool calls)
+The current contents of theme.ts, config.ts and hook.ts are already in your instructions: do not read them, and do not read the template-owned modules.
+1. search_assets for the hero, chaser, obstacles and scenery the brief implies (1 to 3 searches).
+2. write_file src/game/theme.ts: the whole file, every value re-themed (keep the shape and the types).
+3. write_file src/game/hook.ts: the signature idea, using `ctx` (no main.ts edits needed).
+4. edit_file src/game/config.ts only if the feel should change.
+5. checkpoint. GameSmith also saves a first version automatically as soon as the re-themed game passes the playtest.
+
+The look: world.ts already runs its own sky dome, bloom and grading driven by THEME.sky/fog/light/grade (the equivalent of the kit's addSky + createRenderPipeline, tuned for phones). Restyle through theme.ts; don't add createRenderPipeline or createPost on top.
 
 ## Customizing (what to change)
 1. `THEME.id`, `title`, `tagline`, `words` (what coins, the chaser and the board are called in this world).
@@ -34,10 +34,10 @@ rewrite it from scratch, and do not ship it unchanged.
 4. `track.style` ("rails" or "road") and its colors.
 5. `music`: bpm and 2 to 3 sections that match the mood.
 6. Then config.ts for feel (start/max speed, spawn chances, power-up durations).
-7. The hook: add ONE signature idea in a small module under src/game/ wired from main.ts (a new power-up kind, a special obstacle, a weather effect...). Keep the rest working.
+7. The hook: add ONE signature idea in src/game/hook.ts (a weather effect, a special obstacle, a shield, a combo meter...). Keep the rest working.
 
 ## Rules
 - Write model ids as full string literals ("pack/name"); never build them from pieces (the publish build copies only ids it can see).
 - Keep: the title screen start on tap/Space, pause, game over with restart, `telemetry()` updates in main.ts, instancing (`Props`) for anything repeated, the draw-call budget (`window.__gamesmith.data.drawCalls` under ~150).
-- Keep files under ~400 lines. Read a file before editing it; prefer edit_file (at most 20 edits per call: split theme changes over two calls).
+- Keep files under ~400 lines. For theme.ts and hook.ts prefer one write_file of the whole file over many edit_file calls.
 - Don't touch src/kit, vite.config.ts or package.json.
