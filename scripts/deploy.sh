@@ -125,7 +125,7 @@ APP_IMAGE="$app_image" WORKER_IMAGE="$worker_image" docker compose --project-nam
   -f "$dir/compose.next.yml" --env-file "$settings" config -q >> "$log" 2>&1 ||
   stop "the release's compose file does not work with $settings (see $log). Nothing was changed."
 if docker run --rm --network none --entrypoint cat "$worker_image" /app/deploy/deploy.sh 2> /dev/null | cmp -s - "$0"; then :; else
-  say "Note: this release has a newer deploy.sh. Install it with: deploy/bootstrap.sh (or copy scripts/deploy.sh to $0)"
+  say "Note: this release carries a different deploy.sh than $0. Install the release's copy by running deploy/bootstrap.sh again."
 fi
 
 previous_app="$(setting APP_IMAGE)"
@@ -227,7 +227,9 @@ manager_back() {
   stop "$1"
 }
 if [ -n "$manager_new" ] || ! running gamesmith-manager; then
-  [ -n "$manager_new" ] && say "New sandbox manager: running games are saved and stopped while it restarts"
+  if [ -n "$manager_new" ] && running gamesmith-manager; then
+    say "New sandbox manager: running games are saved and stopped while it restarts"
+  fi
   dc up -d --no-deps --wait --force-recreate gamesmith-manager >> "$log" 2>&1 ||
     manager_back "the sandbox manager did not start; the old one is back. The old app is still running."
 else
