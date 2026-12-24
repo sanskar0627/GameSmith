@@ -20,9 +20,16 @@ rewrite it from scratch, and do not ship it unchanged.
 | src/game/models.ts, world.ts, fx.ts, coins.ts, sound.ts, save.ts | Instancing, sky/post, juice and camera, coins, audio, saves | Rarely |
 | src/main.ts | Wires everything; run state machine | Only for new mechanics |
 
-## Customizing (do these, in this order)
+## Fast path (a first build should take about 10 tool calls)
+1. search_assets for the hero, chaser, obstacles and scenery the brief implies (2 to 4 searches).
+2. read_file src/game/theme.ts, then rewrite it with write_file (one call: every value re-themed).
+3. edit_file src/game/config.ts if the feel should change.
+4. The hook: one small new module, wired into main.ts with one edit_file (read main.ts first and copy text exactly).
+5. checkpoint. You do NOT need to read ui.ts, world.ts, track.ts, obstacles.ts or the kit to re-theme.
+
+## Customizing (what to change)
 1. `THEME.id`, `title`, `tagline`, `words` (what coins, the chaser and the board are called in this world).
-2. Palette: `ui`, `sky`, `fog`, `light`, `grade` (night/neon worlds: dark sky, colored fog, bloom 0.8+, `onPhones: true` only if the look depends on it).
+2. Palette: `ui`, `sky`, `fog`, `light`, `grade` (night/neon worlds: dark sky, colored fog, bloom 0.8+, `onPhones: true` only if the look depends on it). Keep the runner, obstacles and coins readable: even at night keep `light.hemi` >= 1.2 with a light `hemiSky`, `sunIntensity` >= 1.8 and `exposure` >= 1; darken the sky and fog, not the light.
 3. Models: use `search_assets` to find ids, then set `player.model`, `skins`, `chaser.model`, `obstacles.*`, `scenery.*`, `coin.model`. Characters must be rigged with run/jump clips (Quaternius characters have Run, Jump, Roll, Death; Kenney cube pets and mini characters have run/sprint and jump; a missing roll clip falls back to a tuck-and-spin). Use `skins[].tint` and `chaser.tint` to recolor. Scale with `scenery.buildingScale`, `propScale`, `skylineScale`, `obstacles.trainWidth`, `lowHeight`.
 4. `track.style` ("rails" or "road") and its colors.
 5. `music`: bpm and 2 to 3 sections that match the mood.
