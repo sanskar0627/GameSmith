@@ -1,21 +1,20 @@
-import { sql } from "drizzle-orm";
 import { connection } from "next/server";
 
-import { db } from "@/lib/db";
-import { explainDbError } from "@/lib/db/errors";
+import { cachedReadiness } from "@/lib/server/health";
 
 /**
- * Liveness + database check for uptime monitors and the deploy script.
- * Returns no internal details: just ok / down.
+ * Readiness, for uptime monitors, the load balancer and the deploy script:
+ * Postgres, Redis and the sandbox manager, each with a timeout. 200 when
+ * every configured dependency answers, 503 otherwise. Reports only ok/down
+ * and timings, never error details (those go to the server log).
+ *
+ * Liveness (is the process up at all) is /api/health/live.
  */
 export async function GET() {
   await connection();
-  const headers = { "Cache-Control": "no-store" };
-  try {
-    await db().execute(sql`select 1`);
-    return Response.json({ status: "ok", db: "ok" }, { headers });
-  } catch (error) {
-    console.error("[health] database check failed", explainDbError(error));
-    return Response.json({ status: "degraded", db: "down" }, { status: 503, headers });
-  }
+  const readiness = await cachedReadiness();
+  return Response.json(readiness, {
+    status: readiness.status === "ok" ? 200 : 503,
+    headers: { "Cache-Control": "no-store" },
+  });
 }

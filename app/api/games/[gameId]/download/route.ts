@@ -1,15 +1,20 @@
 import { requireApiUser } from "@/lib/auth";
+import { downloadPlayableZip } from "@/lib/server/games/publish";
 import { noStore, sandboxErrorResponse } from "@/lib/server/sandbox/http";
 import { downloadGameZip } from "@/lib/server/sandbox/service";
 
 /**
- * The game's source as a zip (no dependencies or build output). Owner only.
- * Built from the live workspace, or the last snapshot when the sandbox sleeps.
+ * Downloads for the owner:
+ *   (default)     the game's source as a zip (no dependencies or build output),
+ *                 from the live workspace or the last snapshot when the sandbox sleeps.
+ *   ?kind=build   a fresh production build as a zip that runs from any static host.
  */
-export async function GET(_request: Request, { params }: { params: Promise<{ gameId: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ gameId: string }> }) {
   try {
     const { userId } = await requireApiUser();
-    const { filename, data } = await downloadGameZip(userId, (await params).gameId);
+    const { gameId } = await params;
+    const kind = new URL(request.url).searchParams.get("kind");
+    const { filename, data } = kind === "build" ? await downloadPlayableZip(userId, gameId) : await downloadGameZip(userId, gameId);
     return new Response(new Uint8Array(data), {
       headers: {
         ...noStore,

@@ -30,6 +30,8 @@ export function PreviewPanel({
   editHref,
   onRuntimeError,
   onRecovered,
+  asleep = false,
+  onWake,
 }: {
   build: BuildState;
   onFix: () => void;
@@ -43,6 +45,9 @@ export function PreviewPanel({
   onRuntimeError?: (error: RuntimeError) => void;
   /** A hot update applied cleanly after a crash. */
   onRecovered?: () => void;
+  /** The idle sandbox went to sleep (saved games). */
+  asleep?: boolean;
+  onWake?: () => void;
 }) {
   const frameSrc = src === undefined ? DEMO_SRC : src;
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -58,6 +63,10 @@ export function PreviewPanel({
       if (!frameRef.current || event.source !== frameRef.current.contentWindow) return;
       const data = event.data as { type?: unknown; message?: unknown; stack?: unknown } | null;
       if (data?.type === "gamesmith:error" && typeof data.message === "string") {
+        // Vite's own client failing to reconnect after the sandbox restarted
+        // (it tries a SharedWorker, which an opaque origin can't have) is dev
+        // server plumbing, not a game crash. The iframe moves to the new link.
+        if (typeof data.stack === "string" && data.stack.includes("/@vite/client")) return;
         handlers.current.onRuntimeError?.({
           message: data.message.slice(0, 2000),
           stack: typeof data.stack === "string" ? data.stack.slice(0, 4000) : undefined,
@@ -69,6 +78,12 @@ export function PreviewPanel({
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
+  // A new link means a fresh sandbox (restore, wake-up): an old crash no longer applies.
+  const lastSrc = useRef(frameSrc);
+  useEffect(() => {
+    if (lastSrc.current && frameSrc && lastSrc.current !== frameSrc) handlers.current.onRecovered?.();
+    lastSrc.current = frameSrc;
+  }, [frameSrc]);
   const stageRef = useRef<HTMLDivElement>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -107,7 +122,7 @@ export function PreviewPanel({
           ref={stageRef}
           className="relative isolate size-full overflow-hidden rounded-xl bg-night ring-1 ring-border"
         >
-          {playableVersion !== undefined && !frameSrc && <StartingStage problem={problem} />}
+          {playableVersion !== undefined && !frameSrc && <StartingStage problem={problem} asleep={asleep} onWake={onWake} />}
           {playableVersion !== undefined && frameSrc && (
             <iframe
               key={`${frameSrc}-${playableVersion}-${reloadKey}`}
@@ -290,10 +305,20 @@ function CrashOverlay({ error, onFix, onReload }: { error: { message: string; st
   );
 }
 
-function StartingStage({ problem }: { problem?: string | null }) {
+function StartingStage({ problem, asleep, onWake }: { problem?: string | null; asleep?: boolean; onWake?: () => void }) {
   return (
     <div className="absolute inset-0 grid place-items-center p-6 text-center">
-      {problem ? (
+      {asleep && !problem ? (
+        <div className="max-w-xs">
+          <p className="font-display text-display-sm">The game is asleep.</p>
+          <p className="mt-2 text-sm text-muted-foreground">It naps after a while without play to save power. Your files are safe.</p>
+          {onWake && (
+            <Button variant="outline" size="sm" className="mt-4" onClick={onWake}>
+              Wake it up
+            </Button>
+          )}
+        </div>
+      ) : problem ? (
         <div className="max-w-xs">
           <p className="font-display text-display-sm">The preview isn’t running.</p>
           <p className="mt-2 text-sm text-muted-foreground">{problem}</p>

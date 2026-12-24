@@ -1,0 +1,73 @@
+# GameSmith edge proxy (compose.prod.yml service `caddy`).
+#
+#   APP_ADDRESS      gamesmith.app            the app (cookies, Clerk session)
+#   PREVIEW_ADDRESS  preview.gsbox.dev        game previews: untrusted code, a
+#                                             separate site so it can never read
+#                                             the app's cookies
+#   ACME_EMAIL       ops@...                  Let's Encrypt account contact
+#
+# A bare host name gets automatic HTTPS (certificates, renewal, HTTP->HTTPS
+# redirect, HTTP/3). An http:// address serves plain HTTP (local testing).
+
+{
+	email {$ACME_EMAIL}
+	# No trusted_proxies: Caddy drops X-Forwarded-* sent by clients and sets
+	# X-Forwarded-For to the real peer, so the app can rely on its last entry
+	# (lib/server/rate-limit.ts clientIp). If a CDN proxies in front, add
+	# `servers { trusted_proxies static <CDN ranges> }` (see docs/deploy.md).
+}
+
+(common) {
+	header {
+		# Browsers ignore HSTS on plain HTTP, so this is inert in local tests.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+		-X-Powered-By
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+{$APP_ADDRESS} {
+	import common
+
+	# Live run events are Server-Sent Events: never compress or buffer them.
+	@compressible not path_regexp ^/api/games/[^/]+/runs/[^/]+/events$
+	encode @compressible zstd gzip
+
+	# Files are capped at 2 MB by the app; leave room for uploads and webhooks.
+	request_body {
+		max_size 10MB
+	}
+
+	# The app sets its own CSP, frame and referrer headers (next.config.ts).
+	reverse_proxy app:3000 {
+		# Stream responses as they are written (SSE, streamed RSC).
+		flush_interval -1
+		# One upstream: while it restarts (deploys), hold requests for up
+		# to 15 s and retry, instead of answering 502 at once.
+		lb_try_duration 15s
+		lb_try_interval 250ms
+	}
+}
+
+{$PREVIEW_ADDRESS} {
+	import common
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+	encode zstd gzip
+
+	# The preview proxy checks each capability link with the manager, sets
+	# frame-ancestors to the app origin, and upgrades Vite HMR WebSockets
+	# (Caddy passes Upgrade requests through as-is).
+	reverse_proxy sandbox-proxy:4101 {
+		flush_interval -1
+		lb_try_duration 5s
+		lb_try_interval 250ms
+	}
+}

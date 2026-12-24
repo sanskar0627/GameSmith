@@ -23,6 +23,14 @@ export type Config = {
   maxFileBytes: number;
   /** Origin allowed to frame previews (the GameSmith app). */
   appOrigin: string;
+  /**
+   * Docker label that marks this manager's sandboxes. A manager only adopts
+   * (and reaps) containers with its own label, so two managers can share a
+   * Docker host, e.g. a staging copy next to production.
+   */
+  label?: string;
+  /** Longest a published build may take, in seconds. */
+  buildTimeoutSeconds?: number;
 };
 
 function int(env: NodeJS.ProcessEnv, key: string, fallback: number): number {
@@ -55,5 +63,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     snapshotsDir: env.SNAPSHOTS_DIR || "/data/snapshots",
     maxFileBytes: int(env, "SANDBOX_MAX_FILE_BYTES", 2 * 1024 * 1024),
     appOrigin: env.APP_ORIGIN || "http://localhost:3000",
+    label: env.SANDBOX_LABEL || undefined,
+    buildTimeoutSeconds: int(env, "SANDBOX_BUILD_TIMEOUT_SECONDS", 180),
   };
 }

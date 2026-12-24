@@ -98,6 +98,15 @@ export class LocalDriver implements Driver {
   }
 
   async exec(gameId: string, cmd: string[], stdin?: Buffer): Promise<ExecResult> {
+    if (cmd[0] === "env" && cmd[2] === "/opt/template/node_modules/.bin/vite") {
+      // The production build (BUILD_COMMAND), with the same flags.
+      const res = spawnSync(path.join(TEMPLATE_MODULES, ".bin/vite"), cmd.slice(3), {
+        cwd: this.workspace(gameId),
+        env: { ...process.env, NODE_ENV: "production" },
+        timeout: 120_000,
+      });
+      return { exitCode: res.status ?? 1, stdout: res.stdout, stderr: res.stderr.toString() };
+    }
     const [bin, script, ...args] = cmd;
     if (bin !== "node" || script !== "/opt/gs/fsop.mjs") throw new Error(`unexpected exec ${cmd.join(" ")}`);
     const res = spawnSync(process.execPath, [path.join(TEMPLATE, "fsop.mjs"), ...args], {
@@ -110,6 +119,14 @@ export class LocalDriver implements Driver {
   async exportWorkspace(gameId: string) {
     // Docker's getArchive puts entries under the directory's own name.
     const res = spawnSync("tar", ["-c", "-C", path.join(this.root, gameId), "workspace"], { maxBuffer: 1 << 28 });
+    if (res.status !== 0) throw new Error(res.stderr.toString());
+    return Readable.from([res.stdout]);
+  }
+
+  async exportFolder(gameId: string, folder: string) {
+    const ws = this.workspace(gameId);
+    if (!existsSync(path.join(ws, folder))) throw new Error("no such folder");
+    const res = spawnSync("tar", ["-c", "-C", ws, folder], { maxBuffer: 1 << 28 });
     if (res.status !== 0) throw new Error(res.stderr.toString());
     return Readable.from([res.stdout]);
   }

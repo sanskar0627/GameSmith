@@ -1,8 +1,10 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+
+import { gunzipSync } from "node:zlib";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
@@ -17,6 +19,8 @@ import { LocalDriver } from "./local-driver.js";
 const TOKEN = "t".repeat(40);
 const GAME = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
+/** Never snapshotted by earlier tests, so it starts from the template. */
+const FRESH = "44444444-4444-4444-8444-444444444444";
 
 let clock = Date.now();
 const config: Config = {
@@ -73,6 +77,8 @@ afterEach(async () => {
   await manager.stopAll();
   await driver.removeWorkspace(GAME);
   await driver.removeWorkspace(OTHER);
+  await driver.removeWorkspace(FRESH);
+  rmSync(path.join(config.snapshotsDir, FRESH), { recursive: true, force: true });
 });
 
 function call(method: string, p: string, body?: unknown, token = TOKEN) {
@@ -81,6 +87,23 @@ function call(method: string, p: string, body?: unknown, token = TOKEN) {
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
   });
+}
+
+/** Entry names of a plain tar (ustar headers, regular files only). */
+function tarNames(tar: Buffer): string[] {
+  const names: string[] = [];
+  let offset = 0;
+  while (offset + 512 <= tar.length) {
+    const header = tar.subarray(offset, offset + 512);
+    if (header.every((b) => b === 0)) break;
+    const field = (start: number, length: number) => header.subarray(start, start + length).toString("utf8").replace(/\0.*$/s, "");
+    const size = parseInt(field(124, 12).trim() || "0", 8);
+    const prefix = field(345, 155);
+    const name = prefix ? `${prefix}/${field(0, 100)}` : field(0, 100);
+    if (header[156] === 48 || header[156] === 0) names.push(name);
+    offset += 512 + Math.ceil(size / 512) * 512;
+  }
+  return names;
 }
 
 describe("manager API", () => {
@@ -183,6 +206,50 @@ describe("manager API", () => {
     expect(manager.status(GAME).running).toBe(false);
     expect(manager.status(OTHER).running).toBe(true);
     expect(await manager.snapshots.exists(GAME)).toBe(true);
+  });
+
+  it("builds the game for publishing inside the sandbox", async () => {
+    expect((await call("POST", `/v1/sandboxes/${FRESH}/build`)).status).toBe(409);
+    await call("POST", `/v1/sandboxes/${FRESH}/start`, {});
+    const res = await call("POST", `/v1/sandboxes/${FRESH}/build`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/gzip");
+    const names = tarNames(gunzipSync(Buffer.from(await res.arrayBuffer())));
+    // Paths are relative to the build folder, with hashed assets and a relative base.
+    expect(names).toContain("index.html");
+    expect(names.some((n) => /^assets\/index-[\w-]+\.js$/.test(n))).toBe(true);
+    expect(names.every((n) => !n.startsWith("dist/") && !n.startsWith("/"))).toBe(true);
+
+    // The build output never ends up in snapshots or the file list.
+    const files = (await (await call("GET", `/v1/sandboxes/${FRESH}/files`)).json()) as { files: { path: string }[] };
+    expect(files.files.some((f) => f.path.startsWith("dist/"))).toBe(false);
+  }, 120_000);
+
+  it("reports a broken build as a 422 with the compiler output", async () => {
+    await call("POST", `/v1/sandboxes/${FRESH}/start`, {});
+    await call("PUT", `/v1/sandboxes/${FRESH}/files/src/main.ts`, "import { nothing } from './missing-module';\nnothing();\n");
+    const res = await call("POST", `/v1/sandboxes/${FRESH}/build`);
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toMatch(/^The build failed/);
+    expect(body.error).toContain("missing-module");
+  }, 120_000);
+
+  it("serves named snapshots and copies them to another game", async () => {
+    await call("POST", `/v1/sandboxes/${FRESH}/start`, {});
+    await call("PUT", `/v1/sandboxes/${FRESH}/files/src/notes.txt`, "version one");
+    expect((await call("POST", `/v1/sandboxes/${FRESH}/snapshots`, { name: "v1" })).status).toBe(200);
+
+    const snap = await call("GET", `/v1/sandboxes/${FRESH}/snapshots/v1`);
+    expect(snap.status).toBe(200);
+    expect(tarNames(gunzipSync(Buffer.from(await snap.arrayBuffer())))).toContain("src/notes.txt");
+    expect((await call("GET", `/v1/sandboxes/${FRESH}/snapshots/v9`)).status).toBe(404);
+    expect((await call("GET", `/v1/sandboxes/${FRESH}/snapshots/..%2Fx`)).status).toBe(400);
+
+    const copy = await call("POST", "/v1/snapshots/copy", { from: FRESH, to: OTHER, names: ["v1", "v2"] });
+    expect(await copy.json()).toEqual({ copied: true, names: ["v1"] });
+    expect(await manager.snapshots.exists(OTHER, "v1")).toBe(true);
+    expect((await call("POST", "/v1/snapshots/copy", { from: FRESH, to: OTHER, names: ["../x"] })).status).toBe(400);
   });
 
   it("file operations need a running sandbox", async () => {

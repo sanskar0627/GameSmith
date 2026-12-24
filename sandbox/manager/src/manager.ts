@@ -25,6 +25,36 @@ export type FileEntry = { path: string; size: number; mtime: number };
 
 const FSOP = ["node", "/opt/gs/fsop.mjs"];
 
+/**
+ * Production build of the game, run inside its sandbox (the game's own
+ * vite.config.ts is code, so it never runs anywhere else). Relative base so
+ * the output works from any folder of any static host; NODE_ENV is
+ * production because the image sets development for the dev server.
+ */
+export const BUILD_COMMAND = [
+  "env",
+  "NODE_ENV=production",
+  "/opt/template/node_modules/.bin/vite",
+  "build",
+  "--configLoader",
+  "runner",
+  "--base",
+  "./",
+  "--outDir",
+  "dist",
+  "--emptyOutDir",
+  "--logLevel",
+  "warn",
+];
+export const BUILD_FOLDER = "dist";
+
+/** The last lines of a failed build, without ANSI colors, for the user. */
+export function buildErrorMessage(output: string): string {
+  const plain = output.replace(/\u001b\[[0-9;]*m/g, "").trim();
+  const tail = plain.split("\n").slice(-25).join("\n").slice(-3000);
+  return tail ? `The build failed:\n${tail}` : "The build failed.";
+}
+
 export class SandboxManager {
   private readonly sessions = new Map<string, Session>();
   private readonly locks = new Map<string, Promise<unknown>>();
@@ -163,6 +193,30 @@ export class SandboxManager {
     this.requireRunning(gameId);
     this.touch(gameId);
     return this.snapshots.save(gameId, name, await this.driver.exportWorkspace(gameId));
+  }
+
+  /**
+   * Builds the game for publishing and returns the raw Docker tar of the
+   * output folder (callers sanitize it). One lifecycle operation at a time,
+   * so the sandbox can't be stopped or restored halfway through a build.
+   */
+  async build(gameId: string) {
+    return this.locked(gameId, async () => {
+      this.requireRunning(gameId);
+      this.touch(gameId);
+      const timeout = (this.config.buildTimeoutSeconds ?? 180) * 1000;
+      let result;
+      try {
+        result = await this.driver.exec(gameId, BUILD_COMMAND, undefined, timeout);
+      } catch (error) {
+        throw new ManagerError(422, `The build did not finish: ${(error as Error).message}`);
+      }
+      if (result.exitCode !== 0) {
+        throw new ManagerError(422, buildErrorMessage(`${result.stderr}\n${result.stdout.toString("utf8")}`));
+      }
+      this.touch(gameId);
+      return this.driver.exportFolder(gameId, BUILD_FOLDER);
+    });
   }
 
   private requireRunning(gameId: string) {

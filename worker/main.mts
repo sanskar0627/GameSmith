@@ -7,6 +7,8 @@
  * outside Next. One process handles AGENT_CONCURRENCY runs at a time; start
  * more processes to scale out.
  */
+import { writeFile } from "node:fs/promises";
+
 import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
@@ -16,6 +18,7 @@ const { serverEnv } = await import("@/lib/env");
 const { QUEUE_NAME, closeAgentConnections, redisOptions, runBus } = await import("@/lib/server/agent/queue");
 const { executeRun } = await import("@/lib/server/agent/runner");
 const { sweepStaleRuns } = await import("@/lib/server/agent/service");
+const { reportError } = await import("@/lib/observability/report");
 
 const env = serverEnv();
 if (env.AGENT_QUEUE !== "redis") {
@@ -42,7 +45,7 @@ const worker = new Worker<{ runId: string }>(
   },
 );
 
-worker.on("failed", (job, error) => console.error(`[worker] run ${job?.data.runId} crashed`, error));
+worker.on("failed", (job, error) => void reportError(error, { source: "worker", tags: { runId: job?.data.runId } }));
 worker.on("ready", () => console.log(`[worker] waiting for runs (concurrency ${env.AGENT_CONCURRENCY})`));
 
 const sweep = () =>
@@ -53,12 +56,19 @@ const sweep = () =>
 await sweep();
 const sweeper = setInterval(sweep, 60_000);
 
+// Liveness for the container healthcheck (Dockerfile): touched while the event loop runs.
+const heartbeatFile = process.env.WORKER_HEARTBEAT_FILE;
+const beat = () => heartbeatFile && writeFile(heartbeatFile, String(Date.now())).catch(() => {});
+void beat();
+const heartbeat = setInterval(beat, 10_000);
+
 let closing = false;
 async function shutdown(signal: string) {
   if (closing) return;
   closing = true;
   console.log(`[worker] ${signal}: stopping ${active.size} run(s)`);
   clearInterval(sweeper);
+  clearInterval(heartbeat);
   // Ask running agents to stop; each saves what it has and settles its sparks.
   await Promise.all([...active].map((runId) => runBus().cancel(runId)));
   await worker.close();

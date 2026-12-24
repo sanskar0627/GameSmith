@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function GamePage({ params, searchParams }: Props) {
   const { gameId } = await params;
   const { demo, panel } = await searchParams;
-  const initialPanel = panel === "versions" ? "versions" : undefined;
+  const initialPanel = panel === "versions" || panel === "share" ? panel : undefined;
 
   const user = await ensureUser();
   const models = await listModelOptions(user.id);

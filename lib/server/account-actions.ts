@@ -21,14 +21,14 @@ import { RateLimiter } from "./rate-limit";
 export type AccountActionResult = { ok: true } | { ok: false; error: string };
 
 const DELETE_CONFIRMATION = "delete my account";
-const attempts = new RateLimiter(3, 60 * 60_000);
+const attempts = new RateLimiter({ name: "account-delete", limit: 3, windowMs: 60 * 60_000 });
 
 export async function deleteAccountAction(confirmation: string): Promise<AccountActionResult> {
   const user = await ensureUser();
   if (typeof confirmation !== "string" || confirmation.trim().toLowerCase() !== DELETE_CONFIRMATION) {
     return { ok: false, error: `Type "${DELETE_CONFIRMATION}" to confirm.` };
   }
-  if (!attempts.take(user.id)) return { ok: false, error: "Too many attempts. Try again later." };
+  if (!(await attempts.take(user.id))) return { ok: false, error: "Too many attempts. Try again later." };
 
   const database = db();
   // Best effort: nothing here may block the deletion itself.

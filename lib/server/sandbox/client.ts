@@ -92,8 +92,26 @@ export class SandboxClient {
     return this.json<{ bytes: number }>("POST", `/v1/sandboxes/${gameId}/snapshots`, { name });
   }
 
-  copySnapshot(from: string, to: string) {
-    return this.json<{ copied: boolean }>("POST", "/v1/snapshots/copy", { from, to });
+  /** Copies `latest`, or the named snapshots, from one game to another. Missing names are skipped. */
+  copySnapshot(from: string, to: string, names?: string[]) {
+    return this.json<{ copied: boolean; names?: string[] }>("POST", "/v1/snapshots/copy", names ? { from, to, names } : { from, to });
+  }
+
+  /** gzip tar of a saved snapshot (a version's files). 404 when it doesn't exist. */
+  async snapshotArchive(gameId: string, name: string): Promise<ReadableStream<Uint8Array>> {
+    const res = await this.request("GET", `/v1/sandboxes/${gameId}/snapshots/${encodeURIComponent(name)}`);
+    if (!res.body) throw new SandboxError(502, "Empty snapshot");
+    return res.body;
+  }
+
+  /**
+   * Production build of the running sandbox: gzip tar of the output folder.
+   * A broken build is a 422 with the compiler's error.
+   */
+  async build(gameId: string): Promise<ReadableStream<Uint8Array>> {
+    const res = await this.request("POST", `/v1/sandboxes/${gameId}/build`, undefined, 240_000);
+    if (!res.body) throw new SandboxError(502, "Empty build");
+    return res.body;
   }
 
   async listFiles(gameId: string): Promise<SandboxFile[]> {
