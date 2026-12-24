@@ -57,6 +57,7 @@ export function toModelMessages(thread: ChatMessage[]): ModelMessage[] {
     for (const part of message.parts) {
       if (part.type === "text" && part.text.trim()) content.push({ type: "text", text: part.text });
       if (part.type === "checkpoint") content.push({ type: "text", text: `(Saved checkpoint v${part.version}: ${part.label}.)` });
+      if (part.type === "asset" && part.state === "done" && part.path) content.push({ type: "text", text: `(Generated ${part.kind} "${part.name}": ${part.path}.)` });
       if (part.type === "plan") content.push({ type: "text", text: `(Build plan saved: ${part.plan.genre} / ${part.plan.style}.)` });
       if (part.type === "playtest" && part.state !== "running") {
         const bad = part.checks.filter((c) => c.state === "fail" || c.state === "warn").map((c) => `${c.label}: ${c.detail ?? c.state}`);

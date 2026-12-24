@@ -6,6 +6,8 @@ set -eu
 # already has its files).
 if [ ! -f /workspace/package.json ]; then
   cp -R /opt/template/files/. /workspace/
+  # Genre templates are copied in by the agent when a build uses one.
+  rm -rf /workspace/templates
 fi
 
 # Dependencies are baked into the image: sandboxes have no network.

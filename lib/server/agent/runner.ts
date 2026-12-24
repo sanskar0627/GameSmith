@@ -17,6 +17,7 @@ import { finishRun, runAllowance } from "@/lib/server/billing/runs";
 import { recordRunUsage } from "@/lib/server/billing/usage";
 import { listMessages, toChatMessage } from "@/lib/server/games/queries";
 import type { SandboxClient } from "@/lib/server/sandbox/client";
+import { assetAvailability } from "@/lib/server/assets/service";
 import { runSandbox } from "@/lib/server/sandbox/service";
 import type { RunEvent } from "@/lib/workspace/events";
 import { planSchema, type GamePlan } from "@/lib/workspace/plan";
@@ -30,6 +31,8 @@ import { addNotes, loadMemory, noteDelete, noteWrite, refreshFileMap, removeNote
 import { expandBrief } from "./planner";
 import { verifyGame, playtestConfig, type PlaytestConfig, type VerifyResult } from "./playtest";
 import { syncKit } from "./kit-sync";
+import { ASSETS_DOCS } from "./assets-tool";
+import { applyTemplate, planForTemplate, selectTemplate, templateInstructions, workspaceTemplate, type GameTemplate } from "./templates";
 import { agentInstructions } from "./prompt";
 import { reviewPasses, reviewScreenshots } from "./review";
 import { canRun, routeModel, type AgentTask } from "./router";
@@ -82,6 +85,8 @@ export type RunnerDeps = {
   cancelPollMs?: number;
   /** Bring the game's src/kit up to date before the run (default true). */
   syncKit?: boolean;
+  /** Start matching builds from a genre template (default true). */
+  templates?: boolean;
   /** Receives the run's token usage (the usage/BYOK layer persists it). */
   onUsage?: (runId: string, usage: RunUsage) => Promise<void> | void;
 };
@@ -303,6 +308,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let thread: ChatMessage[];
   let history: ModelMessage[];
   let context: string;
+  let freshTemplate: GameTemplate | null = null;
+  let activeTemplate: GameTemplate | null = null;
   try {
     memory = await loadMemory(game.id, database);
     const listing = await sandbox.listFiles(game.id).catch(() => null);
@@ -339,10 +346,28 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       if (result.usage && planner) recordHelper(planner.spec, "plan", result.usage);
       memory.plan = result.plan;
       memory.notes = addNotes(memory.notes, "decisions", [`Approved brief: ${brief.title}. ${brief.pitch}`]);
+      // Genre template: start from a production-grade game and customize it (templates.ts).
+      const template = deps.templates === false ? null : selectTemplate(brief, memory.plan);
+      if (template && !(listing ?? []).some((f) => f.path === "TEMPLATE.md")) {
+        activity({ state: "working", detail: `Starting from the ${template.name.toLowerCase()} template` });
+        try {
+          const written = await applyTemplate(sandbox, game.id, template);
+          for (const path of written) {
+            const file = template.files.find((f) => f.path === path);
+            if (file) memory.fileMap = noteWrite(memory.fileMap, path, file.content);
+          }
+          memory.plan = planForTemplate(memory.plan, template);
+          memory.notes = addNotes(memory.notes, "decisions", [`Built from the ${template.name} template (TEMPLATE.md): customize it, don't rewrite it`]);
+          freshTemplate = template;
+        } catch (error) {
+          console.error("[agent] template copy failed", (error as Error)?.message);
+        }
+      }
       pushPart({ type: "plan", plan: result.plan, source: result.source });
       activity({ state: "thinking" });
     }
     context = buildContext({ title: game.title, pitch: game.pitch, memory, version: game.currentVersion });
+    activeTemplate = freshTemplate ?? workspaceTemplate([...Object.keys(memory.fileMap), ...(listing ?? []).map((f) => f.path)]);
   } catch (error) {
     clearInterval(cancelPoll);
     clearInterval(heartbeat);
@@ -520,7 +545,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const notStuck: StopCondition<ReturnType<typeof agentTools>> = ({ steps: done }) => {
     // Steps that only look around (reads, lists) without writing or saving: a model stuck re-reading.
     const last = done.at(-1);
-    const progressed = last?.toolCalls.some((c) => WRITE_TOOLS.has(c.toolName) || c.toolName === "checkpoint" || c.toolName === "update_plan") ?? false;
+    const progressed = last?.toolCalls.some((c) => !!c && (WRITE_TOOLS.has(c.toolName) || c.toolName === "checkpoint" || c.toolName === "update_plan" || c.toolName === "generate_asset")) ?? false;
     idleSteps = progressed ? 0 : idleSteps + 1;
     stuck = toolFailures >= MAX_TOOL_FAILURES || idleSteps >= MAX_IDLE_STEPS;
     return stuck;
@@ -535,6 +560,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const initialCount = history.length;
   const cacheable = spec.provider === "anthropic" || spec.provider === "openrouter";
 
+  const assetsMode = await assetAvailability(run.userId, database)
+    .then((a) => a.mode)
+    .catch(() => "unavailable" as const);
   const tools = agentTools({
     gameId: game.id,
     sandbox,
@@ -550,6 +578,22 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       memory.plan = planSchema.parse({ ...memory.plan, hook: memory.plan.hook || memory.plan.coreLoop.slice(0, 240), ...changes });
       pushPart({ type: "plan", plan: memory.plan, source: "model" });
       return memory.plan;
+    },
+    // assets: generate_asset (lib/server/agent/generate-asset-tool.ts), only offered when the owner can generate
+    // (a Fal key, theirs or the platform's); otherwise Smith uses the asset library and procedural art.
+    assets: assetsMode === "unavailable" ? undefined : {
+      ownerId: run.userId,
+      gameId: game.id,
+      runId: run.id,
+      artDirection: () => memory.plan?.artDirection ?? "",
+      signal: abort.signal,
+      pushPart: (part) => pushPart(part),
+      setPart: (index, part) => setPart(index, part),
+      onHoldMoved: (granted, purchased) => {
+        run.reservedGranted -= granted;
+        run.reservedPurchased -= purchased;
+      },
+      pipeline: { sandbox },
     },
     remember: async (notes) => {
       if (notes.decisions) memory.notes = addNotes(memory.notes, "decisions", notes.decisions);
@@ -572,7 +616,13 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       const result = streamText({
         model: codeModel,
         // stores: platform-specific rules (touch, safe areas, orientation) from prompt-targets.ts
-        instructions: agentInstructions(context, targetInstructions(game.targets, game.orientation) + briefAdditions(game.targets, game.orientation)),
+        instructions: agentInstructions(
+          context,
+          targetInstructions(game.targets, game.orientation) +
+            briefAdditions(game.targets, game.orientation) +
+            `\n\n${ASSETS_DOCS}` +
+            (activeTemplate ? `\n\n${templateInstructions(activeTemplate, activeTemplate === freshTemplate)}` : ""),
+        ),
         messages: conversation,
         tools,
         prepareStep: ({ messages: stepMessages, stepNumber }) => {

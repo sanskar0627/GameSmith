@@ -3,8 +3,9 @@ import "server-only";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 
 import type { ProviderErrorCode } from "@/lib/ai/errors";
+import { ASSET_KINDS, ASSET_SPECS } from "@/lib/assets/catalog";
 import { DEFAULT_RUN_PROFILE, type RunProfile } from "@/lib/ai/cost";
-import { getModel, openRouterApiId, type ChatProviderId, type ProviderId } from "@/lib/ai/models";
+import { getModel, openRouterApiId, type ProviderId } from "@/lib/ai/models";
 import type { TokenUsage } from "@/lib/billing/pricing";
 import { db, type Executor } from "@/lib/db";
 import { customModels, games, runUsage } from "@/lib/db/schema";
@@ -17,10 +18,11 @@ import { customModels, games, runUsage } from "@/lib/db/schema";
 const whole = (n: number | undefined) => Math.max(0, Math.min(2_147_483_647, Math.floor(n ?? 0)));
 
 export type RunUsageInput = {
-  runId: string;
+  /** Null for assets made outside an agent run (the Assets panel). */
+  runId: string | null;
   userId: string;
   gameId: string;
-  provider: ChatProviderId;
+  provider: ProviderId;
   modelId: string;
   paidWith: "byok" | "credits";
   outcome: "settled" | "failed" | "canceled";
@@ -30,6 +32,9 @@ export type RunUsageInput = {
   sparksCharged: number;
   steps?: number;
   errorCode?: ProviderErrorCode | null;
+  /** Non-token usage (generated assets, lib/server/assets/billing.ts). */
+  units?: number;
+  unit?: string;
 };
 
 /**
@@ -57,6 +62,8 @@ export async function recordRunUsage(input: RunUsageInput, database: Executor = 
     reportedCostMicroUsd: u.reportedCostMicroUsd === undefined ? null : whole(u.reportedCostMicroUsd),
     sparksCharged: whole(input.sparksCharged),
     errorCode: input.errorCode ?? null,
+    units: whole(input.units),
+    unit: input.unit ?? null,
   };
   await database
     .insert(runUsage)
@@ -73,6 +80,7 @@ export async function recordRunUsage(input: RunUsageInput, database: Executor = 
         costMicroUsd: sql`${runUsage.costMicroUsd} + excluded.cost_micro_usd`,
         reportedCostMicroUsd: sql`case when excluded.reported_cost_micro_usd is null then ${runUsage.reportedCostMicroUsd} else coalesce(${runUsage.reportedCostMicroUsd}, 0) + excluded.reported_cost_micro_usd end`,
         sparksCharged: sql`${runUsage.sparksCharged} + excluded.sparks_charged`,
+        units: sql`${runUsage.units} + excluded.units`,
         outcome: sql`excluded.outcome`,
         errorCode: sql`coalesce(excluded.error_code, ${runUsage.errorCode})`,
       },
@@ -179,6 +187,14 @@ export type UsageReport = {
   byGame: UsageByGame[];
 };
 
+/** "Fal 3D models" for an asset row (`fal/<endpoint>`). */
+function assetLabel(modelId: string): string | null {
+  if (!modelId.startsWith("fal/")) return null;
+  const endpoint = modelId.slice(4);
+  const kinds = ASSET_KINDS.filter((k) => ASSET_SPECS[k].endpoint === endpoint).map((k) => ASSET_SPECS[k].label.toLowerCase());
+  return kinds.length ? `Fal (${kinds.join(", ")})` : `Fal (${endpoint})`;
+}
+
 export const USAGE_RANGES = [7, 30, 90] as const;
 export type UsageRange = (typeof USAGE_RANGES)[number];
 
@@ -267,6 +283,8 @@ export async function getUsageReport(
   const labelFor = (modelId: string) => {
     const spec = getModel(modelId);
     if (spec) return spec.label;
+    const asset = assetLabel(modelId);
+    if (asset) return asset;
     const apiId = openRouterApiId(modelId);
     return (apiId && customLabels.get(apiId)) || apiId || modelId;
   };

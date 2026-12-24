@@ -1,0 +1,7 @@
+{
+  "id": "runner",
+  "name": "Endless lane runner",
+  "description": "Three-lane endless runner in the class of Subway Surfers: rigged runner with run, jump and roll, trains with ramps you can run on, barriers to jump or roll under, coins with a magnet, jetpack and 2x power-ups, a chaser, hoverboards, missions, a shop, title, pause and game over screens.",
+  "genres": ["endless-runner"],
+  "match": ["subway\\s*surf", "temple\\s*run", "endless\\s*run", "lane\\s*run", "infinite\\s*run", "auto\\s*-?\\s*run", "\\brunner\\b", "dodge (the )?trains"]
+}

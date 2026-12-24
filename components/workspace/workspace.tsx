@@ -2,11 +2,12 @@
 
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Code2, History, Rocket, Share2 } from "lucide-react";
+import { Code2, History, Rocket, Shapes, Share2 } from "lucide-react";
 import { ModelPicker } from "@/components/ai/model-picker";
 import { PageHeader } from "@/components/app/page-header";
 import { Spark } from "@/components/brand/spark";
 import { ShareDialog } from "@/components/games/game-dialogs";
+import { AssetsSheet } from "@/components/assets/assets-sheet";
 import { VersionHistory } from "@/components/games/version-history";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -62,7 +63,7 @@ type WorkspaceProps = {
   resumeBuild?: boolean;
   /** A run already in progress for this game (page opened mid-run). */
   activeRunId?: string | null;
-  initialPanel?: "versions" | "share";
+  initialPanel?: "versions" | "share" | "assets";
 };
 
 /** What the workspace needs from an agent, real or scripted. */
@@ -109,6 +110,7 @@ function WorkspaceView({
   const [tab, setTab] = useState<"chat" | "play">("chat");
   const [seenVersion, setSeenVersion] = useState<number | null>(null);
   const [historyOpen, setHistoryOpen] = useState(initialPanel === "versions");
+  const [assetsOpen, setAssetsOpen] = useState(initialPanel === "assets");
   const [shareOpen, setShareOpen] = useState(initialPanel === "share");
   // A restore makes a new version outside the agent's stream.
   const [restored, setRestored] = useState<number | null>(null);
@@ -264,6 +266,24 @@ function WorkspaceView({
               </TooltipTrigger>
               <TooltipContent>Version history</TooltipContent>
             </Tooltip>
+            {!game.isDemo && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Assets"
+                      className="text-muted-foreground"
+                      onClick={() => setAssetsOpen(true)}
+                    />
+                  }
+                >
+                  <Shapes />
+                </TooltipTrigger>
+                <TooltipContent>Assets</TooltipContent>
+              </Tooltip>
+            )}
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -307,6 +327,7 @@ function WorkspaceView({
           </>
         }
       />
+      {!game.isDemo && <AssetsSheet open={assetsOpen} onOpenChange={setAssetsOpen} gameId={game.id} title={title} />}
       <VersionHistory
         open={historyOpen}
         onOpenChange={setHistoryOpen}

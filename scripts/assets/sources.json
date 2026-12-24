@@ -1,0 +1,464 @@
+{
+  "$comment": "CC0 packs baked into the sandbox image. fetch.mjs downloads them, checks the license file says CC0, and build.mjs converts the picked models. Edit `pick` to choose files (glob on the path inside the zip).",
+  "packs": [
+    {
+      "id": "kenney-city-commercial",
+      "name": "City Kit (Commercial)",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "city-kit-commercial",
+      "tags": [
+        "city",
+        "building",
+        "skyscraper",
+        "shop",
+        "urban"
+      ],
+      "category": "building",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-city-suburban",
+      "name": "City Kit (Suburban)",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "city-kit-suburban",
+      "tags": [
+        "city",
+        "house",
+        "suburb",
+        "tree",
+        "fence"
+      ],
+      "category": "building",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-city-roads",
+      "name": "City Kit (Roads)",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "city-kit-roads",
+      "tags": [
+        "road",
+        "street",
+        "city",
+        "sign",
+        "light"
+      ],
+      "category": "road",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-train",
+      "name": "Train Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "train-kit",
+      "tags": [
+        "train",
+        "rail",
+        "track",
+        "subway",
+        "station"
+      ],
+      "category": "vehicle",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ],
+      "exclude": [
+        "*damaged*",
+        "*bump*",
+        "*skew*"
+      ]
+    },
+    {
+      "id": "kenney-car",
+      "name": "Car Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "car-kit",
+      "tags": [
+        "car",
+        "vehicle",
+        "truck",
+        "taxi",
+        "police"
+      ],
+      "category": "vehicle",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-platformer",
+      "name": "Platformer Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "platformer-kit",
+      "tags": [
+        "platformer",
+        "coin",
+        "block",
+        "spike",
+        "flag"
+      ],
+      "category": "prop",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ],
+      "exclude": [
+        "block-*-overhang-*",
+        "block-snow-*"
+      ]
+    },
+    {
+      "id": "kenney-nature",
+      "name": "Nature Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "nature-kit",
+      "tags": [
+        "nature",
+        "tree",
+        "rock",
+        "plant",
+        "grass",
+        "forest"
+      ],
+      "category": "nature",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-space",
+      "name": "Space Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "space-kit",
+      "tags": [
+        "space",
+        "sci-fi",
+        "rocket",
+        "alien",
+        "planet"
+      ],
+      "category": "prop",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-racing",
+      "name": "Racing Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "racing-kit",
+      "tags": [
+        "racing",
+        "track",
+        "kart",
+        "race",
+        "car"
+      ],
+      "category": "road",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-pirate",
+      "name": "Pirate Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "pirate-kit",
+      "tags": [
+        "pirate",
+        "ship",
+        "island",
+        "treasure",
+        "cannon"
+      ],
+      "category": "prop",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-castle",
+      "name": "Castle Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "castle-kit",
+      "tags": [
+        "castle",
+        "medieval",
+        "tower",
+        "wall",
+        "fantasy"
+      ],
+      "category": "building",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-graveyard",
+      "name": "Graveyard Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "graveyard-kit",
+      "tags": [
+        "graveyard",
+        "halloween",
+        "spooky",
+        "pumpkin",
+        "grave"
+      ],
+      "category": "prop",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-fantasy-town",
+      "name": "Fantasy Town Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "fantasy-town-kit",
+      "tags": [
+        "fantasy",
+        "town",
+        "village",
+        "medieval",
+        "house"
+      ],
+      "category": "building",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-blocky-characters",
+      "name": "Blocky Characters",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "blocky-characters",
+      "tags": [
+        "character",
+        "blocky",
+        "animated",
+        "person"
+      ],
+      "category": "character",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-mini-characters",
+      "name": "Mini Characters",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "mini-characters",
+      "tags": [
+        "character",
+        "mini",
+        "animated",
+        "person"
+      ],
+      "category": "character",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-cube-pets",
+      "name": "Cube Pets",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "cube-pets",
+      "tags": [
+        "pet",
+        "animal",
+        "cute",
+        "cat",
+        "dog"
+      ],
+      "category": "character",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-food",
+      "name": "Food Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "food-kit",
+      "tags": [
+        "food",
+        "fruit",
+        "pickup",
+        "snack"
+      ],
+      "category": "pickup",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-blaster",
+      "name": "Blaster Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "blaster-kit",
+      "tags": [
+        "weapon",
+        "blaster",
+        "gun",
+        "sci-fi",
+        "shooter"
+      ],
+      "category": "weapon",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "kenney-watercraft",
+      "name": "Watercraft Kit",
+      "author": "Kenney",
+      "kind": "kenney",
+      "slug": "watercraft-kit",
+      "tags": [
+        "boat",
+        "water",
+        "ship",
+        "sea"
+      ],
+      "category": "vehicle",
+      "pick": [
+        "Models/GLB format/*.glb",
+        "Models/GLTF format/*.glb"
+      ]
+    },
+    {
+      "id": "quaternius-characters",
+      "name": "Ultimate Animated Character Pack",
+      "author": "Quaternius",
+      "kind": "url",
+      "page": "https://opengameart.org/content/animated-characters-pack",
+      "url": "https://opengameart.org/sites/default/files/ultimate_animated_character_pack_by_quaternius.zip",
+      "tags": [
+        "character",
+        "animated",
+        "rigged",
+        "person",
+        "human"
+      ],
+      "category": "character",
+      "pick": [
+        "**/Blends/*.blend",
+        "**/*.blend"
+      ],
+      "include": [
+        "Casual_Male",
+        "Casual_Female",
+        "Casual2_Male",
+        "Casual2_Female",
+        "Casual3_Male",
+        "Casual3_Female",
+        "Ninja_Male",
+        "Ninja_Female",
+        "Suit_Male",
+        "Suit_Female",
+        "Worker_Male",
+        "Worker_Female",
+        "Knight_Male",
+        "Knight_Golden_Female",
+        "Pirate_Male",
+        "Pirate_Female",
+        "Soldier_Male",
+        "Soldier_Female",
+        "Wizard",
+        "Witch",
+        "Elf",
+        "Goblin_Male",
+        "Viking_Male",
+        "Cowboy_Male",
+        "Doctor_Female_Young",
+        "Chef_Male",
+        "Kimono_Female",
+        "Pug",
+        "Cow",
+        "BaseCharacter"
+      ]
+    },
+    {
+      "id": "quaternius-robot",
+      "name": "Animated Robot",
+      "author": "Quaternius",
+      "kind": "url",
+      "page": "https://opengameart.org/content/animated-lowpoly-robot",
+      "url": "https://opengameart.org/sites/default/files/Animated%20Robot%20-%20Oct%202018.zip",
+      "tags": [
+        "robot",
+        "character",
+        "animated",
+        "rigged",
+        "sci-fi"
+      ],
+      "category": "character",
+      "pick": [
+        "**/Blends/*.blend",
+        "**/*.blend"
+      ]
+    },
+    {
+      "id": "quaternius-monsters",
+      "name": "Animated Monster Pack",
+      "author": "Quaternius",
+      "kind": "url",
+      "page": "https://opengameart.org/content/lowpoly-animated-monsters",
+      "url": "https://opengameart.org/sites/default/files/Animated%20Monster%20Pack%20by%20%40Quaternius.zip",
+      "tags": [
+        "monster",
+        "enemy",
+        "animated",
+        "rigged",
+        "creature"
+      ],
+      "category": "character",
+      "pick": [
+        "**/Blends/*.blend",
+        "**/*.blend"
+      ]
+    }
+  ]
+}
