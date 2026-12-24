@@ -127,23 +127,32 @@ function capacitorStore(): KeyValueStore | null {
 function bridgeStore(fallback: KeyValueStore): KeyValueStore | null {
   if (typeof window === "undefined" || window.parent === window) return null;
   const pending = new Map<string, (value: string | null) => void>();
-  let available: boolean | null = null;
+  let markReady: (value: boolean) => void = () => {};
+  const ready = new Promise<boolean>((resolve) => {
+    markReady = resolve;
+  });
   window.addEventListener("message", (event) => {
     if (event.source !== window.parent) return;
     const data = event.data as { type?: string; id?: string; value?: string | null } | null;
     if (!data || data.type !== `${BRIDGE}:result` || typeof data.id !== "string") return;
-    available = true;
+    markReady(true);
     pending.get(data.id)?.(typeof data.value === "string" ? data.value : null);
     pending.delete(data.id);
+  });
+  const ping = setInterval(() => window.parent.postMessage({ type: BRIDGE, id: "ping", op: "get", key: "__ping" }, "*"), 250);
+  window.parent.postMessage({ type: BRIDGE, id: "ping", op: "get", key: "__ping" }, "*");
+  const giveUp = setTimeout(() => markReady(false), 3000);
+  void ready.then(() => {
+    clearInterval(ping);
+    clearTimeout(giveUp);
   });
   const ask = (message: Record<string, unknown>) =>
     new Promise<string | null | undefined>((resolve) => {
       const id = randomId(8);
       const timer = setTimeout(() => {
         pending.delete(id);
-        if (available === null) available = false;
         resolve(undefined);
-      }, available ? 2000 : 400);
+      }, 2000);
       pending.set(id, (value) => {
         clearTimeout(timer);
         resolve(value);
@@ -152,13 +161,13 @@ function bridgeStore(fallback: KeyValueStore): KeyValueStore | null {
     });
   return {
     async get(key) {
-      if (available === false) return fallback.get(key);
+      if (!(await ready)) return fallback.get(key);
       const value = await ask({ op: "get", key });
       return value === undefined ? fallback.get(key) : value;
     },
     async set(key, value) {
       await fallback.set(key, value);
-      if (available !== false) await ask({ op: "set", key, value });
+      if (await ready) await ask({ op: "set", key, value });
     },
   };
 }
