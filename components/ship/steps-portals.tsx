@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { AlertTriangle, Check, CircleDashed, Download, ExternalLink, Hand, Link2, RefreshCw, Unlink, Upload } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -38,6 +38,14 @@ export function PortalsStep() {
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<PortalId>("itch");
   const [pending, startTransition] = useTransition();
+  const detail = useRef<HTMLDivElement>(null);
+  const select = (id: PortalId) => {
+    setSelected(id);
+    requestAnimationFrame(() => {
+      const box = detail.current?.getBoundingClientRect();
+      if (box && box.top > window.innerHeight - 120) detail.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
+  };
 
   const [revision, setRevision] = useState(0);
   const reload = useCallback(() => setRevision((r) => r + 1), []);
@@ -123,7 +131,8 @@ export function PortalsStep() {
               </Link>
             </Panel>
           )}
-          <PortalGrid state={state} selected={selected} onSelect={setSelected} />
+          <PortalGrid state={state} selected={selected} onSelect={select} />
+          <div ref={detail} className="scroll-mt-20" />
           <PortalDetail key={selected} state={state} card={state.cards.find((c) => c.id === selected)!} act={act} pending={pending} />
         </>
       )}
