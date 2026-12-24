@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Redis } from "ioredis";
 
+import { serverEnv } from "@/lib/env";
 import type { RunEvent, RunEventEnvelope } from "@/lib/workspace/events";
 
 /**
@@ -85,8 +86,8 @@ export class MemoryBus implements RunBus {
 
 /* --- Redis Streams -------------------------------------------------------- */
 
-const key = (runId: string) => `gs:run:${runId}:events`;
-const cancelKey = (runId: string) => `gs:run:${runId}:cancel`;
+const key = (runId: string) => `${serverEnv().REDIS_KEY_PREFIX}run:${runId}:events`;
+const cancelKey = (runId: string) => `${serverEnv().REDIS_KEY_PREFIX}run:${runId}:cancel`;
 
 export class RedisBus implements RunBus {
   constructor(private readonly redis: Redis) {}
