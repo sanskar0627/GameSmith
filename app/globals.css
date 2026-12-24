@@ -390,12 +390,22 @@
 @media (horizontal-viewport-segments: 2) {
   [data-slot="sidebar-wrapper"] {
     --sidebar-width: 12rem !important;
+    /* Where app content starts: right of the sidebar. */
+    --spanned-offset: 12rem;
   }
   /* Dialogs open whole on the right screen instead of folding over the hinge. */
   [data-slot="dialog-content"],
   [data-slot="alert-dialog-content"] {
     left: calc(env(viewport-segment-left 1 0) + env(viewport-segment-width 1 0) / 2) !important;
     max-width: calc(env(viewport-segment-width 1 0) - 2rem) !important;
+  }
+}
+
+/* A full-width container whose centered content should sit on the right screen
+   of a spanned dual-screen device, not across the hinge. No effect elsewhere. */
+@utility spanned-right {
+  @media (horizontal-viewport-segments: 2) {
+    padding-left: max(1rem, calc(env(viewport-segment-left 1 0, 0px) - var(--spanned-offset, 0px) + 1rem));
   }
 }
 

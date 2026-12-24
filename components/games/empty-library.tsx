@@ -22,7 +22,7 @@ const STARTERS = [
 export function EmptyLibrary() {
   return (
     <>
-      <div className="relative flex flex-1 flex-col">
+      <div className="spanned-right relative flex flex-1 flex-col">
         <section className="relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-[12vh] pb-16 text-center">
           <Spark size={28} />
           <h2 className="mt-5 font-display text-display-md sm:text-display-lg">

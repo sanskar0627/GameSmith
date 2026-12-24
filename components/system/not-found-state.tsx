@@ -13,7 +13,7 @@ export function NotFoundState({ inShell = false }: { inShell?: boolean }) {
     <Root
       id={inShell ? undefined : "main"}
       className={cn(
-        "relative isolate flex flex-col items-center justify-center overflow-hidden bg-background px-6 pb-40 text-center",
+        "spanned-right relative isolate flex flex-col items-center justify-center overflow-hidden bg-background px-6 pb-40 text-center",
         inShell ? "flex-1" : "min-h-dvh",
       )}
     >
