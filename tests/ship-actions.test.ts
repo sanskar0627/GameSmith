@@ -45,7 +45,6 @@ describe("ship wizard actions", () => {
       error: "Pick at least one place to play",
       field: "targets",
     });
-    // @ts-expect-error: callers can send anything to a server action
     expect(await markStepAction(game.id, "launch-party")).toMatchObject({ ok: false });
     expect(await markStepAction("not-a-uuid", "platforms")).toMatchObject({ ok: false });
   });
