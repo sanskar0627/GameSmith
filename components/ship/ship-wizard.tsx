@@ -12,6 +12,7 @@ import { ShipProvider, useShip } from "./ship-context";
 import { ArtStep } from "./steps-art";
 import { IdentityStep, ListingStep, PlatformsStep, PrivacyStep } from "./steps-basics";
 import { BuildStep } from "./steps-build";
+import { PortalsStep } from "./steps-portals";
 import { ReleaseStep } from "./steps-release";
 
 export const STEP_LABELS: Record<WizardStep, string> = {
@@ -22,6 +23,7 @@ export const STEP_LABELS: Record<WizardStep, string> = {
   privacy: "Privacy",
   build: "Build and test",
   release: "Release",
+  portals: "Web portals",
 };
 
 /**
@@ -157,6 +159,8 @@ function StepBody() {
       return <BuildStep />;
     case "release":
       return <ReleaseStep />;
+    case "portals":
+      return <PortalsStep />;
   }
 }
 

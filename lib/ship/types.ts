@@ -101,7 +101,7 @@ export type MobilePlaytestResult = {
   checks: MobilePlaytestCheck[];
 };
 
-export const WIZARD_STEPS = ["platforms", "identity", "art", "listing", "privacy", "build", "release"] as const;
+export const WIZARD_STEPS = ["platforms", "identity", "art", "listing", "privacy", "build", "release", "portals"] as const;
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 
 export type ChecklistItem = {
