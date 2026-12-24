@@ -5,6 +5,8 @@ import path from "node:path";
 
 import { PORTAL_META, type PortalId, type PortalSettings } from "@/lib/portals/types";
 import { setupSteps } from "@/lib/portals/steps";
+import { injectServicesMeta, type ServicesMeta } from "@/lib/services/inject";
+import { DISCORD_SERVICES_PREFIX } from "@/lib/services/origins";
 import { archiveName, type ArchiveEntry } from "@/lib/server/sandbox/archive";
 import type { WebFile } from "@/lib/server/ship/native-project";
 
@@ -66,13 +68,22 @@ export type PackageInput = {
   title: string;
   brandColor: string;
   settings: PortalSettings;
+  services?: { api: string; game: string; key: string } | null;
 };
+
+export const SERVICES_PORTALS: ReadonlySet<PortalId> = new Set(["itch", "crazygames", "discord", "telegram"]);
+
+export function portalServicesMeta(input: Pick<PackageInput, "portal" | "services">): ServicesMeta | null {
+  if (!input.services || !SERVICES_PORTALS.has(input.portal)) return null;
+  const api = input.portal === "discord" ? `${DISCORD_SERVICES_PREFIX}${new URL(input.services.api).pathname}` : input.services.api;
+  return { ...input.services, api, platform: "web" };
+}
 
 export type PortalPackage = { filename: string; entries: ArchiveEntry[]; bytes: number; files: number };
 
 function setupText(input: PackageInput): string {
   const meta = PORTAL_META[input.portal];
-  const steps = setupSteps(input.portal, input.settings).map((s, i) => `${i + 1}. ${s}`);
+  const steps = setupSteps(input.portal, input.settings, input.services ? new URL(input.services.api).host : undefined).map((s, i) => `${i + 1}. ${s}`);
   return [`${input.title} for ${meta.name}`, "", ...steps, "", `Docs: ${meta.docsUrl}`, "", "Made with GameSmith.", ""].join("\n");
 }
 
@@ -82,15 +93,17 @@ export async function portalPackage(input: PackageInput): Promise<PortalPackage>
   const entry = (p: string, data: Buffer | string): ArchiveEntry => ({ path: p, dir: false, data: typeof data === "string" ? Buffer.from(data) : data, mtime: now });
   const reserved = new Set([BRIDGE_FILE, DISCORD_SDK_FILE]);
   let entries: ArchiveEntry[];
+  const meta = portalServicesMeta(input);
+  const withServices = (html: string) => (meta ? injectServicesMeta(html, meta) : html);
   if (input.portal === "itch") {
-    entries = input.web.map((f) => entry(f.path, f.data));
+    entries = input.web.map((f) => (f.path === "index.html" && meta ? entry(f.path, withServices(f.data.toString("utf8"))) : entry(f.path, f.data)));
   } else {
     const portal = input.portal;
     const config: BridgeConfig = { portal, brandColor: input.brandColor };
     if (portal === "discord" && input.settings.discordClientId) config.discordClientId = input.settings.discordClientId;
     entries = input.web
       .filter((f) => !reserved.has(f.path))
-      .map((f) => (f.path === "index.html" ? entry(f.path, portalIndexHtml(f.data.toString("utf8"), portal)) : entry(f.path, f.data)));
+      .map((f) => (f.path === "index.html" ? entry(f.path, withServices(portalIndexHtml(f.data.toString("utf8"), portal))) : entry(f.path, f.data)));
     entries.push(entry(BRIDGE_FILE, bridgeScript(config)));
     if (portal === "discord") {
       const sdk = await discordSdk();

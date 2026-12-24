@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 
 import type { Orientation } from "@/lib/games/targets";
 import type { ArchiveEntry } from "@/lib/server/sandbox/archive";
+import { injectServicesMeta } from "@/lib/services/inject";
 
 import { resized } from "./art";
 import type { WebFile } from "./native-project";
@@ -20,7 +21,7 @@ import type { WebFile } from "./native-project";
  * GameSmith cookies, and sandboxed pages can't register service workers.
  */
 
-export type PwaConfig = { appName: string; shortName: string; description: string; brandColor: string; orientation: Orientation };
+export type PwaConfig = { appName: string; shortName: string; description: string; brandColor: string; orientation: Orientation; services?: { api: string; game: string; key: string } | null };
 
 export function manifest(config: PwaConfig): string {
   return `${JSON.stringify(
@@ -85,7 +86,8 @@ export function pwaIndexHtml(html: string, config: PwaConfig): string {
     '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />',
   ].join("\n    ");
   const register = `<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>`;
-  let out = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `    ${head}\n  </head>`) : `${head}\n${html}`;
+  const source = config.services ? injectServicesMeta(html, { ...config.services, platform: "web" }) : html;
+  let out = /<\/head>/i.test(source) ? source.replace(/<\/head>/i, `    ${head}\n  </head>`) : `${head}\n${source}`;
   out = /<\/body>/i.test(out) ? out.replace(/<\/body>/i, `  ${register}\n  </body>`) : `${out}\n${register}`;
   return out;
 }
@@ -99,6 +101,10 @@ Safari on iPhone and iPad. After the first visit it plays offline.
 
 Service workers only run over HTTPS (or http://localhost). To try it on
 your computer:  npx serve .   then open http://localhost:3000
+
+Leaderboards, cloud saves and achievements work once your site's https://
+address is allowed for this game in GameSmith (Ship, Web portals, Online
+features). Until then the game keeps them on the player's device.
 `;
 
 export async function pwaEntries(web: WebFile[], icon: Buffer, config: PwaConfig): Promise<ArchiveEntry[]> {

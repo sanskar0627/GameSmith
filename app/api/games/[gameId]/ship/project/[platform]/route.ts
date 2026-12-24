@@ -40,6 +40,7 @@ export async function GET(_request: Request, { params }: Ctx) {
           description: project.listing.shortDescription,
           brandColor: project.brandColor,
           orientation: game.orientation,
+          services: await servicesTarget(game.id, serverEnv().NEXT_PUBLIC_APP_URL),
         }),
         `${archiveName(project.appName)}-web-app`,
       );

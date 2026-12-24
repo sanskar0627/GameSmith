@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { AlertTriangle, Check, CircleDashed, Download, ExternalLink, Hand, Link2, RefreshCw, Unlink, Upload } from "lucide-react";
+import { AlertTriangle, Ban, Check, CircleDashed, Download, ExternalLink, Globe, Hand, Link2, Plus, RefreshCw, Unlink, Upload, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -15,12 +15,14 @@ import {
   connectItchAction,
   disconnectItchAction,
   listItchGamesAction,
+  saveAllowedOriginsAction,
   savePortalSettingsAction,
   uploadToItchAction,
   type PortalResult,
 } from "@/lib/server/portals/actions";
 import type { ItchGame } from "@/lib/server/portals/itch";
 import { markStepAction } from "@/lib/server/ship/actions";
+import { normalizeAllowedOrigin, type OriginPreset } from "@/lib/services/origins";
 import { cn } from "@/lib/utils";
 import { useShip } from "./ship-context";
 import { Panel, StepFrame } from "./parts";
@@ -134,6 +136,7 @@ export function PortalsStep() {
           <PortalGrid state={state} selected={selected} onSelect={select} />
           <div ref={detail} className="scroll-mt-20" />
           <PortalDetail key={selected} state={state} card={state.cards.find((c) => c.id === selected)!} act={act} pending={pending} />
+          <OnlineFeatures state={state} act={act} pending={pending} />
         </>
       )}
     </StepFrame>
@@ -468,3 +471,137 @@ function ItchPanel({ state, act, pending }: { state: PortalsState; act: Act; pen
     </Panel>
   );
 }
+
+function OnlineFeatures({ state, act, pending }: { state: PortalsState; act: Act; pending: boolean }) {
+  const { origins, presets } = state.online;
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const save = (next: string[], success: string) => act(() => saveAllowedOriginsAction(state.gameId, next), (data) => data, success);
+  const presetOn = (preset: OriginPreset) => preset.origins.length > 0 && preset.origins.every((o) => origins.includes(o));
+  const add = async () => {
+    const check = normalizeAllowedOrigin(draft);
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
+    setError(null);
+    if (origins.includes(check.origin)) {
+      setDraft("");
+      return;
+    }
+    if (await save([...origins, check.origin], `${check.origin} can use online features`)) setDraft("");
+  };
+  const custom = origins.filter((o) => !presets.some((p) => p.origins.includes(o)));
+
+  return (
+    <Panel
+      title="Online features on other sites"
+      description="Leaderboards, cloud saves and achievements talk to GameSmith from the site your game runs on. Allow each site here. Anywhere else, the game keeps them on the player's device."
+    >
+      <ul className="flex flex-col divide-y divide-hairline" aria-label="Portal sites">
+        {presets.map((preset) => {
+          const on = presetOn(preset);
+          return (
+            <li key={preset.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
+              <div className="min-w-0 flex-1 basis-60">
+                <p className="text-sm font-medium">{preset.label}</p>
+                {preset.origins.length > 0 && <p className="font-mono text-[12px] break-all text-muted-foreground">{preset.origins.join(", ")}</p>}
+                <p className="text-[13px] text-muted-foreground">{preset.note}</p>
+              </div>
+              {preset.kind === "blocked" ? (
+                <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                  <Ban className="size-3.5" aria-hidden /> Device only
+                </span>
+              ) : preset.kind === "own-host" ? (
+                <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                  <Globe className="size-3.5" aria-hidden /> Add your address below
+                </span>
+              ) : (
+                <Button
+                  variant={on ? "outline" : "default"}
+                  size="sm"
+                  disabled={pending || preset.origins.length === 0}
+                  aria-pressed={on}
+                  aria-label={`${on ? "Stop allowing" : "Allow"} ${preset.label}`}
+                  onClick={() =>
+                    void save(
+                      on ? origins.filter((o) => !preset.origins.includes(o)) : [...origins, ...preset.origins.filter((o) => !origins.includes(o))],
+                      on ? `${preset.label} turned off` : `${preset.label} can use online features`,
+                    )
+                  }
+                >
+                  {on ? (
+                    <>
+                      <Check data-icon="inline-start" /> Allowed
+                    </>
+                  ) : (
+                    "Allow"
+                  )}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <form
+        className="mt-4 flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add();
+        }}
+      >
+        <label htmlFor="origin-new" className="text-sm font-medium">
+          Your own site
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <Input
+            id="origin-new"
+            value={draft}
+            inputMode="url"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="https://games.example.com"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "origin-new-error" : "origin-new-hint"}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setError(null);
+            }}
+            className="min-w-0 flex-1 basis-56 font-mono text-[13px]"
+          />
+          <Button type="submit" variant="outline" disabled={pending || !draft.trim()}>
+            <Plus data-icon="inline-start" /> Allow site
+          </Button>
+        </div>
+        {error ? (
+          <p id="origin-new-error" role="alert" className="text-[13px] text-destructive">
+            {error}
+          </p>
+        ) : (
+          <p id="origin-new-hint" className="text-[13px] text-muted-foreground">
+            The exact https:// address the game is served from, like your PWA host or Telegram Mini App host. No wildcards.
+          </p>
+        )}
+      </form>
+      {custom.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Your allowed sites">
+          {custom.map((origin) => (
+            <li key={origin} className="inline-flex max-w-full items-center gap-1 rounded-sm border border-border py-0.5 pr-0.5 pl-2 font-mono text-[12px]">
+              <span className="truncate">{origin}</span>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                disabled={pending}
+                aria-label={`Remove ${origin}`}
+                onClick={() => void save(origins.filter((o) => o !== origin), `${origin} removed`)}
+              >
+                <X />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+

@@ -6,6 +6,7 @@ import { DISCORD_CLIENT_ID, ITCH_CHANNEL, ITCH_TARGET, TELEGRAM_BOT } from "@/li
 import type { PortalsState } from "@/lib/portals/types";
 import { GameNotFoundError, requireGameAccessFor } from "@/lib/server/games/access";
 import { RateLimiter } from "@/lib/server/rate-limit";
+import { AllowedOriginsError, setAllowedOrigins } from "@/lib/server/play/origins";
 import { ensureUser } from "@/lib/server/users";
 
 import { connectItch, openPortalKey, removePortalConnection } from "./connections";
@@ -71,6 +72,20 @@ export async function savePortalSettingsAction(id: string, input: z.input<typeof
   return run("settings", async (userId) => {
     const parsed = settingsInput.parse(input);
     await savePortalSettings(userId, gameId.parse(id), parsed);
+    return portalsState(userId, id);
+  });
+}
+
+const originsInput = z.array(z.string().max(300)).max(40);
+
+export async function saveAllowedOriginsAction(id: string, origins: string[]) {
+  return run("origins", async (userId) => {
+    try {
+      await setAllowedOrigins(userId, gameId.parse(id), originsInput.parse(origins));
+    } catch (error) {
+      if (error instanceof AllowedOriginsError) throw new PortalError(422, error.message, `origins.${error.index}`);
+      throw error;
+    }
     return portalsState(userId, id);
   });
 }

@@ -11,7 +11,11 @@ import { appProjects, portalReleases, portalSettings, type GameBuild, type Porta
 import { blockingChecks, evaluatePortal, ITCH_CHANNEL, ITCH_TARGET, packageBlockers, type BuildFacts, type MobileStatus } from "@/lib/portals/rules";
 import { setupSteps } from "@/lib/portals/steps";
 import { PORTALS, type PortalCard, type PortalId, type PortalReleaseInfo, type PortalSettings, type PortalsState } from "@/lib/portals/types";
+import { serverEnv } from "@/lib/env";
 import { requireGameAccessFor } from "@/lib/server/games/access";
+import { allowedOriginsFor } from "@/lib/server/play/origins";
+import { servicesTarget } from "@/lib/server/play/service";
+import { originPresets } from "@/lib/services/origins";
 import { publishedBuildFor } from "@/lib/server/games/publish";
 import { writeZip } from "@/lib/server/sandbox/archive";
 import { readBuildFiles } from "@/lib/server/ship/preview-server";
@@ -19,7 +23,7 @@ import type { WebFile } from "@/lib/server/ship/native-project";
 
 import { listPortalConnections, openPortalKey } from "./connections";
 import { butlerPath, butlerPush } from "./itch";
-import { PortalError, portalPackage, type PortalPackage } from "./package";
+import { PortalError, portalPackage, SERVICES_PORTALS, type PortalPackage } from "./package";
 import { scanBuild } from "./scan";
 
 const STALE_UPLOAD_MS = 20 * 60_000;
@@ -97,18 +101,20 @@ type Context = {
   settings: PortalSettings;
   brandColor: string;
   mobile: MobileStatus;
+  services: { api: string; game: string; key: string } | null;
 };
 
 async function context(userId: string, gameId: string, database: Executor): Promise<Context> {
   const game = await requireGameAccessFor(gameId, userId, "write", database);
   const [build, settings, project] = await Promise.all([publishedBuildFor(game, database), settingsFor(game.id, database), projectFor(game.id, database)]);
   const loaded = build ? await loadBuild(build) : null;
-  return { game, build, loaded, settings, brandColor: project?.brandColor ?? DEFAULT_BRAND, mobile: mobileStatus(project?.mobilePlaytest) };
+  const services = build ? await servicesTarget(game.id, serverEnv().NEXT_PUBLIC_APP_URL, database) : null;
+  return { game, build, loaded, settings, brandColor: project?.brandColor ?? DEFAULT_BRAND, mobile: mobileStatus(project?.mobilePlaytest), services };
 }
 
 async function packageFor(ctx: Context, portal: PortalId): Promise<PortalPackage | null> {
   if (!ctx.loaded) return null;
-  return portalPackage({ portal, web: ctx.loaded.web, title: ctx.game.title, brandColor: ctx.brandColor, settings: ctx.settings });
+  return portalPackage({ portal, web: ctx.loaded.web, title: ctx.game.title, brandColor: ctx.brandColor, settings: ctx.settings, services: ctx.services });
 }
 
 export async function portalsState(userId: string, gameId: string, database: Executor = db()): Promise<PortalsState> {
@@ -143,7 +149,7 @@ export async function portalsState(userId: string, gameId: string, database: Exe
           : blocking
             ? "blocked"
             : "ready";
-    cards.push({ id: portal, checks, blocking, status, packageBytes: pkg?.bytes ?? null, downloadUrl: `/api/games/${ctx.game.id}/portals/${portal}`, setupSteps: setupSteps(portal, ctx.settings) });
+    cards.push({ id: portal, checks, blocking, status, packageBytes: pkg?.bytes ?? null, downloadUrl: `/api/games/${ctx.game.id}/portals/${portal}`, setupSteps: setupSteps(portal, ctx.settings, servicesHost(ctx)) });
   }
   return {
     gameId: ctx.game.id,
@@ -154,7 +160,17 @@ export async function portalsState(userId: string, gameId: string, database: Exe
     connections,
     releases,
     capabilities: { itchUpload: itchUploadAvailable },
+    online: {
+      origins: await allowedOriginsFor(ctx.game.id, database),
+      presets: originPresets(ctx.settings),
+      apiHost: new URL(serverEnv().NEXT_PUBLIC_APP_URL).host,
+      servicesPortals: [...SERVICES_PORTALS],
+    },
   };
+}
+
+function servicesHost(ctx: Context): string | undefined {
+  return ctx.services ? new URL(ctx.services.api).host : undefined;
 }
 
 export async function savePortalSettings(userId: string, gameId: string, patch: PortalSettings, database: Executor = db()): Promise<void> {

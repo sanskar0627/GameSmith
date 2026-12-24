@@ -1,3 +1,5 @@
+import type { OriginPreset } from "@/lib/services/origins";
+
 export const PORTALS = ["itch", "poki", "crazygames", "discord", "telegram", "youtube"] as const;
 export type PortalId = (typeof PORTALS)[number];
 
@@ -132,4 +134,5 @@ export type PortalsState = {
   connections: PortalConnectionInfo[];
   releases: PortalReleaseInfo[];
   capabilities: { itchUpload: boolean };
+  online: { origins: string[]; presets: OriginPreset[]; apiHost: string; servicesPortals: PortalId[] };
 };
