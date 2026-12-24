@@ -181,6 +181,9 @@ export const TABLE_NOTES: Record<string, Pick<BoardNode, "about" | "facts">> = {
   purchases: {
     about: "Polar orders (packs and subscription payments), unique per provider order id.",
   },
+  game_memory: {
+    about: "Project memory for the agent, one row per game: the build plan, a file map, decisions, preferences, known issues and a summary of old turns. Loaded when a run starts, saved when it ends.",
+  },
   subscriptions: {
     about: "Mirror of the user's Polar subscription, kept current by webhooks. The primary key is Polar's subscription id.",
   },

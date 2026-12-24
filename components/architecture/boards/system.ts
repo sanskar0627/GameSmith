@@ -86,9 +86,9 @@ export const systemBoard: Board = {
       h: 170,
       kind: "worker",
       title: "Agent worker",
-      lines: ["BullMQ consumer", "executeRun: model tool loop", "sweeps dead runs every 60 s"],
+      lines: ["BullMQ consumer", "executeRun: plan, build, playtest", "sweeps dead runs every 60 s"],
       about:
-        "A separate Node process that takes runs off the queue and drives the model. It decrypts the user's key itself, so keys never travel through Redis. Scale out by starting more workers.",
+        "A separate Node process that takes runs off the queue and drives the model. It decrypts the user's key itself, so keys never travel through Redis. Before saving a version it playtests the game in headless Chrome through the preview proxy. Scale out by starting more workers.",
       facts: ["AGENT_CONCURRENCY runs per process", "maxStalledCount 0: a crashed job is failed by the sweeper, never retried", "SIGTERM cancels active runs so each saves and settles"],
       file: "worker/main.mts",
     },
@@ -288,6 +288,14 @@ export const systemBoard: Board = {
       label: "file tools",
       via: [{ x: 863, y: 600 }, { x: 1178, y: 600 }],
     },
+    {
+      id: "worker-proxy",
+      from: ["worker", "bottom", 0.1],
+      to: ["proxy", "right", 0.2],
+      label: "playtest",
+      quiet: true,
+      labelAt: 0.35,
+    },
     { id: "manager-sandbox", from: ["manager", "left", 0.6], to: ["sandbox", "right", 0.5] },
     { id: "manager-snapshots", from: ["manager", "bottom", 0.7], to: ["snapshots", "top", 0.7] },
     { id: "web-clerk", from: ["web", "top", 0.8], to: ["clerk", "top", 0.4], label: "session, user API", labelAt: 0.55 },
@@ -370,14 +378,23 @@ export const systemStories: Story[] = [
       {
         title: "The worker builds",
         text: "The worker loads the run, decrypts the right API key, and loops with the model. Every file the model writes goes through the sandbox manager into that game's container.",
-        moves: ["Load run and key from Postgres.", "Ask the model.", "Write files through the manager."],
+        moves: ["Load run, memory and key from Postgres.", "Ask the model.", "Write files through the manager.", "The manager runs fsop inside the sandbox."],
         why: "Only the worker holds keys in memory, and only for the run it is executing.",
         file: "lib/server/agent/runner.ts",
         hops: [
           { edge: "worker-postgres", label: "run + key", back: true },
           { edge: "worker-models", label: "prompt + tools" },
-          { edge: "worker-manager", label: "write_file" },
+          { edge: "worker-manager", label: "edit_file" },
           { edge: "manager-sandbox", label: "fsop" },
+        ],
+      },
+      {
+        title: "It plays the game before saving",
+        text: "When the model asks to save, the worker type-checks the game and opens it in headless Chrome through the preview proxy, like a player would. Chrome may only talk to that preview URL.",
+        file: "lib/server/agent/playtest/browser.ts",
+        hops: [
+          { edge: "worker-proxy", label: "headless Chrome" },
+          { edge: "proxy-sandbox", label: "GET /" },
         ],
       },
       {
