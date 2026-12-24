@@ -213,3 +213,28 @@ describe("edit failure guidance", () => {
     expect(out.compile?.errors[0]).toMatch(/imports "\.\/game\/b", which doesn't exist/);
   });
 });
+
+describe("art directions map to the kit's render pipeline", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { STYLES, renderStyle } = await import("@/lib/server/agent/knowledge/styles");
+  const { GENRES, renderGenre } = await import("@/lib/server/agent/knowledge/genres");
+  const render = readFileSync("sandbox/template/files/src/kit/render.ts", "utf8");
+  const grades = new Set([...render.slice(render.indexOf("export const GRADES"), render.indexOf("} satisfies Record<string, Grade>")).matchAll(/^ {2}([a-z]+): \{/gm)].map((m) => m[1]));
+  const ui = readFileSync("sandbox/template/files/src/kit/ui.ts", "utf8");
+
+  it("uses real GRADES presets and ui themes, and createPost only for the CRT look", () => {
+    expect(grades.size).toBeGreaterThanOrEqual(10);
+    for (const style of STYLES) {
+      if (style.render.pipeline) expect(grades.has(style.render.pipeline.grade), style.id).toBe(true);
+      expect(ui).toContain(`${style.render.ui}:`);
+      const text = renderStyle(style);
+      expect(text).toMatch(/Render: /);
+      if (style.id === "retro-crt") expect(text).toContain("createPost(game");
+      else expect(text, style.id).not.toContain("createPost");
+    }
+  });
+
+  it("gives every genre a look that uses the pipeline", () => {
+    for (const genre of GENRES) expect(renderGenre(genre), genre.id).toMatch(/createRenderPipeline/);
+  });
+});
