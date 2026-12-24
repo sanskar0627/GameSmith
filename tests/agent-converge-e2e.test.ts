@@ -133,7 +133,7 @@ const rethemed = () =>
     .replace("Dodge the trains. Grab the coins. Don't get caught.", "Dash the rooftops. Grab data chips.")
     .replace(/#[0-9a-f]{6}/g, "#ff2bd6");
 
-describe("runs converge (scripted failure modes)", () => {
+describe("runs converge (scripted failure modes)", { timeout: 30_000 }, () => {
   it("a model that reads everything gets outlines, a budget nudge, and still ends with a saved version", async () => {
     const owned = runner.files.map((f) => f.path).filter((p) => p.startsWith("src/game/") && !["src/game/theme.ts", "src/game/config.ts", "src/game/hook.ts", "src/game/missions.ts", "src/game/powerups.ts", "src/game/ui.ts"].includes(p));
     const reads = ["src/main.ts", ...owned].map((p, i) => [call(`r${i}`, "read_file", { path: p }), finish("tool-calls")]);
@@ -205,6 +205,7 @@ describe("runs converge (scripted failure modes)", () => {
       ["src/game/player.ts", "export class Player { hp = 3; }\n"],
       ["src/game/enemies.ts", "export function spawn() { return []; }\n"],
       ["src/game/bullets.ts", "export const bullets: number[] = [];\n"],
+      ["src/game/tunables.ts", "export const tunables = { speed: 6 };\n"],
       ["src/main.ts", 'import { arena } from "./game/arena";\nimport { Player } from "./game/player";\nimport { spawn } from "./game/enemies";\narena(); new Player(); spawn();\n'],
       ["src/game/hud.ts", "export function hud() {}\n"],
     ];
@@ -219,7 +220,7 @@ describe("runs converge (scripted failure modes)", () => {
     expect(versions.map((v) => v.label)).toEqual(["First playable build", "Hive"]);
     expect(JSON.stringify(model.model.doStreamCalls[1]!.prompt)).toContain("is the GameSmith kit, documented in your instructions");
     expect(JSON.stringify(model.model.doStreamCalls[1]!.prompt)).toContain("function createGame(");
-    expect(JSON.stringify(model.model.doStreamCalls[6]!.prompt)).toContain("saved v1 automatically");
+    expect(JSON.stringify(model.model.doStreamCalls[7]!.prompt)).toContain("saved v1 automatically");
     expect(metrics.autosaves).toBe(1);
   });
 

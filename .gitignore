@@ -57,3 +57,4 @@ next-env.d.ts
 # bundled worker + migration script (scripts/build-worker.mjs)
 /dist
 .data/
+/evals-results/

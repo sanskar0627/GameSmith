@@ -434,6 +434,7 @@ export const runUsage = pgTable(
      */
     units: integer("units").notNull().default(0),
     unit: text("unit"),
+    runMode: text("run_mode").$type<"template" | "scratch" | "edit">(),
     createdAt: createdAt(),
   },
   (t) => [
@@ -443,6 +444,7 @@ export const runUsage = pgTable(
       "run_usage_nonneg",
       sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0 and ${t.cacheReadTokens} >= 0 and ${t.cacheWriteTokens} >= 0 and ${t.reasoningTokens} >= 0 and ${t.costMicroUsd} >= 0 and ${t.sparksCharged} >= 0 and ${t.units} >= 0`,
     ),
+    check("run_usage_run_mode", sql`${t.runMode} is null or ${t.runMode} in ('template', 'scratch', 'edit')`),
   ],
 );
 

@@ -11,6 +11,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 const redisUrl = vi.hoisted(() => {
   const url = process.env.TEST_REDIS_URL;
   if (url) {
+    const previous = { AGENT_QUEUE: process.env.AGENT_QUEUE, REDIS_URL: process.env.REDIS_URL, PLATFORM_ANTHROPIC_API_KEY: process.env.PLATFORM_ANTHROPIC_API_KEY };
+    (globalThis as { __gsAgentRedisEnv?: typeof previous }).__gsAgentRedisEnv = previous;
     process.env.AGENT_QUEUE = "redis";
     process.env.REDIS_URL = url;
     process.env.PLATFORM_ANTHROPIC_API_KEY = "sk-platform-test";
@@ -63,6 +65,11 @@ describe.skipIf(!redisUrl)("agent over Redis", () => {
     await closeAgentConnections();
     raw?.disconnect();
     setSandboxClientForTests(null);
+    const previous = (globalThis as { __gsAgentRedisEnv?: Record<string, string | undefined> }).__gsAgentRedisEnv ?? {};
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   });
 
   it("queues the run, the worker executes it and events stream through Redis", async () => {

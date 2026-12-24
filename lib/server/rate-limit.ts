@@ -158,7 +158,7 @@ function defaultStore(): RateLimitStore {
   const memory = new MemoryRateLimitStore();
   globalForRateLimit.__gsRateLimitStore =
     env.RATE_LIMIT_STORE === "redis" && env.REDIS_URL
-      ? new FallbackStore(new RedisRateLimitStore(limitRedis(env.REDIS_URL)), memory)
+      ? new FallbackStore(new RedisRateLimitStore(limitRedis(env.REDIS_URL), `${env.REDIS_KEY_PREFIX}rl:`), memory)
       : memory;
   return globalForRateLimit.__gsRateLimitStore;
 }

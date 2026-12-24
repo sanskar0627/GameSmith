@@ -59,22 +59,61 @@ describe("genre templates", () => {
     expect(fresh.templates.map((t) => t.version)).toEqual((bundled as typeof fresh).templates.map((t) => t.version));
   });
 
-  it("every model id the runner theme names exists in the library", () => {
-    const runner = getTemplate("runner")!;
-    const theme = runner.files.find((f) => f.path === "src/game/theme.ts")!.content;
+  it.each([
+    ["runner", "src/game/theme.ts", 15],
+    ["kart", "src/game/theme.ts", 15],
+    ["platformer", "src/game/theme.ts", 20],
+  ])("every model id the %s template names exists in the library", (id, path, min) => {
+    const template = getTemplate(id)!;
+    const theme = template.files.find((f) => f.path === path)!.content;
     const ids = new Set(full.assets.map((a) => a.id));
     const used = [...theme.matchAll(/"((?:kenney|quaternius)-[a-z-]+\/[a-z0-9-]+)"/g)].map((m) => m[1]!);
-    expect(used.length).toBeGreaterThan(15);
-    for (const id of used) expect(ids.has(id), id).toBe(true);
+    expect(used.length).toBeGreaterThan(min);
+    for (const model of used) expect(ids.has(model), model).toBe(true);
   });
 
-  it("picks the runner for runner ideas and nothing for others", () => {
+  it("platformer heroes and enemies have the clips the template plays", () => {
+    const template = getTemplate("platformer")!;
+    const theme = template.files.find((f) => f.path === "src/game/theme.ts")!.content;
+    const skins = [...theme.matchAll(/model: "(kenney-platformer\/character-[a-z]+)"/g)].map((m) => m[1]!);
+    expect(skins.length).toBeGreaterThanOrEqual(3);
+    for (const id of skins) {
+      const entry = lean.assets.find((a) => a.id === id)!;
+      for (const clip of ["idle", "walk", "sprint", "jump", "fall", "crouch", "die", "emote-yes"]) expect(entry.animations, `${id} ${clip}`).toContain(clip);
+    }
+    const slime = lean.assets.find((a) => a.id === "quaternius-monsters/slime")!;
+    expect(slime.animations).toEqual(expect.arrayContaining(["Slime_Walk", "Slime_Death"]));
+  });
+
+  it("template files carry no code comments", () => {
+    for (const id of ["kart", "platformer"]) {
+      for (const file of getTemplate(id)!.files.filter((f) => f.path.endsWith(".ts") && f.path.startsWith("src/"))) {
+        expect(file.content, `${id}/${file.path}`).not.toMatch(/^\s*\/\/(?! eslint-)|\/\*\*|^\s*\/\*(?!#__PURE__)/m);
+      }
+    }
+  });
+
+  it("picks a template by keywords first, then by the plan's genre, and respects exclusions", () => {
     const brief = (title: string, pitch: string, loop = "") => ({ title, pitch, loop });
     expect(selectTemplate(brief("Neon Rooftops", "A Subway Surfers style game on rooftops with a robot cat"), null)?.id).toBe("runner");
     expect(selectTemplate(brief("Jungle Dash", "Temple run in a jungle"), null)?.id).toBe("runner");
     expect(selectTemplate(null, { genre: "endless-runner" })?.id).toBe("runner");
     expect(selectTemplate(brief("Block Push", "A sokoban puzzle about boxes"), { genre: "puzzle" })).toBeNull();
-    expect(selectTemplate(brief("Kart Cup", "Race karts around a lap"), { genre: "racing" })).toBeNull();
+    expect(selectTemplate(brief("Kart Cup", "Race karts around a lap"), { genre: "racing" })?.id).toBe("kart");
+    expect(selectTemplate(brief("Desert Drift", "Mario Kart on sand dunes"), null)?.id).toBe("kart");
+    expect(selectTemplate(brief("Grid Racer", "A top-down racing game"), { genre: "racing" })).toBeNull();
+    expect(selectTemplate(brief("Sky Hop", "A 3D platformer with floating islands and stars to collect"), null)?.id).toBe("platformer");
+    expect(selectTemplate(brief("Cloud Jump", "Hop between clouds"), { genre: "platformer" })?.id).toBe("platformer");
+    expect(selectTemplate(brief("Pixel Jump", "A 2D side-scrolling pixel platformer"), { genre: "platformer" })).toBeNull();
+    expect(selectTemplate(brief("Tower Guard", "Defend the castle"), { genre: "tower-defense" })).toBeNull();
+  });
+
+  it("names the template of a workspace from its meta file", () => {
+    const paths = ["TEMPLATE.md", "src/main.ts"];
+    expect(workspaceTemplate(paths, JSON.stringify({ template: "kart", version: "x" }))?.id).toBe("kart");
+    expect(workspaceTemplate(paths, JSON.stringify({ template: "platformer" }))?.id).toBe("platformer");
+    expect(workspaceTemplate(paths, "not json")).toBeNull();
+    expect(workspaceTemplate(["src/main.ts"], JSON.stringify({ template: "kart" }))).toBeNull();
   });
 
   it("copies the template into a workspace and adapts the plan", async () => {
@@ -84,7 +123,7 @@ describe("genre templates", () => {
     const files = await applyTemplate(sandbox, "game-1", runner);
     for (const path of ["src/main.ts", "src/game/theme.ts", "src/game/config.ts", "vite.config.ts", "TEMPLATE.md"]) expect(files).toContain(path);
     expect(written.get("vite.config.ts")).toContain("gamesmith-assets");
-    expect(workspaceTemplate(written.keys())?.id).toBe("runner");
+    expect(workspaceTemplate(written.keys(), written.get("src/game/.template.json") ?? null)?.id).toBe("runner");
     expect(workspaceTemplate(["src/main.ts"])).toBeNull();
 
     const plan = planForTemplate(

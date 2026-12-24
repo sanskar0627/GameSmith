@@ -78,6 +78,7 @@ const schema = z.object({
   BLENDER_WORKER_URL: z.url().optional(),
   BLENDER_WORKER_TOKEN: optionalSecret,
   PLAYTEST_CHROME_PATH: optionalSecret,
+  PLAYTEST_CHROME_SANDBOX: z.enum(["off", "auto"]).optional(),
   BUTLER_PATH: optionalSecret,
   // Agent runs (Phase 9). "redis": BullMQ queue + worker + Redis Streams.
   // "inline": the run executes in this process (development only).
@@ -86,6 +87,10 @@ const schema = z.object({
     .string()
     .optional()
     .refine((v) => !v || /^rediss?:\/\//.test(v), "REDIS_URL must be a redis:// URL"),
+  REDIS_KEY_PREFIX: z
+    .string()
+    .regex(/^[A-Za-z0-9:_-]{1,64}$/, "REDIS_KEY_PREFIX may use letters, digits, : _ and - only")
+    .default("gs:"),
   AGENT_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
   // Where rate-limit hits are counted. "redis" is shared by every instance
   // (production default); "memory" is per process (development default).
@@ -132,8 +137,9 @@ export function serverEnv(): ServerEnv {
     input.REDIS_URL = `redis://:${encodeURIComponent(input.REDIS_PASSWORD)}@127.0.0.1:6379`;
   }
   if (!input.REDIS_URL) delete input.REDIS_URL;
+  if (!input.REDIS_KEY_PREFIX) delete input.REDIS_KEY_PREFIX;
   // An empty line in an env file (KEY=) means "not set", not an invalid value.
-  for (const name of ["SANDBOX_MANAGER_URL", "SANDBOX_PREVIEW_ORIGIN", "NEXT_PUBLIC_APP_URL", "PUBLISH_STORAGE_DIR", "PUBLISH_CONTENT_ORIGIN", "ANDROID_BUILDER_URL", "BLENDER_WORKER_URL"]) {
+  for (const name of ["SANDBOX_MANAGER_URL", "SANDBOX_PREVIEW_ORIGIN", "NEXT_PUBLIC_APP_URL", "PUBLISH_STORAGE_DIR", "PUBLISH_CONTENT_ORIGIN", "ANDROID_BUILDER_URL", "BLENDER_WORKER_URL", "PLAYTEST_CHROME_SANDBOX"]) {
     if (!input[name]) delete input[name];
   }
 

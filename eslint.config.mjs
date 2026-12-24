@@ -19,6 +19,7 @@ const eslintConfig = defineConfig([
     "sandbox/**/dist/**",
     "sandbox/template/files/.vite/**",
     "lib/server/portals/vendor/**",
+    ".data/**",
   ]),
 ]);
 

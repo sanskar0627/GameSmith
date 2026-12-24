@@ -46,6 +46,8 @@ export type GameTemplate = {
   context?: string[];
   checklist?: ChecklistItem[];
   touch?: boolean;
+  exclude?: string[];
+  purposes?: Record<string, string>;
   version: string;
   doc: string;
   files: TemplateFile[];
@@ -104,11 +106,10 @@ export function getTemplate(id: string, bundle: TemplateBundle = bundled as Temp
  */
 export function selectTemplate(brief: Pick<GameBrief, "title" | "pitch" | "loop"> | null, plan: Pick<GamePlan, "genre"> | null, bundle: TemplateBundle = bundled as TemplateBundle): GameTemplate | null {
   const text = brief ? `${brief.title}\n${brief.pitch}\n${brief.loop}` : "";
-  for (const t of bundle.templates) {
-    if (plan && t.genres.includes(plan.genre)) return t;
-    if (t.match.some((re) => new RegExp(re, "i").test(text))) return t;
-  }
-  return null;
+  const fits = (t: GameTemplate) => !(t.exclude ?? []).some((re) => new RegExp(re, "i").test(text));
+  const byKeyword = bundle.templates.find((t) => fits(t) && t.match.some((re) => new RegExp(re, "i").test(text)));
+  if (byKeyword) return byKeyword;
+  return (plan && bundle.templates.find((t) => fits(t) && t.genres.includes(plan.genre))) ?? null;
 }
 
 /** Copies a template into the game's workspace. Returns the files written. */
@@ -125,18 +126,31 @@ export async function applyTemplate(sandbox: SandboxClient, gameId: string, temp
 }
 
 /** The template a workspace was built from (by its marker files), if any. */
-export function workspaceTemplate(paths: Iterable<string>, bundle: TemplateBundle = bundled as TemplateBundle): GameTemplate | null {
+export function workspaceTemplate(paths: Iterable<string>, meta: string | null = null, bundle: TemplateBundle = bundled as TemplateBundle): GameTemplate | null {
   const set = new Set(paths);
   if (!set.has(TEMPLATE_MARKER)) return null;
-  // Only one template today; the meta file names it when there are more.
+  const id = templateIdFromMeta(meta);
+  if (id) return getTemplate(id, bundle) ?? null;
   return bundle.templates.length === 1 ? bundle.templates[0]! : null;
+}
+
+export const TEMPLATE_META_PATH = TEMPLATE_META;
+
+export function templateIdFromMeta(meta: string | null): string | null {
+  if (!meta) return null;
+  try {
+    const parsed = JSON.parse(meta) as { template?: unknown };
+    return typeof parsed.template === "string" ? parsed.template : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Plan changes when a build starts from a template: its files, and the contract as acceptance. */
 export function planForTemplate(plan: GamePlan, template: GameTemplate): GamePlan {
   const files = template.files
     .filter((f) => f.path.startsWith("src/") && f.path.endsWith(".ts"))
-    .map((f) => ({ path: f.path, purpose: purposeOf(f.path) }));
+    .map((f) => ({ path: f.path, purpose: template.purposes?.[f.path] ?? purposeOf(f.path) }));
   const acceptance = [
     ...plan.acceptance,
     "Theme customized: title, words, palette, sky, models, music match the brief (not the template's defaults)",

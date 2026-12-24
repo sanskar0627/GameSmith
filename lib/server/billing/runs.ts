@@ -2,6 +2,7 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 
+import type { RunKind } from "@/lib/ai/cost";
 import type { ProviderErrorCode } from "@/lib/ai/errors";
 import type { ModelSpec } from "@/lib/ai/models";
 import { costMicroUsd, MIN_RUN_SPARKS, runBudgetSparks, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
@@ -137,21 +138,24 @@ export function runAllowance(run: AgentRun, spec: ModelSpec, usageSoFar: TokenUs
   return Math.max(0, held - sparksForCost(costMicroUsd(spec, usageSoFar)));
 }
 
+export type FinishRunInput = {
+  runId: string;
+  spec: ModelSpec;
+  usage: TokenUsage;
+  outcome: "settled" | "failed" | "canceled";
+  error?: string;
+  errorCode?: ProviderErrorCode | null;
+  runMode?: RunKind | null;
+  recordUsage?: boolean;
+  now?: Date;
+};
+
 /**
  * Ends a run: records usage, charges sparks (never more than the hold) and
  * releases the rest. Safe to call twice: the second call changes nothing.
  */
 export async function finishRun(
-  input: {
-    runId: string;
-    spec: ModelSpec;
-    usage: TokenUsage;
-    outcome: "settled" | "failed" | "canceled";
-    error?: string;
-    /** Why the model call failed (lib/ai/errors.ts). An invalid BYOK key is switched off here. */
-    errorCode?: ProviderErrorCode | null;
-    now?: Date;
-  },
+  input: FinishRunInput,
   database: Executor = db(),
 ): Promise<AgentRun> {
   return runInTransaction(database, async (tx) => {
@@ -184,13 +188,14 @@ export async function finishRun(
           sparksCharged,
           steps: current.steps,
           errorCode: input.errorCode,
+          runMode: input.runMode ?? null,
         },
         tx,
       );
 
     if (current.billingMode === "byok") {
       const [done] = await tx.update(agentRuns).set(fields).where(eq(agentRuns.id, current.id)).returning();
-      await usage(0);
+      if (input.recordUsage !== false) await usage(0);
       // The provider said the key is bad: stop using it until the user fixes it,
       // so the next run falls back to sparks (or asks for a key) instead of failing again.
       if (input.errorCode === "invalid-key") await markKeyRejected(current.userId, current.provider, current.createdAt, tx);
@@ -223,7 +228,41 @@ export async function finishRun(
       runId: current.id,
       note: `charged ${charge}`,
     });
-    await usage(charge);
+    if (input.recordUsage !== false) await usage(charge);
     return done;
   });
+}
+
+export const SETTLE_RETRY_DELAYS_MS = [250, 1_000, 3_000];
+export const SETTLE_FAILED_MESSAGE = "GameSmith couldn't record how this run ended, so it was stopped. Your files are safe and you weren't charged for it.";
+
+export type SettleResult = { run: AgentRun | null; how: "settled" | "fallback" | "unsettled" };
+
+const sleepFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export async function settleRun(
+  input: FinishRunInput,
+  database: Executor = db(),
+  options: { delaysMs?: readonly number[]; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<SettleResult> {
+  const delays = options.delaysMs ?? SETTLE_RETRY_DELAYS_MS;
+  const sleep = options.sleep ?? sleepFor;
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      return { run: await finishRun(input, database), how: "settled" };
+    } catch (error) {
+      console.error(`[billing] settling run ${input.runId} failed (attempt ${attempt + 1})`, error instanceof Error ? error.message : error);
+      if (attempt < delays.length) await sleep(delays[attempt]!);
+    }
+  }
+  try {
+    const run = await finishRun(
+      { ...input, outcome: "failed", error: SETTLE_FAILED_MESSAGE, errorCode: null, usage: { inputTokens: 0, outputTokens: 0 }, recordUsage: false },
+      database,
+    );
+    return { run, how: "fallback" };
+  } catch (error) {
+    console.error(`[billing] run ${input.runId} left for the stale-run sweep`, error instanceof Error ? error.message : error);
+    return { run: null, how: "unsettled" };
+  }
 }

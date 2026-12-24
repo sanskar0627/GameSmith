@@ -4,7 +4,7 @@ import { and, desc, eq, gte, sql } from "drizzle-orm";
 
 import type { ProviderErrorCode } from "@/lib/ai/errors";
 import { ASSET_KINDS, ASSET_SPECS } from "@/lib/assets/catalog";
-import { DEFAULT_RUN_PROFILE, type RunProfile } from "@/lib/ai/cost";
+import { DEFAULT_RUN_PROFILES, RUN_KINDS, type RunKind, type RunProfile, type RunProfiles } from "@/lib/ai/cost";
 import { getModel, openRouterApiId, type ProviderId } from "@/lib/ai/models";
 import { SPARK_COST_MICRO_USD, type TokenUsage } from "@/lib/billing/pricing";
 import { db, type Executor } from "@/lib/db";
@@ -35,6 +35,7 @@ export type RunUsageInput = {
   /** Non-token usage (generated assets, lib/server/assets/billing.ts). */
   units?: number;
   unit?: string;
+  runMode?: RunKind | null;
 };
 
 /**
@@ -64,6 +65,7 @@ export async function recordRunUsage(input: RunUsageInput, database: Executor = 
     errorCode: input.errorCode ?? null,
     units: whole(input.units),
     unit: input.unit ?? null,
+    runMode: input.runMode ?? null,
   };
   await database
     .insert(runUsage)
@@ -82,6 +84,7 @@ export async function recordRunUsage(input: RunUsageInput, database: Executor = 
         sparksCharged: sql`${runUsage.sparksCharged} + excluded.sparks_charged`,
         units: sql`${runUsage.units} + excluded.units`,
         outcome: sql`excluded.outcome`,
+        runMode: sql`coalesce(excluded.run_mode, ${runUsage.runMode})`,
         errorCode: sql`coalesce(excluded.error_code, ${runUsage.errorCode})`,
       },
     });
@@ -91,19 +94,15 @@ export async function recordRunUsage(input: RunUsageInput, database: Executor = 
 
 const MIN_SAMPLES = 20;
 const PROFILE_TTL_MS = 10 * 60_000;
-let profileCache: { at: number; profile: RunProfile } | null = null;
+let profileCache: { at: number; profiles: RunProfiles } | null = null;
 
-/**
- * Token counts of a small and a large message, measured across everyone's
- * settled runs in the last 30 days (25th and 90th percentile). Aggregates
- * only, nothing per user. Falls back to defaults until there are enough runs.
- */
-export async function typicalRunProfile(database: Executor = db(), now = Date.now()): Promise<RunProfile> {
-  if (profileCache && now - profileCache.at < PROFILE_TTL_MS) return profileCache.profile;
-  let profile = DEFAULT_RUN_PROFILE;
+export async function typicalRunProfiles(database: Executor = db(), now = Date.now()): Promise<RunProfiles> {
+  if (profileCache && now - profileCache.at < PROFILE_TTL_MS) return profileCache.profiles;
+  const profiles: RunProfiles = { ...DEFAULT_RUN_PROFILES };
   try {
-    const [row] = await database
+    const rows = await database
       .select({
+        kind: runUsage.runMode,
         n: sql<number>`count(*)::int`,
         inLow: sql<number>`coalesce(percentile_cont(0.25) within group (order by ${runUsage.inputTokens}), 0)::float8`,
         inHigh: sql<number>`coalesce(percentile_cont(0.9) within group (order by ${runUsage.inputTokens}), 0)::float8`,
@@ -116,23 +115,27 @@ export async function typicalRunProfile(database: Executor = db(), now = Date.no
         and(
           eq(runUsage.outcome, "settled"),
           sql`${runUsage.inputTokens} > 0`,
+          sql`${runUsage.runMode} is not null`,
           gte(runUsage.createdAt, new Date(now - 30 * 86_400_000)),
         ),
-      );
-    if (row && row.n >= MIN_SAMPLES) {
+      )
+      .groupBy(runUsage.runMode);
+    for (const row of rows) {
+      const kind = row.kind as RunKind | null;
+      if (!kind || !RUN_KINDS.includes(kind) || row.n < MIN_SAMPLES) continue;
       const share = Math.min(0.95, Math.max(0, row.cacheShare));
       const tokens = (input: number, output: number) => ({
         inputTokens: Math.round(input),
         outputTokens: Math.round(output),
         cacheReadTokens: Math.round(input * share),
       });
-      profile = { low: tokens(row.inLow, row.outLow), high: tokens(row.inHigh, row.outHigh), basis: "history" };
+      profiles[kind] = { low: tokens(row.inLow, row.outLow), high: tokens(row.inHigh, row.outHigh), basis: "history" } satisfies RunProfile;
     }
   } catch (error) {
-    console.warn(`[usage] typical run profile failed: ${error instanceof Error ? error.message : "unknown"}`);
+    console.warn(`[usage] typical run profiles failed: ${error instanceof Error ? error.message : "unknown"}`);
   }
-  profileCache = { at: now, profile };
-  return profile;
+  profileCache = { at: now, profiles };
+  return profiles;
 }
 
 export function resetRunProfileCache() {

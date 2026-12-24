@@ -1,0 +1,167 @@
+import {
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DynamicDrawUsage,
+  InstancedMesh,
+  Material,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  Quaternion,
+  Scene,
+  Vector3,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+import { loadModel, type Model, type ModelOptions } from "../kit";
+
+export async function safeModel(id: string, options: ModelOptions = {}): Promise<Model> {
+  try {
+    return await loadModel(id, options);
+  } catch (error) {
+    console.error(`[game] ${(error as Error).message}. Pick an id from search_assets.`);
+    const h = options.height ?? options.fit ?? 1;
+    const mesh = new Mesh(new BoxGeometry(h * 0.6, h, h * 0.6), new MeshStandardMaterial({ color: "#ff00aa" }));
+    mesh.position.y = h / 2;
+    const root = new Object3D();
+    root.add(mesh);
+    return {
+      scene: root as Model["scene"],
+      animations: [],
+      size: new Vector3(h * 0.6, h, h * 0.6),
+      clip: () => undefined,
+    };
+  }
+}
+
+export function tintModel(root: Object3D, tint: string | undefined, emissive?: { color: string; intensity: number }) {
+  if (!tint && !emissive) return;
+  const color = tint ? new Color(tint) : null;
+  root.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => {
+      const copy = (m as MeshStandardMaterial).clone();
+      if (color && copy.color) copy.color.multiply(color);
+      if (emissive && "emissive" in copy) {
+        copy.emissive = new Color(emissive.color);
+        copy.emissiveIntensity = emissive.intensity;
+      }
+      return copy;
+    });
+    mesh.material = Array.isArray(mesh.material) ? mats : mats[0]!;
+  });
+}
+
+function floatGeometry(source: BufferGeometry): BufferGeometry {
+  const flat = source.index ? source.toNonIndexed() : source.clone();
+  const out = new BufferGeometry();
+  for (const name of ["position", "normal", "uv"]) {
+    const a = flat.getAttribute(name);
+    if (!a) continue;
+    const size = a.itemSize;
+    const data = new Float32Array(a.count * size);
+    for (let i = 0; i < a.count; i++) {
+      data[i * size] = a.getX(i);
+      if (size > 1) data[i * size + 1] = a.getY(i);
+      if (size > 2) data[i * size + 2] = a.getZ(i);
+      if (size > 3) data[i * size + 3] = a.getW(i);
+    }
+    out.setAttribute(name, new BufferAttribute(data, size));
+  }
+  return out;
+}
+
+const _m = new Matrix4();
+const _q = new Quaternion();
+const _s = new Vector3();
+const _p = new Vector3();
+const _up = new Vector3(0, 1, 0);
+
+export class Props {
+  readonly meshes: InstancedMesh[] = [];
+    readonly size: Vector3;
+  private free: number[] = [];
+  private dirty = false;
+
+  constructor(
+    scene: Scene,
+    model: Model,
+    readonly capacity: number,
+    { dynamic = false, tint }: { dynamic?: boolean; tint?: string } = {},
+  ) {
+    this.size = model.size.clone();
+    model.scene.updateMatrixWorld(true);
+    const byMaterial = new Map<Material, BufferGeometry[]>();
+    model.scene.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+      const geometry = floatGeometry(mesh.geometry).applyMatrix4(mesh.matrixWorld);
+      const list = byMaterial.get(mesh.material) ?? [];
+      list.push(geometry);
+      byMaterial.set(mesh.material, list);
+    });
+    for (const [material, geometries] of byMaterial) {
+      const shared = ["position", "normal", "uv"].filter((n) => geometries.every((g) => g.getAttribute(n)));
+      for (const g of geometries) for (const n of Object.keys(g.attributes)) if (!shared.includes(n)) g.deleteAttribute(n);
+      const merged = mergeGeometries(geometries, false);
+      if (!merged) continue;
+      let mat = material;
+      if (tint && (material as MeshStandardMaterial).color) {
+        mat = material.clone();
+        (mat as MeshStandardMaterial).color.multiply(new Color(tint));
+      }
+      const inst = new InstancedMesh(merged, mat, capacity);
+      inst.count = capacity;
+      inst.frustumCulled = false;
+      if (dynamic) inst.instanceMatrix.setUsage(DynamicDrawUsage);
+      scene.add(inst);
+      this.meshes.push(inst);
+    }
+    for (let i = capacity - 1; i >= 0; i--) {
+      this.free.push(i);
+      this.write(i, _m.makeScale(0, 0, 0));
+    }
+    this.commit();
+  }
+
+    take(): number {
+    return this.free.pop() ?? -1;
+  }
+
+  release(slot: number) {
+    if (slot < 0) return;
+    this.write(slot, _m.makeScale(0, 0, 0));
+    this.free.push(slot);
+  }
+
+    place(slot: number, x: number, y: number, z: number, yaw = 0, scale: number | Vector3 = 1) {
+    if (slot < 0) return;
+    _q.setFromAxisAngle(_up, yaw);
+    if (typeof scale === "number") _s.setScalar(scale);
+    else _s.copy(scale);
+    this.write(slot, _m.compose(_p.set(x, y, z), _q, _s));
+  }
+
+  setMatrix(slot: number, matrix: Matrix4) {
+    if (slot >= 0) this.write(slot, matrix);
+  }
+
+  private write(slot: number, matrix: Matrix4) {
+    for (const mesh of this.meshes) mesh.setMatrixAt(slot, matrix);
+    this.dirty = true;
+  }
+
+    commit() {
+    if (!this.dirty) return;
+    for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
+    this.dirty = false;
+  }
+
+  get used() {
+    return this.capacity - this.free.length;
+  }
+}

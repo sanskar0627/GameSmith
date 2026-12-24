@@ -150,8 +150,8 @@ services:
       <<: *app-env
     read_only: true
     tmpfs:
-      - /tmp:size=64m
-    mem_limit: ${WORKER_MEMORY:-1g}
+      - /tmp:size=512m,uid=1000,gid=1000
+    mem_limit: ${WORKER_MEMORY:-1536m}
     # On stop, running agents save their work and settle sparks before exiting.
     stop_grace_period: 90s
     networks: [backend, data]

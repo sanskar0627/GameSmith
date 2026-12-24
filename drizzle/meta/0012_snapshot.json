@@ -1,5 +1,5 @@
 {
-  "id": "ffce2d4e-e981-421f-8729-a995bbf9453b",
+  "id": "bad89034-5b19-4811-98e9-1e59edb2c50b",
   "prevId": "8cc00caa-4519-4fb8-b35e-64f07d1e24ef",
   "version": "7",
   "dialect": "postgresql",
@@ -1098,19 +1098,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{\"boards\":[],\"achievements\":[]}'::jsonb"
-        },
-        "usage": {
-          "name": "usage",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "allowed_origins": {
-          "name": "allowed_origins",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
         },
         "created_at": {
           "name": "created_at",
@@ -3769,6 +3756,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "run_mode": {
+          "name": "run_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3869,6 +3862,10 @@
         "run_usage_nonneg": {
           "name": "run_usage_nonneg",
           "value": "\"run_usage\".\"input_tokens\" >= 0 and \"run_usage\".\"output_tokens\" >= 0 and \"run_usage\".\"cache_read_tokens\" >= 0 and \"run_usage\".\"cache_write_tokens\" >= 0 and \"run_usage\".\"reasoning_tokens\" >= 0 and \"run_usage\".\"cost_micro_usd\" >= 0 and \"run_usage\".\"sparks_charged\" >= 0 and \"run_usage\".\"units\" >= 0"
+        },
+        "run_usage_run_mode": {
+          "name": "run_usage_run_mode",
+          "value": "\"run_usage\".\"run_mode\" is null or \"run_usage\".\"run_mode\" in ('template', 'scratch', 'edit')"
         }
       },
       "isRLSEnabled": false

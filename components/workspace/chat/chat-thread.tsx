@@ -29,6 +29,7 @@ type Handlers = {
   onAnswer: (askId: string, value: string) => void;
   onApproveBrief: () => void;
   onReviseBrief: () => void;
+  onRetry?: (text: string) => void;
   busy: boolean;
 };
 
@@ -42,7 +43,7 @@ export function ChatThread({
       <MessageScroller className="min-h-0 flex-1">
         <MessageScrollerViewport>
           <MessageScrollerContent className="mx-auto w-full max-w-2xl gap-7 px-4 pt-6 pb-10 sm:px-6">
-            {messages.map((m) => (
+            {messages.map((m, index) => (
               <MessageScrollerItem
                 key={m.id}
                 messageId={m.id}
@@ -51,7 +52,7 @@ export function ChatThread({
                 {m.role === "user" ? (
                   <UserMessage message={m} />
                 ) : (
-                  <AgentMessage message={m} {...handlers} />
+                  <AgentMessage message={m} last={index === messages.length - 1} {...handlers} />
                 )}
               </MessageScrollerItem>
             ))}
@@ -116,8 +117,10 @@ function AgentMessage({
   onAnswer,
   onApproveBrief,
   onReviseBrief,
+  onRetry,
   busy,
-}: { message: ChatMessage } & Handlers) {
+  last,
+}: { message: ChatMessage; last: boolean } & Handlers) {
   const working = message.parts.length === 0;
   return (
     <div className="flex gap-3">
@@ -164,7 +167,13 @@ function AgentMessage({
             case "checkpoint":
               return <Checkpoint key={i} part={p} />;
             case "error":
-              return <ErrorBlock key={i} part={p} />;
+              return (
+                <ErrorBlock
+                  key={i}
+                  part={p}
+                  onRetry={p.retry && last && !busy && onRetry ? () => onRetry(p.retry!) : undefined}
+                />
+              );
             case "notice":
               return <Notice key={i} part={p} />;
             case "plan":

@@ -34,13 +34,21 @@ const runtimeReporter: Plugin = {
     id === `\0${RUNTIME}`
       ? `
 const post = (type, extra) => { try { parent.postMessage({ type, ...extra }, "*"); } catch {} };
-const report = (message, stack) =>
+let crashed = false;
+const report = (message, stack) => {
+  crashed = true;
   post("gamesmith:error", { message: String(message || "Unknown error").slice(0, 2000), stack: stack ? String(stack).slice(0, 4000) : undefined });
+};
 addEventListener("error", (e) => { if (e.error || e.message) report(e.message || e.error?.message, e.error?.stack); });
 addEventListener("unhandledrejection", (e) => report(e.reason?.message ?? e.reason, e.reason?.stack));
+const LOADED_CLEAN_AFTER_MS = 1500;
+addEventListener("load", () => setTimeout(() => { if (!crashed) post("gamesmith:ok", { reason: "load" }); }, LOADED_CLEAN_AFTER_MS));
 if (import.meta.hot) {
   import.meta.hot.on("vite:error", (p) => report(p.err?.message, p.err?.frame || p.err?.stack));
-  import.meta.hot.on("vite:afterUpdate", () => post("gamesmith:ok"));
+  import.meta.hot.on("vite:afterUpdate", () => {
+    crashed = false;
+    post("gamesmith:ok", { reason: "update" });
+  });
 }
 `
       : undefined,

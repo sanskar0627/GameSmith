@@ -1,0 +1,2 @@
+ALTER TABLE "run_usage" ADD COLUMN "run_mode" text;--> statement-breakpoint
+ALTER TABLE "run_usage" ADD CONSTRAINT "run_usage_run_mode" CHECK ("run_usage"."run_mode" is null or "run_usage"."run_mode" in ('template', 'scratch', 'edit'));

@@ -27,6 +27,31 @@ if (!TEST_DATABASE_URL) {
 }
 // Visible to globalSetup (main process) as well as to the test workers below.
 process.env.TEST_DATABASE_URL = TEST_DATABASE_URL;
+process.env.REDIS_KEY_PREFIX ||= `gs:test:${process.pid}-${Date.now().toString(36)}:`;
+const REDIS_KEY_PREFIX = process.env.REDIS_KEY_PREFIX;
+
+const DEVELOPER_ENV_BLANKED = [
+  "REDIS_URL",
+  "REDIS_PASSWORD",
+  "RATE_LIMIT_STORE",
+  "AGENT_QUEUE",
+  "SANDBOX_MANAGER_URL",
+  "SANDBOX_MANAGER_TOKEN",
+  "SANDBOX_PREVIEW_ORIGIN",
+  "PLAYTEST",
+  "PLAYTEST_CHROME_PATH",
+  "PLAYTEST_CHROME_SANDBOX",
+  "PLAYTEST_PREVIEW_ORIGIN",
+  "PLAYTEST_TEMPLATE_DIR",
+  "PLAYTEST_SHOTS_DIR",
+  "PUBLISH_STORAGE_DIR",
+  "PUBLISH_CONTENT_ORIGIN",
+  "ANDROID_BUILDER_URL",
+  "ANDROID_BUILDER_TOKEN",
+  "BLENDER_WORKER_URL",
+  "BLENDER_WORKER_TOKEN",
+  "CLERK_SECRET_KEY",
+];
 
 export default defineConfig({
   resolve: {
@@ -44,6 +69,8 @@ export default defineConfig({
     // Tests share one database, so run files one at a time.
     fileParallelism: false,
     env: {
+      ...Object.fromEntries(DEVELOPER_ENV_BLANKED.map((name) => [name, ""])),
+      REDIS_KEY_PREFIX,
       DATABASE_URL: TEST_DATABASE_URL,
       TEST_DATABASE_URL,
       // Test-only keyring (two versions, so rotation is exercised). Not a secret.

@@ -136,8 +136,10 @@ describe.skipIf(!redisUrl)("RateLimiter (Redis)", () => {
     const two = new fresh.RateLimiter({ name, limit: 1, windowMs: 5_000 });
     expect(await one.take("u")).toBe(true);
     expect(await two.take("u")).toBe(false);
-    expect(await redis.exists(`gs:rl:${name}:u`)).toBe(1);
-    await redis.del(`gs:rl:${name}:u`);
+    const stored = `${process.env.REDIS_KEY_PREFIX ?? "gs:"}rl:${name}:u`;
+    expect(stored.startsWith("gs:test:")).toBe(true);
+    expect(await redis.exists(stored)).toBe(1);
+    await redis.del(stored);
     await fresh.closeRateLimitConnections();
   });
 

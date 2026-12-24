@@ -23,6 +23,10 @@ export function findChrome(configured?: string | null): string | null {
 /** Workers have no GPU: WebGL runs on SwiftShader. */
 const SOFTWARE_GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
 
+export function chromeSandboxFromEnv(env: NodeJS.ProcessEnv = process.env): ChromeSandbox {
+  return env.PLAYTEST_CHROME_SANDBOX === "off" ? "off" : "unless-root";
+}
+
 export type ChromeSandbox =
   /** Chrome's own sandbox, except as root (dev boxes), where Chrome refuses to start with it. */
   | "unless-root"
@@ -39,6 +43,7 @@ export function lockedChromeArgs(allowedHost: string, options: { extra?: string[
   const args = [
     ...SOFTWARE_GL,
     "--disable-background-networking",
+    "--disable-dev-shm-usage",
     "--disable-features=Translate,OptimizationHints,MediaRouter",
     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
     "--proxy-server=http://127.0.0.1:9",
@@ -46,7 +51,8 @@ export function lockedChromeArgs(allowedHost: string, options: { extra?: string[
     ...(options.extra ?? []),
   ];
   const isRoot = options.isRoot ?? (typeof process.getuid === "function" && process.getuid() === 0);
-  if (options.sandbox === "off" || isRoot) args.push("--no-sandbox");
+  const sandbox = options.sandbox ?? chromeSandboxFromEnv();
+  if (sandbox === "off" || isRoot) args.push("--no-sandbox");
   return args;
 }
 

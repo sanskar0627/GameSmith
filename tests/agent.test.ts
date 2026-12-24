@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Server env is read once per test file, so the platform key is set before anything loads.
@@ -14,11 +14,11 @@ vi.mock("@clerk/nextjs/server", () => ({
 import { getModel } from "@/lib/ai/models";
 import { costMicroUsd, sparksForCost } from "@/lib/billing/pricing";
 import { db } from "@/lib/db";
-import { agentRuns, gameVersions, games, messages, sparkLedger, wallets } from "@/lib/db/schema";
+import { agentRuns, gameVersions, games, messages, runUsage, sparkLedger, wallets } from "@/lib/db/schema";
 import { MemoryBus } from "@/lib/server/agent/bus";
 import { toModelMessages } from "@/lib/server/agent/history";
 import { setAgentRuntimeForTests } from "@/lib/server/agent/queue";
-import { executeRun } from "@/lib/server/agent/runner";
+import { executeRun, type RunnerDeps } from "@/lib/server/agent/runner";
 import { createRun, RunInProgressError, RunInputError, sweepStaleRuns } from "@/lib/server/agent/service";
 import { lineChange } from "@/lib/server/agent/tools";
 import { InsufficientSparksError, getWallet } from "@/lib/server/billing/wallet";
@@ -36,7 +36,7 @@ let bus: MemoryBus;
 let sandbox: ReturnType<typeof fakeSandbox>;
 let running: Promise<unknown>[];
 
-function useModel(model: ReturnType<typeof scriptedModel>["model"], options: { cancelPollMs?: number; maxSteps?: number } = {}) {
+function useModel(model: ReturnType<typeof scriptedModel>["model"], options: Partial<RunnerDeps> = {}) {
   setAgentRuntimeForTests({
     bus,
     inline: (runId) => {
@@ -45,6 +45,19 @@ function useModel(model: ReturnType<typeof scriptedModel>["model"], options: { c
       return p;
     },
   });
+}
+
+function verifyPassingOnly(label: string): NonNullable<RunnerDeps["verify"]> {
+  return async (input) => {
+    const pass = input.label === label;
+    return {
+      report: { verdict: pass ? "pass" : "fail", checks: [], problems: pass ? [] : ["Nothing playable yet"] },
+      typecheck: { ok: true, errors: [], durationMs: 1 },
+      thumbnail: null,
+      screenshots: { started: null, input: null },
+      durationMs: 1,
+    } as Awaited<ReturnType<NonNullable<RunnerDeps["verify"]>>>;
+  };
 }
 
 async function settled() {
@@ -167,11 +180,69 @@ describe("agent runs", () => {
       [call("c2", "write_file", { path: "src/b.ts", content: "b" }), finish("tool-calls", 100, 10)],
       [call("c3", "write_file", { path: "src/c.ts", content: "c" }), finish("tool-calls", 100, 10)],
     ]);
-    useModel(model, { maxSteps: 2 });
+    useModel(model, { maxSteps: 2, verify: verifyPassingOnly("never"), visualReview: false });
     await createRun("user_a", game.id, { kind: "prompt", text: "Build it" });
     await settled();
     const notices = (await assistantParts(game.id)).filter((p) => p.type === "notice").map((p) => (p.type === "notice" ? p.text : ""));
     expect(notices).toContain('Paused after 2 steps without a saved version. Say "keep going" and Smith picks up where it left off.');
+  });
+
+  it("keeps building past the step budget on a first build, then saves", async () => {
+    const game = await setup();
+    const { model, calls } = scriptedModel([
+      [call("c1", "write_file", { path: "src/a.ts", content: "a" }), finish("tool-calls", 100, 10)],
+      [call("c2", "write_file", { path: "src/b.ts", content: "b" }), finish("tool-calls", 100, 10)],
+      [call("c3", "checkpoint", { label: "Ship it" }), finish("tool-calls", 100, 10)],
+      [...text("t", "Done."), finish("stop", 100, 10)],
+    ]);
+    useModel(model, { maxSteps: 2, hardMaxSteps: 4, verify: verifyPassingOnly("Ship it"), visualReview: false });
+    const { runId } = await createRun("user_a", game.id, { kind: "prompt", text: "Build it" });
+    await settled();
+    const parts = await assistantParts(game.id);
+    expect(calls()).toBe(3);
+    expect(parts.some((p) => p.type === "notice" && p.text.startsWith("Paused"))).toBe(false);
+    expect(parts).toContainEqual(expect.objectContaining({ type: "checkpoint", version: 1 }));
+    const prompts = JSON.stringify(model.doStreamCalls.at(-1)?.prompt ?? []);
+    expect(prompts).toContain("the step budget ran out before a playable version was saved");
+    const [run] = await db().select().from(agentRuns).where(eq(agentRuns.id, runId));
+    expect(run).toMatchObject({ status: "settled", steps: 3 });
+    const [row] = await db().select().from(runUsage).where(eq(runUsage.runId, runId));
+    expect(row.runMode).toBe("scratch");
+  });
+
+  it("stops at the hard step cap and says so", async () => {
+    const game = await setup();
+    const { model, calls } = scriptedModel([[call("c1", "write_file", { path: "src/a.ts", content: "a" }), finish("tool-calls", 100, 10)]]);
+    useModel(model, { maxSteps: 2, hardMaxSteps: 3, verify: verifyPassingOnly("never"), visualReview: false });
+    await createRun("user_a", game.id, { kind: "prompt", text: "Build it" });
+    await settled();
+    expect(calls()).toBe(3);
+    const notices = (await assistantParts(game.id)).filter((p) => p.type === "notice").map((p) => (p.type === "notice" ? p.text : ""));
+    expect(notices).toContain('Paused after 3 steps without a saved version. Say "keep going" and Smith picks up where it left off.');
+  });
+
+  it("fails the run with a clear, retryable message when the settle write keeps failing", async () => {
+    const game = await setup();
+    const { model } = scriptedModel([
+      [call("c1", "write_file", { path: "src/a.ts", content: "a" }), finish("tool-calls", 5000, 500)],
+      [...text("t", "Done."), finish("stop", 5000, 100)],
+    ]);
+    useModel(model, { settleDelaysMs: [0, 0] });
+    await db().execute(sql`alter table run_usage add constraint gate_block_usage check (false) not valid`);
+    try {
+      const { runId } = await createRun("user_a", game.id, { kind: "prompt", text: "Build it" });
+      await settled();
+      const [run] = await db().select().from(agentRuns).where(eq(agentRuns.id, runId));
+      expect(run).toMatchObject({ status: "failed", sparksCharged: 0 });
+      expect(run.error).toContain("couldn't record how this run ended");
+      const [w] = await db().select().from(wallets).where(eq(wallets.userId, "user_a"));
+      expect(w.granted).toBe(2000);
+      expect(await ledgerMatchesWallet("user_a")).toBe(true);
+      expect(await assistantParts(game.id)).toContainEqual(expect.objectContaining({ type: "error", retry: "Keep going" }));
+      expect((await events(runId)).at(-1)).toEqual({ type: "done", status: "failed" });
+    } finally {
+      await db().execute(sql`alter table run_usage drop constraint if exists gate_block_usage`);
+    }
   });
 
   it("charges nothing on the user's own key", async () => {

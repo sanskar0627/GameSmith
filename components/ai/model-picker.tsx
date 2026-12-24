@@ -21,16 +21,20 @@ import { cn } from "@/lib/utils";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
+export type EstimateKind = keyof ModelOption["estimate"];
+
+const KIND_LABEL: Record<EstimateKind, string> = { firstBuild: "a first build", edit: "an edit" };
+
 /** "$0.02 to $0.30" on your key, "40 to 600 sparks" on credits. Empty when locked. */
-export function estimateText(option: ModelOption, short = false): string {
-  const e = option.estimate;
+export function estimateText(option: ModelOption, short = false, kind: EstimateKind = "firstBuild"): string {
+  const e = option.estimate[kind];
   if (option.access.kind === "locked") return "";
   if (option.access.kind === "credits") {
     const range = e.lowSparks === e.highSparks ? fmt(e.lowSparks) : `${fmt(e.lowSparks)} to ${fmt(e.highSparks)}`;
-    return short ? `~${range} sparks` : `About ${range} sparks a message`;
+    return short ? `~${range} sparks` : `About ${range} sparks for ${KIND_LABEL[kind]}`;
   }
   const range = formatUsdRange(e.lowMicroUsd, e.highMicroUsd);
-  return short ? `~${range}` : `About ${range} a message, billed by ${PROVIDER_INFO[option.provider].label}`;
+  return short ? `~${range}` : `About ${range} for ${KIND_LABEL[kind]}, billed by ${PROVIDER_INFO[option.provider].label}`;
 }
 
 function accessLabel(access: ModelAccess): string {
@@ -44,6 +48,7 @@ export function ModelPicker({
   disabled,
   className,
   side = "top",
+  kind = "firstBuild",
 }: {
   options: ModelOption[];
   value: string;
@@ -52,12 +57,13 @@ export function ModelPicker({
   className?: string;
   /** Where the menu opens. The workspace composer sits at the bottom, so "top". */
   side?: "top" | "bottom";
+  kind?: EstimateKind;
 }) {
   // Games can still store a retired id; show the model it now maps to.
   const current = options.find((o) => o.id === value) ?? options.find((o) => o.id === getModel(value)?.id);
   const { usable, locked } = pickerSections(options);
-  const estimate = current ? estimateText(current) : "";
-  const shortEstimate = current ? estimateText(current, true) : "";
+  const estimate = current ? estimateText(current, false, kind) : "";
+  const shortEstimate = current ? estimateText(current, true, kind) : "";
 
   return (
     <span className="inline-flex min-w-0 items-center gap-1">
@@ -90,7 +96,7 @@ export function ModelPicker({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{model.label}</span>
                         <span className="block truncate text-[12px] text-muted-foreground">{model.blurb}</span>
-                        <span className="block truncate text-[11px] text-muted-foreground tabular-nums">{estimateText(model, true)} a message</span>
+                        <span className="block truncate text-[11px] text-muted-foreground tabular-nums">{estimateText(model, true, kind)}</span>
                       </span>
                       <span
                         className={cn(
@@ -138,9 +144,11 @@ export function ModelPicker({
           {estimate && (
             <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
               {estimate}.{" "}
-              {current?.estimate.basis === "history"
-                ? "Based on recent builds."
-                : "A first build costs more than a small edit."}
+              {current?.estimate[kind].basis === "history"
+                ? "Based on recent runs like this one."
+                : kind === "edit"
+                  ? "Bigger changes cost more."
+                  : "Builds from a template cost less than games made from scratch."}
             </p>
           )}
           <DropdownMenuLinkItem render={<Link href="/settings/keys" />}>

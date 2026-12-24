@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_RUN_PROFILE, estimateRun } from "@/lib/ai/cost";
+import { DEFAULT_RUN_PROFILES, estimateRuns } from "@/lib/ai/cost";
 import { MODELS, type ModelAccess, type ModelOption } from "@/lib/ai/models";
 import { lockedHint, pickerSections } from "@/lib/ai/picker";
 import { sparksForCost } from "@/lib/billing/pricing";
@@ -13,7 +13,7 @@ function optionsFor(access: (spec: (typeof MODELS)[number]) => ModelAccess): Mod
     label: spec.label,
     blurb: spec.blurb,
     access: access(spec),
-    estimate: estimateRun(spec, DEFAULT_RUN_PROFILE, sparksForCost),
+    estimate: estimateRuns(spec, DEFAULT_RUN_PROFILES, sparksForCost),
   }));
 }
 
