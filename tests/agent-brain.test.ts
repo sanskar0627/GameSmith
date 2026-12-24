@@ -228,6 +228,23 @@ describe("history compaction", () => {
     expect(JSON.stringify(at7).length).toBeLessThan(JSON.stringify(messages).length * 0.6);
   });
 
+  it("keeps reads of unchanged files and drops reads that went stale", () => {
+    const read = (n: number, path: string): ModelMessage[] => [
+      { role: "assistant", content: [{ type: "tool-call", toolCallId: `r${n}`, toolName: "read_file", input: { path } }] },
+      { role: "tool", content: [{ type: "tool-result", toolCallId: `r${n}`, toolName: "read_file", output: { type: "json", value: { path, hash: "h", content: "x\n".repeat(400) } } }] },
+    ];
+    const edit: ModelMessage[] = [
+      { role: "assistant", content: [{ type: "tool-call", toolCallId: "e", toolName: "edit_file", input: { path: "a.ts", edits: [] } }] },
+      { role: "tool", content: [{ type: "tool-result", toolCallId: "e", toolName: "edit_file", output: { type: "json", value: { path: "a.ts" } } }] },
+    ];
+    const messages: ModelMessage[] = [{ role: "user", content: "go" }, ...read(1, "a.ts"), ...read(2, "b.ts"), ...edit, ...step(3), ...step(4), ...step(5), ...step(6), ...step(7)];
+    const out = compactSteps(messages, 1, 8);
+    const result = (m: ModelMessage) => JSON.stringify(m.content);
+    expect(result(out[2]!)).toMatch(/the file changed since/);
+    expect(result(out[4]!)).not.toMatch(/changed since/);
+    expect(result(out[4]!).length).toBeGreaterThan(700);
+  });
+
   it("marks only the last message as a cache breakpoint", () => {
     const out = withCacheBreakpoint([{ role: "user", content: "a" }, { role: "user", content: "b" }]);
     expect(out[0]!.providerOptions).toBeUndefined();

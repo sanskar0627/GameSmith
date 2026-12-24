@@ -79,8 +79,8 @@ function clean(file: string): string {
 export function agentTools(deps: ToolDeps) {
   const { gameId, sandbox } = deps;
   const step = deps.step ?? (() => 0);
-  /** What the model has seen in this run: path -> { hash, step }. */
-  const seen = new Map<string, { hash: string; step: number }>();
+  /** What the model has seen in this run: path -> { hash, step, how }. Reads stay in context; written bodies get elided. */
+  const seen = new Map<string, { hash: string; step: number; how: "read" | "write"; reads: number }>();
   const stillVisible = (atStep: number) => {
     const elided = Math.max(0, Math.floor((step() - KEEP_STEPS) / ELIDE_CHUNK) * ELIDE_CHUNK);
     return atStep >= elided;
@@ -96,7 +96,7 @@ export function agentTools(deps: ToolDeps) {
 
   const save = async (file: string, before: string, after: string) => {
     await sandbox.writeFile(gameId, file, new TextEncoder().encode(after));
-    seen.set(file, { hash: contentHash(after), step: step() });
+    seen.set(file, { hash: contentHash(after), step: step(), how: "write", reads: 0 });
     deps.onChange?.(file, after);
     return { path: file, ...lineChange(before, after), lines: after.split("\n").length };
   };
@@ -125,8 +125,17 @@ export function agentTools(deps: ToolDeps) {
         const hash = contentHash(text);
         const ranged = from !== undefined || to !== undefined;
         const known = seen.get(file);
-        if (!ranged && known && known.hash === hash && stillVisible(known.step)) {
-          return { path: file, hash, unchanged: true, note: "Unchanged since you last read or wrote it in this turn. Use that copy." };
+        if (!ranged && known && known.hash === hash && (known.how === "read" || stillVisible(known.step))) {
+          known.reads++;
+          return {
+            path: file,
+            hash,
+            unchanged: true,
+            note:
+              known.reads >= 2
+                ? "You already have this file, unchanged, earlier in this turn. Stop re-reading: write or edit the game code now."
+                : "Unchanged since you last read or wrote it in this turn. Use that copy.",
+          };
         }
         if (ranged) {
           const slice = sliceLines(text, from, to);
@@ -136,7 +145,7 @@ export function agentTools(deps: ToolDeps) {
             .join("\n");
           return { path: file, hash, from: slice.from, to: slice.to, totalLines: slice.total, content: numbered.slice(0, MAX_READ_CHARS) };
         }
-        seen.set(file, { hash, step: step() });
+        seen.set(file, { hash, step: step(), how: "read", reads: 0 });
         if (text.length > MAX_READ_CHARS) {
           return {
             path: file,

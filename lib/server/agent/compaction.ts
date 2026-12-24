@@ -12,10 +12,13 @@ import { estimateTokens } from "./usage";
  * message is summarized once).
  *
  * Within a run: every step re-sends the whole conversation, so file
- * contents the agent wrote or read many steps ago are paid for again and
- * again. Older steps keep their structure but drop bulky payloads. The
- * cut-off moves in chunks so the prompt prefix stays byte-identical for
- * several steps in a row and keeps hitting the provider's prompt cache.
+ * contents the agent wrote many steps ago are paid for again and again.
+ * Older steps drop the bodies of files the agent wrote, and of reads that
+ * went stale because the file changed afterwards. Reads of unchanged files
+ * are kept: dropping them makes models re-read in a loop (seen with real
+ * models), and with prompt caching they cost a tenth anyway. The cut-off
+ * moves in chunks so the prefix stays byte-identical for several steps and
+ * keeps hitting the provider's prompt cache.
  */
 
 export type HistoryWindow = {
@@ -134,18 +137,42 @@ function elideAssistant(content: AssistantContent): AssistantContent {
   });
 }
 
-function elideTool(content: ToolContent): ToolContent {
+function elideTool(content: ToolContent, staleReads: Set<string>): ToolContent {
   return content.map((part) => {
-    if (part.type !== "tool-result" || part.toolName !== "read_file") return part;
+    if (part.type !== "tool-result" || part.toolName !== "read_file" || !staleReads.has(part.toolCallId)) return part;
     const output = part.output;
     if (output.type !== "json" || !output.value || typeof output.value !== "object") return part;
     const value = output.value as Record<string, unknown>;
     if (typeof value.content !== "string" || value.content.length <= BULKY) return part;
     return {
       ...part,
-      output: { type: "json", value: { path: String(value.path ?? ""), hash: String(value.hash ?? ""), note: `[${lineCount(value.content)} lines read earlier in this turn; content omitted. Re-read if you still need exact text.]` } },
+      output: {
+        type: "json",
+        value: { path: String(value.path ?? ""), hash: String(value.hash ?? ""), note: `[${lineCount(value.content)} lines read earlier; the file changed since. Read it again if you need exact text.]` },
+      },
     };
   });
+}
+
+/** read_file calls whose file was written or edited later in the run (their content is stale). */
+function staleReadIds(messages: ModelMessage[], initialCount: number): Set<string> {
+  const lastRead = new Map<string, string[]>();
+  const stale = new Set<string>();
+  for (let i = initialCount; i < messages.length; i++) {
+    const m = messages[i]!;
+    if (m.role !== "assistant" || !Array.isArray(m.content)) continue;
+    for (const part of m.content) {
+      if (part.type !== "tool-call") continue;
+      const path = String((part.input as { path?: unknown } | undefined)?.path ?? "").replace(/^\.\//, "");
+      if (!path) continue;
+      if (part.toolName === "read_file") lastRead.set(path, [...(lastRead.get(path) ?? []), part.toolCallId]);
+      else if (["write_file", "edit_file", "replace_text", "delete_file"].includes(part.toolName)) {
+        for (const id of lastRead.get(path) ?? []) stale.add(id);
+        lastRead.delete(path);
+      }
+    }
+  }
+  return stale;
 }
 
 /**
@@ -156,6 +183,7 @@ function elideTool(content: ToolContent): ToolContent {
 export function compactSteps(messages: ModelMessage[], initialCount: number, stepNumber: number): ModelMessage[] {
   const elideSteps = Math.max(0, Math.floor((stepNumber - KEEP_STEPS) / ELIDE_CHUNK) * ELIDE_CHUNK);
   if (elideSteps === 0) return messages;
+  const stale = staleReadIds(messages, initialCount);
   let step = -1;
   let changed = false;
   const out = messages.map((message, index) => {
@@ -168,7 +196,7 @@ export function compactSteps(messages: ModelMessage[], initialCount: number, ste
     }
     if (message.role === "tool") {
       changed = true;
-      return { ...message, content: elideTool(message.content) };
+      return { ...message, content: elideTool(message.content, stale) };
     }
     return message;
   });

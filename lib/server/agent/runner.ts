@@ -93,6 +93,8 @@ const DELTA_FLUSH_MS = 40;
 const BUILD_STEPS = ["Reading the project", "Writing code", "Playtesting", "Saving the version"];
 /** Consecutive failing tool calls before the run stops (no infinite fix loops). */
 const MAX_TOOL_FAILURES = 6;
+/** Consecutive steps without writing anything before the run stops (re-reading loops). */
+const MAX_IDLE_STEPS = 18;
 /** Summaries of aged-out turns go to the helper model above this size; below it, extractive is enough. */
 const MODEL_SUMMARY_MIN_TOKENS = 1_500;
 
@@ -491,8 +493,13 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   };
   let toolFailures = 0;
   let stuck = false;
-  const notStuck: StopCondition<ReturnType<typeof agentTools>> = () => {
-    stuck = toolFailures >= MAX_TOOL_FAILURES;
+  let idleSteps = 0;
+  const notStuck: StopCondition<ReturnType<typeof agentTools>> = ({ steps: done }) => {
+    // Steps that only look around (reads, lists) without writing or saving: a model stuck re-reading.
+    const last = done.at(-1);
+    const progressed = last?.toolCalls.some((c) => WRITE_TOOLS.has(c.toolName) || c.toolName === "checkpoint" || c.toolName === "update_plan") ?? false;
+    idleSteps = progressed ? 0 : idleSteps + 1;
+    stuck = toolFailures >= MAX_TOOL_FAILURES || idleSteps >= MAX_IDLE_STEPS;
     return stuck;
   };
 
@@ -680,7 +687,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   } else if (outOfSparks) {
     pushPart({ type: "notice", text: "Paused: this run used up its sparks. Top up or switch to your own API key to continue." });
   } else if (stuck) {
-    pushPart({ type: "notice", text: "Stopped after several failed edits in a row. Ask again and Smith will take a fresh look." });
+    pushPart({ type: "notice", text: "Stopped: Smith was going in circles (failed edits or re-reading without changes). Ask again and it will take a fresh look." });
   }
   if (changed.size > 0) {
     pushPart({ type: "notice", text: "Some changes are live in the preview but not saved as a version yet." });

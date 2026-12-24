@@ -273,6 +273,19 @@ describe("memory and context", () => {
     expect(results).toContain("2| export const world = 1;");
   });
 
+  it("tells a model that keeps re-reading to stop, and stops a run that never writes", async () => {
+    const game = await createGame("user_a");
+    sandbox.files.set("src/game/world.ts", "export const world = 1;\n");
+    const reread = [call("r", "read_file", { path: "src/game/world.ts" }), finish("tool-calls")];
+    const { model, calls } = scriptedModel(Array.from({ length: 30 }, () => reread));
+    use(model);
+    await createRun("user_a", game.id, { kind: "prompt", text: "look" });
+    await settled();
+    expect(calls()).toBe(18);
+    expect(toolResultFor(model.doStreamCalls[3]!.prompt, "read_file")).toContain("Stop re-reading");
+    expect((await lastAssistant(game.id)).at(-1)).toMatchObject({ type: "notice", text: expect.stringMatching(/going in circles/) });
+  });
+
   it("stops after repeated failing edits instead of looping", async () => {
     const game = await createGame("user_a");
     const bad = [call("e", "edit_file", { path: "src/main.ts", edits: [{ find: "nope", replace: "x" }] }), finish("tool-calls")];
@@ -282,7 +295,7 @@ describe("memory and context", () => {
     await settled();
     expect(calls()).toBe(6);
     const parts = await lastAssistant(game.id);
-    expect(parts.at(-1)).toMatchObject({ type: "notice", text: expect.stringMatching(/failed edits in a row/) });
+    expect(parts.at(-1)).toMatchObject({ type: "notice", text: expect.stringMatching(/going in circles/) });
     const [run] = await db().select().from(agentRuns).where(eq(agentRuns.id, runId));
     expect(run.status).toBe("settled");
   });
