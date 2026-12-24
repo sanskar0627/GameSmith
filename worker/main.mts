@@ -19,6 +19,8 @@ const { QUEUE_NAME, closeAgentConnections, redisOptions, runBus } = await import
 const { executeRun } = await import("@/lib/server/agent/runner");
 const { sweepStaleRuns } = await import("@/lib/server/agent/service");
 const { reportError } = await import("@/lib/observability/report");
+// stores: app store shipping jobs (Android builds, mobile playtests, store screenshots).
+const { SHIP_QUEUE, executeShipJob, sweepStaleBuilds, closeShipQueue } = await import("@/lib/server/ship/jobs");
 
 const env = serverEnv();
 if (env.AGENT_QUEUE !== "redis") {
@@ -46,10 +48,19 @@ const worker = new Worker<{ runId: string }>(
 );
 
 worker.on("failed", (job, error) => void reportError(error, { source: "worker", tags: { runId: job?.data.runId } }));
+
+// One ship job at a time: Gradle and headless Chrome are heavy, and the builder takes one build at a time.
+const shipWorker = new Worker(SHIP_QUEUE, async (job) => executeShipJob(job.data), {
+  connection: redisOptions(),
+  concurrency: 1,
+  lockDuration: 60_000,
+  maxStalledCount: 0,
+});
+shipWorker.on("failed", (job, error) => void reportError(error, { source: "worker", tags: { shipJob: job?.name } }));
 worker.on("ready", () => console.log(`[worker] waiting for runs (concurrency ${env.AGENT_CONCURRENCY})`));
 
 const sweep = () =>
-  sweepStaleRuns().then(
+  Promise.all([sweepStaleRuns(), sweepStaleBuilds().catch(() => 0)]).then(([n]) => n).then(
     (n) => n && console.log(`[worker] failed ${n} stale run(s)`),
     (error) => console.error("[worker] sweep failed", error),
   );
@@ -72,6 +83,8 @@ async function shutdown(signal: string) {
   // Ask running agents to stop; each saves what it has and settles its sparks.
   await Promise.all([...active].map((runId) => runBus().cancel(runId)));
   await worker.close();
+  await shipWorker.close();
+  await closeShipQueue();
   await closeAgentConnections();
   process.exit(0);
 }

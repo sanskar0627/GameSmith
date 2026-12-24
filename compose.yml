@@ -102,7 +102,37 @@ services:
       sandbox-manager:
         condition: service_healthy
 
+  # Android builder (builders/android): signed AAB + APK from a game's published
+  # build. Offline at job time, one build at a time. Reached only over its
+  # internal network; locally the dev server talks to it on 127.0.0.1:4200.
+  #   docker compose --env-file .env.local --profile android up -d android-builder
+  android-builder:
+    image: gamesmith-android-builder:latest
+    build:
+      context: .
+      dockerfile: builders/android/Dockerfile
+    container_name: gamesmith-android-builder
+    profiles: ["android"]
+    restart: unless-stopped
+    environment:
+      BUILDER_TOKEN: ${ANDROID_BUILDER_TOKEN:-}
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,exec
+      - /work:size=2g,uid=10001,gid=10001,mode=0700,exec
+    volumes:
+      - android-gradle:/opt/gradle-home
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 3g
+    memswap_limit: 3g
+    cpus: 2
+    pids_limit: 512
+    ports:
+      - "127.0.0.1:4200:4200"
+
 volumes:
   pgdata:
   redisdata:
   snapshots:
+  android-gradle:
