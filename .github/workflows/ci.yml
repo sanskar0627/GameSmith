@@ -1,0 +1,193 @@
+name: CI
+
+on:
+  push:
+    branches: [main, production]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  # Public, syntactically valid placeholder so builds work on forks and PRs.
+  # Set the repository variable to build with the real (public) key.
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || 'pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk' }}
+
+jobs:
+  check:
+    name: Lint and typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Route types (LayoutProps, PageProps)
+        run: npx next typegen
+      - run: npm run typecheck
+      - run: npm run lint
+
+  test:
+    name: Tests (Postgres + Redis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: gamesmith
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: gamesmith_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U gamesmith -d gamesmith_test"
+          --health-interval 3s --health-timeout 3s --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://gamesmith:ci-only-password@localhost:5432/gamesmith_test
+      # Turns on the Redis integration tests (agent queue, rate limits, health).
+      TEST_REDIS_URL: redis://localhost:6379/15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx vitest run
+
+  sandbox:
+    name: Sandbox manager
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sandbox/manager
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sandbox/manager/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  build:
+    name: Next build and worker bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run build:worker
+
+  images:
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [check, test, sandbox, build]
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Images are pushed to GHCR only from main/production, and only once the
+      # production public settings exist as repository variables (they are
+      # baked into the app image at build time).
+      PUBLISH: ${{ github.event_name == 'push' && vars.NEXT_PUBLIC_APP_URL != '' && vars.SANDBOX_PREVIEW_ORIGIN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image names
+        id: names
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "prefix=$repo" >> "$GITHUB_OUTPUT"
+          echo "sha=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - name: App image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: app
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: |
+            ${{ steps.names.outputs.prefix }}/app:${{ steps.names.outputs.sha }}
+            ${{ steps.names.outputs.prefix }}/app:${{ github.ref_name }}
+          build-args: |
+            NEXT_PUBLIC_APP_URL=${{ vars.NEXT_PUBLIC_APP_URL || 'https://gamesmith.example' }}
+            NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${{ env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+            SANDBOX_PREVIEW_ORIGIN=${{ vars.SANDBOX_PREVIEW_ORIGIN || 'https://preview.gsbox.example' }}
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,mode=max,scope=app
+      - name: Worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: worker
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: |
+            ${{ steps.names.outputs.prefix }}/worker:${{ steps.names.outputs.sha }}
+            ${{ steps.names.outputs.prefix }}/worker:${{ github.ref_name }}
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,mode=max,scope=worker
+      - name: Postgres image (pgBackRest)
+        uses: docker/build-push-action@v6
+        with:
+          context: deploy/postgres
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: |
+            ${{ steps.names.outputs.prefix }}/postgres:${{ steps.names.outputs.sha }}
+            ${{ steps.names.outputs.prefix }}/postgres:${{ github.ref_name }}
+          cache-from: type=gha,scope=postgres
+          cache-to: type=gha,mode=max,scope=postgres
+      - name: Sandbox manager image
+        uses: docker/build-push-action@v6
+        with:
+          context: sandbox/manager
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: |
+            ${{ steps.names.outputs.prefix }}/sandbox-manager:${{ steps.names.outputs.sha }}
+            ${{ steps.names.outputs.prefix }}/sandbox-manager:${{ github.ref_name }}
+          cache-from: type=gha,scope=sandbox-manager
+          cache-to: type=gha,mode=max,scope=sandbox-manager
+      - name: Sandbox image
+        uses: docker/build-push-action@v6
+        with:
+          context: sandbox/template
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: |
+            ${{ steps.names.outputs.prefix }}/sandbox:${{ steps.names.outputs.sha }}
+            ${{ steps.names.outputs.prefix }}/sandbox:${{ github.ref_name }}
+          cache-from: type=gha,scope=sandbox
+          cache-to: type=gha,mode=max,scope=sandbox
+      - name: Image sizes
+        if: env.PUBLISH != 'true'
+        run: docker image ls
