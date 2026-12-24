@@ -41,6 +41,7 @@ export interface Driver {
 }
 
 const SANDBOX_PORT = 5173;
+const GATEWAY_MODE = "com.docker.network.bridge.gateway_mode_ipv4";
 
 function isStatus(error: unknown, code: number): boolean {
   return typeof error === "object" && error !== null && (error as { statusCode?: number }).statusCode === code;
@@ -62,19 +63,37 @@ export class DockerDriver implements Driver {
 
   /**
    * Each sandbox gets its own `internal` network: no route to the internet,
-   * the host, Postgres or other sandboxes. Only the preview proxy joins it.
+   * Postgres or other sandboxes. Only the preview proxy joins it. The bridge
+   * also gets no host address (`gateway_mode_ipv4=isolated`): an internal
+   * network still gives the host an IP on the bridge, and anything the host
+   * serves on 0.0.0.0 (sshd, published container ports) would answer there.
    */
+  private networkOptions(): Record<string, string> {
+    return this.config.isolateGateway === false ? {} : { [GATEWAY_MODE]: "isolated" };
+  }
+
   private async ensureNetwork(gameId: string) {
     const name = names.network(gameId);
     const network = this.docker.getNetwork(name);
+    let info: { Options?: Record<string, string> } | null = null;
     try {
-      await network.inspect();
+      info = (await network.inspect()) as { Options?: Record<string, string> };
     } catch (error) {
       if (!isStatus(error, 404)) throw error;
+    }
+    const wanted = this.networkOptions()[GATEWAY_MODE];
+    if (info && wanted && info.Options?.[GATEWAY_MODE] !== wanted) {
+      // Left over from an older manager, with a host gateway: replace it.
+      await network.disconnect({ Container: this.config.proxyContainer, Force: true }).catch(() => {});
+      await network.remove();
+      info = null;
+    }
+    if (!info) {
       await this.docker.createNetwork({
         Name: name,
         Driver: "bridge",
         Internal: true,
+        Options: this.networkOptions(),
         Labels: { [this.label]: gameId },
       });
     }
@@ -125,17 +144,16 @@ export class DockerDriver implements Driver {
 
   async start(spec: StartSpec): Promise<void> {
     const { gameId } = spec;
-    await this.ensureNetwork(gameId);
-    await this.docker.createVolume({ Name: names.volume(gameId), Labels: { [this.label]: gameId } });
-
     // A leftover container (crash, manager restart) is replaced: a new start
-    // always gets a new preview secret.
+    // always gets a new preview secret. Removed first so its network can be replaced.
     const old = this.docker.getContainer(names.container(gameId));
     try {
       await old.remove({ force: true });
     } catch (error) {
       if (!isStatus(error, 404)) throw error;
     }
+    await this.ensureNetwork(gameId);
+    await this.docker.createVolume({ Name: names.volume(gameId), Labels: { [this.label]: gameId } });
 
     const container = await this.docker.createContainer(this.buildContainerOptions(spec));
     if (spec.restore) {
