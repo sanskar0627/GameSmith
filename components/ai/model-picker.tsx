@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, ChevronDown, KeyRound } from "lucide-react";
+import { BarChart3, ChevronDown, KeyRound, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,10 +15,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { formatUsdRange } from "@/lib/ai/cost";
-import { getModel, PROVIDER_INFO, type ChatProviderId, type ModelAccess, type ModelOption } from "@/lib/ai/models";
+import { getModel, PROVIDER_INFO, type ModelAccess, type ModelOption } from "@/lib/ai/models";
+import { lockedHint, pickerSections } from "@/lib/ai/picker";
 import { cn } from "@/lib/utils";
-
-const ORDER: ChatProviderId[] = ["anthropic", "openai", "openrouter"];
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
@@ -35,17 +34,9 @@ export function estimateText(option: ModelOption, short = false): string {
 }
 
 function accessLabel(access: ModelAccess): string {
-  if (access.kind === "byok") return "Your key";
-  if (access.kind === "credits") return "Sparks";
-  return "Needs key";
+  return access.kind === "byok" ? "Your key" : "Sparks";
 }
 
-/**
- * Model picker for the composers. Options come from the server
- * (listModelOptions), so availability reflects the user's saved keys.
- * Locked models stay visible but can't be picked; the footer links to
- * Settings > API keys.
- */
 export function ModelPicker({
   options,
   value,
@@ -64,18 +55,7 @@ export function ModelPicker({
 }) {
   // Games can still store a retired id; show the model it now maps to.
   const current = options.find((o) => o.id === value) ?? options.find((o) => o.id === getModel(value)?.id);
-  const groups = [
-    ...ORDER.map((provider) => ({
-      key: provider,
-      label: PROVIDER_INFO[provider].label,
-      models: options.filter((o) => o.provider === provider && !o.custom),
-    })),
-    {
-      key: "custom",
-      label: "Your OpenRouter models",
-      models: options.filter((o) => o.custom),
-    },
-  ].filter((g) => g.models.length > 0);
+  const { usable, locked } = pickerSections(options);
   const estimate = current ? estimateText(current) : "";
   const shortEstimate = current ? estimateText(current, true) : "";
 
@@ -99,46 +79,61 @@ export function ModelPicker({
           <ChevronDown className="size-3.5 opacity-70" />
         </DropdownMenuTrigger>
         <DropdownMenuContent side={side} align="start" className="w-96 max-w-[calc(100vw-2rem)]">
-          <DropdownMenuRadioGroup value={current?.id ?? value} onValueChange={(next: string) => onChange(next)}>
-            {groups.map((group, i) => (
-              <DropdownMenuGroup key={group.key}>
-                {i > 0 && <DropdownMenuSeparator />}
-                <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
-                {group.models.map((model) => {
-                  const locked = model.access.kind === "locked";
-                  return (
-                    <DropdownMenuRadioItem
-                      key={model.id}
-                      value={model.id}
-                      disabled={locked}
-                      closeOnClick
-                      className="items-start py-1.5"
-                    >
+          {usable.length > 0 && (
+            <DropdownMenuRadioGroup value={current?.id ?? value} onValueChange={(next: string) => onChange(next)}>
+              {usable.map((group, i) => (
+                <DropdownMenuGroup key={group.key}>
+                  {i > 0 && <DropdownMenuSeparator />}
+                  <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+                  {group.models.map((model) => (
+                    <DropdownMenuRadioItem key={model.id} value={model.id} closeOnClick className="items-start py-1.5">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{model.label}</span>
                         <span className="block truncate text-[12px] text-muted-foreground">{model.blurb}</span>
-                        {!locked && (
-                          <span className="block truncate text-[11px] text-muted-foreground tabular-nums">
-                            {estimateText(model, true)} a message
-                          </span>
-                        )}
+                        <span className="block truncate text-[11px] text-muted-foreground tabular-nums">{estimateText(model, true)} a message</span>
                       </span>
                       <span
                         className={cn(
                           "mt-0.5 shrink-0 rounded-sm px-1.5 py-px font-pixel text-micro tracking-[0.08em] uppercase",
-                          model.access.kind === "byok" && "bg-ember-soft text-ember-text",
-                          model.access.kind === "credits" && "border border-border text-muted-foreground",
-                          locked && "text-muted-foreground",
+                          model.access.kind === "byok" ? "bg-ember-soft text-ember-text" : "border border-border text-muted-foreground",
                         )}
                       >
                         {accessLabel(model.access)}
                       </span>
                     </DropdownMenuRadioItem>
-                  );
-                })}
-              </DropdownMenuGroup>
-            ))}
-          </DropdownMenuRadioGroup>
+                  ))}
+                </DropdownMenuGroup>
+              ))}
+            </DropdownMenuRadioGroup>
+          )}
+          {locked.length > 0 && (
+            <DropdownMenuGroup>
+              {usable.length > 0 && <DropdownMenuSeparator />}
+              <DropdownMenuLabel>{usable.length > 0 ? "Needs your API key" : "Add an API key to start"}</DropdownMenuLabel>
+              {locked.flatMap((group) =>
+                group.models.map((model) => (
+                  <DropdownMenuLinkItem
+                    key={model.id}
+                    render={<Link href="/settings/keys" />}
+                    aria-label={`${model.label}. ${lockedHint(model)}`}
+                    className="items-start py-1.5"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 truncate text-muted-foreground">
+                        <Lock className="size-3" aria-hidden />
+                        {model.label}
+                      </span>
+                      <span className="block truncate text-[12px] text-muted-foreground">{lockedHint(model)}</span>
+                    </span>
+                    <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-sm border border-ember/40 px-1.5 py-px font-pixel text-micro tracking-[0.08em] text-ember-text uppercase">
+                      <KeyRound className="size-3" aria-hidden />
+                      Add key
+                    </span>
+                  </DropdownMenuLinkItem>
+                )),
+              )}
+            </DropdownMenuGroup>
+          )}
           <DropdownMenuSeparator />
           {estimate && (
             <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
