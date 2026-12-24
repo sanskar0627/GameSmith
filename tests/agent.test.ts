@@ -36,7 +36,7 @@ let bus: MemoryBus;
 let sandbox: ReturnType<typeof fakeSandbox>;
 let running: Promise<unknown>[];
 
-function useModel(model: ReturnType<typeof scriptedModel>["model"], options: { cancelPollMs?: number } = {}) {
+function useModel(model: ReturnType<typeof scriptedModel>["model"], options: { cancelPollMs?: number; maxSteps?: number } = {}) {
   setAgentRuntimeForTests({
     bus,
     inline: (runId) => {
@@ -158,6 +158,20 @@ describe("agent runs", () => {
     await settled();
     expect(second.calls()).toBe(1);
     expect(await assistantParts(game.id)).toContainEqual(expect.objectContaining({ type: "notice", text: expect.stringContaining("used up its sparks") }));
+  });
+
+  it("says so when a run hits the step limit without saving", async () => {
+    const game = await setup();
+    const { model } = scriptedModel([
+      [call("c1", "write_file", { path: "src/a.ts", content: "a" }), finish("tool-calls", 100, 10)],
+      [call("c2", "write_file", { path: "src/b.ts", content: "b" }), finish("tool-calls", 100, 10)],
+      [call("c3", "write_file", { path: "src/c.ts", content: "c" }), finish("tool-calls", 100, 10)],
+    ]);
+    useModel(model, { maxSteps: 2 });
+    await createRun("user_a", game.id, { kind: "prompt", text: "Build it" });
+    await settled();
+    const notices = (await assistantParts(game.id)).filter((p) => p.type === "notice").map((p) => (p.type === "notice" ? p.text : ""));
+    expect(notices).toContain('Paused after 2 steps without a saved version. Say "keep going" and Smith picks up where it left off.');
   });
 
   it("charges nothing on the user's own key", async () => {

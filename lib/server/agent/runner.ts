@@ -800,6 +800,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     pushPart({ type: "notice", text: "Paused: this run used up its sparks. Top up or switch to your own API key to continue." });
   } else if (stuck) {
     pushPart({ type: "notice", text: "Stopped: Smith was going in circles (failed edits or re-reading without changes). Ask again and it will take a fresh look." });
+  } else if (stepCount >= maxSteps && saves === 0) {
+    pushPart({ type: "notice", text: `Paused after ${maxSteps} steps without a saved version. Say "keep going" and Smith picks up where it left off.` });
   }
   if (changed.size > 0) {
     pushPart({ type: "notice", text: "Some changes are live in the preview but not saved as a version yet." });
