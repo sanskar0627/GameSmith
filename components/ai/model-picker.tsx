@@ -157,7 +157,7 @@ export function ModelPicker({
         </DropdownMenuContent>
       </DropdownMenu>
       {shortEstimate && (
-        <span className="hidden truncate text-[12px] text-muted-foreground tabular-nums sm:inline" aria-hidden>
+        <span className="hidden truncate text-[12px] text-muted-foreground tabular-nums @md:inline" aria-hidden>
           {shortEstimate}
         </span>
       )}

@@ -96,7 +96,7 @@ export function NewGameComposer({
           placeholder="A knight crossing floating islands, collecting crystals before the sun sets…"
           className="min-h-24 resize-none border-0 bg-transparent px-2.5 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
         />
-        <div className="flex items-center justify-between gap-2 px-1 pt-1">
+        <div className="@container flex items-center justify-between gap-2 px-1 pt-1">
           <ModelPicker options={models} value={model} onChange={setModel} disabled={pending} side="bottom" />
           <span className="ml-auto hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
             <Kbd>⌘</Kbd>
