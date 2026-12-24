@@ -6,7 +6,15 @@
  */
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let muted = typeof localStorage !== "undefined" && localStorage.getItem("gs-muted") === "1";
+function storedMute(): boolean {
+  try {
+    return globalThis.localStorage?.getItem("gs-muted") === "1";
+  } catch {
+    return false;
+  }
+}
+
+let muted = storedMute();
 
 export function audioContext(): AudioContext | null {
   if (!ctx && typeof AudioContext !== "undefined") {
@@ -33,13 +41,18 @@ if (typeof window !== "undefined") {
   });
 }
 
+function rememberMute(value: boolean) {
+  try {
+    globalThis.localStorage?.setItem("gs-muted", value ? "1" : "0");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function setMuted(value: boolean) {
   muted = value;
-  try {
-    localStorage.setItem("gs-muted", value ? "1" : "0");
-  } catch {
-    /* storage can be blocked in iframes */
-  }
+  rememberMute(value);
   if (master) master.gain.value = value ? 0 : 1;
 }
 
