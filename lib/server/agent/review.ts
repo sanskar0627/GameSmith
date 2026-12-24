@@ -58,7 +58,7 @@ export async function reviewScreenshots(input: {
               type: "text",
               text: `Art direction: ${input.plan?.artDirection ?? "not specified"}. Genre: ${input.plan?.genre ?? "unknown"}. First image: after starting; second: while playing.`,
             },
-            ...input.screenshots.slice(0, 2).map((data) => ({ type: "image" as const, image: data, mediaType: "image/png" })),
+            ...input.screenshots.slice(0, 2).map((data) => ({ type: "file" as const, data, mediaType: "image/png" })),
           ],
         },
       ],

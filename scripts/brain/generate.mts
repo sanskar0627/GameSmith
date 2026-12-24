@@ -5,7 +5,7 @@
  * or a scripted fake model that writes a reference game through the tools.
  *
  *   DATABASE_URL=postgres://.../gamesmith_test_a \
- *   npx tsx --conditions=react-server scripts/brain/generate.mts <name> "<prompt>" [--model openrouter/x-ai/grok-4.7] [--edit "<follow-up>"] [--fake <fixture>]
+ *   npx tsx --conditions=react-server scripts/brain/generate.mts <name> "<prompt>" [--model openrouter/x-ai/grok-4.7] [--edit "<follow-up>"] [--fake <fixture>] [--game <id> (continue an existing game: prompt is the edit)]
  *
  * Writes results/<name>.json and screenshots under PLAYTEST_SHOTS_DIR.
  * Dev tool only: never point it at a production database.
@@ -50,17 +50,22 @@ const { effectiveInputTokens } = await import("@/lib/server/agent/usage");
 type RunUsage = import("@/lib/server/agent/usage").RunUsage;
 type MessagePart = import("@/lib/workspace/types").MessagePart;
 
-const userId = `user_gen_${name}`;
-await db().delete(users).where(eq(users.id, userId));
-await db().insert(users).values({ id: userId, email: `${name}@gen.test`, name });
+const existing = flag("--game");
+const userId = existing ? (await db().select().from(games).where(eq(games.id, existing)))[0]!.ownerId : `user_gen_${name}`;
+if (!existing) {
+  await db().delete(users).where(eq(users.id, userId));
+  await db().insert(users).values({ id: userId, email: `${name}@gen.test`, name });
+}
 const key = process.env.PLATFORM_OPENROUTER_API_KEY;
-if (!fake) {
+if (!fake && !existing) {
   if (!key) throw new Error("PLATFORM_OPENROUTER_API_KEY is not set");
   // BYOK: the run uses the key as the player's own (0 sparks), exercising the BYOK path.
   await saveProviderKey(userId, "openrouter", key, { verify: async () => ({ ok: true }) });
 }
-const [game] = await db().insert(games).values({ ownerId: userId, title: name, pitch: prompt.slice(0, 280), modelId }).returning();
-await db().insert(messages).values({ gameId: game!.id, role: "user", parts: [{ type: "text", text: prompt }] });
+const [game] = existing
+  ? await db().select().from(games).where(eq(games.id, existing))
+  : await db().insert(games).values({ ownerId: userId, title: name, pitch: prompt.slice(0, 280), modelId }).returning();
+if (!existing) await db().insert(messages).values({ gameId: game!.id, role: "user", parts: [{ type: "text", text: prompt }] });
 
 const bus = new MemoryBus();
 const usages: { runId: string; usage: RunUsage }[] = [];
@@ -146,7 +151,7 @@ async function turn(input: Parameters<typeof createRun>[2], label: string) {
   return parts;
 }
 
-let parts = await turn({ kind: "resume" }, "first prompt");
+let parts = existing ? await turn({ kind: "prompt", text: prompt }, `edit: ${prompt}`) : await turn({ kind: "resume" }, "first prompt");
 for (let i = 1; i < maxRuns; i++) {
   const ask = parts.find((p): p is Extract<MessagePart, { type: "ask" }> => p.type === "ask" && !p.answer);
   const brief = parts.find((p) => p.type === "brief" && p.status === "proposed");
