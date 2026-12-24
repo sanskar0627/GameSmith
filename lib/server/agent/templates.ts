@@ -45,6 +45,7 @@ export type GameTemplate = {
   editable?: string[];
   context?: string[];
   checklist?: ChecklistItem[];
+  touch?: boolean;
   version: string;
   doc: string;
   files: TemplateFile[];
@@ -86,6 +87,10 @@ export function readTemplates(filesDir: string): TemplateBundle {
 
 export function listTemplates(bundle: TemplateBundle = bundled as TemplateBundle): GameTemplate[] {
   return bundle.templates;
+}
+
+export function touchTemplates(bundle: TemplateBundle = bundled as TemplateBundle): GameTemplate[] {
+  return bundle.templates.filter((t) => t.touch === true);
 }
 
 export function getTemplate(id: string, bundle: TemplateBundle = bundled as TemplateBundle): GameTemplate | undefined {

@@ -2,6 +2,8 @@ import "server-only";
 
 import { isMobileTarget, normalizeTargets, type Orientation, type Target } from "@/lib/games/targets";
 
+import { touchTemplates, type GameTemplate } from "./templates";
+
 /**
  * Platform-specific instructions for Smith, appended to the system prompt
  * (lib/server/agent/prompt.ts) based on where the player said the game will
@@ -48,14 +50,24 @@ This game ships as a native app.${web} App reviewers reject games that feel like
 - A pause button: pauseButton(togglePause) from the kit. Pausing shows a small menu with Resume and Restart. Open it automatically when onPause fires.
 - A start screen with the game's name and a big "Tap to play" (this first tap also unlocks audio), a game-over screen with the score and "Play again". No dead ends.
 - 60 fps on a mid-range phone: at most ~100 draw calls (merge or instance repeated meshes), at most one shadow-casting light with a 1024 shadow map, no post-processing passes, particles capped around 300, textures 1024px or smaller, clamp dt to 1/20 s. Antialias may stay on because the pixel ratio is capped.
-- Fully offline: no network at all (already true here). Save progress and best scores with localStorage.
+- Must play fully offline. Keep progress and best scores with services.save / services.load and services.submitScore from the kit: they sync when online, queue when offline and fall back to the device, so nothing is lost on a phone or a published page.
 - Never rely on window.alert/confirm/prompt, text selection, or browser chrome like the back button.`;
 }
 
 /** Lines the brief must cover for mobile games (shown to Smith alongside propose_brief). */
-export function briefAdditions(targets: readonly Target[] | null | undefined, orientation: Orientation | null | undefined): string {
+export function briefAdditions(
+  targets: readonly Target[] | null | undefined,
+  orientation: Orientation | null | undefined,
+  templates: readonly GameTemplate[] = touchTemplates(),
+): string {
   const list = normalizeTargets(targets);
   if (!isMobileTarget(list)) return "";
+  const held = orientation === "portrait" ? "portrait" : orientation === "both" ? "any orientation" : "landscape";
+  const ready = templates.length
+    ? `
+
+Touch-ready starting points: ${templates.map((t) => `${t.name} (${t.genres.join(", ")})`).join("; ")}. ${templates.length === 1 ? "It already has" : "They already have"} swipe and tap controls, safe areas and phone performance tuning. If the player's idea fits one, lean the brief toward it and say in the feel line that it starts from GameSmith's touch-ready ${templates.length === 1 ? templates[0]!.name.toLowerCase() : "template"}. If the idea doesn't fit, keep the player's idea and say the touch controls are designed for it.`
+    : "";
   return `
-When you call propose_brief for this game, the controls list must describe the TOUCH controls first (for example keys: ["Left thumb"], action: "Move"; keys: ["Tap right side"], action: "Jump"), then keyboard. The feel line should mention it is built for ${orientation === "portrait" ? "portrait" : orientation === "both" ? "any orientation" : "landscape"} phones.`;
+When you call propose_brief for this game, the controls list must describe the TOUCH controls first (for example keys: ["Left thumb"], action: "Move"; keys: ["Tap right side"], action: "Jump"), then keyboard. The feel line should mention it is built for ${held} phones.${ready}`;
 }

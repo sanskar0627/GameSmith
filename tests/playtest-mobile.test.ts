@@ -93,7 +93,7 @@ describe("target-specific prompt", () => {
     expect(text).not.toContain("App Store");
     expect(text).toContain('setupMobile({ orientation: "portrait"');
     expect(text).toContain("PORTRAIT");
-    for (const needle of ["VirtualJoystick", "TouchButton", "onSwipe", "safePadding()", "hudFontSize()", "pauseButton", "Tap to play", "draw calls", "localStorage", "keyboard and mouse must keep working"]) {
+    for (const needle of ["VirtualJoystick", "TouchButton", "onSwipe", "safePadding()", "hudFontSize()", "pauseButton", "Tap to play", "draw calls", "services.save", "keyboard and mouse must keep working"]) {
       expect(text).toContain(needle);
     }
   });

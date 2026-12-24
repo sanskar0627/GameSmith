@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Hand } from "lucide-react";
 import { ModelPicker } from "@/components/ai/model-picker";
 import { PlatformPicker } from "@/components/ship/platform-picker";
 import { useModKey } from "@/hooks/use-mod-key";
@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Textarea } from "@/components/ui/textarea";
 import type { ModelOption } from "@/lib/ai/models";
-import type { Orientation, Target } from "@/lib/games/targets";
+import { isMobileTarget, type Orientation, type Target } from "@/lib/games/targets";
+import { TOUCH_IDEAS, TOUCH_TEMPLATE_NOTE } from "@/lib/games/touch-ideas";
 import { createGameAction } from "@/lib/server/games/actions";
 
 const IDEAS = [
@@ -44,13 +45,17 @@ export function NewGameComposer({
   const [value, setValue] = useState(initialPrompt);
   const modKey = useModKey();
   const [model, setModel] = useState(initialModel);
-  // Asked up front: it changes what Smith builds (touch controls, safe areas, phone performance).
   const [where, setWhere] = useState<{ targets: Target[]; orientation: Orientation }>({ targets: ["web"], orientation: "landscape" });
   const router = useRouter();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const empty = value.trim().length === 0;
+  const mobile = isMobileTarget(where.targets);
+  const pick = (prompt: string) => {
+    setValue(prompt);
+    ref.current?.focus();
+  };
 
   const submit = () => {
     if (empty || pending) return;
@@ -123,14 +128,24 @@ export function NewGameComposer({
       )}
 
       <div className="mt-4 flex flex-wrap justify-center gap-2">
+        {mobile &&
+          TOUCH_IDEAS.map((idea) => (
+            <button
+              key={idea.label}
+              type="button"
+              onClick={() => pick(idea.prompt)}
+              className="inline-flex items-center gap-1.5 rounded-sm border border-ember/50 bg-ember-soft/40 px-2.5 py-1 text-[13px] text-foreground transition-colors hover:border-ember"
+            >
+              <Hand className="size-3.5 text-ember-text" aria-hidden />
+              {idea.label}
+              <span className="sr-only">(touch-ready template)</span>
+            </button>
+          ))}
         {IDEAS.map((idea) => (
           <button
             key={idea}
             type="button"
-            onClick={() => {
-              setValue(IDEA_PROMPTS[idea]);
-              ref.current?.focus();
-            }}
+            onClick={() => pick(IDEA_PROMPTS[idea])}
             className="rounded-sm border border-border bg-transparent px-2.5 py-1 text-[13px] text-muted-foreground transition-colors hover:border-ember/50 hover:text-foreground"
           >
             {idea}
@@ -140,6 +155,12 @@ export function NewGameComposer({
 
       <div className="mt-8 border-t border-hairline pt-6">
         <PlatformPicker targets={where.targets} orientation={where.orientation} onChange={setWhere} disabled={pending} compact />
+        {mobile && (
+          <p className="mx-auto mt-4 flex max-w-md items-start justify-center gap-1.5 text-center text-[13px] text-muted-foreground">
+            <Hand className="mt-0.5 size-3.5 shrink-0 text-ember-text" aria-hidden />
+            <span>{TOUCH_TEMPLATE_NOTE} Smith says so in the brief when your idea fits one.</span>
+          </p>
+        )}
       </div>
     </div>
   );
