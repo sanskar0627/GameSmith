@@ -68,7 +68,14 @@ export async function sweepStaleRuns(filter: { gameId?: string } = {}, database:
   for (const run of stale) {
     const spec = getModel(run.modelId) ?? modelOrDefault(null);
     await finishRun(
-      { runId: run.id, spec, usage: { inputTokens: 0, outputTokens: 0 }, outcome: "failed", error: "The agent stopped responding." },
+      // The runner writes running totals on every heartbeat: settle what was actually spent.
+      {
+        runId: run.id,
+        spec,
+        usage: { inputTokens: run.inputTokens, outputTokens: run.outputTokens, costMicroUsd: run.costMicroUsd },
+        outcome: "failed",
+        error: "The agent stopped responding.",
+      },
       database,
     );
     await runBus()

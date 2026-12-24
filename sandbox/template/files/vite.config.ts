@@ -62,6 +62,22 @@ export default defineConfig({
     watch: { usePolling: true, interval: 250 },
     hmr: hmrPort ? { clientPort: hmrPort } : undefined,
   },
+  // Pre-bundle the three addons games commonly use, so the first load
+  // doesn't trigger Vite's "new dependency found, reloading" round trip.
+  optimizeDeps: {
+    include: [
+      "three",
+      "three/examples/jsm/postprocessing/EffectComposer.js",
+      "three/examples/jsm/postprocessing/RenderPass.js",
+      "three/examples/jsm/postprocessing/ShaderPass.js",
+      "three/examples/jsm/postprocessing/OutputPass.js",
+      "three/examples/jsm/postprocessing/UnrealBloomPass.js",
+      "three/examples/jsm/controls/OrbitControls.js",
+      "three/examples/jsm/utils/BufferGeometryUtils.js",
+      "three/examples/jsm/environments/RoomEnvironment.js",
+      "three/examples/jsm/geometries/RoundedBoxGeometry.js",
+    ],
+  },
   // three.js alone is ~700 kB; that's expected for a 3D game.
   build: { target: "es2022", chunkSizeWarningLimit: 1500 },
 });

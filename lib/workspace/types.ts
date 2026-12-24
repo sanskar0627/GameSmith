@@ -1,12 +1,14 @@
+import type { GamePlan } from "./plan";
+
 /**
  * Workspace contracts: what the chat and preview render.
  *
- * Shaped after AI SDK UI message parts so the real agent (Trigger.dev +
+ * Shaped after AI SDK UI message parts so the real agent (BullMQ worker +
  * AI SDK) can stream into these without UI changes. The mock agent in
  * components/workspace/use-mock-agent.ts produces the same shapes.
  */
 
-export type FileTool = "list_files" | "read_file" | "write_file" | "replace_text" | "delete_file";
+export type FileTool = "list_files" | "read_file" | "write_file" | "replace_text" | "edit_file" | "delete_file";
 
 export type TextPart = { type: "text"; text: string; streaming?: boolean };
 
@@ -53,6 +55,26 @@ export type BriefPart = { type: "brief"; brief: GameBrief; status: "proposed" | 
 /** Marks a playable version in the thread. */
 export type CheckpointPart = { type: "checkpoint"; version: number; label: string };
 
+/** The build plan GameSmith expanded from the approved brief. */
+export type PlanPart = { type: "plan"; plan: GamePlan; source?: "model" | "fallback" };
+
+export type PlaytestCheckState = "pass" | "warn" | "fail" | "skip";
+
+/** Automatic verification before a version is saved (type check + headless browser run). */
+export type PlaytestPart = {
+  type: "playtest";
+  id: string;
+  state: "running" | "passed" | "warned" | "failed" | "skipped";
+  /** 1 for the first check of a run, 2+ for re-checks after fixes. */
+  attempt: number;
+  checks: { id: string; label: string; state: PlaytestCheckState; detail?: string }[];
+  /** Small JPEG data URL of the game while being played. */
+  thumbnail?: string;
+  /** Visual review notes from a vision model, if one ran. */
+  review?: { score: number; issues: string[] };
+  durationMs?: number;
+};
+
 export type ErrorPart = {
   type: "error";
   message: string;
@@ -70,6 +92,8 @@ export type MessagePart =
   | AskPart
   | BriefPart
   | CheckpointPart
+  | PlanPart
+  | PlaytestPart
   | ErrorPart
   | NoticePart;
 

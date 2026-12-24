@@ -50,6 +50,13 @@
       "when": 1798122813585,
       "tag": "0006_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798123287612,
+      "tag": "0008_game_memory",
+      "breakpoints": true
     }
   ]
 }

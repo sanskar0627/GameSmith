@@ -1,5 +1,36 @@
+/**
+ * The GameSmith kit. Import from "./kit" (or "../kit" inside src/game/).
+ * Docs for every export are in each file; the agent's prompt mirrors them.
+ */
+export { createGame, fixedStep, telemetry, type Game, type GameOptions, type Telemetry } from "./engine";
+export { Input, type TouchLayout } from "./input";
+export { GameFlow, type FlowState, type FlowOptions } from "./state";
+export { Hud, type HudTheme } from "./hud";
+export { FollowCamera, frameArea, type FollowOptions } from "./camera";
+export {
+  aabb,
+  closestPointOnAABB,
+  collide,
+  overlapsAABB,
+  overlapsSphere,
+  penetrationAABB,
+  PlatformerBody,
+  raycastDown,
+  SpatialHash,
+  sphereVsAABB,
+  World,
+  type AABB,
+  type Body,
+  type Contact,
+  type Vec3,
+} from "./physics";
+export { createPost, type Post, type PostOptions } from "./post";
+export { addOutline, jitterColor, makeCausticsTexture, makeGridTexture, makeNoiseTexture, makeStripeTexture, makeToonRamp } from "./textures";
+export { makeNoise2D, makeTerrain, type TerrainOptions } from "./terrain";
+export { Trail } from "./trail";
+export { pick, Pool, range, rng } from "./random";
 export { addLightingRig } from "./lighting";
 export { Bursts } from "./particles";
 export { ease, juice } from "./juice";
-export { makePalette, PRESETS, type Harmony, type Palette } from "./palette";
-export { blip, sfx } from "./audio";
+export { makePalette, paletteFrom, PRESETS, type Harmony, type Palette } from "./palette";
+export { audioContext, blip, engineTone, isMuted, noise, Sequencer, setMuted, sfx, type Pattern } from "./audio";
