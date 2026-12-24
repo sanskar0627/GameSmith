@@ -96,13 +96,6 @@ const MIN_SAMPLES = 20;
 const PROFILE_TTL_MS = 10 * 60_000;
 let profileCache: { at: number; profiles: RunProfiles } | null = null;
 
-/**
- * Token counts of a small and a large message for each kind of run (first
- * build from a template, first build from scratch, edit), measured across
- * everyone's settled runs in the last 30 days (25th and 90th percentile).
- * Aggregates only, nothing per user. A kind falls back to its defaults until
- * it has enough runs.
- */
 export async function typicalRunProfiles(database: Executor = db(), now = Date.now()): Promise<RunProfiles> {
   if (profileCache && now - profileCache.at < PROFILE_TTL_MS) return profileCache.profiles;
   const profiles: RunProfiles = { ...DEFAULT_RUN_PROFILES };
