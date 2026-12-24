@@ -283,7 +283,7 @@ function activate(kind: PowerupKind, at: Vector3) {
   }
 }
 
-function useBoard() {
+function startBoard() {
   if (state !== "playing" || board > 0 || save.boards <= 0) return;
   save.boards--;
   writeSave(save);
@@ -311,7 +311,7 @@ function saveByBoard(): boolean {
 let lastTap = 0;
 onTap(window, () => {
   const now = performance.now();
-  if (now - lastTap < 320) useBoard();
+  if (now - lastTap < 320) startBoard();
   lastTap = now;
 });
 
@@ -331,7 +331,7 @@ function controls() {
   }
   if (state !== "playing") return;
   if (input.pressed("pause")) return pauseGame();
-  if (input.pressed("board")) useBoard();
+  if (input.pressed("board")) startBoard();
   if (input.pressed("left") || swipe === "left") {
     if (player.move(-1)) sound.whoosh();
   }

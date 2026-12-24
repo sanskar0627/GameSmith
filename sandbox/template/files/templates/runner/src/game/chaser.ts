@@ -56,7 +56,7 @@ export class Chaser {
   catchPlayer() {
     this.caught = true;
     this.alert = 999;
-    this.animator?.play("cheer", { fade: 0.15, once: false }) || this.animator?.play("idle", { fade: 0.15 });
+    if (!this.animator?.play("cheer", { fade: 0.15, once: false })) this.animator?.play("idle", { fade: 0.15 });
   }
 
   update(dt: number, px: number, py: number, pz: number, speed: number, ground: number) {

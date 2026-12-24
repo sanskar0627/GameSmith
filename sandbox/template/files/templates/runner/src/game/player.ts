@@ -180,7 +180,7 @@ export class Player {
   die() {
     this.dead = true;
     this.rollTimer = 0;
-    this.animator?.play("death", { fade: 0.1 }) || this.animator?.play("hit", { fade: 0.1 });
+    if (!this.animator?.play("death", { fade: 0.1 })) this.animator?.play("hit", { fade: 0.1 });
   }
 
   update(dt: number, speed: number, groundAt: (x: number, z: number) => number) {
