@@ -95,6 +95,8 @@ const BUILD_STEPS = ["Reading the project", "Writing code", "Playtesting", "Savi
 const MAX_TOOL_FAILURES = 6;
 /** Times a run continues after a step was cut off at the output limit. */
 const MAX_CONTINUATIONS = 2;
+/** Versions one run may save (models otherwise keep polishing and saving). */
+const MAX_SAVES_PER_RUN = 2;
 /** Consecutive steps without writing anything before the run stops (re-reading loops). */
 const MAX_IDLE_STEPS = 18;
 /** Summaries of aged-out turns go to the helper model above this size; below it, extractive is enough. */
@@ -387,7 +389,16 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let reviews = 0;
   const maxReviewRounds = deps.maxReviewRounds ?? 1;
 
+  let saves = 0;
   const checkpoint = async (label: string): Promise<CheckpointResult> => {
+    if (saves >= MAX_SAVES_PER_RUN) {
+      return {
+        saved: false,
+        attempt: attempts,
+        problems: [],
+        note: `Already saved ${saves} versions in this turn. Stop here: reply to the player with what changed and what to try.`,
+      };
+    }
     attempts++;
     let warnings: string[] = [];
     let reviewNotes: string[] | undefined;
@@ -469,12 +480,15 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     setBuild({ status: "building", version: (previous ?? 0) + 1, steps: steps(3), previousVersion: previous });
     activity({ state: "working", detail: "Saving a version" });
     const version = await save(label);
+    saves++;
     activity({ state: "thinking" });
     return {
       saved: true,
       version,
       label,
-      playtest: warnings.length ? "saved with problems (listed)" : "passed",
+      playtest: warnings.length
+        ? "saved with problems (listed). Fix a listed failure only if it breaks the game; warnings are optional. Don't checkpoint again unless you changed something important."
+        : "passed. Finish the turn now with a short summary.",
       warnings: warnings.length ? warnings : undefined,
       review: reviewNotes?.length ? reviewNotes : undefined,
     };

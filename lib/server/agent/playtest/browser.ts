@@ -234,6 +234,13 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     const keys = options.inputs.filter((k) => k !== "pointer");
     const pointer = options.inputs.includes("pointer");
     obs.inputsTried = options.inputs.slice(0, 6);
+    // Taps first (turn-based games move one tile per press), then a hold (real-time games).
+    for (let round = 0; round < 2; round++) {
+      for (const k of keys) {
+        await page.keyboard.press(k, { delay: 60 }).catch(() => null);
+        await sleep(140);
+      }
+    }
     for (const k of keys) await page.keyboard.down(k).catch(() => null);
     if (pointer) {
       await page.mouse.move(cx, cy).catch(() => null);
