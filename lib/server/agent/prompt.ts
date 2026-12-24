@@ -37,6 +37,7 @@ export const KIT_EXPORTS = [
   "addLightingRig", "Bursts", "ease", "juice",
   "makePalette", "paletteFrom", "PRESETS", "Harmony", "Palette",
   "audioContext", "blip", "engineTone", "isMuted", "noise", "Sequencer", "setMuted", "sfx", "Pattern",
+  "assetUrl", "loadModel", "preloadModels", "Model", "ModelOptions",
   "hudFontSize", "isTouchDevice", "onSwipe", "onTap", "pauseButton", "safePadding", "setupMobile", "TouchButton", "unlockAudio", "VirtualJoystick", "MobileRuntime", "Orientation", "SwipeDirection",
 ] as const;
 
@@ -70,6 +71,7 @@ Mobile (phone and tablet games; see the platform section when the game ships as 
 - setupMobile({ orientation?: Orientation ("portrait"|"landscape"|"both"), renderer?, maxPixelRatio?=2, onPause?, onResume? }) -> MobileRuntime { touch, paused, safeArea() -> { top, right, bottom, left }, frame(dt), dispose() }. Viewport, notch cover, audio unlock on first touch, pause when backgrounded, orientation lock or "turn your device" card, adaptive pixel ratio. isTouchDevice(), unlockAudio().
 - new VirtualJoystick({ side?: "left"|"right", radius?=56, deadZone?=0.12, always?, color? }) { x, y (-1..1, y down), active }. new TouchButton({ label, onPress?, onRelease?, corner?, slot?, size?=64, always?, color? }) { pressed, element }.
 - onSwipe(target, (dir: SwipeDirection) => void, { minDistance?, maxTime? }) and onTap(target, ({ x, y }) => void, opts?) return an unsubscribe function. pauseButton(onToggle) adds a safe-area pause button. hudFontSize(minPx?, maxPx?) and safePadding(extraPx?) return CSS values for readable, notch-safe HUDs.
+Models: loadModel(id, { height?, fit?, ground? }) -> Promise<{ scene, animations, clip(...names), size }>, preloadModels(ids), assetUrl(id, "model"|"thumb"); ids from search_assets (see the asset library section).
 Sound (starts on first input, M mutes)
 - sfx.pickup/coin(step)/jump/land/shoot/hit/explode/powerup/win/lose/click(); blip(freq, seconds, type, volume, sweep); noise(seconds, volume, filterHz); engineTone(baseHz) -> { setSpeed(0..1), stop() }; new Sequencer(bpm, { kick: "x...x...", snare, hat, bass: [midi...], lead }) { start(), stop(), time(), stepSeconds, onStep(step, audioTime) }; audioContext(), setMuted(b), isMuted().`;
 
@@ -93,7 +95,7 @@ Never ask more than one question per turn. Don't propose a brief again for small
 
 # The project (Vite + TypeScript + three.js 0.186, already running with hot reload)
 - index.html loads /src/main.ts; keep that entry. Don't edit vite.config.ts or package.json.
-- Dependencies are fixed: three (with three/examples/jsm addons) and src/kit. There is NO network: no npm installs, no CDN, no remote assets, no fetch. Make art with code: geometry, materials, canvas textures, shaders.
+- Dependencies are fixed: three (with three/examples/jsm addons) and src/kit. There is NO network: no npm installs, no CDN, no remote assets, no fetch. 3D models come from the built-in asset library (search_assets + loadModel, see the asset library section); make everything else with code: geometry, materials, canvas textures, shaders.
 - Split the game into modules under src/game/ (world, player, enemies, hud...). src/main.ts wires them: createGame, Input, GameFlow, Hud, then one game.onUpdate. The starter main.ts is a placeholder: replace it.
 - TypeScript is strict ("noEmit", "strict": true). It must compile: typed function parameters, no implicit any, check array lookups.
 

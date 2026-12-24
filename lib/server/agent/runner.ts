@@ -30,6 +30,8 @@ import { addNotes, loadMemory, noteDelete, noteWrite, refreshFileMap, removeNote
 import { expandBrief } from "./planner";
 import { verifyGame, playtestConfig, type PlaytestConfig, type VerifyResult } from "./playtest";
 import { syncKit } from "./kit-sync";
+import { ASSETS_DOCS } from "./assets-tool";
+import { applyTemplate, planForTemplate, selectTemplate, templateInstructions, workspaceTemplate, type GameTemplate } from "./templates";
 import { agentInstructions } from "./prompt";
 import { reviewPasses, reviewScreenshots } from "./review";
 import { canRun, routeModel, type AgentTask } from "./router";
@@ -82,6 +84,8 @@ export type RunnerDeps = {
   cancelPollMs?: number;
   /** Bring the game's src/kit up to date before the run (default true). */
   syncKit?: boolean;
+  /** Start matching builds from a genre template (default true). */
+  templates?: boolean;
   /** Receives the run's token usage (the usage/BYOK layer persists it). */
   onUsage?: (runId: string, usage: RunUsage) => Promise<void> | void;
 };
@@ -299,6 +303,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let thread: ChatMessage[];
   let history: ModelMessage[];
   let context: string;
+  let freshTemplate: GameTemplate | null = null;
+  let activeTemplate: GameTemplate | null = null;
   try {
     memory = await loadMemory(game.id, database);
     const listing = await sandbox.listFiles(game.id).catch(() => null);
@@ -335,10 +341,28 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       if (result.usage && planner) recordHelper(planner.spec, "plan", result.usage);
       memory.plan = result.plan;
       memory.notes = addNotes(memory.notes, "decisions", [`Approved brief: ${brief.title}. ${brief.pitch}`]);
+      // Genre template: start from a production-grade game and customize it (templates.ts).
+      const template = deps.templates === false ? null : selectTemplate(brief, memory.plan);
+      if (template && !(listing ?? []).some((f) => f.path === "TEMPLATE.md")) {
+        activity({ state: "working", detail: `Starting from the ${template.name.toLowerCase()} template` });
+        try {
+          const written = await applyTemplate(sandbox, game.id, template);
+          for (const path of written) {
+            const file = template.files.find((f) => f.path === path);
+            if (file) memory.fileMap = noteWrite(memory.fileMap, path, file.content);
+          }
+          memory.plan = planForTemplate(memory.plan, template);
+          memory.notes = addNotes(memory.notes, "decisions", [`Built from the ${template.name} template (TEMPLATE.md): customize it, don't rewrite it`]);
+          freshTemplate = template;
+        } catch (error) {
+          console.error("[agent] template copy failed", (error as Error)?.message);
+        }
+      }
       pushPart({ type: "plan", plan: result.plan, source: result.source });
       activity({ state: "thinking" });
     }
     context = buildContext({ title: game.title, pitch: game.pitch, memory, version: game.currentVersion });
+    activeTemplate = freshTemplate ?? workspaceTemplate([...Object.keys(memory.fileMap), ...(listing ?? []).map((f) => f.path)]);
   } catch (error) {
     clearInterval(cancelPoll);
     clearInterval(heartbeat);
@@ -568,7 +592,13 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       const result = streamText({
         model: codeModel,
         // stores: platform-specific rules (touch, safe areas, orientation) from prompt-targets.ts
-        instructions: agentInstructions(context, targetInstructions(game.targets, game.orientation) + briefAdditions(game.targets, game.orientation)),
+        instructions: agentInstructions(
+          context,
+          targetInstructions(game.targets, game.orientation) +
+            briefAdditions(game.targets, game.orientation) +
+            `\n\n${ASSETS_DOCS}` +
+            (activeTemplate ? `\n\n${templateInstructions(activeTemplate, activeTemplate === freshTemplate)}` : ""),
+        ),
         messages: conversation,
         tools,
         prepareStep: ({ messages: stepMessages, stepNumber }) => {

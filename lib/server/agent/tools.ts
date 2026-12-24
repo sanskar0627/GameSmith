@@ -9,6 +9,7 @@ import type { GamePlan } from "@/lib/workspace/plan";
 import { ELIDE_CHUNK, KEEP_STEPS } from "./compaction";
 import { applyEdits, editPreview, sliceLines } from "./edits";
 import { contentHash } from "./filemap";
+import { assetTools } from "./assets-tool";
 import { ASK_TOOL, BRIEF_TOOL } from "./history";
 
 /**
@@ -102,6 +103,7 @@ export function agentTools(deps: ToolDeps) {
   };
 
   return {
+    ...assetTools(),
     list_files: tool({
       description: "List the project's source files with sizes (no node_modules or build output).",
       inputSchema: z.object({}),

@@ -96,7 +96,7 @@ describe("kit docs stay in sync with the kit", () => {
     }
     expect([...exported].sort()).toEqual([...KIT_EXPORTS].sort());
     // Every runtime export is mentioned in the prompt's kit reference.
-    const types = new Set(["Game", "GameOptions", "Telemetry", "TouchLayout", "FlowState", "FlowOptions", "HudTheme", "FollowOptions", "AABB", "Body", "Contact", "Vec3", "Post", "PostOptions", "TerrainOptions", "Harmony", "Palette", "Pattern"]);
+    const types = new Set(["Game", "GameOptions", "Telemetry", "TouchLayout", "FlowState", "FlowOptions", "HudTheme", "FollowOptions", "AABB", "Body", "Contact", "Vec3", "Post", "PostOptions", "TerrainOptions", "Harmony", "Palette", "Pattern", "Model", "ModelOptions"]);
     for (const name of KIT_EXPORTS) if (!types.has(name)) expect(KIT_DOCS, name).toContain(name);
   });
 });
