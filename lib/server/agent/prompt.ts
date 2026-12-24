@@ -45,6 +45,7 @@ export const KIT_EXPORTS = [
   "batchMeshes", "cellSeed", "ChunkManager", "InstancedPool", "makeLOD", "ChunkOptions", "InstanceSpec",
   "CameraDirector",
   "FloatingText", "ui", "UI_THEMES", "IconName", "MenuItem", "UiTheme",
+  "createServices", "services", "Achievement", "DailyChallenge", "LeaderboardWindow", "SaveResult", "ScoreEntry", "ScoreResult", "Services", "ServicesMode", "ServicesPlayer",
 ] as const;
 
 export const KIT_DOCS = `# The kit (src/kit, import from "./kit" or "../kit"). Use it; don't rebuild it.
@@ -96,6 +97,15 @@ Mobile (phone and tablet games; see the platform section when the game ships as 
 - new VirtualJoystick({ side?: "left"|"right", radius?=56, deadZone?=0.12, always?, color? }) { x, y (-1..1, y down), active }. new TouchButton({ label, onPress?, onRelease?, corner?, slot?, size?=64, always?, color? }) { pressed, element }.
 - onSwipe(target, (dir: SwipeDirection) => void, { minDistance?, maxTime? }) and onTap(target, ({ x, y }) => void, opts?) return an unsubscribe function. pauseButton(onToggle) adds a safe-area pause button. hudFontSize(minPx?, maxPx?) and safePadding(extraPx?) return CSS values for readable, notch-safe HUDs.
 Models: loadModel(id, { height?, fit?, ground? }) -> Promise<{ scene, animations, clip(...names), size }>, preloadModels(ids), assetUrl(id, "model"|"thumb"); ids from search_assets (see the asset library section).
+Online services (free for every game: leaderboards, cloud saves, achievements, daily challenge, analytics). The ONLY network the game may use; it handles itself.
+- import { services } from "./kit". Works everywhere: on the published game and in the apps it talks to GameSmith; in the preview (no network) services.mode is "local" and everything still works from local storage, so never branch on it. Never await services calls inside the frame loop; fire and forget or await in menus.
+- await services.ready(); services.player { id, name, named }; services.setName(name) -> { ok, error?, name } (2 to 20 chars, filtered; players are anonymous by default, never ask for emails or real names).
+- services.submitScore(score, board="main") -> { accepted, queued, best, newBest, rank, dailyRank }; services.leaderboard(board?, { window?: "daily"|"weekly"|"all", limit?=10 }) -> ScoreEntry[] { rank, name, score, me }. Show a top 10 on the game-over screen with the player row highlighted.
+- services.save(data, slot="main") (small JSON, up to 64 KB, synced across devices, last write wins) and await services.load(slot) -> data | null at startup.
+- services.unlock(id) -> true the first time; services.achievements() -> Achievement[] { id, title, description, unlocked }.
+- services.daily() -> { date, seed }: same seed for every player today; use rng(seed) for a daily challenge level.
+- Analytics (no setup, privacy friendly): services.levelStart(n), services.levelComplete(n), services.levelFail(n) at those moments, services.track(name, value?) for key moments (ids: lowercase a-z 0-9 _ -). Sessions are tracked automatically.
+- Declare boards and achievements in public/gamesmith.json (published games reject undeclared ones): { "boards": [{ "id": "main", "title": "High score", "order": "desc", "unit": "points"|"seconds"|"milliseconds", "min": 0, "max": 100000, "maxPerSecond"?: highest believable points per second of play }], "achievements": [{ "id": "first-win", "title": "First win", "description": "Win a round" }] }. Pick realistic max and maxPerSecond from the scoring rules: they stop cheaters.
 Sound (starts on first input, M mutes)
 - sfx.pickup/coin(step)/jump/land/shoot/hit/explode/powerup/win/lose/click(); blip(freq, seconds, type, volume, sweep); noise(seconds, volume, filterHz); engineTone(baseHz) -> { setSpeed(0..1), stop() }; new Sequencer(bpm, { kick: "x...x...", snare, hat, bass: [midi...], lead }) { start(), stop(), time(), stepSeconds, onStep(step, audioTime) }; audioContext(), setMuted(b), isMuted().`;
 
@@ -119,7 +129,7 @@ Never ask more than one question per turn. Don't propose a brief again for small
 
 # The project (Vite + TypeScript + three.js 0.186, already running with hot reload)
 - index.html loads /src/main.ts; keep that entry. Don't edit vite.config.ts or package.json.
-- Dependencies are fixed: three (with three/examples/jsm addons), src/kit, and Rapier through the kit's createPhysics. There is NO network: no npm installs, no CDN, no remote assets, no fetch. 3D models come from the built-in asset library (search_assets + loadModel, see the asset library section); make everything else with code: geometry, materials, canvas textures, shaders.
+- Dependencies are fixed: three (with three/examples/jsm addons), src/kit, and Rapier through the kit's createPhysics. There is NO network: no npm installs, no CDN, no remote assets, no fetch (the kit services module is the one exception and needs nothing from you). 3D models come from the built-in asset library (search_assets + loadModel, see the asset library section); make everything else with code: geometry, materials, canvas textures, shaders.
 - Split the game into modules under src/game/ (world, player, enemies, hud...). src/main.ts wires them: createGame, Input, GameFlow, Hud, then one game.onUpdate. The starter main.ts is a placeholder: replace it.
 - TypeScript is strict ("noEmit", "strict": true). It must compile: typed function parameters, no implicit any, check array lookups.
 

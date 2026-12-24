@@ -42,3 +42,4 @@ export { addRoomEnvironment, addSky, createRenderPipeline, GRADES, tuneShadows, 
 export { batchMeshes, cellSeed, ChunkManager, InstancedPool, makeLOD, type ChunkOptions, type InstanceSpec } from "./scale";
 export { CameraDirector } from "./director";
 export { FloatingText, ui, UI_THEMES, type IconName, type MenuItem, type UiTheme } from "./ui";
+export { createServices, services, type Achievement, type DailyChallenge, type LeaderboardWindow, type SaveResult, type ScoreEntry, type ScoreResult, type Services, type ServicesMode, type ServicesPlayer } from "./services";
