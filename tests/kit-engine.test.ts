@@ -202,3 +202,23 @@ describe.skipIf(!templateInstalled)("kit scale", () => {
     expect(b).toBe(1);
   });
 });
+
+describe.skipIf(!templateInstalled)("kit batching", () => {
+  it("batches indexed and non-indexed geometries with per-instance colours", async () => {
+    const THREE = await import(T);
+    const { batchMeshes } = await import("@/sandbox/template/files/src/kit/scale");
+    const group = new THREE.Group();
+    const a = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ color: "#ff0000" }));
+    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(), new THREE.MeshStandardMaterial({ color: "#00ff00" }));
+    b.position.set(3, 0, 0);
+    group.add(a, b);
+    const batch = batchMeshes([a, b], new THREE.MeshStandardMaterial());
+    expect(group.children).toHaveLength(0);
+    const m = new THREE.Matrix4();
+    batch.getMatrixAt(1, m);
+    expect(new THREE.Vector3().setFromMatrixPosition(m).x).toBe(3);
+    const c = new THREE.Color();
+    batch.getColorAt(1, c);
+    expect(c.g).toBe(1);
+  }, 60_000);
+});

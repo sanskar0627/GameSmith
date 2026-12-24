@@ -134,24 +134,33 @@ export class InstancedPool {
  * call, per-object culling, different geometries allowed). Mesh colours from
  * MeshStandard/Basic/etc. materials become per-instance colours. The source
  * meshes are removed from their parents. Returns the batch (add it to the scene).
+ * Geometries may mix indexed and non-indexed; only attributes they all share are kept.
  */
 export function batchMeshes(meshes: Mesh[], material: Material, options: { shadows?: boolean } = {}): BatchedMesh {
-  const geos = new Map<BufferGeometry, number>();
+  // BatchedMesh needs every geometry to have the same attributes and all (or none) indexed.
+  const unique = [...new Set(meshes.map((m) => m.geometry))];
+  const common = Object.keys(unique[0]?.attributes ?? {}).filter((name) => unique.every((g) => g.getAttribute(name)));
+  const mixed = unique.some((g) => !g.getIndex()) && unique.some((g) => g.getIndex());
+  const geos = new Map<BufferGeometry, { geometry: BufferGeometry; id: number }>();
   let vertices = 0;
   let indices = 0;
-  for (const mesh of meshes) {
-    if (geos.has(mesh.geometry)) continue;
-    geos.set(mesh.geometry, -1);
-    vertices += mesh.geometry.getAttribute("position").count;
-    indices += mesh.geometry.getIndex()?.count ?? 0;
+  for (const g of unique) {
+    let geometry = mixed && g.getIndex() ? g.toNonIndexed() : g;
+    if (Object.keys(geometry.attributes).length !== common.length) {
+      geometry = geometry === g ? g.clone() : geometry;
+      for (const name of Object.keys(geometry.attributes)) if (!common.includes(name)) geometry.deleteAttribute(name);
+    }
+    geos.set(g, { geometry, id: -1 });
+    vertices += geometry.getAttribute("position").count;
+    indices += geometry.getIndex()?.count ?? 0;
   }
   const batch = new BatchedMesh(meshes.length, vertices, indices, material);
   batch.castShadow = batch.receiveShadow = options.shadows ?? true;
-  for (const g of geos.keys()) geos.set(g, batch.addGeometry(g));
+  for (const entry of geos.values()) entry.id = batch.addGeometry(entry.geometry);
   const c = new Color();
   for (const mesh of meshes) {
     mesh.updateWorldMatrix(true, false);
-    const id = batch.addInstance(geos.get(mesh.geometry)!);
+    const id = batch.addInstance(geos.get(mesh.geometry)!.id);
     batch.setMatrixAt(id, mesh.matrixWorld);
     const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as Material & { color?: Color };
     batch.setColorAt(id, mat?.color ? c.copy(mat.color) : c.set(0xffffff));
