@@ -21,7 +21,8 @@ export const metadata: Metadata = { title: "Files" };
  */
 export default async function GameFilesPage({ params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = await params;
-  const isDemo = gameId === "demo";
+  // Design-review fixture, not served in production (unknown ids are 404 there).
+  const isDemo = gameId === "demo" && process.env.NODE_ENV !== "production";
 
   let game: { id: string; title: string };
   if (isDemo) {
