@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   index,
@@ -29,7 +30,8 @@ import type { Attachment, MessagePart } from "@/lib/workspace/types";
 // Enum values mirror lib/games/types.ts and lib/billing/types.ts.
 export const planEnum = pgEnum("plan", ["free", "forge", "studio"]);
 export const gameStatusEnum = pgEnum("game_status", ["draft", "building", "ready", "error"]);
-export const gameVisibilityEnum = pgEnum("game_visibility", ["private", "link"]);
+// private: owner only. link: anyone with the link. public: also listed and indexable.
+export const gameVisibilityEnum = pgEnum("game_visibility", ["private", "link", "public"]);
 export const versionStatusEnum = pgEnum("version_status", ["ready", "error"]);
 export const messageRoleEnum = pgEnum("message_role", ["user", "assistant"]);
 // Mirrors PROVIDERS in lib/ai/models.ts.
@@ -89,6 +91,9 @@ export const games = pgTable(
     currentVersion: integer("current_version").notNull().default(0),
     /** Model chosen in the composer (catalog id from lib/ai/models.ts). Null = default. */
     modelId: text("model_id"),
+    /** The build /play serves (Phase 11). Null = not published. */
+    publishedBuildId: uuid("published_build_id").references((): AnyPgColumn => gameBuilds.id, { onDelete: "set null" }),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     /** Soft delete, so the library can offer "restore". */
@@ -120,6 +125,36 @@ export const gameVersions = pgTable(
   (t) => [
     uniqueIndex("game_versions_game_number_uq").on(t.gameId, t.number),
     check("game_versions_number_positive", sql`${t.number} > 0`),
+  ],
+);
+
+/** One file of a published build (its manifest lives on the build row). */
+export type BuildFile = { path: string; size: number };
+
+/**
+ * Static production builds of a game (vite build inside its sandbox), stored
+ * in build storage under `<gameId>/<id>/`. `contentKey` is the unguessable
+ * path segment the content route serves them under; rotating it revokes
+ * every link to the files themselves.
+ */
+export const gameBuilds = pgTable(
+  "game_builds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    /** The game's version when it was built (0 = before the first version). */
+    version: integer("version").notNull(),
+    contentKey: text("content_key").notNull(),
+    files: jsonb("files").$type<BuildFile[]>().notNull(),
+    bytes: integer("bytes").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("game_builds_game_created_idx").on(t.gameId, t.createdAt.desc()),
+    uniqueIndex("game_builds_content_key_uq").on(t.contentKey),
+    check("game_builds_version_nonneg", sql`${t.version} >= 0`),
   ],
 );
 
@@ -350,6 +385,7 @@ export type NewUser = typeof users.$inferInsert;
 export type Game = typeof games.$inferSelect;
 export type NewGame = typeof games.$inferInsert;
 export type GameVersionRow = typeof gameVersions.$inferSelect;
+export type GameBuild = typeof gameBuilds.$inferSelect;
 export type MessageRow = typeof messages.$inferSelect;
 export type ProviderKeyRow = typeof providerKeys.$inferSelect;
 export type Wallet = typeof wallets.$inferSelect;

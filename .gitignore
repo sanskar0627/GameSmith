@@ -53,3 +53,4 @@ next-env.d.ts
 # local project notes (not pushed)
 /PROJECT_CONTEXT.md
 /docs/architecture.md
+.data/

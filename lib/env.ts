@@ -59,6 +59,13 @@ const schema = z.object({
   SANDBOX_MANAGER_URL: z.url().optional(),
   SANDBOX_MANAGER_TOKEN: optionalSecret,
   SANDBOX_PREVIEW_ORIGIN: z.url().optional(),
+  // Published games (Phase 11). Builds are stored on this disk folder (a
+  // volume in production) and served from PUBLISH_CONTENT_ORIGIN, a separate
+  // domain that points at this app, so game code never shares an origin with
+  // GameSmith. Without it, builds are served from this origin under /play,
+  // still sandboxed by CSP and the iframe.
+  PUBLISH_STORAGE_DIR: z.string().min(1).optional(),
+  PUBLISH_CONTENT_ORIGIN: z.url().optional(),
   // Agent runs (Phase 9). "redis": BullMQ queue + worker + Redis Streams.
   // "inline": the run executes in this process (development only).
   AGENT_QUEUE: z.enum(["redis", "inline"]),
