@@ -186,7 +186,10 @@ describe("agent runs", () => {
     error.mockRestore();
     const [run] = await db().select().from(agentRuns).where(eq(agentRuns.id, runId));
     expect(run.status).toBe("failed");
-    expect(await assistantParts(game.id)).toContainEqual({ type: "error", message: "Anthropic rejected the API key for this run." });
+    expect(await assistantParts(game.id)).toContainEqual({
+      type: "error",
+      message: "GameSmith couldn't sign in to Anthropic just now. Pick another model and try again.",
+    });
     const [w] = await db().select().from(wallets).where(eq(wallets.userId, "user_a"));
     expect(w.granted).toBe(2000);
   });

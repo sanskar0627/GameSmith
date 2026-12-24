@@ -21,7 +21,7 @@ import { softDeleteUser } from "@/lib/server/users";
 
 import { createUser } from "./support/factories";
 
-const KEY = "sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ-wxyz";
+const KEY = "test-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ-wxyz";
 const ok = async (): Promise<VerifyResult> => ({ ok: true });
 const rejected = async (): Promise<VerifyResult> => ({ ok: false, reason: "invalid" });
 const down = async (): Promise<VerifyResult> => ({ ok: false, reason: "unreachable" });

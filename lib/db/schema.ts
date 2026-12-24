@@ -345,6 +345,88 @@ export const sandboxes = pgTable("sandboxes", {
   updatedAt: updatedAt(),
 });
 
+/**
+ * Token usage and cost of each agent run, per model. Written in the same
+ * transaction that settles the run (lib/server/billing/runs.ts), so it always
+ * matches what was charged. Kept when a game is deleted (game_id goes null):
+ * it is the user's spending history. Goes with the user.
+ */
+export const runUsage = pgTable(
+  "run_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id").references(() => agentRuns.id, { onDelete: "set null" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    gameId: uuid("game_id").references(() => games.id, { onDelete: "set null" }),
+    provider: providerEnum("provider").notNull(),
+    modelId: text("model_id").notNull(),
+    paidWith: billingModeEnum("paid_with").notNull(),
+    outcome: runStatusEnum("outcome").notNull(),
+    /** Whole prompt, cache reads and writes included (AI SDK convention). */
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
+    cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
+    reasoningTokens: integer("reasoning_tokens").notNull().default(0),
+    steps: integer("steps").notNull().default(0),
+    /** List-price estimate, request by request. */
+    costMicroUsd: integer("cost_micro_usd").notNull().default(0),
+    /** The provider's own figure when it reports one (OpenRouter). */
+    reportedCostMicroUsd: integer("reported_cost_micro_usd"),
+    sparksCharged: integer("sparks_charged").notNull().default(0),
+    /** Why the run failed, as a ProviderErrorCode (lib/ai/errors.ts). */
+    errorCode: text("error_code"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("run_usage_run_model_uq").on(t.runId, t.modelId),
+    index("run_usage_user_created_idx").on(t.userId, t.createdAt),
+    check(
+      "run_usage_nonneg",
+      sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0 and ${t.cacheReadTokens} >= 0 and ${t.cacheWriteTokens} >= 0 and ${t.reasoningTokens} >= 0 and ${t.costMicroUsd} >= 0 and ${t.sparksCharged} >= 0`,
+    ),
+  ],
+);
+
+/**
+ * Models a user added by id (OpenRouter's catalog is too large to list). The
+ * price is a snapshot from OpenRouter's models API at the time it was added;
+ * runs re-price from a fresh (cached) copy when it is available.
+ */
+export const customModels = pgTable(
+  "custom_models",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: providerEnum("provider").notNull().default("openrouter"),
+    /** The provider's model id, e.g. "qwen/qwen3.8-max". */
+    apiId: text("api_id").notNull(),
+    label: text("label").notNull(),
+    contextWindow: integer("context_window").notNull(),
+    maxOutput: integer("max_output").notNull(),
+    vision: boolean("vision").notNull().default(false),
+    /** TokenPrices + optional longContext, micro-USD per million tokens. */
+    pricing: jsonb("pricing").$type<CustomModelPricing>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("custom_models_user_provider_api_uq").on(t.userId, t.provider, t.apiId),
+    check("custom_models_api_id_length", sql`char_length(${t.apiId}) between 3 and 200`),
+  ],
+);
+
+export type CustomModelPricing = {
+  input: number;
+  output: number;
+  cacheRead?: number;
+  cacheWrite?: number;
+  longContext?: { above: number; input: number; output: number; cacheRead?: number; cacheWrite?: number };
+};
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Game = typeof games.$inferSelect;
@@ -354,4 +436,6 @@ export type MessageRow = typeof messages.$inferSelect;
 export type ProviderKeyRow = typeof providerKeys.$inferSelect;
 export type Wallet = typeof wallets.$inferSelect;
 export type AgentRun = typeof agentRuns.$inferSelect;
+export type RunUsageRow = typeof runUsage.$inferSelect;
+export type CustomModelRow = typeof customModels.$inferSelect;
 export type Purchase = typeof purchases.$inferSelect;

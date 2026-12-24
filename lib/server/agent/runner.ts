@@ -5,8 +5,10 @@ import { randomUUID } from "node:crypto";
 import { hasToolCall, isStepCount, streamText, type LanguageModel, type StopCondition } from "ai";
 import { and, desc, eq, max } from "drizzle-orm";
 
+import { describeProviderError, type ProviderErrorInfo } from "@/lib/ai/errors";
 import type { ModelSpec } from "@/lib/ai/models";
 import { chatModel } from "@/lib/ai/providers";
+import { accumulateUsage } from "@/lib/ai/usage";
 import { costMicroUsd, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
 import { db, type Database } from "@/lib/db";
 import { agentRuns, gameVersions, games, messages, type AgentRun } from "@/lib/db/schema";
@@ -56,18 +58,9 @@ const VERB: Record<FileTool, string> = {
 
 type Outcome = "settled" | "failed" | "canceled";
 
-function friendlyError(error: unknown, spec: ModelSpec): string {
-  const status = (error as { statusCode?: number })?.statusCode;
-  const provider = spec.provider === "openrouter" ? "OpenRouter" : spec.provider === "openai" ? "OpenAI" : "Anthropic";
-  if (status === 401 || status === 403) return `${provider} rejected the API key for this run.`;
-  if (status === 429) return `${provider} is rate limiting requests. Try again in a minute.`;
-  if (status && status >= 500) return `${provider} had a problem answering. Try again.`;
-  return "The model call failed. Try again.";
-}
-
-function addUsage(total: TokenUsage, usage: { inputTokens?: number; outputTokens?: number } | undefined) {
-  total.inputTokens += usage?.inputTokens ?? 0;
-  total.outputTokens += usage?.outputTokens ?? 0;
+/** Plain message + fix action for a failed model call (lib/ai/errors.ts). */
+function friendlyError(error: unknown, spec: ModelSpec, mode: "byok" | "credits"): ProviderErrorInfo {
+  return describeProviderError(error, { provider: spec.provider, modelLabel: spec.label, mode });
 }
 
 export async function executeRun(runId: string, deps: RunnerDeps): Promise<void> {
@@ -210,7 +203,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
   let outOfSparks = false;
   const budget: StopCondition<ReturnType<typeof agentTools>> = ({ steps: done }) => {
     const sofar: TokenUsage = { inputTokens: 0, outputTokens: 0 };
-    for (const s of done) addUsage(sofar, s.usage);
+    for (const s of done) accumulateUsage(sofar, s, spec);
     const last = done.at(-1);
     const lastCost = last ? sparksForCost(costMicroUsd(spec, { inputTokens: last.usage?.inputTokens ?? 0, outputTokens: last.usage?.outputTokens ?? 0 })) : 0;
     const left = runAllowance(run, spec, sofar);
@@ -221,7 +214,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
   const textIndex = new Map<string, number>();
   const reasoningStart = new Map<string, number>();
   const toolIndex = new Map<string, number>();
-  let errorMessage: string | null = null;
+  let errorMessage: ProviderErrorInfo | null = null;
   let outcome: Outcome = "settled";
 
   try {
@@ -331,11 +324,11 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
         }
         case "finish-step":
           stepCount++;
-          addUsage(usage, part.usage);
+          accumulateUsage(usage, part, spec);
           beat();
           break;
         case "error":
-          errorMessage = friendlyError(part.error, spec);
+          errorMessage = friendlyError(part.error, spec, creds.mode);
           console.error("[agent] model error", run.id, (part.error as Error)?.message ?? part.error);
           break;
         case "abort":
@@ -344,7 +337,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
     }
   } catch (error) {
     if (!abort.signal.aborted) {
-      errorMessage = friendlyError(error, spec);
+      errorMessage = friendlyError(error, spec, creds.mode);
       console.error("[agent] run failed", run.id, (error as Error)?.message ?? error);
     }
   } finally {
@@ -373,7 +366,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
   } else if (cancelReason === "timeout") {
     pushPart({ type: "error", message: "This run took too long and was stopped.", detail: "Ask again to continue from where it left off." });
   } else if (errorMessage) {
-    pushPart({ type: "error", message: errorMessage });
+    pushPart({ type: "error", message: errorMessage.message, action: errorMessage.action });
   } else if (outOfSparks) {
     pushPart({ type: "notice", text: "Paused: this run used up its sparks. Top up or switch to your own API key to continue." });
   }
@@ -393,7 +386,10 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
       .set({ status: (await currentVersion(database, game.id)) > 0 ? "ready" : "draft" })
       .where(eq(games.id, game.id));
   } finally {
-    await finishRun({ runId, spec, usage, outcome, error: errorMessage ?? undefined }, database);
+    await finishRun(
+      { runId, spec, usage, outcome, error: errorMessage?.message, errorCode: errorMessage?.code },
+      database,
+    );
   }
 
   const finalVersion = await currentVersion(database, game.id);

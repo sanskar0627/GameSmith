@@ -25,8 +25,8 @@ import { listProviderKeys } from "@/lib/server/keys";
 
 import { createUser } from "./support/factories";
 
-const GOOD = "sk-or-v1-0123456789abcdefGOOD";
-const BAD = "sk-or-v1-0123456789abcdef-BAD";
+const GOOD = "key-v1-0123456789abcdefGOOD";
+const BAD = "key-v1-0123456789abcdef-BAD";
 
 describe("key server actions", () => {
   beforeEach(() => {

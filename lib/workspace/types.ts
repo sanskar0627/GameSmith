@@ -53,7 +53,13 @@ export type BriefPart = { type: "brief"; brief: GameBrief; status: "proposed" | 
 /** Marks a playable version in the thread. */
 export type CheckpointPart = { type: "checkpoint"; version: number; label: string };
 
-export type ErrorPart = { type: "error"; message: string; detail?: string };
+export type ErrorPart = {
+  type: "error";
+  message: string;
+  detail?: string;
+  /** The one fix the user can make (open API keys, add credit at the provider). */
+  action?: { label: string; href: string; external?: boolean };
+};
 
 export type NoticePart = { type: "notice"; text: string };
 
