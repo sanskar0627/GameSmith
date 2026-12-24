@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 
@@ -227,3 +229,15 @@ function errorOf(fn: () => unknown): string {
   }
   throw new Error("expected serverEnv() to throw");
 }
+
+describe(".env.example", () => {
+  it("documents every variable lib/env.ts reads", () => {
+    const source = readFileSync("lib/env.ts", "utf8");
+    const block = source.slice(source.indexOf("const schema = z.object({"), source.indexOf("export type ServerEnv"));
+    const keys = [...block.matchAll(/^  ([A-Z][A-Z0-9_]+):/gm)].map((m) => m[1]).filter((k) => k !== "NODE_ENV");
+    expect(keys.length).toBeGreaterThan(20);
+    const example = readFileSync(".env.example", "utf8");
+    const documented = new Set([...example.matchAll(/^#?\s*([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1]));
+    expect(keys.filter((k) => !documented.has(k))).toEqual([]);
+  });
+});
