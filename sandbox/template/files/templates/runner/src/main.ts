@@ -365,7 +365,9 @@ game.onUpdate((rawDt, elapsed) => {
     const p = player.position;
     titleCam.set(p.x + Math.sin(a) * 4.6, 1.9, p.z - Math.cos(a) * 4.6);
     game.camera.position.copy(titleCam);
-    look.set(p.x, 1.1, p.z);
+    // Landscape: the runner stands in the right third, the title UI on the left.
+    const wide = game.camera.aspect > 1.1;
+    look.set(p.x + (wide ? Math.cos(a) * 1.6 : 0), wide ? 1.3 : 1.1, p.z + (wide ? Math.sin(a) * 1.6 : 0));
     game.camera.lookAt(look);
     player.update(dt, 0, () => 0);
     track.update(player.position.z);

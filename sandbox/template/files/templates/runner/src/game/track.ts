@@ -95,13 +95,9 @@ export class Track {
     this.addBed(bed);
 
     // Sidewalks with a bright curb, and the wide ground they sit on.
-    const sideW = 3.2;
-    const sideGeo = mergeGeometries([
-      new BoxGeometry(sideW, 0.4, LENGTH).translate(0, 0.2, 0),
-      new BoxGeometry(0.25, 0.44, LENGTH).translate(0, 0.22, 0),
-    ]);
-    if (sideGeo) {
-      sideGeo.clearGroups();
+    const sideW = THEME.scenery.setback - (CONFIG.lanes * CONFIG.laneWidth + 1.4) / 2 + 0.6;
+    const sideGeo = new BoxGeometry(sideW, 0.4, LENGTH).translate(0, 0.2, 0);
+    {
       const sideTexture = canvasTexture((g, s) => {
         speckle(g, s, t.side, t.sideEdge, 500, 3);
         g.fillStyle = "rgba(0,0,0,0.18)";

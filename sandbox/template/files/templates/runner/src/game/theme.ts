@@ -144,7 +144,7 @@ export const THEME = {
     /** World units per model unit for buildings. */
     buildingScale: 7.5,
     /** Distance from the track center to the building fronts. */
-    setback: 8.5,
+    setback: 10,
     /** Street furniture on the sidewalks (spaced along the track). */
     props: ["kenney-city-roads/light-curved", "kenney-city-roads/construction-cone", "kenney-city-roads/dumpster"],
     propScale: 4.2,

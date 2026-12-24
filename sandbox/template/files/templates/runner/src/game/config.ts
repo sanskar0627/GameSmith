@@ -93,15 +93,17 @@ export const CONFIG = {
   camera: {
     fov: 64,
     /** Behind and above the player. */
-    offset: { x: 0, y: 4.6, z: 7.6 },
+    offset: { x: 0, y: 3.9, z: 6.4 },
     /** Camera looks at this point ahead of the player. */
-    lookAhead: 9,
+    lookAhead: 8,
     lookHeight: 1.4,
     /** Extra field of view at max speed and with the jetpack. */
     fovAtMax: 8,
     fovJetpack: 10,
     /** Portrait phones see less width: the camera backs up a little. */
-    portraitPullback: 2.6,
+    portraitPullback: 1.2,
+    /** Extra field of view on portrait screens (times how narrow the screen is). */
+    portraitFov: 18,
   },
 
   quality: {

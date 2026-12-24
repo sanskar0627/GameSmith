@@ -39,9 +39,10 @@ const CSS = `
 #rr .screen.on { opacity: 1; visibility: visible; transition: opacity .25s ease; }
 #rr .shade { background: linear-gradient(180deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%); }
 #rr .dim { background: rgba(6, 10, 24, .55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); pointer-events: auto; justify-content: center; }
-#rr .logo { font-family: ${u.font}; font-size: clamp(44px, 11vmin, 112px); line-height: .92; text-align: center; letter-spacing: .01em; margin-top: clamp(24px, 9vh, 120px);
-  background: linear-gradient(180deg, ${u.logo[0]} 10%, ${u.logo[1]} 55%, ${u.logo[2]} 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
-  -webkit-text-stroke: clamp(2px, .5vmin, 5px) ${u.logoStroke}; paint-order: stroke fill; filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)); transform: rotate(-3deg); }
+#rr .logo { font-family: ${u.font}; font-size: clamp(46px, 11vmin, 112px); line-height: .95; text-align: center; letter-spacing: .01em; margin-top: clamp(24px, 9vh, 120px);
+  color: ${u.logo[1]}; -webkit-text-stroke: clamp(2px, .55vmin, 5px) ${u.logoStroke}; paint-order: stroke fill;
+  text-shadow: 0 .06em 0 ${u.logo[2]}, 0 .1em 0 ${u.logoStroke}, 0 .16em .2em rgba(0,0,0,.35); transform: rotate(-3deg); }
+#rr .logo span { color: ${u.logo[0]}; }
 #rr .tagline { margin-top: 14px; font-size: clamp(14px, 2.4vmin, 20px); font-weight: 700; text-align: center; max-width: 32ch; text-shadow: 0 2px 6px rgba(0,0,0,.55); }
 #rr .spacer { flex: 1; }
 #rr .chips { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 14px; }
@@ -92,6 +93,14 @@ const CSS = `
 #rr .card .btn { min-width: 0; width: 100%; padding: 8px; min-height: 38px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; }
 #rr .card .btn[disabled] { opacity: .45; cursor: default; }
 #rr .card p { margin: 0; font-size: 12px; opacity: .8; font-weight: 700; }
+#rr .ico { width: 84px; height: 84px; border-radius: 22px; display: grid; place-items: center; box-shadow: inset 0 -6px 0 rgba(0,0,0,.25); }
+#rr .ico i { display: block; width: 50px; height: 14px; }
+@media (min-aspect-ratio: 11/10) {
+  #rr .title { align-items: flex-start; padding-left: calc(6vw + env(safe-area-inset-left)); }
+  #rr .title .logo { margin-left: 2vw; }
+  #rr .title .tagline, #rr .title .hint { text-align: left; }
+  #rr .title .chips, #rr .title .row { justify-content: flex-start; }
+}
 #rr .top { position: absolute; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); display: flex; justify-content: center; }
 `;
 
@@ -108,7 +117,7 @@ const COIN = '<span class="coin"></span>';
 
 export class Ui {
   private root = el("div");
-  private title = el("div", "screen shade");
+  private title = el("div", "screen shade title");
   private hud = el("div", "hud");
   private paused = el("div", "screen dim");
   private over = el("div", "screen dim");
@@ -138,7 +147,8 @@ export class Ui {
 
     // Title.
     const touch = isTouchDevice();
-    this.title.append(el("div", "logo", esc(THEME.title)), el("div", "tagline", esc(THEME.tagline)), el("div", "spacer"), this.titleChips);
+    const [first, ...rest] = THEME.title.split(" ");
+    this.title.append(el("div", "logo", rest.length ? `<span>${esc(first!)}</span><br>${esc(rest.join(" "))}` : esc(THEME.title)), el("div", "tagline", esc(THEME.tagline)), el("div", "spacer"), this.titleChips);
     this.cta.textContent = "Loading...";
     this.cta.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -300,7 +310,7 @@ export class Ui {
         grid.append(card);
       }
     } else {
-      const board = el("div", "card", `<div style="font-size:44px;line-height:84px">🛹</div><span>${esc(THEME.words.board)}</span><p>Saves you from one crash. You have ${s.boards}.</p>`);
+      const board = el("div", "card", `<div class="ico" style="background:${THEME.board.color}"><i style="border-radius:20px;background:${THEME.board.glow}"></i></div><span>${esc(THEME.words.board)}</span><p>Saves you from one crash. You have ${s.boards}.</p>`);
       const bb = this.button(`${COIN} ${BOARD_PRICE}`, () => {
         this.h.buyBoard();
         refresh();
@@ -308,7 +318,7 @@ export class Ui {
       if (s.coins < BOARD_PRICE) bb.setAttribute("disabled", "");
       board.append(bb);
       const level = s.magnetLevel;
-      const magnet = el("div", "card", `<div style="font-size:44px;line-height:84px">🧲</div><span>Magnet</span><p>Lasts longer. Level ${level}/${MAGNET_MAX}.</p>`);
+      const magnet = el("div", "card", `<div class="ico" style="background:${THEME.powerups.magnet.color}"><i style="width:34px;height:34px;border-radius:0 0 18px 18px;background:transparent;border:9px solid #fff;border-top:0"></i></div><span>Magnet</span><p>Lasts longer. Level ${level}/${MAGNET_MAX}.</p>`);
       const mb = this.button(level >= MAGNET_MAX ? "Maxed" : `${COIN} ${fmt(magnetPrice(level))}`, () => {
         this.h.buyMagnet();
         refresh();

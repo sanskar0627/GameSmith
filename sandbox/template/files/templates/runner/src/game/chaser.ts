@@ -41,7 +41,7 @@ export class Chaser {
   /** Start of a run: right behind, then falls back. */
   start() {
     this.caught = false;
-    this.gap = 2.2;
+    this.gap = 2.8;
     this.alert = 2.2;
     this.animator?.play("run", { fade: 0.1 });
   }
@@ -61,10 +61,12 @@ export class Chaser {
 
   update(dt: number, px: number, py: number, pz: number, speed: number, ground: number) {
     if (this.alert > 0 && !this.caught) this.alert -= dt;
-    this.target = this.caught ? 1.6 : this.alert > 0 ? 3.1 : 18;
+    this.target = this.caught ? 1.6 : this.alert > 0 ? 3.6 : 18;
     this.gap += (this.target - this.gap) * Math.min(1, dt * (this.target > this.gap ? 0.8 : 2.5));
     const r = this.root.position;
-    r.x += (px - r.x) * Math.min(1, dt * 5);
+    // A little to the side so it never blocks the view of the runner.
+    const side = this.caught ? 0 : px <= 0 ? 0.9 : -0.9;
+    r.x += (px + side - r.x) * Math.min(1, dt * 5);
     r.y += (Math.max(ground, py * 0.6) - r.y) * Math.min(1, dt * 6);
     r.z = pz + this.gap;
     this.root.visible = this.gap < 12;

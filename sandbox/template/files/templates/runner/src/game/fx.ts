@@ -43,8 +43,11 @@ export class Fx {
     this.streakMat = new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false });
     this.streaks = new InstancedMesh(new BoxGeometry(0.03, 0.03, 3.5), this.streakMat, 40);
     this.streaks.frustumCulled = false;
+    this.streaks.visible = false;
     for (let i = 0; i < 40; i++) this.streakPos.push(new Vector3(0, -999, 0));
     scene.add(this.streaks);
+    // Park every particle off-screen until it is emitted.
+    for (const b of [this.sparks, this.dust, this.jet]) b.update(0);
   }
 
   coin(at: Vector3) {
@@ -104,7 +107,8 @@ export class Fx {
     this.look.z = lookTarget.z;
     this.camera.lookAt(this.look);
 
-    const fov = CONFIG.camera.fov + Math.max(0, speedFactor) * CONFIG.camera.fovAtMax + (jetpack ? CONFIG.camera.fovJetpack : 0) + this.fovExtra;
+    // Narrow (portrait) screens get a wider lens so all lanes stay in view.
+    const fov = CONFIG.camera.fov + (aspect < 1 ? (1 - aspect) * CONFIG.camera.portraitFov : 0) + Math.max(0, speedFactor) * CONFIG.camera.fovAtMax + (jetpack ? CONFIG.camera.fovJetpack : 0) + this.fovExtra;
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 3);
       this.camera.updateProjectionMatrix();
