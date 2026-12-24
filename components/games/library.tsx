@@ -147,7 +147,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
   const close = () => setDialog((d) => (d ? { ...d, open: false } : d));
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-16 sm:px-8 min-[1800px]:max-w-[90rem]">
+    <div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-16 sm:px-8 3xl:max-w-[90rem]">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="font-display text-display-md">Your games</h2>
@@ -178,7 +178,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
               type="button"
               onClick={() => setQuery("")}
               aria-label="Clear search"
-              className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+              className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground hover:text-foreground"
             >
               <X className="size-3.5" />
             </button>
@@ -238,7 +238,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
 
       {/* Grid */}
       {visible.length > 0 ? (
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5">
           {visible.map((g) => (
             <li key={g.id}>
               <GameCard game={g} onAction={onAction} />

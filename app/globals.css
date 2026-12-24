@@ -75,6 +75,9 @@
   --text-micro--line-height: 1;
   --text-micro--letter-spacing: 0.08em;
 
+  /* Large monitors: grids may add a column past this width. */
+  --breakpoint-3xl: 112.5rem;
+
   /* Motion */
   --ease-forge: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-pixel-blink: pixel-blink 1.2s steps(1, end) infinite;

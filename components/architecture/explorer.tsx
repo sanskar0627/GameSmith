@@ -284,27 +284,31 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
           aria-label={`${board.title} board`}
           className="sticky top-14 z-10 h-[50svh] shrink-0 overflow-hidden border-b border-hairline bg-background lg:relative lg:top-0 lg:h-auto lg:min-w-0 lg:flex-1 lg:border-b-0"
         >
-          <BoardView
-            board={board}
-            edges={edges}
-            hops={hops}
-            lit={lit}
-            camera={camera}
-            view={view}
-            playing={playing}
-            still={still}
-            speed={speed}
-            stepKey={stepKey}
-            onTrip={onTrip}
-            selected={selected}
-            onSelect={(id) => {
-              setPlaying(false);
-              setSelected((current) => (current === id ? null : id));
-              notesRef.current?.scrollTo({ top: 0 });
-            }}
-            label={`${board.title}: ${board.summary} Each box is a button that opens its notes.`}
-            numbered={(step.moves?.length ?? 0) > 1}
-          />
+          {/* Out of flow on purpose: the SVG must follow the section's size, never set it,
+              or a window that shrinks after growing keeps the old, taller board. */}
+          <div className="absolute inset-0">
+            <BoardView
+              board={board}
+              edges={edges}
+              hops={hops}
+              lit={lit}
+              camera={camera}
+              view={view}
+              playing={playing}
+              still={still}
+              speed={speed}
+              stepKey={stepKey}
+              onTrip={onTrip}
+              selected={selected}
+              onSelect={(id) => {
+                setPlaying(false);
+                setSelected((current) => (current === id ? null : id));
+                notesRef.current?.scrollTo({ top: 0 });
+              }}
+              label={`${board.title}: ${board.summary} Each box is a button that opens its notes.`}
+              numbered={(step.moves?.length ?? 0) > 1}
+            />
+          </div>
           <p className="pointer-events-none absolute top-3 left-4 hidden max-w-[75%] rounded-sm bg-background/90 px-2 py-1 text-[12.5px] leading-snug text-muted-foreground sm:block">
             <span className="label-pixel mr-2 text-foreground">{board.title}</span>
             {board.summary}

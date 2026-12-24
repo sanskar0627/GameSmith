@@ -272,7 +272,7 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("rounded-lg border border-border bg-card", className)}>
+    <div className={cn("min-w-0 rounded-lg border border-border bg-card", className)}>
       {label && (
         <div className="border-b border-hairline px-4 py-2.5">
           <span className="label-pixel text-muted-foreground">{label}</span>
@@ -290,7 +290,7 @@ function BrandSection() {
     <div className="grid gap-4 md:grid-cols-2">
       <Panel label="Wordmark · duo" className="md:col-span-2">
         <div className="flex flex-wrap items-end gap-x-12 gap-y-8 py-4">
-          <Wordmark height={60} />
+          <Wordmark height={60} className="h-auto max-w-full" />
           <Wordmark height={30} />
           <Wordmark height={15} />
         </div>

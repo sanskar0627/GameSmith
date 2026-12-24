@@ -334,7 +334,10 @@ function WorkspaceView({
                 )}
               >
                 {t === "chat" ? "Chat" : "Play"}
-                {t === "play" && unseen && (
+                {t === "play" && crash && tab === "chat" && (
+                  <span aria-label="Crashed" role="img" className="size-1.5 rounded-[1px] bg-destructive" />
+                )}
+                {t === "play" && unseen && !crash && (
                   <span
                     aria-label="New version"
                     className="size-1.5 rounded-[1px] bg-ember"
@@ -350,8 +353,8 @@ function WorkspaceView({
       ) : spanned ? (
         // Spanned across a hinge: chat on the left screen, the game on the right.
         // The chat pads itself clear of the hinge; nothing interactive sits on it.
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_env(viewport-segment-width_1_0)]">
-          <div className="min-h-0 pr-[calc(env(viewport-segment-left_1_0)_-_env(viewport-segment-right_0_0))]">{chat}</div>
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_env(viewport-segment-width_1_0,50%)]">
+          <div className="min-h-0 pr-[calc(env(viewport-segment-left_1_0,0px)_-_env(viewport-segment-right_0_0,0px))]">{chat}</div>
           <div className="min-h-0">{preview}</div>
         </div>
       ) : (
