@@ -66,14 +66,33 @@ let closing = false;
 async function shutdown(signal: string) {
   if (closing) return;
   closing = true;
-  console.log(`[worker] ${signal}: stopping ${active.size} run(s)`);
   clearInterval(sweeper);
+  // Deploys start the new worker first, then stop this one: it takes no new
+  // runs and lets running ones finish for up to WORKER_DRAIN_SECONDS (0 = stop
+  // them now). Whatever is still running then is asked to stop; each run
+  // saves what it has and settles its sparks. Keep the container's stop grace
+  // period longer than the drain.
+  const drainMs = drainSeconds() * 1000;
+  console.log(`[worker] ${signal}: ${active.size} run(s) active, draining for up to ${drainMs / 1000}s`);
+  const closed = worker.close();
+  if (active.size > 0 && drainMs > 0) {
+    const drained = await Promise.race([
+      closed.then(() => true),
+      new Promise<false>((resolve) => setTimeout(() => resolve(false), drainMs).unref()),
+    ]);
+    if (!drained) console.log(`[worker] drain time is up: stopping ${active.size} run(s)`);
+  }
+  if (active.size > 0) await Promise.all([...active].map((runId) => runBus().cancel(runId)));
+  await closed;
   clearInterval(heartbeat);
-  // Ask running agents to stop; each saves what it has and settles its sparks.
-  await Promise.all([...active].map((runId) => runBus().cancel(runId)));
-  await worker.close();
   await closeAgentConnections();
+  console.log("[worker] stopped");
   process.exit(0);
+}
+
+function drainSeconds(): number {
+  const raw = Number(process.env.WORKER_DRAIN_SECONDS ?? 0);
+  return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 3600) : 0;
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
