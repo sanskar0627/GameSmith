@@ -46,3 +46,5 @@ export { batchMeshes, cellSeed, ChunkManager, InstancedPool, makeLOD, type Chunk
 export { CameraDirector } from "./director";
 export { FloatingText, ui, UI_THEMES, type IconName, type MenuItem, type UiTheme } from "./ui";
 export { portal, type Haptic, type PortalEvent, type PortalName } from "./portal";
+export { defineTunables, onTune, type TunableSpec, type TunableValues } from "./tunables";
+export { named } from "./objects";

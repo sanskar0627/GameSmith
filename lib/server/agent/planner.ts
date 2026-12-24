@@ -76,7 +76,7 @@ export function planFromBrief(brief: GameBrief): GamePlan {
 
 const PLANNER = `You are the planner for GameSmith, which builds small polished three.js browser games with a fixed kit.
 Expand the approved brief into a build plan. Choose genre and style ids from the catalogs ("custom" only if nothing fits).
-Keep it buildable in one session by one agent: 4 to 8 files under src/game/ plus src/main.ts, each under ~400 lines. Mechanics are concrete (numbers where useful). Acceptance items are observable checks a playtester could verify.
+Keep it buildable in one session by one agent: 4 to 8 files under src/game/ plus src/main.ts, each under ~400 lines. Always include src/game/tunables.ts (defineTunables: the feel, difficulty, size and color values the player can tweak live). Mechanics are concrete (numbers where useful). Acceptance items are observable checks a playtester could verify.
 Never generic: commit to exactly one art direction id, and write a hook: the single signature idea (twist mechanic, striking visual motif, memorable enemy) this game is remembered for. The acceptance list must include the hook, a title screen, a styled HUD, sound on actions, and game over or win with restart.
 
 Genres:
@@ -85,11 +85,24 @@ ${genreCatalog()}
 Art directions:
 ${styleCatalog()}`;
 
+export const TUNABLES_FILE = { path: "src/game/tunables.ts", purpose: "defineTunables: feel, difficulty, sizes and colors the player tweaks live" };
+
+export function withTunablesFile(plan: GamePlan): GamePlan {
+  if (plan.files.some((f) => /(^|\/)(tunables|config)\.ts$/.test(f.path))) return plan;
+  const files = plan.files.length >= 16 ? [...plan.files.slice(0, 15), TUNABLES_FILE] : [...plan.files, TUNABLES_FILE];
+  const main = files.findIndex((f) => f.path === "src/main.ts");
+  if (main >= 0 && main < files.length - 1) {
+    const tunables = files.pop()!;
+    files.splice(main, 0, tunables);
+  }
+  return { ...plan, files };
+}
+
 export type PlanResult = { plan: GamePlan; source: "model" | "fallback"; usage?: SdkUsage; error?: string };
 
 export async function expandBrief(brief: GameBrief, model: LanguageModel | null, abortSignal?: AbortSignal): Promise<PlanResult> {
   const fallback = planFromBrief(brief);
-  if (!model) return { plan: fallback, source: "fallback" };
+  if (!model) return { plan: withTunablesFile(fallback), source: "fallback" };
   try {
     const genre = getGenre(fallback.genre);
     const result = await generateText({
@@ -105,8 +118,8 @@ export async function expandBrief(brief: GameBrief, model: LanguageModel | null,
     // Unknown ids fall back to what the brief implies.
     if (!getGenre(plan.genre)) plan.genre = fallback.genre;
     if (!getStyle(plan.style)) plan.style = fallback.style;
-    return { plan, source: "model", usage: result.totalUsage as SdkUsage };
+    return { plan: withTunablesFile(plan), source: "model", usage: result.totalUsage as SdkUsage };
   } catch (error) {
-    return { plan: fallback, source: "fallback", error: (error as Error).message?.slice(0, 200) };
+    return { plan: withTunablesFile(fallback), source: "fallback", error: (error as Error).message?.slice(0, 200) };
   }
 }

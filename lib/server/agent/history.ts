@@ -32,7 +32,13 @@ function userText(message: ChatMessage): string {
   const crashes = (message.attachments ?? [])
     .filter((a) => a.kind === "runtime-error")
     .map((a) => `The game crashed in the preview with this error:\n${a.message.slice(0, 4000)}`);
-  return [text, ...crashes].filter(Boolean).join("\n\n") || "(no message)";
+  const selections = (message.attachments ?? [])
+    .filter((a) => a.kind === "selection")
+    .map(
+      (a) =>
+        `The player picked this object in the preview with the inspector. Edit it precisely: start from the source file named here and read only what you need.\n${a.message.slice(0, 1500)}`,
+    );
+  return [text, ...crashes, ...selections].filter(Boolean).join("\n\n") || "(no message)";
 }
 
 function workSummary(parts: MessagePart[]): string | null {

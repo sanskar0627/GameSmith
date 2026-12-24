@@ -35,7 +35,7 @@ export class Coins {
     });
     // Centered on its middle so it spins in place.
     model.scene.children[0]!.position.y -= model.size.y / 2;
-    this.props = new Props(this.scene, model, CONFIG.coins.pool, { dynamic: true });
+    this.props = new Props(this.scene, model, CONFIG.coins.pool, { dynamic: true, name: "coin" });
   }
 
   reset() {

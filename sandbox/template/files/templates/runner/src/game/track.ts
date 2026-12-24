@@ -14,7 +14,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { rng } from "../kit";
+import { named, rng } from "../kit";
 import { CONFIG, LANE_X } from "./config";
 import { Props, safeModel } from "./models";
 import { THEME } from "./theme";
@@ -90,7 +90,7 @@ export class Track {
             }
           });
     bedTexture.repeat.set(t.style === "rails" ? width / 2.4 : 1, LENGTH / TILE);
-    const bed = new Mesh(new PlaneGeometry(width, LENGTH), new MeshStandardMaterial({ map: bedTexture, roughness: 0.95 }));
+    const bed = named(new Mesh(new PlaneGeometry(width, LENGTH), new MeshStandardMaterial({ map: bedTexture, roughness: 0.95 })), "track");
     bed.rotation.x = -Math.PI / 2;
     this.addBed(bed);
 
@@ -106,18 +106,18 @@ export class Track {
       sideTexture.repeat.set(1, LENGTH / 2.4);
       const sideMat = new MeshStandardMaterial({ map: sideTexture, roughness: 0.9 });
       for (const sign of [-1, 1]) {
-        const side = new Mesh(sideGeo, sideMat);
+        const side = named(new Mesh(sideGeo, sideMat), "sidewalk");
         side.position.x = sign * (width / 2 + sideW / 2);
         this.addBed(side, false);
       }
       const curbMat = new MeshStandardMaterial({ color: t.sideEdge, roughness: 0.6 });
       for (const sign of [-1, 1]) {
-        const curb = new Mesh(new BoxGeometry(0.22, 0.46, LENGTH), curbMat);
+        const curb = named(new Mesh(new BoxGeometry(0.22, 0.46, LENGTH), curbMat), "curb");
         curb.position.set(sign * (width / 2 + 0.11), 0.23, 0);
         this.addBed(curb, false);
       }
     }
-    const field = new Mesh(new PlaneGeometry(400, LENGTH), new MeshStandardMaterial({ color: new Color(t.side).multiplyScalar(0.78), roughness: 1 }));
+    const field = named(new Mesh(new PlaneGeometry(400, LENGTH), new MeshStandardMaterial({ color: new Color(t.side).multiplyScalar(0.78), roughness: 1 })), "ground");
     field.rotation.x = -Math.PI / 2;
     field.position.y = -0.02;
     this.addBed(field, false);
@@ -127,13 +127,12 @@ export class Track {
       const rails: BufferGeometry[] = [];
       for (const x of LANE_X) for (const s of [-0.62, 0.62]) rails.push(new BoxGeometry(0.11, 0.16, LENGTH).translate(x + s, 0.2, 0));
       const railGeo = mergeGeometries(rails);
-      if (railGeo) this.addBed(new Mesh(railGeo, new MeshStandardMaterial({ color: t.rail, metalness: 0.85, roughness: 0.3 })));
+      if (railGeo) this.addBed(named(new Mesh(railGeo, new MeshStandardMaterial({ color: t.rail, metalness: 0.85, roughness: 0.3 })), "rails"));
       // Sleepers: one InstancedMesh for every lane.
       const perLane = LENGTH / SLEEPER;
-      const sleepers = new InstancedMesh(
-        new BoxGeometry(1.9, 0.12, 0.32),
-        new MeshStandardMaterial({ color: t.sleeper, roughness: 0.85 }),
-        perLane * LANE_X.length,
+      const sleepers = named(
+        new InstancedMesh(new BoxGeometry(1.9, 0.12, 0.32), new MeshStandardMaterial({ color: t.sleeper, roughness: 0.85 }), perLane * LANE_X.length),
+        "sleepers",
       );
       const m = new Matrix4();
       let i = 0;
@@ -146,7 +145,7 @@ export class Track {
     // Instanced scenery.
     const s = THEME.scenery;
     const models = await Promise.all(s.buildings.map((id) => safeModel(id)));
-    this.buildings = models.map((m) => new Props(this.scene, m, 12));
+    this.buildings = models.map((m) => new Props(this.scene, m, 12, { name: `building-${m.scene.userData.gsName ?? "block"}` }));
     const props = await Promise.all(s.props.map((id) => safeModel(id)));
     this.streetProps = props.map((m) => new Props(this.scene, m, 14));
     const sky = await Promise.all(s.skyline.map((id) => safeModel(id)));

@@ -28,6 +28,7 @@ export type ModelOptions = {
   ground?: boolean;
   castShadow?: boolean;
   receiveShadow?: boolean;
+  name?: string;
 };
 
 export type Model = {
@@ -95,6 +96,8 @@ export async function loadModel(id: string, options: ModelOptions = {}): Promise
   }
   const root = new Group();
   root.name = id;
+  root.userData.gsName = options.name ?? id.split("/").pop() ?? id;
+  root.userData.gsAsset = id;
   root.add(model);
   const animations = gltf.animations;
   return {

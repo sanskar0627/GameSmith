@@ -4,10 +4,25 @@
 import { Color, Mesh, MeshStandardMaterial, TorusGeometry, Vector3 } from "three";
 
 import { Car } from "./game/car";
+import { T } from "./game/tunables";
 import { ROAD_HALF, Track } from "./game/track";
-import { addLightingRig, Bursts, createGame, createPost, engineTone, FollowCamera, GameFlow, Hud, Input, juice, paletteFrom, sfx, Trail } from "./kit";
+import { addLightingRig, Bursts, createGame, createPost, engineTone, FollowCamera, GameFlow, Hud, Input, juice, named, paletteFrom, sfx, Trail } from "./kit";
 
-const LAPS = 3;
+const LAPS = T.race.laps;
+function readBest(): string | null {
+  try {
+    return localStorage.getItem("dune-best");
+  } catch {
+    return null;
+  }
+}
+function writeBest(value: string) {
+  try {
+    localStorage.setItem("dune-best", value);
+  } catch {
+    return;
+  }
+}
 const palette = paletteFrom({ sky: "#ff9a5a", ground: "#e8b07a", primary: "#2d6a8e", secondary: "#c8553d", accent: "#ffe3a3", glow: "#fff0c9" });
 const game = createGame({ background: "#ff9a5a", far: 400 });
 const lights = addLightingRig(game.scene, palette, { fog: true });
@@ -25,7 +40,7 @@ input.bind("boost", ["ShiftLeft", "ShiftRight"]);
 const hud = new Hud({ font: "'Arial Narrow', 'Helvetica Neue', sans-serif", color: "#fff0c9", shadow: "0 2px 0 #7a4a2a", accent: "#ffe3a3" });
 const lapStat = hud.stat("lap", "LAP", `1/${LAPS}`);
 const timeStat = hud.stat("time", "TIME", "0.00", "right");
-const bestStat = hud.stat("best", "BEST", localStorage.getItem("dune-best") ?? "--", "right");
+const bestStat = hud.stat("best", "BEST", readBest() ?? "--", "right");
 const boostBar = hud.bar("boost", "#ffe3a3", 160);
 const flow = new GameFlow(input, {
   title: "DUNE DRIFT",
@@ -37,9 +52,9 @@ const flow = new GameFlow(input, {
 const track = new Track(game.scene);
 const car = new Car(game.scene);
 const rig = new FollowCamera(game.camera, car.mesh, { offset: new Vector3(0, 3.2, -7.5), relative: true, damping: 5, lookAhead: 0.1 });
-const skid = new Trail(game.scene, "#3a2a2a", 60, 0.35, { additive: false, flat: true });
+const skid = new Trail(game.scene, T.colors.skid, 60, 0.35, { additive: false, flat: true });
 const dust = new Bursts(game.scene, new Color("#f3c99a"), 400);
-const gate = new Mesh(new TorusGeometry(ROAD_HALF + 0.5, 0.25, 8, 32), new MeshStandardMaterial({ color: "#ffe3a3", emissive: "#ffe3a3", emissiveIntensity: 1.5 }));
+const gate = named(new Mesh(new TorusGeometry(ROAD_HALF + 0.5, 0.25, 8, 32), new MeshStandardMaterial({ color: T.colors.gate, emissive: T.colors.gate, emissiveIntensity: 1.5 })), "checkpoint-gate");
 game.scene.add(gate);
 let engine: ReturnType<typeof engineTone> | null = null;
 let next = 1;
@@ -63,7 +78,7 @@ flow.on("start", () => {
   next = 1;
   lap = 1;
   time = 0;
-  countdown = 1.5;
+  countdown = T.race.countdown;
   lapStat.set(`1/${LAPS}`);
   boostBar.set(0);
   placeGate();
@@ -92,7 +107,7 @@ game.onUpdate((raw, t) => {
       if (car.boostTime > 0) rig.fovKick = 12;
       engine?.setSpeed(Math.abs(car.speed) / 40);
       if (car.drift > 0.05 || offRoad) {
-        skid.push(car.mesh.position.clone().setY(0.08));
+        if (T.skidMarks) skid.push(car.mesh.position.clone().setY(0.08));
         if (Math.random() < 0.5) dust.emit(car.mesh.position.clone().setY(0.3), 2, 2);
       }
       const cp = track.checkpoints[next % track.checkpoints.length]!;
@@ -100,9 +115,9 @@ game.onUpdate((raw, t) => {
         sfx.coin(next);
         if (next % track.checkpoints.length === 0) {
           if (lap === LAPS) {
-            const best = Number(localStorage.getItem("dune-best") ?? Infinity);
+            const best = Number(readBest() ?? Infinity);
             if (time < best) {
-              localStorage.setItem("dune-best", time.toFixed(2));
+              writeBest(time.toFixed(2));
               bestStat.set(time.toFixed(2));
             }
             sfx.win();

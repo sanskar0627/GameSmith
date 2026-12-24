@@ -112,15 +112,15 @@ export class Obstacles {
     this.carLength = front!.size.z * this.trainScale;
     this.trainTop = front!.size.y * this.trainScale;
     this.rampLength = this.trainTop * 2.3;
-    this.front = new Props(this.scene, front!, 14, { dynamic: true });
-    this.tail = new Props(this.scene, tail!, 14);
-    this.moving = new Props(this.scene, moving!, 6, { dynamic: true });
-    this.middles = middles.map((m) => new Props(this.scene, m, 24));
+    this.front = new Props(this.scene, front!, 14, { dynamic: true, name: "train-front" });
+    this.tail = new Props(this.scene, tail!, 14, { name: "train-tail" });
+    this.moving = new Props(this.scene, moving!, 6, { dynamic: true, name: "moving-train" });
+    this.middles = middles.map((m) => new Props(this.scene, m, 24, { name: "train-car" }));
     // Low barrier: its long side spans the lane.
     const lowModel = low!;
     this.lowScale = o.lowHeight / Math.max(lowModel.size.y, 0.01);
     this.lowDepth = lowModel.size.x * this.lowScale;
-    this.low = new Props(this.scene, lowModel, 16);
+    this.low = new Props(this.scene, lowModel, 16, { name: "low-barrier" });
 
     // Overhead barrier (roll under): two posts and a striped beam with a sign.
     const t = THEME.track;
@@ -142,6 +142,7 @@ export class Obstacles {
         root.add(beam, lowerBeam, ...posts);
       }, new Vector3(2.2, 2.15, 0.3)),
       16,
+      { name: "overhead-barrier" },
     );
 
     // Ramp up to the train roof: a striped wedge.
@@ -168,6 +169,7 @@ export class Obstacles {
       this.scene,
       procedural((root) => root.add(new Mesh(wedge, new MeshStandardMaterial({ map: rampTex, roughness: 0.7 }))), new Vector3(w, h, len)),
       12,
+      { name: "ramp" },
     );
   }
 

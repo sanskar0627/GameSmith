@@ -3,8 +3,9 @@
  */
 import { BoxGeometry, ConeGeometry, Mesh, MeshStandardMaterial, RingGeometry, MeshBasicMaterial, type Scene, type Vector3 } from "three";
 
-import { Pool, range, rng } from "../kit";
+import { named, Pool, range, rng } from "../kit";
 import { ARENA } from "./arena";
+import { T } from "./tunables";
 
 export type Enemy = { mesh: Mesh; hp: number; speed: number; radius: number; kind: "chaser" | "tank"; spawnIn: number; ring: Mesh };
 
@@ -23,8 +24,8 @@ export class Swarm {
     ringGeo.rotateX(-Math.PI / 2);
     this.pool = new Pool<Enemy>(
       () => {
-        const mesh = new Mesh(chaserGeo, new MeshStandardMaterial({ color: "#ff2fd6", emissive: "#ff2fd6", emissiveIntensity: 1.4 }));
-        const ring = new Mesh(ringGeo, new MeshBasicMaterial({ color: "#ffd23f", transparent: true }));
+        const mesh = named(new Mesh(chaserGeo, new MeshStandardMaterial({ color: T.colors.chaser, emissive: T.colors.chaser, emissiveIntensity: 1.4 })), "chaser");
+        const ring = named(new Mesh(ringGeo, new MeshBasicMaterial({ color: "#ffd23f", transparent: true })), "spawn-ring");
         scene.add(mesh, ring);
         return { mesh, ring, hp: 1, speed: 4, radius: 0.55, kind: "chaser", spawnIn: 0 };
       },
@@ -59,14 +60,15 @@ export class Swarm {
   private spawn(player: Vector3) {
     const e = this.pool.get();
     if (!e) return;
-    const tank = this.wave >= 2 && this.rand() < 0.25;
+    const tank = this.wave >= 2 && this.rand() < T.swarm.tankChance;
     e.kind = tank ? "tank" : "chaser";
+    named(e.mesh, e.kind);
     e.mesh.geometry = tank ? this.tankGeo : this.chaserGeo;
     const mat = e.mesh.material as MeshStandardMaterial;
-    mat.color.set(tank ? "#ff8a3d" : "#ff2fd6");
-    mat.emissive.set(tank ? "#ff8a3d" : "#ff2fd6");
+    mat.color.set(tank ? T.colors.tank : T.colors.chaser);
+    mat.emissive.set(tank ? T.colors.tank : T.colors.chaser);
     e.hp = tank ? 4 : 1;
-    e.speed = tank ? 2.2 : range(this.rand, 3.5, 4.5) + this.wave * 0.2;
+    e.speed = tank ? T.swarm.tankSpeed : T.swarm.chaserSpeed + range(this.rand, -0.5, 0.5) + this.wave * 0.2;
     e.radius = tank ? 0.8 : 0.55;
     // Spawn on an edge, away from the player.
     let x = 0;
