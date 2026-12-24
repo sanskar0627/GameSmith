@@ -112,7 +112,7 @@ export class LevelWorld {
     capMesh.castShadow = sideMesh.castShadow = true;
     this.root.add(capMesh, sideMesh);
 
-    const water = new Mesh(new PlaneGeometry(900, 900), new MeshStandardMaterial({ color: look.water, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.92 }));
+    const water = new Mesh(new PlaneGeometry(900, 900), new MeshStandardMaterial({ color: look.water, roughness: 0.55, metalness: 0, transparent: true, opacity: 0.95 }));
     water.rotation.x = -Math.PI / 2;
     water.position.set(L.goal[0] / 2, WATER_Y, 0);
     this.root.add(water);
