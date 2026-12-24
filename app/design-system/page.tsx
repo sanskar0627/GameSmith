@@ -24,7 +24,7 @@ import { SparksMeter } from "@/components/app/sparks-meter";
 import { GameCover } from "@/components/games/game-cover";
 import { GameStatusChip } from "@/components/games/game-status";
 import { BriefCard } from "@/components/workspace/chat/brief-card";
-import { Checkpoint, ToolLog } from "@/components/workspace/chat/parts";
+import { Checkpoint, PlanBlock, PlaytestBlock, ToolLog } from "@/components/workspace/chat/parts";
 import { DEMO_BRIEF } from "@/lib/workspace/mock";
 
 /**
@@ -1064,6 +1064,55 @@ function ProductSection() {
                 type: "checkpoint",
                 version: 2,
                 label: "Faster sentinels, health",
+              }}
+            />
+            <PlaytestBlock
+              part={{
+                type: "playtest",
+                id: "pt-1",
+                state: "failed",
+                attempt: 1,
+                durationMs: 11200,
+                checks: [
+                  { id: "types", label: "TypeScript compiles", state: "fail", detail: "2 error(s)" },
+                  { id: "errors", label: "No runtime errors", state: "fail", detail: "TypeError: Cannot read properties of undefined (reading 'clear')" },
+                  { id: "canvas", label: "Draws a visible scene", state: "pass", detail: "950 colours" },
+                  { id: "title", label: "Has a title screen", state: "pass" },
+                  { id: "audio", label: "Plays sound", state: "pass" },
+                  { id: "input", label: "Reacts to controls", state: "warn", detail: "Little change with KeyW, KeyD, Space" },
+                ],
+              }}
+            />
+            <PlaytestBlock
+              part={{
+                type: "playtest",
+                id: "pt-2",
+                state: "passed",
+                attempt: 2,
+                durationMs: 9400,
+                checks: [{ id: "types", label: "TypeScript compiles", state: "pass" }],
+              }}
+            />
+            <PlanBlock
+              part={{
+                type: "plan",
+                source: "model",
+                plan: {
+                  genre: "platformer",
+                  style: "low-poly-pastel",
+                  title: DEMO_BRIEF.title,
+                  hook: "Platforms crumble a beat after you land",
+                  coreLoop: DEMO_BRIEF.loop,
+                  mechanics: ["Variable jump with coyote time"],
+                  controls: DEMO_BRIEF.controls,
+                  camera: "Third person follow",
+                  physics: "Kit PlatformerBody",
+                  artDirection: DEMO_BRIEF.style,
+                  audio: "Kit sounds",
+                  winLose: DEMO_BRIEF.goal,
+                  files: [{ path: "src/game/islands.ts", purpose: "Island layout" }],
+                  acceptance: ["Player moves and jumps", "Reaching the beacon wins"],
+                },
               }}
             />
           </div>

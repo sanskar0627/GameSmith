@@ -207,7 +207,7 @@ export function PlanBlock({ part }: { part: PlanPart }) {
         <ListChecks className="size-3.5 text-muted-foreground" />
         <span className="font-medium">Build plan</span>
         <span className="min-w-0 truncate text-muted-foreground">
-          {plan.genre.replace(/-/g, " ")} · {plan.style.replace(/-/g, " ")} · {plan.files.length} files
+          {plan.genre.replace(/-/g, " ")} · {plan.style.replace(/-/g, " ")} · {plan.files.length} {plan.files.length === 1 ? "file" : "files"}
         </span>
         <ChevronRight className={cn("ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
       </button>
