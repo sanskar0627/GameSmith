@@ -1,6 +1,6 @@
 import { isAssetKind, UPLOAD_LIMIT } from "@/lib/assets/catalog";
 import { assetErrorResponse, limited, ownerId, privateHeaders } from "@/lib/server/assets/http";
-import { dispatchAssetJob } from "@/lib/server/assets/jobs";
+import { dispatchAssetJob } from "@/lib/server/assets/dispatch";
 import { createUpload, toAssetView } from "@/lib/server/assets/service";
 
 type Ctx = { params: Promise<{ gameId: string }> };

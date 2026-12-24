@@ -2,7 +2,7 @@ import "server-only";
 
 import { Queue, QueueEvents } from "bullmq";
 
-import { agentMode, redisOptions } from "@/lib/server/agent/queue";
+import { agentMode, redisOptions } from "@/lib/server/queue-config";
 import { buildStorage } from "@/lib/server/games/storage";
 
 import { blenderProcess, BlenderJobError, type BlenderDeps, type BlenderOptions, type BlenderReport, type ModelInputFormat } from "./blender-client";
@@ -48,7 +48,7 @@ export function testBlenderDeps(): BlenderDeps | undefined {
   return g.__gsBlenderDeps;
 }
 
-function assetQueue() {
+export function assetQueue() {
   g.__gsAssetQueue ??= new Queue<AssetJob>(ASSET_QUEUE, { connection: redisOptions() });
   return g.__gsAssetQueue;
 }
@@ -70,19 +70,8 @@ export async function closeAssetQueues() {
   g.__gsBlenderEvents = undefined;
 }
 
-/** Starts a panel generation or upload in the background. */
-export async function dispatchAssetJob(job: AssetJob): Promise<void> {
-  if (agentMode() === "redis") {
-    await assetQueue().add("asset", job, { jobId: `asset-${job.assetId}`, attempts: 1, removeOnComplete: 500, removeOnFail: 500 });
-    return;
-  }
-  const run =
-    g.__gsAssetInline ??
-    (async (j: AssetJob) => {
-      const { runAssetJob } = await import("./service");
-      await runAssetJob(j.assetId);
-    });
-  void run(job).catch((error) => console.error("[assets] inline job crashed", error));
+export function inlineAssetRunner(): ((job: AssetJob) => Promise<void>) | undefined {
+  return g.__gsAssetInline;
 }
 
 /** Worker side of `blender-jobs`: storage in, Blender worker, storage out. */

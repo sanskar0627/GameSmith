@@ -10,7 +10,7 @@ import { isUniqueViolation } from "@/lib/db/errors";
 import { appProjects, games, nativeBuilds, type AppProject, type NativeBuild } from "@/lib/db/schema";
 import { serverEnv } from "@/lib/env";
 import { runMobilePlaytest } from "@/lib/server/agent/playtest-mobile";
-import { agentMode, redisOptions } from "@/lib/server/agent/queue";
+import { agentMode, redisOptions } from "@/lib/server/queue-config";
 import { findChrome, launchLockedChrome } from "@/lib/server/chrome";
 import { isUuid, requireGameAccessFor } from "@/lib/server/games/access";
 import { buildStorage } from "@/lib/server/games/storage";

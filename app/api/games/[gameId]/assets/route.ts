@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { ASSET_KINDS } from "@/lib/assets/catalog";
 import { assetErrorResponse, limited, ownerId, panelState, privateHeaders } from "@/lib/server/assets/http";
-import { dispatchAssetJob } from "@/lib/server/assets/jobs";
+import { dispatchAssetJob } from "@/lib/server/assets/dispatch";
 import { createGeneration, toAssetView } from "@/lib/server/assets/service";
 
 type Ctx = { params: Promise<{ gameId: string }> };

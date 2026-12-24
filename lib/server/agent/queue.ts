@@ -1,11 +1,13 @@
 import "server-only";
 
-import { Queue, type ConnectionOptions } from "bullmq";
+import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 
-import { serverEnv } from "@/lib/env";
+import { agentMode, redisOptions } from "@/lib/server/queue-config";
 
 import { MemoryBus, RedisBus, type RunBus } from "./bus";
+
+export { agentMode, redisOptions } from "@/lib/server/queue-config";
 
 /**
  * How runs get executed.
@@ -26,27 +28,6 @@ const globalForAgent = globalThis as unknown as {
   __gsQueue?: Queue<RunJob>;
   __gsInline?: (runId: string) => Promise<unknown>;
 };
-
-export function agentMode(): "redis" | "inline" {
-  return serverEnv().AGENT_QUEUE;
-}
-
-/** BullMQ wants connection options; built from REDIS_URL. */
-export function redisOptions(): ConnectionOptions & { host: string; port: number } {
-  const url = serverEnv().REDIS_URL;
-  if (!url) throw new Error("REDIS_URL is not set (AGENT_QUEUE=redis needs Redis).");
-  const u = new URL(url);
-  return {
-    host: u.hostname,
-    port: Number(u.port || 6379),
-    username: u.username ? decodeURIComponent(u.username) : undefined,
-    password: u.password ? decodeURIComponent(u.password) : undefined,
-    db: u.pathname.length > 1 ? Number(u.pathname.slice(1)) : undefined,
-    tls: u.protocol === "rediss:" ? {} : undefined,
-    // Required by BullMQ for blocking commands.
-    maxRetriesPerRequest: null,
-  };
-}
 
 export function redis(): Redis {
   globalForAgent.__gsRedis ??= new Redis({ ...redisOptions(), lazyConnect: false });
