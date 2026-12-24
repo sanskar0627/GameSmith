@@ -40,14 +40,25 @@ export function visibleColumns(table: TableInfo): { shown: TableColumn[]; hidden
 /** Depth = longest chain of foreign keys up to a table with none. */
 export function tableDepths(tables: TableInfo[]): Map<string, number> {
   const byName = new Map(tables.map((t) => [t.name, t]));
+  // Does `from` reach `to` by following foreign keys?
+  const reaches = (from: string, to: string, seen = new Set<string>()): boolean => {
+    if (from === to) return true;
+    if (seen.has(from)) return false;
+    seen.add(from);
+    return (byName.get(from)?.refs ?? []).some((r) => reaches(r.table, to, seen));
+  };
+  // An optional pointer that closes a cycle (games.published_build_id ->
+  // game_builds -> games) doesn't decide the layout: the owning side does.
+  const counts = (table: TableInfo, ref: TableInfo["refs"][number]) =>
+    ref.table !== table.name && byName.has(ref.table) && !(ref.onDelete === "set null" && reaches(ref.table, table.name));
   const depth = new Map<string, number>();
   const visiting = new Set<string>();
   const walk = (name: string): number => {
     if (depth.has(name)) return depth.get(name)!;
-    if (visiting.has(name)) return 0; // cycle: stop
+    if (visiting.has(name)) return 0; // any other cycle: stop
     visiting.add(name);
     const table = byName.get(name);
-    const parents = (table?.refs ?? []).filter((r) => r.table !== name && byName.has(r.table));
+    const parents = (table?.refs ?? []).filter((r) => table && counts(table, r));
     const d = parents.length === 0 ? 0 : Math.max(...parents.map((r) => walk(r.table) + 1));
     visiting.delete(name);
     depth.set(name, d);
@@ -123,10 +134,12 @@ export function buildDataBoard(tables: TableInfo[], notes: Record<string, Pick<B
     for (const ref of table.refs) {
       const parent = byId.get(ref.table);
       if (!parent || parent === child) continue;
+      // Normally the parent sits to the left; a pointer that closes a cycle goes the other way.
+      const forward = parent.x > child.x;
       edges.push({
         id: `fk-${table.name}-${ref.column}`,
-        from: [child.id, "left", rowAt(child, ref.column)],
-        to: [parent.id, "right", rowAt(parent, "id")],
+        from: [child.id, forward ? "right" : "left", rowAt(child, ref.column)],
+        to: [parent.id, forward ? "left" : "right", rowAt(parent, "id")],
         pull: 18,
       });
     }
@@ -183,6 +196,15 @@ export const TABLE_NOTES: Record<string, Pick<BoardNode, "about" | "facts">> = {
   },
   game_memory: {
     about: "Project memory for the agent, one row per game: the build plan, a file map, decisions, preferences, known issues and a summary of old turns. Loaded when a run starts, saved when it ends.",
+  },
+  run_usage: {
+    about: "Token usage per run and model: input, output, cache reads and writes, list-price cost, sparks charged, and why a run failed. Feeds the usage page and cost estimates.",
+  },
+  custom_models: {
+    about: "OpenRouter models a user added themselves, with their context window and prices, so cost estimates work for models outside the built-in catalog.",
+  },
+  game_builds: {
+    about: "Static builds made for publishing. The content key in the URL is random; /play serves the game's published build from build storage, with no sandbox running.",
   },
   subscriptions: {
     about: "Mirror of the user's Polar subscription, kept current by webhooks. The primary key is Polar's subscription id.",

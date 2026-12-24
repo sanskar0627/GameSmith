@@ -276,6 +276,30 @@ describe("data model board", () => {
     expect(board.edges.map((e) => e.id)).toEqual(["fk-b-a_id", "fk-c-b_id"]);
   });
 
+  it("lets the owning side decide when an optional pointer closes a cycle", () => {
+    const pk = { name: "id", type: "uuid", key: "pk" as const };
+    const tables: TableInfo[] = [
+      { name: "users", columns: [pk], refs: [], uniques: [] },
+      {
+        name: "games",
+        columns: [pk],
+        refs: [
+          { column: "owner_id", table: "users", onDelete: "cascade" },
+          { column: "published_build_id", table: "builds", onDelete: "set null" },
+        ],
+        uniques: [],
+      },
+      { name: "builds", columns: [pk], refs: [{ column: "game_id", table: "games", onDelete: "cascade" }], uniques: [] },
+    ];
+    // Same answer whichever table the walk starts from.
+    expect(Object.fromEntries(tableDepths(tables))).toEqual({ users: 0, games: 1, builds: 2 });
+    expect(Object.fromEntries(tableDepths([...tables].reverse()))).toEqual({ users: 0, games: 1, builds: 2 });
+    const board = buildDataBoard(tables);
+    const pointer = board.edges.find((e) => e.id === "fk-games-published_build_id")!;
+    expect(pointer.from[1]).toBe("right");
+    expect(pointer.to[1]).toBe("left");
+  });
+
   it("shows key columns first and caps the rest", () => {
     const columns = [
       ...Array.from({ length: 10 }, (_, i) => ({ name: `c${i}`, type: "text" })),
