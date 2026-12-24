@@ -78,19 +78,121 @@ describe("serverEnv", () => {
     });
 
     it("uses Redis in production and requires REDIS_URL there", async () => {
-      vi.stubEnv("NODE_ENV", "production");
-      vi.stubEnv("KEY_ENCRYPTION_KEYS", `1:${Buffer.alloc(32, 9).toString("base64")}`);
+      stubProduction();
       vi.stubEnv("REDIS_URL", "");
       expect(await loadEnv()).toThrow(/REDIS_URL/);
       vi.stubEnv("REDIS_URL", "redis://redis:6379");
-      expect((await loadEnv())().AGENT_QUEUE).toBe("redis");
+      const env = (await loadEnv())();
+      expect(env.AGENT_QUEUE).toBe("redis");
+      expect(env.RATE_LIMIT_STORE).toBe("redis");
     });
 
     it("refuses inline runs in production", async () => {
-      vi.stubEnv("NODE_ENV", "production");
-      vi.stubEnv("KEY_ENCRYPTION_KEYS", `1:${Buffer.alloc(32, 9).toString("base64")}`);
+      stubProduction();
       vi.stubEnv("AGENT_QUEUE", "inline");
       expect(await loadEnv()).toThrow(/AGENT_QUEUE/);
     });
+
+    it("counts rate limits in memory outside production", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      expect((await loadEnv())().RATE_LIMIT_STORE).toBe("memory");
+    });
+  });
+
+  describe("production", () => {
+    it("accepts a complete, secure configuration", async () => {
+      stubProduction();
+      const env = (await loadEnv())();
+      expect(env.SANDBOX_PREVIEW_ORIGIN).toBe("https://preview.gsbox.dev");
+    });
+
+    it("lists every problem at once, naming variables without echoing secrets", async () => {
+      stubProduction();
+      vi.stubEnv("CLERK_SECRET_KEY", "");
+      vi.stubEnv("SANDBOX_MANAGER_TOKEN", "short-secret-value");
+      vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "http://preview.gsbox.dev");
+      vi.stubEnv("RATE_LIMIT_STORE", "memory");
+      const message = errorOf(await loadEnv());
+      expect(message).toMatch(/CLERK_SECRET_KEY: required/);
+      expect(message).toMatch(/SANDBOX_MANAGER_TOKEN: must be at least 32/);
+      expect(message).toMatch(/SANDBOX_PREVIEW_ORIGIN: must be an https/);
+      expect(message).toMatch(/RATE_LIMIT_STORE: must be redis/);
+      expect(message).not.toContain("short-secret-value");
+    });
+
+    it("refuses the public development keyring", async () => {
+      stubProduction();
+      const { createHash } = await import("node:crypto");
+      vi.stubEnv("KEY_ENCRYPTION_KEYS", `0:${createHash("sha256").update("gamesmith-development-keyring").digest("base64")}`);
+      expect(await loadEnv()).toThrow(/public development key/);
+    });
+
+    it("requires Clerk live keys unless development keys are explicitly allowed", async () => {
+      stubProduction();
+      vi.stubEnv("CLERK_SECRET_KEY", "sk_test_abc");
+      vi.stubEnv("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", "pk_test_abc");
+      expect(await loadEnv()).toThrow(/development \(sk_test_\) keys/);
+      vi.stubEnv("CLERK_ALLOW_DEVELOPMENT_KEYS", "true");
+      expect((await loadEnv())().CLERK_SECRET_KEY).toBe("sk_test_abc");
+      vi.stubEnv("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", "pk_live_abc");
+      expect(await loadEnv()).toThrow(/one is a live key/);
+    });
+
+    it("requires sandboxes, with https previews on their own domain", async () => {
+      stubProduction();
+      vi.stubEnv("SANDBOX_MANAGER_URL", "");
+      expect(await loadEnv()).toThrow(/SANDBOX_MANAGER_URL: required/);
+
+      stubProduction();
+      vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "https://preview.gamesmith.app");
+      expect(await loadEnv()).toThrow(/separate domain/);
+      vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "https://gamesmith.app");
+      expect(await loadEnv()).toThrow(/separate domain/);
+    });
+
+    it("requires an https app URL, except on a loopback host", async () => {
+      stubProduction();
+      vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://gamesmith.app");
+      expect(await loadEnv()).toThrow(/NEXT_PUBLIC_APP_URL: must be an https/);
+      vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://app.localhost:18080");
+      vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "http://preview.localhost:18081");
+      expect((await loadEnv())().NEXT_PUBLIC_APP_URL).toBe("http://app.localhost:18080");
+    });
   });
 });
+
+describe("siteOf", () => {
+  it("groups hosts that can share cookies", async () => {
+    vi.resetModules();
+    const { siteOf } = await import("@/lib/env");
+    expect(siteOf("preview.gsbox.dev")).toBe("gsbox.dev");
+    expect(siteOf("gamesmith.app")).toBe("gamesmith.app");
+    expect(siteOf("a.b.example.co.uk")).toBe("example.co.uk");
+  });
+});
+
+/** A complete production environment; tests then break one thing. */
+function stubProduction() {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("DATABASE_URL", "postgres://u:p@postgres:5432/app");
+  vi.stubEnv("KEY_ENCRYPTION_KEYS", `1:${Buffer.alloc(32, 9).toString("base64")}`);
+  vi.stubEnv("REDIS_URL", "redis://:pw@redis:6379");
+  vi.stubEnv("AGENT_QUEUE", "");
+  vi.stubEnv("RATE_LIMIT_STORE", "");
+  vi.stubEnv("CLERK_SECRET_KEY", "sk_live_abc");
+  vi.stubEnv("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", "pk_live_abc");
+  vi.stubEnv("CLERK_ALLOW_DEVELOPMENT_KEYS", "");
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://gamesmith.app");
+  vi.stubEnv("SANDBOX_MANAGER_URL", "http://sandbox-manager:4100");
+  vi.stubEnv("SANDBOX_MANAGER_TOKEN", "x".repeat(64));
+  vi.stubEnv("SANDBOX_PREVIEW_ORIGIN", "https://preview.gsbox.dev");
+}
+
+function errorOf(fn: () => unknown): string {
+  try {
+    fn();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  throw new Error("expected serverEnv() to throw");
+}

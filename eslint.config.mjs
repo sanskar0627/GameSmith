@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Bundled worker and migration script (scripts/build-worker.mjs).
+    "dist/**",
     // Sandbox packages have their own dependencies and build output.
     "sandbox/**/node_modules/**",
     "sandbox/**/dist/**",

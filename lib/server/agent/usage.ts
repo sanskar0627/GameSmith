@@ -1,14 +1,11 @@
 import type { ModelSpec } from "@/lib/ai/models";
-import type { TokenUsage } from "@/lib/billing/pricing";
 
 /**
  * Token accounting for one run, across every model the router used.
  *
  * `RunUsage` is the typed record other parts of the app persist and show
- * (usage history, cost estimates). Raw provider numbers are kept as they
- * came back; `billable` folds caching and helper models into input/output
- * tokens of the run's selected model at list price, which is what
- * finishRun charges sparks for.
+ * in the harness and tests: raw provider numbers per model and per task.
+ * Billing itself prices each step with lib/ai/usage.ts (accumulateUsage).
  */
 
 export type ModelUsage = {
@@ -89,23 +86,6 @@ export function effectiveInputTokens(spec: ModelSpec, usage: ModelUsage): number
   const rates = CACHE_RATES[spec.provider];
   const plain = Math.max(0, usage.inputTokens - usage.cacheReadTokens - usage.cacheWriteTokens);
   return plain + usage.cacheReadTokens * rates.read + usage.cacheWriteTokens * rates.write;
-}
-
-/**
- * Folds everything into token counts of the selected model, so the existing
- * per-run billing (finishRun(spec, usage)) charges exactly the list-price
- * cost of all calls. Helper calls are converted by price ratio.
- */
-export function billableUsage(run: RunUsage, selected: ModelSpec, specs: (id: string) => ModelSpec | undefined): TokenUsage {
-  let input = 0;
-  let output = 0;
-  for (const [id, usage] of Object.entries(run.byModel)) {
-    const spec = specs(id) ?? selected;
-    const inTokens = effectiveInputTokens(spec, usage);
-    input += selected.price.input > 0 ? (inTokens * spec.price.input) / selected.price.input : 0;
-    output += selected.price.output > 0 ? (usage.outputTokens * spec.price.output) / selected.price.output : 0;
-  }
-  return { inputTokens: Math.ceil(input), outputTokens: Math.ceil(output) };
 }
 
 /**

@@ -75,7 +75,13 @@ export type PlaytestPart = {
   durationMs?: number;
 };
 
-export type ErrorPart = { type: "error"; message: string; detail?: string };
+export type ErrorPart = {
+  type: "error";
+  message: string;
+  detail?: string;
+  /** The one fix the user can make (open API keys, add credit at the provider). */
+  action?: { label: string; href: string; external?: boolean };
+};
 
 export type NoticePart = { type: "notice"; text: string };
 

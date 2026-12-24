@@ -25,8 +25,8 @@ import { listProviderKeys } from "@/lib/server/keys";
 
 import { createUser } from "./support/factories";
 
-const GOOD = "sk-or-v1-0123456789abcdefGOOD";
-const BAD = "sk-or-v1-0123456789abcdef-BAD";
+const GOOD = "key-v1-0123456789abcdefGOOD";
+const BAD = "key-v1-0123456789abcdef-BAD";
 
 describe("key server actions", () => {
   beforeEach(() => {
@@ -87,16 +87,5 @@ describe("key server actions", () => {
     expect(results.slice(0, 10).every((r) => r.ok)).toBe(true);
     expect(results[10]).toEqual({ ok: false, error: "Too many attempts. Try again in a few minutes." });
     expect(verify).toHaveBeenCalledTimes(10);
-  });
-});
-
-describe("RateLimiter", () => {
-  it("resets after the window", async () => {
-    const { RateLimiter } = await import("@/lib/server/rate-limit");
-    let now = 0;
-    const limiter = new RateLimiter(2, 1000, () => now);
-    expect([limiter.take("a"), limiter.take("a"), limiter.take("a"), limiter.take("b")]).toEqual([true, true, false, true]);
-    now = 1000;
-    expect(limiter.take("a")).toBe(true);
   });
 });

@@ -3,7 +3,7 @@ import http from "node:http";
 import { createGzip } from "node:zlib";
 
 import { isGameId } from "./ids.js";
-import { ManagerError, type SandboxManager } from "./manager.js";
+import { BUILD_FOLDER, ManagerError, type SandboxManager } from "./manager.js";
 import { isSnapshotName, sanitizeTar, SnapshotError } from "./snapshots.js";
 
 /**
@@ -17,8 +17,10 @@ import { isSnapshotName, sanitizeTar, SnapshotError } from "./snapshots.js";
  *   POST   /v1/sandboxes/:gameId/start            { restore?: snapshot name }
  *   POST   /v1/sandboxes/:gameId/stop             { snapshot?: boolean }
  *   POST   /v1/sandboxes/:gameId/snapshots        { name }
+ *   GET    /v1/sandboxes/:gameId/snapshots/<name> tar.gz of a saved snapshot
  *   GET    /v1/sandboxes/:gameId/archive          tar.gz of the source
- *   POST   /v1/snapshots/copy                     { from, to }
+ *   POST   /v1/sandboxes/:gameId/build            tar.gz of a production build (422 + error on failure)
+ *   POST   /v1/snapshots/copy                     { from, to, names? }
  *   GET    /v1/sandboxes/:gameId/files            list
  *   GET    /v1/sandboxes/:gameId/files/<path>     read (bytes)
  *   PUT    /v1/sandboxes/:gameId/files/<path>     write (bytes)
@@ -82,9 +84,17 @@ export function createApiServer(manager: SandboxManager, options: { token: strin
       if (url.pathname === "/v1/snapshots/copy" && method === "POST") {
         const body = await readJson(req);
         if (!isGameId(body.from) || !isGameId(body.to)) throw new ManagerError(400, "Invalid game id");
-        if (!(await manager.snapshots.exists(body.from))) return send(res, 200, { copied: false });
-        await manager.snapshots.copy(body.from, body.to);
-        return send(res, 200, { copied: true });
+        const list = body.names === undefined ? ["latest"] : body.names;
+        if (!Array.isArray(list) || list.length > 500 || !list.every(isSnapshotName)) {
+          throw new ManagerError(400, "Invalid snapshot names");
+        }
+        const copied: string[] = [];
+        for (const name of list as string[]) {
+          if (!(await manager.snapshots.exists(body.from, name))) continue;
+          await manager.snapshots.copy(body.from, body.to, name);
+          copied.push(name);
+        }
+        return send(res, 200, { copied: copied.length > 0, names: copied });
       }
 
       const m = /^\/v1\/sandboxes\/([^/]+)(\/[a-z]+)?(\/.*)?$/.exec(url.pathname);
@@ -103,6 +113,22 @@ export function createApiServer(manager: SandboxManager, options: { token: strin
       if (action === "/stop" && method === "POST") {
         const body = await readJson(req);
         return send(res, 200, await manager.stop(gameId, { snapshot: body.snapshot !== false }));
+      }
+      if (action === "/snapshots" && method === "GET" && rest) {
+        if (!isSnapshotName(rest)) throw new ManagerError(400, "Invalid snapshot name");
+        if (!(await manager.snapshots.exists(gameId, rest))) throw new ManagerError(404, "Snapshot not found");
+        res.writeHead(200, { "content-type": "application/gzip", "cache-control": "no-store" });
+        manager.snapshots.openCompressed(gameId, rest).pipe(res);
+        return;
+      }
+      if (action === "/build" && method === "POST") {
+        const raw = await manager.build(gameId);
+        // Checked before any byte is sent, so a broken build is still a JSON error.
+        const tar = sanitizeTar(raw, BUILD_FOLDER);
+        res.writeHead(200, { "content-type": "application/gzip", "cache-control": "no-store" });
+        tar.on("error", () => res.destroy());
+        tar.pipe(createGzip()).pipe(res);
+        return;
       }
       if (action === "/snapshots" && method === "POST") {
         const body = await readJson(req);

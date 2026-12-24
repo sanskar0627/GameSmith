@@ -77,7 +77,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <ClerkProvider
-          appearance={{ theme: shadcn }}
+          appearance={{ theme: shadcn, cssLayerName: "clerk" }}
           localization={{
             signIn: {
               start: {

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   index,
@@ -30,7 +31,8 @@ import type { Attachment, MessagePart } from "@/lib/workspace/types";
 // Enum values mirror lib/games/types.ts and lib/billing/types.ts.
 export const planEnum = pgEnum("plan", ["free", "forge", "studio"]);
 export const gameStatusEnum = pgEnum("game_status", ["draft", "building", "ready", "error"]);
-export const gameVisibilityEnum = pgEnum("game_visibility", ["private", "link"]);
+// private: owner only. link: anyone with the link. public: also listed and indexable.
+export const gameVisibilityEnum = pgEnum("game_visibility", ["private", "link", "public"]);
 export const versionStatusEnum = pgEnum("version_status", ["ready", "error"]);
 export const messageRoleEnum = pgEnum("message_role", ["user", "assistant"]);
 // Mirrors PROVIDERS in lib/ai/models.ts.
@@ -90,6 +92,9 @@ export const games = pgTable(
     currentVersion: integer("current_version").notNull().default(0),
     /** Model chosen in the composer (catalog id from lib/ai/models.ts). Null = default. */
     modelId: text("model_id"),
+    /** The build /play serves (Phase 11). Null = not published. */
+    publishedBuildId: uuid("published_build_id").references((): AnyPgColumn => gameBuilds.id, { onDelete: "set null" }),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     /** Soft delete, so the library can offer "restore". */
@@ -121,6 +126,36 @@ export const gameVersions = pgTable(
   (t) => [
     uniqueIndex("game_versions_game_number_uq").on(t.gameId, t.number),
     check("game_versions_number_positive", sql`${t.number} > 0`),
+  ],
+);
+
+/** One file of a published build (its manifest lives on the build row). */
+export type BuildFile = { path: string; size: number };
+
+/**
+ * Static production builds of a game (vite build inside its sandbox), stored
+ * in build storage under `<gameId>/<id>/`. `contentKey` is the unguessable
+ * path segment the content route serves them under; rotating it revokes
+ * every link to the files themselves.
+ */
+export const gameBuilds = pgTable(
+  "game_builds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    /** The game's version when it was built (0 = before the first version). */
+    version: integer("version").notNull(),
+    contentKey: text("content_key").notNull(),
+    files: jsonb("files").$type<BuildFile[]>().notNull(),
+    bytes: integer("bytes").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("game_builds_game_created_idx").on(t.gameId, t.createdAt.desc()),
+    uniqueIndex("game_builds_content_key_uq").on(t.contentKey),
+    check("game_builds_version_nonneg", sql`${t.version} >= 0`),
   ],
 );
 
@@ -346,15 +381,100 @@ export const sandboxes = pgTable("sandboxes", {
   updatedAt: updatedAt(),
 });
 
+/**
+ * Token usage and cost of each agent run, per model. Written in the same
+ * transaction that settles the run (lib/server/billing/runs.ts), so it always
+ * matches what was charged. Kept when a game is deleted (game_id goes null):
+ * it is the user's spending history. Goes with the user.
+ */
+export const runUsage = pgTable(
+  "run_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id").references(() => agentRuns.id, { onDelete: "set null" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    gameId: uuid("game_id").references(() => games.id, { onDelete: "set null" }),
+    provider: providerEnum("provider").notNull(),
+    modelId: text("model_id").notNull(),
+    paidWith: billingModeEnum("paid_with").notNull(),
+    outcome: runStatusEnum("outcome").notNull(),
+    /** Whole prompt, cache reads and writes included (AI SDK convention). */
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
+    cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
+    reasoningTokens: integer("reasoning_tokens").notNull().default(0),
+    steps: integer("steps").notNull().default(0),
+    /** List-price estimate, request by request. */
+    costMicroUsd: integer("cost_micro_usd").notNull().default(0),
+    /** The provider's own figure when it reports one (OpenRouter). */
+    reportedCostMicroUsd: integer("reported_cost_micro_usd"),
+    sparksCharged: integer("sparks_charged").notNull().default(0),
+    /** Why the run failed, as a ProviderErrorCode (lib/ai/errors.ts). */
+    errorCode: text("error_code"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("run_usage_run_model_uq").on(t.runId, t.modelId),
+    index("run_usage_user_created_idx").on(t.userId, t.createdAt),
+    check(
+      "run_usage_nonneg",
+      sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0 and ${t.cacheReadTokens} >= 0 and ${t.cacheWriteTokens} >= 0 and ${t.reasoningTokens} >= 0 and ${t.costMicroUsd} >= 0 and ${t.sparksCharged} >= 0`,
+    ),
+  ],
+);
+
+/**
+ * Models a user added by id (OpenRouter's catalog is too large to list). The
+ * price is a snapshot from OpenRouter's models API at the time it was added;
+ * runs re-price from a fresh (cached) copy when it is available.
+ */
+export const customModels = pgTable(
+  "custom_models",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: providerEnum("provider").notNull().default("openrouter"),
+    /** The provider's model id, e.g. "qwen/qwen3.8-max". */
+    apiId: text("api_id").notNull(),
+    label: text("label").notNull(),
+    contextWindow: integer("context_window").notNull(),
+    maxOutput: integer("max_output").notNull(),
+    vision: boolean("vision").notNull().default(false),
+    /** TokenPrices + optional longContext, micro-USD per million tokens. */
+    pricing: jsonb("pricing").$type<CustomModelPricing>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("custom_models_user_provider_api_uq").on(t.userId, t.provider, t.apiId),
+    check("custom_models_api_id_length", sql`char_length(${t.apiId}) between 3 and 200`),
+  ],
+);
+
+export type CustomModelPricing = {
+  input: number;
+  output: number;
+  cacheRead?: number;
+  cacheWrite?: number;
+  longContext?: { above: number; input: number; output: number; cacheRead?: number; cacheWrite?: number };
+};
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Game = typeof games.$inferSelect;
 export type NewGame = typeof games.$inferInsert;
 export type GameVersionRow = typeof gameVersions.$inferSelect;
+export type GameBuild = typeof gameBuilds.$inferSelect;
 export type MessageRow = typeof messages.$inferSelect;
 export type ProviderKeyRow = typeof providerKeys.$inferSelect;
 export type Wallet = typeof wallets.$inferSelect;
 export type AgentRun = typeof agentRuns.$inferSelect;
+export type RunUsageRow = typeof runUsage.$inferSelect;
+export type CustomModelRow = typeof customModels.$inferSelect;
 export type Purchase = typeof purchases.$inferSelect;
 
 /**

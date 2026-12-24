@@ -5,13 +5,16 @@ import { randomUUID } from "node:crypto";
 import { generateText, hasToolCall, isStepCount, streamText, type LanguageModel, type ModelMessage, type StopCondition } from "ai";
 import { and, desc, eq, max } from "drizzle-orm";
 
+import { describeProviderError, type ProviderErrorInfo } from "@/lib/ai/errors";
 import { getModel, type ModelSpec } from "@/lib/ai/models";
 import { chatModel } from "@/lib/ai/providers";
-import { costMicroUsd, sparksForCost } from "@/lib/billing/pricing";
+import { accumulateUsage } from "@/lib/ai/usage";
+import { costMicroUsd, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
 import { db, type Database } from "@/lib/db";
 import { agentRuns, gameVersions, games, messages, type AgentRun } from "@/lib/db/schema";
 import { resolveRunCredentials } from "@/lib/server/ai/access";
 import { finishRun, runAllowance } from "@/lib/server/billing/runs";
+import { recordRunUsage } from "@/lib/server/billing/usage";
 import { listMessages, toChatMessage } from "@/lib/server/games/queries";
 import type { SandboxClient } from "@/lib/server/sandbox/client";
 import { runSandbox } from "@/lib/server/sandbox/service";
@@ -31,7 +34,7 @@ import { agentInstructions } from "./prompt";
 import { reviewPasses, reviewScreenshots } from "./review";
 import { canRun, routeModel, type AgentTask } from "./router";
 import { agentTools, FILE_TOOLS, WRITE_TOOLS, type CheckpointResult } from "./tools";
-import { billableUsage, emptyRunUsage, estimateTokens, recordUsage, type RunUsage, type SdkUsage } from "./usage";
+import { emptyRunUsage, estimateTokens, recordUsage, type RunUsage, type SdkUsage } from "./usage";
 
 /**
  * Executes one agent run: plan, build, verify, save.
@@ -104,18 +107,9 @@ const VERB: Record<FileTool, string> = {
 
 type Outcome = "settled" | "failed" | "canceled";
 
-export function friendlyError(error: unknown, spec: ModelSpec): string {
-  const e = error as { statusCode?: number; message?: string; responseBody?: string };
-  const status = e?.statusCode;
-  const text = `${e?.message ?? ""} ${e?.responseBody ?? ""}`;
-  const provider = spec.provider === "openrouter" ? "OpenRouter" : spec.provider === "openai" ? "OpenAI" : "Anthropic";
-  if (status === 401 || status === 403) return `${provider} rejected the API key for this run.`;
-  if (status === 402 || /insufficient (credit|funds|balance)|quota/i.test(text)) return `${provider} says the account is out of credit. Top it up and try again.`;
-  if (status === 429) return `${provider} is rate limiting requests. Try again in a minute.`;
-  if (status === 529 || /overloaded/i.test(text)) return `${provider} is overloaded right now. Try again in a minute.`;
-  if (/prompt is too long|context length|maximum context/i.test(text)) return "This conversation got too long for the model. Start a new request and it will continue from the saved files.";
-  if (status && status >= 500) return `${provider} had a problem answering. Try again.`;
-  return "The model call failed. Try again.";
+/** Plain message + fix action for a failed model call (lib/ai/errors.ts). */
+function friendlyError(error: unknown, spec: ModelSpec, mode: "byok" | "credits"): ProviderErrorInfo {
+  return describeProviderError(error, { provider: spec.provider, modelLabel: spec.label, mode });
 }
 
 function latestApprovedBrief(thread: ChatMessage[]) {
@@ -168,6 +162,43 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     return { spec: route.spec, model: helperFactory(route.spec, apiKey) };
   };
   const runUsage = emptyRunUsage();
+  /** Code-loop usage priced per step (lib/ai/usage.ts), what finishRun charges. */
+  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+  /** Helper-model usage, per model. Their cost is charged with the run's (same credential). */
+  const helperTotals = new Map<string, { spec: ModelSpec; usage: TokenUsage }>();
+  const recordHelper = (helperSpec: ModelSpec, task: AgentTask, sdk: SdkUsage) => {
+    recordUsage(runUsage, helperSpec.id, task, sdk);
+    const entry = helperTotals.get(helperSpec.id) ?? { spec: helperSpec, usage: { inputTokens: 0, outputTokens: 0 } };
+    accumulateUsage(entry.usage, { usage: sdk }, helperSpec);
+    helperTotals.set(helperSpec.id, entry);
+  };
+  const helperCost = () => [...helperTotals.values()].reduce((sum, h) => sum + (h.usage.costMicroUsd ?? 0), 0);
+  /** Everything the run spent, priced: the code loop's tokens plus helper costs. */
+  const combinedUsage = (): TokenUsage => ({ ...usage, costMicroUsd: (usage.costMicroUsd ?? 0) + helperCost() });
+  /**
+   * Helper models get their own usage rows (tokens per model). Their cost is
+   * already inside the run's settled cost (one charge per run), so the rows
+   * carry tokens only, keeping totals exact.
+   */
+  const recordHelperUsage = async (outcome: Outcome) => {
+    for (const { spec: helperSpec, usage: helperUsage } of helperTotals.values()) {
+      await recordRunUsage(
+        {
+          runId,
+          userId: run.userId,
+          gameId: run.gameId,
+          provider: helperSpec.provider,
+          modelId: helperSpec.id,
+          paidWith: run.billingMode,
+          outcome,
+          usage: { ...helperUsage, costMicroUsd: 0, reportedCostMicroUsd: undefined },
+          costMicroUsd: 0,
+          sparksCharged: 0,
+        },
+        database,
+      ).catch((error) => console.error("[agent] helper usage not recorded", (error as Error)?.message));
+    }
+  };
 
   /* --- Event plumbing -------------------------------------------------- */
 
@@ -237,7 +268,20 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let beats: Promise<unknown> = Promise.resolve();
   const beat = () => {
     beats = beats
-      .then(() => database.update(agentRuns).set({ heartbeatAt: new Date(), steps: stepCount }).where(eq(agentRuns.id, runId)))
+      .then(() => {
+        // Running totals, so a run whose worker dies still records (and settles) what it spent.
+        const spent = combinedUsage();
+        return database
+          .update(agentRuns)
+          .set({
+            heartbeatAt: new Date(),
+            steps: stepCount,
+            inputTokens: Math.floor(spent.inputTokens),
+            outputTokens: Math.floor(spent.outputTokens),
+            costMicroUsd: Math.ceil(spent.costMicroUsd ?? 0),
+          })
+          .where(eq(agentRuns.id, runId));
+      })
       .catch((error) => console.error("[agent] heartbeat failed", error));
   };
   const heartbeat = setInterval(beat, deps.heartbeatMs ?? 30_000);
@@ -270,7 +314,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
 
     const window = selectHistory(thread, memory.summarizedCount);
     if (window.toSummarize.length) {
-      memory.summary = mergeSummary(memory.summary, await summarizeTurns(window.toSummarize, helper("summary"), runUsage, abort.signal));
+      memory.summary = mergeSummary(memory.summary, await summarizeTurns(window.toSummarize, helper("summary"), recordHelper, abort.signal));
       memory.summarizedCount = window.summarizedCount;
     }
     history = toModelMessages(window.recent);
@@ -281,7 +325,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       activity({ state: "working", detail: "Planning the build" });
       const planner = helper("plan");
       const result = await expandBrief(brief, planner?.model ?? null, abort.signal);
-      if (result.usage && planner) recordUsage(runUsage, planner.spec.id, "plan", result.usage);
+      if (result.usage && planner) recordHelper(planner.spec, "plan", result.usage);
       memory.plan = result.plan;
       memory.notes = addNotes(memory.notes, "decisions", [`Approved brief: ${brief.title}. ${brief.pitch}`]);
       pushPart({ type: "plan", plan: result.plan, source: result.source });
@@ -395,7 +439,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         activity({ state: "working", detail: "Reviewing the look" });
         const review = await reviewScreenshots({ model: reviewer.model, plan: memory.plan, screenshots: shots, abortSignal: abort.signal });
         if (review) {
-          if (review.usage) recordUsage(runUsage, reviewer.spec.id, "review", review.usage);
+          if (review.usage) recordHelper(reviewer.spec, "review", review.usage);
           part.review = { score: review.score, issues: review.issues };
           reviewNotes = review.issues;
           if (!reviewPasses(review) && reviews <= maxReviewRounds && !abort.signal.aborted) {
@@ -436,7 +480,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
 
   let outOfSparks = false;
   const budget: StopCondition<ReturnType<typeof agentTools>> = ({ steps: done }) => {
-    const sofar = billableUsage(runUsage, spec, getModel);
+    const sofar: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+    for (const s of done) accumulateUsage(sofar, s, spec);
+    sofar.costMicroUsd = (sofar.costMicroUsd ?? 0) + helperCost();
     const last = done.at(-1);
     const lastCost = last ? sparksForCost(costMicroUsd(spec, { inputTokens: last.usage?.inputTokens ?? 0, outputTokens: last.usage?.outputTokens ?? 0 })) : 0;
     const left = runAllowance(run, spec, sofar);
@@ -453,7 +499,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const textIndex = new Map<string, number>();
   const reasoningStart = new Map<string, number>();
   const toolIndex = new Map<string, number>();
-  let errorMessage: string | null = null;
+  let errorMessage: ProviderErrorInfo | null = null;
   let outcome: Outcome = "settled";
   let currentStep = 0;
   const initialCount = history.length;
@@ -586,11 +632,12 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         }
         case "finish-step":
           stepCount++;
+          accumulateUsage(usage, part, spec);
           recordUsage(runUsage, spec.id, "code", part.usage as SdkUsage);
           beat();
           break;
         case "error":
-          errorMessage = friendlyError(part.error, spec);
+          errorMessage = friendlyError(part.error, spec, creds.mode);
           console.error("[agent] model error", run.id, (part.error as Error)?.message ?? part.error);
           break;
         case "abort":
@@ -599,7 +646,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     }
   } catch (error) {
     if (!abort.signal.aborted) {
-      errorMessage = friendlyError(error, spec);
+      errorMessage = friendlyError(error, spec, creds.mode);
       console.error("[agent] run failed", run.id, (error as Error)?.message ?? error);
     }
   } finally {
@@ -629,7 +676,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   } else if (cancelReason === "timeout") {
     pushPart({ type: "error", message: "This run took too long and was stopped.", detail: "Ask again to continue from where it left off." });
   } else if (errorMessage) {
-    pushPart({ type: "error", message: errorMessage });
+    pushPart({ type: "error", message: errorMessage.message, action: errorMessage.action });
   } else if (outOfSparks) {
     pushPart({ type: "notice", text: "Paused: this run used up its sparks. Top up or switch to your own API key to continue." });
   } else if (stuck) {
@@ -642,7 +689,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const finalParts = parts.filter((p) => !(p.type === "text" && !p.text.trim()));
   beat();
   await beats;
-  const billable = billableUsage(runUsage, spec, getModel);
   try {
     if (finalParts.length > 0) {
       await database.insert(messages).values({ id: messageId, gameId: game.id, runId, role: "assistant", parts: finalParts });
@@ -654,7 +700,11 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       .set({ status: (await currentVersion(database, game.id)) > 0 ? "ready" : "draft" })
       .where(eq(games.id, game.id));
   } finally {
-    await finishRun({ runId, spec, usage: billable, outcome, error: errorMessage ?? undefined }, database);
+    await finishRun(
+      { runId, spec, usage: combinedUsage(), outcome, error: errorMessage?.message, errorCode: errorMessage?.code },
+      database,
+    );
+    await recordHelperUsage(outcome);
   }
   await Promise.resolve(deps.onUsage?.(runId, runUsage)).catch((error) => console.error("[agent] usage hook failed", error));
 
@@ -671,7 +721,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
 async function summarizeTurns(
   turns: ChatMessage[],
   summarizer: { spec: ModelSpec; model: LanguageModel } | null,
-  usage: RunUsage,
+  record: (spec: ModelSpec, task: AgentTask, usage: SdkUsage) => void,
   abortSignal: AbortSignal,
 ): Promise<string> {
   const extract = extractiveSummary(turns);
@@ -686,7 +736,7 @@ async function summarizeTurns(
       maxRetries: 1,
       abortSignal: AbortSignal.any([abortSignal, AbortSignal.timeout(30_000)]),
     });
-    recordUsage(usage, summarizer.spec.id, "summary", result.totalUsage as SdkUsage);
+    record(summarizer.spec, "summary", result.totalUsage as SdkUsage);
     return result.text.trim() || extract;
   } catch {
     return extract;

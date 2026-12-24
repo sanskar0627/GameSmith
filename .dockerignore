@@ -1,0 +1,24 @@
+# Build context for the app and worker images (Dockerfile). The sandbox
+# images build from their own folders and are unaffected.
+.git
+.github
+node_modules
+.next
+dist
+coverage
+.env*
+!.env.example
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+tests
+vitest.config.mts
+sandbox
+docs
+deploy
+Dockerfile*
+compose*.yml
+Caddyfile
+**/.DS_Store
+PROJECT_CONTEXT.md
+DESIGN.md

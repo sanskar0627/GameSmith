@@ -1,0 +1,71 @@
+import "server-only";
+
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+
+import { db, type Database, type Executor } from "@/lib/db";
+import { agentRuns, games, type Game } from "@/lib/db/schema";
+
+import { GameNotFoundError, isUuid } from "./access";
+
+/**
+ * Keeps whole-workspace operations (restore a version, save a version,
+ * publish) from overlapping with each other or with an agent run.
+ *
+ * `withGameLock` holds `SELECT ... FOR UPDATE` on the game row for the whole
+ * operation. Starting an agent run inserts into agent_runs, whose foreign key
+ * takes a KEY SHARE lock on the same row, so a run that starts meanwhile
+ * waits until the operation is done instead of editing files under it. A run
+ * that is already going makes the operation fail with GameBusyError (409).
+ */
+
+/** Same as STALE_MS in lib/server/agent/service.ts (a test keeps them equal). */
+export const RUN_STALE_MS = 3 * 60_000;
+
+export class GameBusyError extends Error {
+  readonly status = 409;
+  constructor(message = "Smith is working on this game right now. Wait for it to finish, or stop it first.") {
+    super(message);
+    this.name = "GameBusyError";
+  }
+}
+
+/** A run with a recent heartbeat. Dead runs (no heartbeat) don't count. */
+function liveRun(gameId: string) {
+  return and(
+    eq(agentRuns.gameId, gameId),
+    eq(agentRuns.status, "running"),
+    gt(agentRuns.heartbeatAt, sql`now() - make_interval(secs => ${RUN_STALE_MS / 1000})`),
+  );
+}
+
+/** The id of the game's live agent run, if any. Callers must have authorized access. */
+export async function liveRunId(gameId: string, database: Executor = db()): Promise<string | null> {
+  const [run] = await database.select({ id: agentRuns.id }).from(agentRuns).where(liveRun(gameId)).limit(1);
+  return run?.id ?? null;
+}
+
+/** For hand edits: refuses while the agent is writing files. */
+export async function assertNoLiveRun(gameId: string, database: Executor = db()) {
+  if (await liveRunId(gameId, database)) {
+    throw new GameBusyError("Smith is editing this game right now. Your changes are kept in the editor; save them when it finishes.");
+  }
+}
+
+export async function withGameLock<T>(
+  userId: string,
+  gameId: string,
+  fn: (tx: Executor, game: Game) => Promise<T>,
+  database: Database = db(),
+): Promise<T> {
+  if (!isUuid(gameId)) throw new GameNotFoundError();
+  return database.transaction(async (tx) => {
+    const [game] = await tx
+      .select()
+      .from(games)
+      .where(and(eq(games.id, gameId), eq(games.ownerId, userId), isNull(games.deletedAt)))
+      .for("update");
+    if (!game) throw new GameNotFoundError();
+    if (await liveRunId(game.id, tx)) throw new GameBusyError();
+    return fn(tx, game);
+  });
+}

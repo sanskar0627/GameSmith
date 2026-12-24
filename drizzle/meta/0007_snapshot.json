@@ -1,5 +1,5 @@
 {
-  "id": "dbbd3b4d-f492-401f-9b84-ba39d1e8051b",
+  "id": "80b17420-8869-4980-81d2-e1c6326c9090",
   "prevId": "32112975-3460-4e34-a810-2919ccab349e",
   "version": "7",
   "dialect": "postgresql",
@@ -242,63 +242,97 @@
       },
       "isRLSEnabled": false
     },
-    "public.game_memory": {
-      "name": "game_memory",
+    "public.game_builds": {
+      "name": "game_builds",
       "schema": "",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
         "game_id": {
           "name": "game_id",
           "type": "uuid",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true
         },
-        "plan": {
-          "name": "plan",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "file_map": {
-          "name": "file_map",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "notes": {
-          "name": "notes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"decisions\":[],\"issues\":[],\"preferences\":[]}'::jsonb"
-        },
-        "summary": {
-          "name": "summary",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "summarized_count": {
-          "name": "summarized_count",
+        "version": {
+          "name": "version",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": true
         },
-        "updated_at": {
-          "name": "updated_at",
+        "content_key": {
+          "name": "content_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "files": {
+          "name": "files",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "game_builds_game_created_idx": {
+          "name": "game_builds_game_created_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "game_builds_content_key_uq": {
+          "name": "game_builds_content_key_uq",
+          "columns": [
+            {
+              "expression": "content_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
-        "game_memory_game_id_games_id_fk": {
-          "name": "game_memory_game_id_games_id_fk",
-          "tableFrom": "game_memory",
+        "game_builds_game_id_games_id_fk": {
+          "name": "game_builds_game_id_games_id_fk",
+          "tableFrom": "game_builds",
           "tableTo": "games",
           "columnsFrom": [
             "game_id"
@@ -313,7 +347,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "game_builds_version_nonneg": {
+          "name": "game_builds_version_nonneg",
+          "value": "\"game_builds\".\"version\" >= 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.game_versions": {
@@ -502,6 +541,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "published_build_id": {
+          "name": "published_build_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -558,6 +609,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "games_published_build_id_game_builds_id_fk": {
+          "name": "games_published_build_id_game_builds_id_fk",
+          "tableFrom": "games",
+          "tableTo": "game_builds",
+          "columnsFrom": [
+            "published_build_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -1460,7 +1524,8 @@
       "schema": "public",
       "values": [
         "private",
-        "link"
+        "link",
+        "public"
       ]
     },
     "public.key_status": {

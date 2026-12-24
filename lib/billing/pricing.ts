@@ -1,3 +1,4 @@
+import { requestCostMicroUsd, type UsageTokens } from "@/lib/ai/cost";
 import type { ModelSpec } from "@/lib/ai/models";
 
 import type { Pack, Plan, PlanId } from "./types";
@@ -51,21 +52,26 @@ export function planAllowance(id: PlanId): number {
   return getPlan(id).sparks;
 }
 
-export type TokenUsage = { inputTokens: number; outputTokens: number };
+export type TokenUsage = UsageTokens & {
+  /** Reasoning tokens (part of outputTokens), for usage reports. */
+  reasoningTokens?: number;
+  /**
+   * Cost already summed request by request (lib/ai/usage.ts). Preferred over
+   * pricing the totals, because long-context rates apply per request.
+   */
+  costMicroUsd?: number;
+  /** What the provider itself reported (OpenRouter), in micro-USD. Display only. */
+  reportedCostMicroUsd?: number;
+};
 
 /**
- * Provider cost of one model call in micro-USD at list price. Long-context
- * pricing applies to the whole call when its prompt crosses the threshold
- * (Anthropic and OpenAI both bill this way).
+ * Provider cost in micro-USD at list price, cache reads and writes included
+ * (lib/ai/cost.ts). Long-context pricing applies to the whole call when its
+ * prompt crosses the threshold (Anthropic and OpenAI both bill this way).
  */
 export function costMicroUsd(spec: ModelSpec, usage: TokenUsage): number {
-  const input = Math.max(0, Math.floor(usage.inputTokens));
-  const output = Math.max(0, Math.floor(usage.outputTokens));
-  const long = spec.longContext && input > spec.longContext.above ? spec.longContext : null;
-  const inPrice = long ? long.input : spec.price.input;
-  const outPrice = long ? long.output : spec.price.output;
-  // price is micro-USD per million tokens.
-  return Math.ceil((input * inPrice + output * outPrice) / 1_000_000);
+  if (usage.costMicroUsd !== undefined) return Math.max(0, Math.ceil(usage.costMicroUsd));
+  return requestCostMicroUsd(spec, usage);
 }
 
 /** Sparks for a cost, always rounded up so a non-zero call costs at least 1 spark. */

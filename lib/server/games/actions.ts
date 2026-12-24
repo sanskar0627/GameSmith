@@ -12,6 +12,7 @@ import { GameNotFoundError } from "./access";
 import {
   createGame,
   duplicateGame,
+  listVersions,
   PROMPT_MAX,
   renameGame,
   restoreGame,
@@ -34,7 +35,7 @@ export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; e
 const gameId = z.string().uuid();
 const title = z.string().trim().min(1, "Give it a name").max(TITLE_MAX, `Keep it under ${TITLE_MAX} characters`);
 const prompt = z.string().trim().min(1, "Describe your game first").max(PROMPT_MAX, "That prompt is too long");
-const visibility = z.enum(["private", "link"]);
+const visibility = z.enum(["private", "link", "public"]);
 const modelId = z.string().refine(isModelId, "That model isn't available");
 
 async function run<T>(label: string, fn: (userId: string) => Promise<T>): Promise<ActionResult<T>> {
@@ -94,7 +95,8 @@ export async function duplicateGameAction(id: string): Promise<ActionResult<Game
   return run("duplicate", async (userId) => {
     const source = gameId.parse(id);
     const game = await duplicateGame(userId, source);
-    await copyGameFiles(source, game.id);
+    const versions = await listVersions(game.id);
+    await copyGameFiles(source, game.id, versions.flatMap((v) => (v.snapshotKey ? [v.snapshotKey] : [])));
     refresh();
     return toGameCard(game);
   });

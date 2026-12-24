@@ -1,7 +1,7 @@
 /** Game records shared by the sidebar, library, workspace and play page. */
 export type GameStatus = "draft" | "building" | "ready" | "error";
 
-export type GameVisibility = "private" | "link";
+export type GameVisibility = "private" | "link" | "public";
 
 /** Lightweight record for lists (sidebar, library). */
 export type GameSummary = {

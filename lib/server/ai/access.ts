@@ -1,10 +1,16 @@
 import "server-only";
 
+import { estimateRun } from "@/lib/ai/cost";
 import { isUsableKey, type ProviderKeySummary } from "@/lib/ai/keys";
 import { getModel, MODELS, type ModelAccess, type ModelOption, type ModelSpec, type ProviderId } from "@/lib/ai/models";
+import { sparksForCost } from "@/lib/billing/pricing";
 import { db, type Executor } from "@/lib/db";
 import { serverEnv } from "@/lib/env";
+import { typicalRunProfile } from "@/lib/server/billing/usage";
 import { listProviderKeys, readProviderKey } from "@/lib/server/keys";
+
+import { findCustomModel, listCustomModels, specFromCustomModel } from "./custom-models";
+import { openRouterCatalog } from "./openrouter";
 
 /**
  * Who pays for a model call. The rule (docs/architecture.md 2.4):
@@ -39,15 +45,45 @@ export function decideAccess(
   return { kind: "locked", reason: spec.credits ? "platform-unavailable" : "needs-key" };
 }
 
+/**
+ * Every model this user can see: the catalog plus their custom OpenRouter
+ * models, each with its access and a cost estimate for one message.
+ */
 export async function listModelOptions(userId: string, database: Executor = db()): Promise<ModelOption[]> {
-  const keys = new Map((await listProviderKeys(userId, database)).map((k) => [k.provider, k]));
-  return MODELS.map((spec) => ({
+  const [keyList, custom, profile] = await Promise.all([
+    listProviderKeys(userId, database),
+    listCustomModels(userId, database),
+    typicalRunProfile(database),
+  ]);
+  const keys = new Map(keyList.map((k) => [k.provider, k]));
+  const specs: ModelSpec[] = [...MODELS, ...custom.map(specFromCustomModel)];
+  return specs.map((spec) => ({
     id: spec.id,
     provider: spec.provider,
     label: spec.label,
     blurb: spec.blurb,
     access: decideAccess(spec, keys.get(spec.provider), !!platformKey(spec.provider)),
+    estimate: estimateRun(spec, profile, sparksForCost),
+    ...(spec.custom ? { custom: true } : {}),
   }));
+}
+
+/**
+ * The spec behind a stored model id: catalog (aliases included), or one of
+ * this user's custom OpenRouter models, re-priced from OpenRouter's live
+ * catalog when it can be fetched.
+ */
+export async function resolveModelSpec(
+  userId: string,
+  modelId: string,
+  database: Executor = db(),
+): Promise<ModelSpec | undefined> {
+  const spec = getModel(modelId);
+  if (spec) return spec;
+  const row = await findCustomModel(userId, modelId, database);
+  if (!row) return undefined;
+  await openRouterCatalog(); // warms the price cache; falls back to the stored snapshot
+  return specFromCustomModel(row);
 }
 
 export type RunCredentials =
@@ -65,7 +101,7 @@ export async function resolveRunCredentials(
   modelId: string,
   database: Executor = db(),
 ): Promise<RunCredentials> {
-  const spec = getModel(modelId);
+  const spec = await resolveModelSpec(userId, modelId, database);
   if (!spec) return { mode: "unknown-model" };
 
   const own = await readProviderKey(userId, spec.provider, database);

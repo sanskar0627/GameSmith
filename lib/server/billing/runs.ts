@@ -2,13 +2,16 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 
+import type { ProviderErrorCode } from "@/lib/ai/errors";
 import type { ModelSpec } from "@/lib/ai/models";
 import { costMicroUsd, MIN_RUN_SPARKS, runBudgetSparks, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
 import { db, type Executor } from "@/lib/db";
 import { agentRuns, type AgentRun } from "@/lib/db/schema";
 import { resolveRunCredentials } from "@/lib/server/ai/access";
 import { requireGameAccessFor } from "@/lib/server/games/access";
+import { markKeyRejected } from "@/lib/server/keys";
 
+import { recordRunUsage } from "./usage";
 import { applyLedger, InsufficientSparksError, lockWallet, runInTransaction } from "./wallet";
 
 /**
@@ -106,6 +109,8 @@ export async function finishRun(
     usage: TokenUsage;
     outcome: "settled" | "failed" | "canceled";
     error?: string;
+    /** Why the model call failed (lib/ai/errors.ts). An invalid BYOK key is switched off here. */
+    errorCode?: ProviderErrorCode | null;
     now?: Date;
   },
   database: Executor = db(),
@@ -125,8 +130,31 @@ export async function finishRun(
       settledAt: input.now ?? new Date(),
     };
 
+    const usage = (sparksCharged: number) =>
+      recordRunUsage(
+        {
+          runId: current.id,
+          userId: current.userId,
+          gameId: current.gameId,
+          provider: input.spec.provider,
+          modelId: input.spec.id,
+          paidWith: current.billingMode,
+          outcome: input.outcome,
+          usage: input.usage,
+          costMicroUsd: cost,
+          sparksCharged,
+          steps: current.steps,
+          errorCode: input.errorCode,
+        },
+        tx,
+      );
+
     if (current.billingMode === "byok") {
       const [done] = await tx.update(agentRuns).set(fields).where(eq(agentRuns.id, current.id)).returning();
+      await usage(0);
+      // The provider said the key is bad: stop using it until the user fixes it,
+      // so the next run falls back to sparks (or asks for a key) instead of failing again.
+      if (input.errorCode === "invalid-key") await markKeyRejected(current.userId, current.provider, current.createdAt, tx);
       return done;
     }
 
@@ -156,6 +184,7 @@ export async function finishRun(
       runId: current.id,
       note: `charged ${charge}`,
     });
+    await usage(charge);
     return done;
   });
 }

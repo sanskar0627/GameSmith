@@ -1,4 +1,4 @@
-import { MODELS, type ChatProviderId, type ModelSpec } from "@/lib/ai/models";
+import { MODELS, type ModelSpec } from "@/lib/ai/models";
 
 /**
  * Model routing for one run. Pure: no env, no database.
@@ -30,13 +30,6 @@ export type AgentTask =
 
 export type BillingMode = "byok" | "credits";
 
-/** Cheapest-first helper candidates per provider (catalog ids). */
-const HELPERS: Record<ChatProviderId, string[]> = {
-  anthropic: ["anthropic/claude-haiku-5-5"],
-  openai: ["openai/gpt-6-luna"],
-  openrouter: ["openrouter/deepseek/deepseek-v4.1-flash"],
-};
-
 /** Blended list price used to compare models (output weighs more in agent work). */
 export function blendedPrice(spec: ModelSpec): number {
   return spec.price.input * 3 + spec.price.output;
@@ -51,14 +44,14 @@ export type Route = {
 export function routeModel(task: AgentTask, selected: ModelSpec, mode: BillingMode, catalog: readonly ModelSpec[] = MODELS): Route {
   if (task === "code") return { spec: selected, downgraded: false };
 
-  const byId = new Map(catalog.map((m) => [m.id, m]));
-  const candidates = (HELPERS[selected.provider] ?? [])
-    .map((id) => byId.get(id))
-    .filter((m): m is ModelSpec => !!m)
+  // Helpers come from the live catalog: same provider, allowed for this billing mode,
+  // vision for reviews, never pricier than the selection. Cheapest wins.
+  const candidates = catalog
     .filter((m) => m.provider === selected.provider)
     .filter((m) => mode === "byok" || m.credits)
     .filter((m) => task !== "review" || m.vision)
-    .filter((m) => blendedPrice(m) <= blendedPrice(selected));
+    .filter((m) => blendedPrice(m) <= blendedPrice(selected))
+    .sort((a, b) => blendedPrice(a) - blendedPrice(b) || a.id.localeCompare(b.id));
 
   const helper = candidates[0];
   if (helper && helper.id !== selected.id) return { spec: helper, downgraded: true };

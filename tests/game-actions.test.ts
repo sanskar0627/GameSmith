@@ -57,7 +57,7 @@ describe("game server actions", () => {
     expect(await renameGameAction(game.id, "x".repeat(61))).toMatchObject({ ok: false });
     expect(await renameGameAction("not-a-uuid", "Fine")).toMatchObject({ ok: false });
     // @ts-expect-error: callers can send anything to a server action
-    expect(await setVisibilityAction(game.id, "public")).toMatchObject({ ok: false });
+    expect(await setVisibilityAction(game.id, "everyone")).toMatchObject({ ok: false });
     expect(refresh).not.toHaveBeenCalled();
   });
 

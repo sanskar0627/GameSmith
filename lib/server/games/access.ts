@@ -9,7 +9,7 @@ import { games, type Game } from "@/lib/db/schema";
  * Game authorization. Every page, action and route that touches a game
  * goes through `requireGameAccess`.
  *
- * - "read":  the owner, or anyone (signed in or not) when visibility is "link".
+ * - "read":  the owner, or anyone (signed in or not) when visibility is "link" or "public".
  * - "write": the owner only.
  *
  * Failures are always "not found", never "forbidden", so game ids cannot be
@@ -41,7 +41,7 @@ export function canAccessGame(
   if (game.deletedAt) return false;
   const isOwner = viewerId !== null && game.ownerId === viewerId;
   if (intent === "write") return isOwner;
-  return isOwner || game.visibility === "link";
+  return isOwner || game.visibility === "link" || game.visibility === "public";
 }
 
 /** Loads a game for an explicit viewer. Throws `GameNotFoundError` on any denial. */

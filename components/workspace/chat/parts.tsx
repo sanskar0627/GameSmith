@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronRight, CircleDashed, FilePen, FilePlus, FileSearch, FileX, FolderTree, Gamepad2, ListChecks, TriangleAlert, X } from "lucide-react";
+import { Check, ChevronRight, CircleDashed, ExternalLink, FilePen, FilePlus, FileSearch, FileX, FolderTree, Gamepad2, ListChecks, TriangleAlert, X } from "lucide-react";
 import { PixelLoader } from "@/components/brand/pixel-loader";
 import { Spark } from "@/components/brand/spark";
 import type { CheckpointPart, ErrorPart, NoticePart, PlanPart, PlaytestPart, ReasoningPart, TextPart, ToolPart } from "@/lib/workspace/types";
@@ -167,8 +167,18 @@ export function ErrorBlock({ part, onRetry }: { part: ErrorPart; onRetry?: () =>
       {part.detail && (
         <pre className="mt-2 overflow-x-auto rounded-sm bg-background/70 p-2.5 font-mono text-[12px] text-muted-foreground">{part.detail}</pre>
       )}
+      {part.action && (
+        <a
+          href={part.action.href}
+          {...(part.action.external ? { target: "_blank", rel: "noreferrer" } : {})}
+          className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-ember-text hover:underline"
+        >
+          {part.action.label}
+          {part.action.external && <ExternalLink className="size-3" />}
+        </a>
+      )}
       {onRetry && (
-        <button type="button" onClick={onRetry} className="mt-2 text-[13px] font-medium text-ember-text hover:underline">
+        <button type="button" onClick={onRetry} className="mt-2 block text-[13px] font-medium text-ember-text hover:underline">
           Try again
         </button>
       )}

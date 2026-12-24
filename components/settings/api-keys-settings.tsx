@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
-import { ExternalLink, KeyRound, Lock } from "lucide-react";
+import { type ReactNode, useId, useState, useTransition } from "react";
+import { ExternalLink, KeyRound, Lock, Plus, RefreshCw, X } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -18,7 +18,15 @@ import { toast } from "@/components/ui/toast";
 import type { ProviderKeySummary } from "@/lib/ai/keys";
 import { PROVIDER_INFO, type ProviderId } from "@/lib/ai/models";
 import { timeAgo } from "@/lib/format";
-import { removeKeyAction, saveKeyAction, setKeyEnabledAction } from "@/lib/server/keys-actions";
+import {
+  addCustomModelAction,
+  removeCustomModelAction,
+  removeKeyAction,
+  reverifyKeyAction,
+  saveKeyAction,
+  setKeyEnabledAction,
+  type CustomModelSummary,
+} from "@/lib/server/keys-actions";
 import { cn } from "@/lib/utils";
 import { SettingsSection } from "./settings-nav";
 
@@ -29,7 +37,7 @@ export type ProviderRow = {
   platform: boolean;
 };
 
-export function ApiKeysSettings({ rows }: { rows: ProviderRow[] }) {
+export function ApiKeysSettings({ rows, customModels }: { rows: ProviderRow[]; customModels: CustomModelSummary[] }) {
   const chat = rows.filter((r) => PROVIDER_INFO[r.provider].role === "chat");
   const assets = rows.filter((r) => PROVIDER_INFO[r.provider].role === "assets");
   return (
@@ -45,7 +53,11 @@ export function ApiKeysSettings({ rows }: { rows: ProviderRow[] }) {
         </p>
         <div className="flex flex-col gap-3">
           {chat.map((row) => (
-            <ProviderKeyCard key={row.provider} row={row} />
+            <ProviderKeyCard
+              key={row.provider}
+              row={row}
+              extra={row.provider === "openrouter" ? <CustomModels initial={customModels} /> : undefined}
+            />
           ))}
         </div>
       </SettingsSection>
@@ -62,13 +74,13 @@ export function ApiKeysSettings({ rows }: { rows: ProviderRow[] }) {
 
 function statusText(key: ProviderKeySummary): { text: string; tone: "ok" | "warn" | "bad" } {
   if (key.needsReentry) return { text: "Enter this key again", tone: "bad" };
-  if (key.status === "invalid") return { text: "Rejected by the provider", tone: "bad" };
+  if (key.status === "invalid") return { text: "Rejected by the provider. Runs don't use it", tone: "bad" };
   if (key.status === "unverified") return { text: "Not verified yet", tone: "warn" };
   if (!key.verifiedAt || Date.now() - Date.parse(key.verifiedAt) < 60_000) return { text: "Verified just now", tone: "ok" };
   return { text: `Verified ${timeAgo(key.verifiedAt)}`, tone: "ok" };
 }
 
-function ProviderKeyCard({ row }: { row: ProviderRow }) {
+function ProviderKeyCard({ row, extra }: { row: ProviderRow; extra?: ReactNode }) {
   const info = PROVIDER_INFO[row.provider];
   const [key, setKey] = useState(row.key);
   const [editing, setEditing] = useState(false);
@@ -96,6 +108,24 @@ function ProviderKeyCard({ row }: { row: ProviderRow }) {
         setKey(previous);
         toast.add({ type: "error", title: "Couldn’t update the key", description: result.error });
       }
+    });
+  };
+
+  const recheck = () => {
+    startTransition(async () => {
+      const result = await reverifyKeyAction(row.provider);
+      if (!result.ok) {
+        toast.add({ type: "error", title: "Couldn’t check the key", description: result.error });
+        return;
+      }
+      setKey(result.data);
+      toast.add(
+        result.data.status === "valid"
+          ? { title: `${info.label} accepted the key` }
+          : result.data.status === "invalid"
+            ? { type: "error", title: `${info.label} rejected the key`, description: "Replace it with a working key." }
+            : { title: `Couldn't reach ${info.label}`, description: "The key is unchanged. Try again later." },
+      );
     });
   };
 
@@ -145,6 +175,11 @@ function ProviderKeyCard({ row }: { row: ProviderRow }) {
           <div className="flex items-center gap-2">
             {key ? (
               <>
+                {key.status !== "valid" && !key.needsReentry && (
+                  <Button variant="ghost" size="sm" onClick={recheck} disabled={pending} aria-label={`Check the ${info.label} key again`}>
+                    <RefreshCw data-icon="inline-start" className={cn(pending && "animate-spin")} /> Check again
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" onClick={() => setEditing(true)} disabled={pending}>
                   Replace
                 </Button>
@@ -172,6 +207,8 @@ function ProviderKeyCard({ row }: { row: ProviderRow }) {
           <Switch checked={key.enabled} onCheckedChange={toggle} disabled={pending} aria-label={`Use my ${info.label} key`} />
         </label>
       )}
+
+      {extra}
 
       {editing && (
         <KeyForm
@@ -287,5 +324,105 @@ function KeyForm({
         </a>
       </div>
     </form>
+  );
+}
+
+const perMillion = (micro: number) => `$${(micro / 1_000_000).toFixed(micro < 100_000 ? 3 : 2)}`;
+
+/**
+ * Any OpenRouter model, by id. Priced from OpenRouter's live catalog, paid
+ * with the user's own OpenRouter key.
+ */
+function CustomModels({ initial }: { initial: CustomModelSummary[] }) {
+  const [models, setModels] = useState(initial);
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const inputId = useId();
+  const errorId = useId();
+
+  const add = () => {
+    if (!value.trim() || pending) return;
+    setError(null);
+    startTransition(async () => {
+      const result = await addCustomModelAction(value);
+      if (result.ok) {
+        setModels((m) => [...m, result.data]);
+        setValue("");
+        toast.add({ title: `${result.data.label} added`, description: "Pick it from the model menu in any game." });
+      } else setError(result.error);
+    });
+  };
+
+  const remove = (apiId: string) => {
+    startTransition(async () => {
+      const result = await removeCustomModelAction(apiId);
+      if (result.ok) setModels((m) => m.filter((x) => x.apiId !== apiId));
+      else toast.add({ type: "error", title: "Couldn’t remove the model", description: result.error });
+    });
+  };
+
+  return (
+    <div className="border-t border-hairline px-4 py-3">
+      <p className="text-[13px] font-medium">Custom models</p>
+      <p className="mt-0.5 text-[13px] text-muted-foreground">
+        Add any model from openrouter.ai/models by its id. It runs on your OpenRouter key at OpenRouter&rsquo;s price.
+      </p>
+      {models.length > 0 && (
+        <ul className="mt-3 flex flex-col divide-y divide-hairline rounded-lg border border-border">
+          {models.map((m) => (
+            <li key={m.apiId} className="flex items-center gap-3 px-3 py-2 text-[13px]">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{m.label}</span>
+                <span className="block truncate font-mono text-[12px] text-muted-foreground">{m.apiId}</span>
+              </span>
+              <span className="shrink-0 text-right text-[12px] text-muted-foreground tabular-nums">
+                {perMillion(m.inputPrice)} in · {perMillion(m.outputPrice)} out
+                <span className="block">per million tokens</span>
+              </span>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => remove(m.apiId)}
+                disabled={pending}
+                aria-label={`Remove ${m.label}`}
+              >
+                <X />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="mt-3 flex flex-wrap items-start gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+      >
+        <label htmlFor={inputId} className="sr-only">
+          OpenRouter model id
+        </label>
+        <Input
+          id={inputId}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="vendor/model-name"
+          autoComplete="off"
+          spellCheck={false}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          className="h-9 min-w-0 flex-1 font-mono text-[13px]"
+        />
+        <Button type="submit" variant="outline" size="sm" className="h-9" disabled={!value.trim() || pending}>
+          <Plus data-icon="inline-start" /> {pending ? "Checking…" : "Add model"}
+        </Button>
+        {error && (
+          <p id={errorId} role="alert" className="basis-full text-[13px] text-destructive">
+            {error}
+          </p>
+        )}
+      </form>
+    </div>
   );
 }

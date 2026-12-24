@@ -31,6 +31,11 @@ export interface Driver {
   exec(gameId: string, cmd: string[], stdin?: Buffer, timeoutMs?: number): Promise<ExecResult>;
   /** Tar of /workspace (entries prefixed with `workspace/`, as Docker returns them). */
   exportWorkspace(gameId: string): Promise<Readable>;
+  /**
+   * Tar of one folder inside /workspace (entries prefixed with the folder's
+   * own name, e.g. `dist/`). Rejects with a 404-like error when it is missing.
+   */
+  exportFolder(gameId: string, folder: string): Promise<Readable>;
   /** Where the preview proxy forwards to. */
   upstream(gameId: string): { host: string; port: number };
 }
@@ -42,10 +47,14 @@ function isStatus(error: unknown, code: number): boolean {
 }
 
 export class DockerDriver implements Driver {
+  private readonly label: string;
+
   constructor(
     private readonly config: Config,
     private readonly docker = new Docker({ socketPath: "/var/run/docker.sock" }),
-  ) {}
+  ) {
+    this.label = config.label ?? LABEL;
+  }
 
   upstream(gameId: string) {
     return { host: names.container(gameId), port: SANDBOX_PORT };
@@ -66,7 +75,7 @@ export class DockerDriver implements Driver {
         Name: name,
         Driver: "bridge",
         Internal: true,
-        Labels: { [LABEL]: gameId },
+        Labels: { [this.label]: gameId },
       });
     }
     try {
@@ -90,7 +99,7 @@ export class DockerDriver implements Driver {
         `GS_HMR_CLIENT_PORT=${this.config.previewPublicPort}`,
         `GS_MAX_FILE_BYTES=${this.config.maxFileBytes}`,
       ],
-      Labels: { [LABEL]: gameId },
+      Labels: { [this.label]: gameId },
       ExposedPorts: { [`${SANDBOX_PORT}/tcp`]: {} },
       StopTimeout: 5,
       HostConfig: {
@@ -117,7 +126,7 @@ export class DockerDriver implements Driver {
   async start(spec: StartSpec): Promise<void> {
     const { gameId } = spec;
     await this.ensureNetwork(gameId);
-    await this.docker.createVolume({ Name: names.volume(gameId), Labels: { [LABEL]: gameId } });
+    await this.docker.createVolume({ Name: names.volume(gameId), Labels: { [this.label]: gameId } });
 
     // A leftover container (crash, manager restart) is replaced: a new start
     // always gets a new preview secret.
@@ -157,10 +166,10 @@ export class DockerDriver implements Driver {
   }
 
   async running() {
-    const list = await this.docker.listContainers({ filters: { label: [LABEL], status: ["running"] } });
+    const list = await this.docker.listContainers({ filters: { label: [this.label], status: ["running"] } });
     const out: { gameId: string; base: string }[] = [];
     for (const item of list) {
-      const gameId = item.Labels[LABEL];
+      const gameId = item.Labels[this.label];
       if (!gameId) continue;
       const info = await this.docker.getContainer(item.Id).inspect();
       const base = info.Config.Env.find((e) => e.startsWith("GS_BASE="))?.slice("GS_BASE=".length);
@@ -243,6 +252,12 @@ export class DockerDriver implements Driver {
 
   async exportWorkspace(gameId: string): Promise<Readable> {
     const stream = await this.docker.getContainer(names.container(gameId)).getArchive({ path: "/workspace" });
+    return stream as unknown as Readable;
+  }
+
+  async exportFolder(gameId: string, folder: string): Promise<Readable> {
+    if (!/^[a-z0-9_-]+$/i.test(folder)) throw new Error("Invalid folder");
+    const stream = await this.docker.getContainer(names.container(gameId)).getArchive({ path: `/workspace/${folder}` });
     return stream as unknown as Readable;
   }
 }

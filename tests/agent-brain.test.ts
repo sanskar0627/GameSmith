@@ -16,7 +16,7 @@ import { decodePng, imageDiff, imageStats } from "@/lib/server/agent/playtest/pn
 import { parseTscOutput } from "@/lib/server/agent/playtest/typecheck";
 import { detectGenre, planFromBrief } from "@/lib/server/agent/planner";
 import { blendedPrice, canRun, routeModel } from "@/lib/server/agent/router";
-import { billableUsage, effectiveInputTokens, emptyRunUsage, recordUsage } from "@/lib/server/agent/usage";
+import { effectiveInputTokens, emptyRunUsage, recordUsage } from "@/lib/server/agent/usage";
 import { planSchema } from "@/lib/workspace/plan";
 import type { ChatMessage, GameBrief } from "@/lib/workspace/types";
 
@@ -24,16 +24,16 @@ const spec = (id: string) => getModel(id)!;
 
 describe("model router", () => {
   it("keeps the selected model for code", () => {
-    expect(routeModel("code", spec("anthropic/claude-opus-5-5"), "credits").spec.id).toBe("anthropic/claude-opus-5-5");
+    expect(routeModel("code", spec("anthropic/claude-opus-5-6"), "credits").spec.id).toBe("anthropic/claude-opus-5-6");
   });
 
   it("routes helpers to a cheaper model of the same provider", () => {
     for (const task of ["plan", "summary", "review"] as const) {
-      const r = routeModel(task, spec("anthropic/claude-sonnet-5-5"), "credits");
+      const r = routeModel(task, spec("anthropic/claude-sonnet-5-6"), "credits");
       expect(r).toMatchObject({ downgraded: true });
       expect(r.spec.id).toBe("anthropic/claude-haiku-5-5");
     }
-    expect(routeModel("summary", spec("openai/gpt-6.1-sol"), "byok").spec.id).toBe("openai/gpt-6-luna");
+    expect(routeModel("summary", spec("openai/gpt-6.2-sol"), "byok").spec.id).toBe("openai/gpt-6-luna");
     expect(routeModel("plan", spec("openrouter/x-ai/grok-4.7"), "credits").spec.id).toBe("openrouter/deepseek/deepseek-v4.1-flash");
   });
 
@@ -51,17 +51,21 @@ describe("model router", () => {
 
   it("only uses credit models as helpers on credits runs", () => {
     const catalog = MODELS.map((m) => (m.id === "anthropic/claude-haiku-5-5" ? { ...m, credits: false } : m));
-    const selected = catalog.find((m) => m.id === "anthropic/claude-sonnet-5-5")!;
+    const selected = catalog.find((m) => m.id === "anthropic/claude-sonnet-5-6")!;
     expect(routeModel("summary", selected, "credits", catalog).spec.id).toBe(selected.id);
     // BYOK uses the player's own key, which works for any model of that provider.
     expect(routeModel("summary", selected, "byok", catalog).spec.id).toBe("anthropic/claude-haiku-5-5");
   });
 
   it("needs vision for reviews", () => {
-    expect(routeModel("review", spec("openrouter/x-ai/grok-4.7"), "credits").spec.vision).toBe(false);
-    expect(canRun("review", spec("openrouter/x-ai/grok-4.7"), "credits")).toBe(false);
-    expect(canRun("review", spec("anthropic/claude-sonnet-5-5"), "credits")).toBe(true);
-    expect(canRun("summary", spec("openrouter/x-ai/grok-4.7"), "credits")).toBe(true);
+    const blind = MODELS.map((m) => (m.id === "openrouter/deepseek/deepseek-v4.1-flash" ? { ...m, vision: false } : m));
+    const grok = blind.find((m) => m.id === "openrouter/x-ai/grok-4.7")!;
+    // The cheapest helper is blind here, so reviews go to the next cheapest one that can see.
+    expect(routeModel("review", grok, "credits", blind).spec.id).toBe("openrouter/moonshotai/kimi-k3.1-pro");
+    expect(routeModel("summary", grok, "credits", blind).spec.id).toBe("openrouter/deepseek/deepseek-v4.1-flash");
+    const onlyBlind = blind.map((m) => ({ ...m, vision: false }));
+    expect(canRun("review", onlyBlind.find((m) => m.id === grok.id)!, "credits", onlyBlind)).toBe(false);
+    expect(canRun("review", spec("anthropic/claude-sonnet-5-6"), "credits")).toBe(true);
   });
 
   it("does not downgrade a model that is already the cheapest", () => {
@@ -234,20 +238,16 @@ describe("history compaction", () => {
 });
 
 describe("usage", () => {
-  const sonnet = spec("anthropic/claude-sonnet-5-5");
+  const sonnet = spec("anthropic/claude-sonnet-5-6");
   const haiku = spec("anthropic/claude-haiku-5-5");
 
-  it("prices cache reads and writes and folds helper models into the selected model", () => {
+  it("records usage per model and task and prices cache reads and writes", () => {
     const run = emptyRunUsage();
     recordUsage(run, sonnet.id, "code", { inputTokens: 10_000, outputTokens: 1000, inputTokenDetails: { cacheReadTokens: 8000, cacheWriteTokens: 1000 } });
     recordUsage(run, haiku.id, "summary", { inputTokens: 3000, outputTokens: 300 });
     expect(run.total).toMatchObject({ calls: 2, inputTokens: 13_000, cacheReadTokens: 8000, outputTokens: 1300 });
     expect(run.byTask).toEqual({ code: 1, summary: 1 });
     expect(effectiveInputTokens(sonnet, run.byModel[sonnet.id]!)).toBe(1000 + 800 + 1250);
-    const billable = billableUsage(run, sonnet, getModel);
-    const ratioIn = haiku.price.input / sonnet.price.input;
-    const ratioOut = haiku.price.output / sonnet.price.output;
-    expect(billable).toEqual({ inputTokens: Math.ceil(3050 + 3000 * ratioIn), outputTokens: Math.ceil(1000 + 300 * ratioOut) });
   });
 });
 
