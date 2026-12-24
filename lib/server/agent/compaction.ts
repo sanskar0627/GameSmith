@@ -177,10 +177,22 @@ export function compactSteps(messages: ModelMessage[], initialCount: number, ste
 
 const CACHE = { anthropic: { cacheControl: { type: "ephemeral" as const } } };
 
-/** Marks the last message as a cache breakpoint so the next step reads the growing prefix from cache. */
+/**
+ * Marks the last message as a cache breakpoint so the next step reads the
+ * growing prefix from cache, and clears breakpoints from earlier steps (the
+ * AI SDK carries prepareStep's messages forward, and Anthropic allows at
+ * most 4 breakpoints per request: 2 system + this one).
+ */
 export function withCacheBreakpoint(messages: ModelMessage[]): ModelMessage[] {
   if (messages.length === 0) return messages;
-  const out = messages.slice();
+  const out = messages.map((m, i) => {
+    if (m.role === "system" || i === messages.length - 1 || !m.providerOptions?.anthropic) return m;
+    const { anthropic, ...rest } = m.providerOptions;
+    const { cacheControl, ...keep } = anthropic as Record<string, unknown>;
+    void cacheControl;
+    const providerOptions = Object.keys(keep).length ? { ...rest, anthropic: keep } : Object.keys(rest).length ? rest : undefined;
+    return { ...m, providerOptions } as ModelMessage;
+  });
   const last = out[out.length - 1]!;
   out[out.length - 1] = { ...last, providerOptions: { ...(last.providerOptions ?? {}), ...CACHE } } as ModelMessage;
   return out;
