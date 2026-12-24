@@ -29,7 +29,7 @@ export function createDb(url: string, options: { max?: number } = {}): Database 
 
 // One pool per server process. In development, Next re-evaluates modules on
 // every edit, so the pool lives on globalThis to avoid leaking connections.
-const globalForDb = globalThis as unknown as { __gamesmithDb?: Database };
+const globalForDb = globalThis as unknown as { __gamesmithDb?: Database; __gamesmithLockDb?: Database };
 
 /** The app's database client. Connects lazily on first query. */
 export function db(): Database {
@@ -37,6 +37,31 @@ export function db(): Database {
     globalForDb.__gamesmithDb = createDb(serverEnv().DATABASE_URL);
   }
   return globalForDb.__gamesmithDb;
+}
+
+/** Connections reserved for whole-workspace operations (see lib/server/games/lock.ts). */
+export function gameLockConnections(): number {
+  const n = Number(process.env.GAME_LOCK_CONNECTIONS);
+  return Number.isInteger(n) && n > 0 ? n : 3;
+}
+
+/**
+ * A small separate pool for `withGameLock`. Those transactions stay open while
+ * a sandbox builds or restores (up to minutes); on the main pool a few of them
+ * would leave every other request waiting for a connection.
+ */
+export function gameLockDb(): Database {
+  if (!globalForDb.__gamesmithLockDb) {
+    globalForDb.__gamesmithLockDb = createDb(serverEnv().DATABASE_URL, { max: gameLockConnections() });
+  }
+  return globalForDb.__gamesmithLockDb;
+}
+
+/** Closes the lock pool (tests, shutdown). */
+export async function closeGameLockDb() {
+  const lock = globalForDb.__gamesmithLockDb;
+  globalForDb.__gamesmithLockDb = undefined;
+  await lock?.$client.end();
 }
 
 export { schema };

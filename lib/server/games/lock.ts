@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 
-import { db, type Database, type Executor } from "@/lib/db";
+import { db, gameLockConnections, gameLockDb, type Database, type Executor } from "@/lib/db";
 import { agentRuns, games, type Game } from "@/lib/db/schema";
 
 import { GameNotFoundError, isUuid } from "./access";
@@ -16,6 +16,11 @@ import { GameNotFoundError, isUuid } from "./access";
  * takes a KEY SHARE lock on the same row, so a run that starts meanwhile
  * waits until the operation is done instead of editing files under it. A run
  * that is already going makes the operation fail with GameBusyError (409).
+ *
+ * The transaction stays open while the sandbox works (a production build can
+ * take minutes), so it runs on its own small pool (`gameLockDb`), never the
+ * main one, and at most that many run at once per process; more are refused
+ * with GameBusyError instead of queueing behind them.
  */
 
 /** Same as STALE_MS in lib/server/agent/service.ts (a test keeps them equal). */
@@ -51,6 +56,8 @@ export async function assertNoLiveRun(gameId: string, database: Executor = db())
   }
 }
 
+const globalForLocks = globalThis as unknown as { __gsGameLocks?: number };
+
 export async function withGameLock<T>(
   userId: string,
   gameId: string,
@@ -58,6 +65,21 @@ export async function withGameLock<T>(
   database: Database = db(),
 ): Promise<T> {
   if (!isUuid(gameId)) throw new GameNotFoundError();
+  const active = globalForLocks.__gsGameLocks ?? 0;
+  if (active >= gameLockConnections()) {
+    throw new GameBusyError("Lots of games are building right now. Try again in a minute.");
+  }
+  globalForLocks.__gsGameLocks = active + 1;
+  // Callers pass the app pool by default; long transactions go to the lock pool instead.
+  const pool = database === db() ? gameLockDb() : database;
+  try {
+    return await locked(pool, userId, gameId, fn);
+  } finally {
+    globalForLocks.__gsGameLocks = Math.max(0, (globalForLocks.__gsGameLocks ?? 1) - 1);
+  }
+}
+
+function locked<T>(database: Database, userId: string, gameId: string, fn: (tx: Executor, game: Game) => Promise<T>): Promise<T> {
   return database.transaction(async (tx) => {
     const [game] = await tx
       .select()

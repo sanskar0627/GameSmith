@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeEach } from "vitest";
 
-import { db } from "@/lib/db";
+import { closeGameLockDb, db } from "@/lib/db";
 
 // Every test starts from empty tables.
 beforeEach(async () => {
@@ -9,5 +9,6 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
+  await closeGameLockDb();
   await db().$client.end();
 });
