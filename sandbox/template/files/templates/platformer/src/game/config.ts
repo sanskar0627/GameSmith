@@ -39,8 +39,8 @@ export const CONFIG = {
 
   camera: {
     fov: 55,
-    distance: 11,
-    height: 6.5,
+    distance: 9,
+    height: 5.2,
     lookHeight: 1.2,
     damping: 5,
     portraitPullback: 6,
