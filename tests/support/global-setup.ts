@@ -22,4 +22,26 @@ export default async function setup() {
   }
   await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
   await client.end();
+  return clearTestRedisKeys;
+}
+
+async function clearTestRedisKeys() {
+  const url = process.env.TEST_REDIS_URL;
+  const prefix = process.env.REDIS_KEY_PREFIX;
+  if (!url || !prefix?.startsWith("gs:test:")) return;
+  const { Redis } = await import("ioredis");
+  const redis = new Redis(url, { lazyConnect: true, maxRetriesPerRequest: 1 });
+  try {
+    await redis.connect();
+    let cursor = "0";
+    do {
+      const [next, keys] = await redis.scan(cursor, "MATCH", `${prefix}*`, "COUNT", 500);
+      cursor = next;
+      if (keys.length) await redis.del(...keys);
+    } while (cursor !== "0");
+  } catch (error) {
+    console.warn(`[tests] could not clear ${prefix}* in the test Redis: ${String(error)}`);
+  } finally {
+    redis.disconnect();
+  }
 }
