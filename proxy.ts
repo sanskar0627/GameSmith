@@ -8,7 +8,14 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
  * checks ownership of the specific game). Path matching here can drift from
  * how Next.js actually routes requests, so it is never the security boundary.
  */
-export default clerkMiddleware();
+export default clerkMiddleware(
+  // Only session tokens minted for this app's own origin are accepted. Clerk
+  // recommends this whenever other sites share the parent domain (the game
+  // preview host and other apps on it): a token obtained there is refused here.
+  process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_APP_URL
+    ? { authorizedParties: [new URL(process.env.NEXT_PUBLIC_APP_URL).origin] }
+    : {},
+);
 
 export const config = {
   matcher: [
