@@ -1,13 +1,17 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
+  date,
+  doublePrecision,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -15,6 +19,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import type { FileMap, GamePlan, MemoryNotes } from "@/lib/workspace/plan";
+import type { ServicesConfig } from "@/lib/services/config";
 import type { Orientation, Target } from "@/lib/games/targets";
 import type { AppListing, ContentRating, DataSafety, MobilePlaytestResult, PrivacyPolicy, ScreenshotAsset, ShipActivity } from "@/lib/ship/types";
 import type { Attachment, MessagePart } from "@/lib/workspace/types";
@@ -739,3 +744,211 @@ export type AppProject = typeof appProjects.$inferSelect;
 export type NativeBuild = typeof nativeBuilds.$inferSelect;
 export type StoreConnectionRow = typeof storeConnections.$inferSelect;
 export type StoreRelease = typeof storeReleases.$inferSelect;
+
+export const gameServices = pgTable("game_services", {
+  gameId: uuid("game_id")
+    .primaryKey()
+    .references(() => games.id, { onDelete: "cascade" }),
+  publicKey: text("public_key").notNull().unique(),
+  config: jsonb("config").$type<ServicesConfig>().notNull().default({ boards: [], achievements: [] }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const playPlayers = pgTable(
+  "play_players",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    deviceHash: text("device_hash").notNull(),
+    displayName: text("display_name"),
+    firstDay: date("first_day").notNull(),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("play_players_game_device_uq").on(t.gameId, t.deviceHash),
+    index("play_players_game_first_day_idx").on(t.gameId, t.firstDay),
+    check("play_players_name_len", sql`${t.displayName} is null or char_length(${t.displayName}) between 2 and 20`),
+  ],
+);
+
+export const playSessions = pgTable(
+  "play_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    playerId: uuid("player_id")
+      .notNull()
+      .references(() => playPlayers.id, { onDelete: "cascade" }),
+    platform: text("platform").notNull().default("web"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    level: text("level"),
+    levelOpen: boolean("level_open").notNull().default(false),
+  },
+  (t) => [
+    index("play_sessions_game_started_idx").on(t.gameId, t.startedAt),
+    index("play_sessions_player_idx").on(t.playerId),
+    check("play_sessions_platform", sql`${t.platform} in ('web', 'android', 'ios')`),
+  ],
+);
+
+export const playScores = pgTable(
+  "play_scores",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    board: text("board").notNull(),
+    playerId: uuid("player_id")
+      .notNull()
+      .references(() => playPlayers.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => playSessions.id, { onDelete: "cascade" }),
+    score: doublePrecision("score").notNull(),
+    nonce: text("nonce").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("play_scores_game_nonce_uq").on(t.gameId, t.nonce),
+    index("play_scores_session_idx").on(t.sessionId),
+    index("play_scores_player_idx").on(t.playerId),
+  ],
+);
+
+export const playBest = pgTable(
+  "play_best",
+  {
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    board: text("board").notNull(),
+    period: text("period").notNull(),
+    playerId: uuid("player_id")
+      .notNull()
+      .references(() => playPlayers.id, { onDelete: "cascade" }),
+    score: doublePrecision("score").notNull(),
+    rankKey: doublePrecision("rank_key").notNull(),
+    achievedAt: timestamp("achieved_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gameId, t.board, t.period, t.playerId] }),
+    index("play_best_rank_idx").on(t.gameId, t.board, t.period, t.rankKey.desc(), t.achievedAt),
+    index("play_best_player_idx").on(t.playerId),
+  ],
+);
+
+export const playSaves = pgTable(
+  "play_saves",
+  {
+    playerId: uuid("player_id")
+      .notNull()
+      .references(() => playPlayers.id, { onDelete: "cascade" }),
+    slot: text("slot").notNull(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    data: jsonb("data").notNull(),
+    version: integer("version").notNull().default(1),
+    bytes: integer("bytes").notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.slot] }), index("play_saves_game_idx").on(t.gameId)],
+);
+
+export const playAchievements = pgTable(
+  "play_achievements",
+  {
+    playerId: uuid("player_id")
+      .notNull()
+      .references(() => playPlayers.id, { onDelete: "cascade" }),
+    achievementId: text("achievement_id").notNull(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    unlockedAt: timestamp("unlocked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.achievementId] }), index("play_achievements_game_idx").on(t.gameId, t.achievementId)],
+);
+
+export const playBatches = pgTable(
+  "play_batches",
+  {
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    id: text("id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.id] }), index("play_batches_created_idx").on(t.createdAt)],
+);
+
+export const playPlayerDays = pgTable(
+  "play_player_days",
+  {
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    playerId: uuid("player_id")
+      .notNull()
+      .references(() => playPlayers.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.day, t.playerId] }), index("play_player_days_player_idx").on(t.playerId, t.day)],
+);
+
+export const playDaily = pgTable(
+  "play_daily",
+  {
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    sessions: integer("sessions").notNull().default(0),
+    endedSessions: integer("ended_sessions").notNull().default(0),
+    sessionMs: bigint("session_ms", { mode: "number" }).notNull().default(0),
+    newPlayers: integer("new_players").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.day] })],
+);
+
+export const playLevelDaily = pgTable(
+  "play_level_daily",
+  {
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    level: text("level").notNull(),
+    starts: integer("starts").notNull().default(0),
+    completes: integer("completes").notNull().default(0),
+    fails: integer("fails").notNull().default(0),
+    quits: integer("quits").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.day, t.level] })],
+);
+
+export const playEventDaily = pgTable(
+  "play_event_daily",
+  {
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    name: text("name").notNull(),
+    count: integer("count").notNull().default(0),
+    valueSum: doublePrecision("value_sum").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.day, t.name] })],
+);
+
+export type GameServices = typeof gameServices.$inferSelect;
+export type PlayPlayer = typeof playPlayers.$inferSelect;
+export type PlaySession = typeof playSessions.$inferSelect;

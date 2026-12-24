@@ -71,6 +71,13 @@
       "when": 1798130028375,
       "tag": "0009_game_assets",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798145604557,
+      "tag": "0010_game_services",
+      "breakpoints": true
     }
   ]
 }
