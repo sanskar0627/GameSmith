@@ -11,6 +11,8 @@ import type { GameVisibility } from "@/lib/games/types";
 import { archiveName, writeZip, type ArchiveEntry } from "@/lib/server/sandbox/archive";
 import { SandboxError, type SandboxClient } from "@/lib/server/sandbox/client";
 import { readTarGz, recordSandbox, runSandbox } from "@/lib/server/sandbox/service";
+import { ensureServices, saveServicesConfig } from "@/lib/server/play/service";
+import { emptyServicesConfig, parseServicesConfig, SERVICES_CONFIG_FILE, type ServicesConfig } from "@/lib/services/config";
 
 import { GameNotFoundError, isUuid, requireGameAccessFor } from "./access";
 import { withGameLock } from "./lock";
@@ -113,6 +115,14 @@ async function buildFiles(sandbox: SandboxClient, game: Game, database: Executor
   return entries;
 }
 
+function servicesConfigFrom(entries: ArchiveEntry[]): ServicesConfig {
+  const file = entries.find((e) => e.path === SERVICES_CONFIG_FILE);
+  if (!file) return emptyServicesConfig();
+  const parsed = parseServicesConfig(file.data.toString("utf8"));
+  if (!parsed.ok) throw new PublishError(422, parsed.error);
+  return parsed.config;
+}
+
 /**
  * Builds the live files and makes that build the one /play serves.
  * Republishing is the same call. Refused while the agent is working.
@@ -126,6 +136,7 @@ export async function publishGame(userId: string, gameId: string, database: Data
       gameId,
       async (tx, game) => {
         const entries = await buildFiles(runSandbox(), game, tx);
+        const servicesConfig = servicesConfigFrom(entries);
         const buildId = randomUUID();
         written = `${game.id}/${buildId}`;
         for (const entry of entries) await storage.put(buildFileKey(game.id, buildId, entry.path), entry.data);
@@ -146,6 +157,8 @@ export async function publishGame(userId: string, gameId: string, database: Data
           .set({ publishedBuildId: build.id, publishedAt: new Date() })
           .where(eq(games.id, game.id))
           .returning();
+        await ensureServices(game.id, tx);
+        await saveServicesConfig(game.id, servicesConfig, tx);
         return info(updated, build);
       },
       database,

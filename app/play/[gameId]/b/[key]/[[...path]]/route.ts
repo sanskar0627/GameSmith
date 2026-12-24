@@ -1,6 +1,8 @@
 import { serverEnv } from "@/lib/env";
 import { contentHeaders } from "@/lib/server/games/content";
 import { buildFile, contentPath } from "@/lib/server/games/publish";
+import { ensureServices } from "@/lib/server/play/service";
+import { injectServicesMeta, servicesApiBase } from "@/lib/services/inject";
 
 type Ctx = { params: Promise<{ gameId: string; key: string; path?: string[] }> };
 
@@ -29,9 +31,16 @@ export async function GET(_request: Request, { params }: Ctx) {
   if (!path) return notFound();
   const file = await buildFile(gameId, key, path);
   if (!file) return notFound();
-  const appOrigin = new URL(serverEnv().NEXT_PUBLIC_APP_URL).origin;
-  return new Response(file.data as BodyInit, {
-    headers: { ...contentHeaders(file.path, appOrigin), "content-length": String(file.data.byteLength) },
+  const appUrl = serverEnv().NEXT_PUBLIC_APP_URL;
+  const appOrigin = new URL(appUrl).origin;
+  let data: Uint8Array = file.data;
+  if (file.path === "index.html") {
+    const { publicKey } = await ensureServices(gameId);
+    const html = injectServicesMeta(Buffer.from(file.data).toString("utf8"), { api: servicesApiBase(appUrl), game: gameId, key: publicKey, platform: "web" });
+    data = Buffer.from(html, "utf8");
+  }
+  return new Response(data as BodyInit, {
+    headers: { ...contentHeaders(file.path, appOrigin), "content-length": String(data.byteLength) },
   });
 }
 
