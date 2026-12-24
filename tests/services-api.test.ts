@@ -143,10 +143,10 @@ describe("origins, CORS and body limits", () => {
   });
 
   it("answers preflights for allowed origins only", async () => {
-    const ok = sessionPreflight(new Request("http://localhost:3000/api/v1/play/x/session", { method: "OPTIONS", headers: { origin: "capacitor://localhost" } }));
+    const ok = await sessionPreflight(new Request("http://localhost:3000/api/v1/play/x/session", { method: "OPTIONS", headers: { origin: "capacitor://localhost" } }), g("x"));
     expect(ok.status).toBe(204);
     expect(ok.headers.get("access-control-allow-headers")).toBe("content-type, authorization");
-    const bad = sessionPreflight(new Request("http://localhost:3000/api/v1/play/x/session", { method: "OPTIONS", headers: { origin: "https://evil.example" } }));
+    const bad = await sessionPreflight(new Request("http://localhost:3000/api/v1/play/x/session", { method: "OPTIONS", headers: { origin: "https://evil.example" } }), g("x"));
     expect(bad.status).toBe(403);
   });
 

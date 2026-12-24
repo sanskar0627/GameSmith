@@ -5,7 +5,7 @@ type Ctx = { params: Promise<{ gameId: string }> };
 
 export async function POST(request: Request, { params }: Ctx) {
   const { gameId } = await params;
-  return handlePlay(request, async () => {
+  return handlePlay(request, gameId, async () => {
     const body = await readJsonBody(request, MAX_BODY_BYTES);
     return cloudSave(gameId, { token: bearerToken(request, body), body });
   });

@@ -1,7 +1,5 @@
 import "server-only";
 
-import { randomBytes } from "node:crypto";
-
 import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -26,7 +24,7 @@ import { boardFor, ID_PATTERN, WINDOWS, type LeaderboardWindow, type ServicesCon
 import { checkDisplayName, defaultPlayerName } from "@/lib/services/names";
 
 import { limit, PlayError } from "./http";
-import { dailySeed, deviceHash, signSessionToken, SESSION_TTL_MS, utcDay, verifySessionToken, weekStart, type SessionClaims } from "./secrets";
+import { dailySeed, deviceHash, newPublicKey, signSessionToken, SESSION_TTL_MS, utcDay, verifySessionToken, weekStart, type SessionClaims } from "./secrets";
 
 export const MAX_SAVE_BYTES = 64 * 1024;
 export const MAX_SAVE_SLOTS = 5;
@@ -44,9 +42,7 @@ const limiters = {
   achievement: new RateLimiter({ name: "play-achievement", limit: 60, windowMs: 60_000 }),
 };
 
-export function newPublicKey(): string {
-  return `pk_${randomBytes(18).toString("base64url")}`;
-}
+export { newPublicKey };
 
 export async function ensureServices(gameId: string, database: Executor = db()): Promise<{ publicKey: string; config: ServicesConfig }> {
   await database.insert(gameServices).values({ gameId, publicKey: newPublicKey() }).onConflictDoNothing({ target: gameServices.gameId });

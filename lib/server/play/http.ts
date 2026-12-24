@@ -3,6 +3,7 @@ import "server-only";
 import { serverEnv } from "@/lib/env";
 import { clientIp, RateLimiter, type RateLimitResult } from "@/lib/server/rate-limit";
 
+import { gameAllowsOrigin } from "./origins";
 import { ipKey } from "./secrets";
 
 export class PlayError extends Error {
@@ -103,11 +104,18 @@ export async function limit(limiter: RateLimiter, key: string, message = "Slow d
 
 export type PlayContext = { ip: string };
 
-export async function handlePlay(request: Request, handler: (context: PlayContext) => Promise<unknown>): Promise<Response> {
-  const env = serverEnv();
-  const decision = checkPlayOrigin(request.headers.get("origin"), playOrigins(env));
+async function decideOrigin(request: Request, gameId: string): Promise<OriginDecision> {
+  const origin = request.headers.get("origin");
+  const decision = checkPlayOrigin(origin, playOrigins(serverEnv()));
+  if (decision.allowed || origin === null) return decision;
+  const value = origin.trim();
+  return (await gameAllowsOrigin(gameId, value).catch(() => false)) ? { allowed: true, corsOrigin: value } : { allowed: false };
+}
+
+export async function handlePlay(request: Request, gameId: string, handler: (context: PlayContext) => Promise<unknown>): Promise<Response> {
+  const decision = await decideOrigin(request, gameId);
   if (!decision.allowed) {
-    return Response.json({ error: "This origin can't use GameSmith services." }, { status: 403, headers: corsHeaders(null) });
+    return Response.json({ error: "This site can't use this game's GameSmith services. The game's owner can allow it in Ship, Web portals." }, { status: 403, headers: corsHeaders(null) });
   }
   const headers = corsHeaders(decision.corsOrigin);
   try {
@@ -125,8 +133,9 @@ export async function handlePlay(request: Request, handler: (context: PlayContex
   }
 }
 
-export function playPreflight(request: Request): Response {
-  const decision = checkPlayOrigin(request.headers.get("origin"), playOrigins(serverEnv()));
+export async function playPreflight(request: Request, { params }: { params: Promise<{ gameId: string }> }): Promise<Response> {
+  const { gameId } = await params;
+  const decision = await decideOrigin(request, gameId);
   if (!decision.allowed) return new Response(null, { status: 403, headers: corsHeaders(null) });
   return new Response(null, { status: 204, headers: corsHeaders(decision.corsOrigin) });
 }

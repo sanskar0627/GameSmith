@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHash, createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { keyring } from "@/lib/server/keys";
 
@@ -71,4 +71,8 @@ export function ipKey(ip: string, at: Date | number = Date.now()): string {
 
 export function dailySeed(gameId: string, day: string): number {
   return mac("daily-seed", `${gameId}\n${day}`).readUInt32BE(0);
+}
+
+export function newPublicKey(): string {
+  return `pk_${randomBytes(18).toString("base64url")}`;
 }
