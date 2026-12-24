@@ -30,6 +30,12 @@ export type Observation = {
   before: TelemetrySnapshot;
   after: TelemetrySnapshot;
   typecheck: { ok: boolean; errors: string[]; skipped?: string } | null;
+  /** Completeness signals (null when the browser part didn't run). */
+  boot?: { state: string | null; overlayChars: number } | null;
+  /** Visible text over the canvas while playing (HUD). */
+  hudChars?: number | null;
+  /** AudioContexts the game created by the end of the playtest. */
+  audioContexts?: number | null;
   /** WebGL runs on a software rasterizer (headless without GPU): frame times are pessimistic. */
   softwareGL: boolean;
 };
@@ -133,7 +139,19 @@ export function analyze(o: Observation): PlaytestReport {
     );
   }
 
-  // 4. Reacts to the plan's controls.
+  // 4. Completeness: title screen, HUD, sound (mandatory for every GameSmith game).
+  if (o.boot) {
+    const titled = o.boot.state === "title" || o.boot.overlayChars > 0;
+    add("title", "Has a title screen", titled ? "pass" : "fail", titled ? undefined : "Nothing on screen before play starts", "There is no title screen: use GameFlow (title, controls, press any key to start) so players know what to do.");
+  }
+  if (o.hudChars !== undefined && o.hudChars !== null) {
+    add("hud", "Shows a HUD", o.hudChars > 0 ? "pass" : "fail", o.hudChars > 0 ? undefined : "No text over the game while playing", "No HUD while playing: show score/progress/health with the kit Hud, styled to the art direction.");
+  }
+  if (o.audioContexts !== undefined && o.audioContexts !== null) {
+    add("audio", "Plays sound", o.audioContexts > 0 ? "pass" : "fail", o.audioContexts > 0 ? undefined : "No audio after input", "The game makes no sound. Play kit sfx on every action (jump, hit, pickup, win, lose) and consider a Sequencer loop.");
+  }
+
+  // 5. Reacts to the plan's controls.
   if (o.inputsTried.length === 0 || o.inputDiff === null) {
     add("input", "Reacts to controls", "skip", "No controls to try");
   } else {
@@ -204,6 +222,8 @@ export function inputsFromControls(controls: { keys: string[]; action: string }[
     if (skip.test(c.action)) continue;
     for (const k of c.keys) for (const key of keysForControl(k)) if (!["Escape", "KeyP", "KeyR", "KeyM", "KeyZ"].includes(key)) out.push(key);
   }
-  const unique = [...new Set(out)];
+  // Holding opposite directions cancels out: keep one of each pair.
+  const opposite: Record<string, string> = { KeyA: "KeyD", ArrowLeft: "ArrowRight", KeyS: "KeyW", ArrowDown: "ArrowUp" };
+  const unique = [...new Set(out)].filter((k) => !(opposite[k] && out.includes(opposite[k])));
   return unique.length ? unique.slice(0, 6) : ["KeyW", "KeyD", "ArrowUp", "Space", "pointer"];
 }

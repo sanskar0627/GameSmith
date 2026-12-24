@@ -42,6 +42,9 @@ const INIT = `(() => {
     const d = e.data;
     if (d && d.type === "gamesmith:error") t.errors.push(String(d.message || "Unknown error") + (d.stack ? "\\n" + String(d.stack).slice(0, 800) : ""));
   });
+  const AC = window.AudioContext;
+  t.audio = 0;
+  if (AC) window.AudioContext = class extends AC { constructor(...a) { super(...a); t.audio++; } };
   const tick = (now) => { if (t.frames.length < 2000) t.frames.push(now); requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 })();`;
@@ -96,6 +99,9 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     before: null,
     after: null,
     softwareGL: false,
+    boot: null,
+    hudChars: null,
+    audioContexts: null,
   };
   const screenshots: BrowserPlaytestResult["screenshots"] = { started: null, input: null };
   let thumbnail: string | null = null;
@@ -193,11 +199,27 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     obs.rafFrames = frames.length;
     obs.frameMs = frameStats(frames);
 
+    // Title screen: kit GameFlow state, or any visible text over the canvas before play.
+    const visibleText = () =>
+      page
+        .evaluate(() => {
+          let chars = 0;
+          for (const el of Array.from(document.body.querySelectorAll<HTMLElement>("body *"))) {
+            if (el.tagName === "CANVAS" || el.tagName === "SCRIPT" || el.tagName === "STYLE" || el.children.length > 0) continue;
+            const r = el.getBoundingClientRect();
+            const cs = getComputedStyle(el);
+            if (r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && Number(cs.opacity) > 0.05) chars += (el.textContent ?? "").trim().length;
+          }
+          return chars;
+        })
+        .catch(() => 0);
+    const bootTelemetry = await telemetry(page);
+    obs.boot = { state: typeof bootTelemetry?.state === "string" ? bootTelemetry.state : null, overlayChars: await visibleText() };
+
     // Start the game (title screens start on any key or click).
     const box = (await page.$("canvas").then((c) => c?.boundingBox())) ?? { x: 0, y: 0, width: viewport.width, height: viewport.height };
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
-    obs.before = await telemetry(page);
     await page.mouse.click(cx, cy).catch(() => null);
     await page.keyboard.press("Enter").catch(() => null);
     await sleep(700);
@@ -206,6 +228,7 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     await sleep(600);
     const idleB = await shot(page);
     screenshots.started = idleB;
+    obs.before = await telemetry(page);
 
     // Hold the plan's controls for ~1.2 s, moving the pointer if it aims.
     const keys = options.inputs.filter((k) => k !== "pointer");
@@ -224,8 +247,10 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     screenshots.input = held;
     for (const k of keys) await page.keyboard.up(k).catch(() => null);
     if (pointer) await page.mouse.up().catch(() => null);
+    obs.hudChars = await visibleText();
     await sleep(300);
     obs.after = await telemetry(page);
+    obs.audioContexts = await page.evaluate(() => (window as unknown as { __gsPlaytest: { audio: number } }).__gsPlaytest.audio).catch(() => 0);
 
     try {
       const a = idleA ? decodePng(idleA) : null;

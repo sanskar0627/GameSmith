@@ -104,6 +104,7 @@ const firstBuild: ChatMessage[] = [
           genre: "platformer",
           style: "low-poly-pastel",
           title: DEMO_BRIEF.title,
+          hook: "Platforms crumble a beat after you land, so every route is a one-way trip",
           coreLoop: DEMO_BRIEF.loop,
           mechanics: ["Variable jump with coyote time", "Crumbling platforms", "Patrolling sentinels"],
           controls: DEMO_BRIEF.controls,

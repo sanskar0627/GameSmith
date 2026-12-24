@@ -4,7 +4,7 @@ import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 
 import type { SandboxClient } from "@/lib/server/sandbox/client";
-import { planSchema, type GamePlan } from "@/lib/workspace/plan";
+import type { GamePlan } from "@/lib/workspace/plan";
 
 import { ELIDE_CHUNK, KEEP_STEPS } from "./compaction";
 import { applyEdits, sliceLines } from "./edits";
@@ -220,10 +220,21 @@ export function agentTools(deps: ToolDeps) {
     update_plan: tool({
       description:
         "Change the build plan before a big change (new mechanic, new controls, different art direction). Give only the fields that change; lists replace the old ones.",
-      inputSchema: planSchema.partial(),
+      // A lean schema keeps the tool definition small (it is sent with every call);
+      // the merged plan is validated against the full schema in updatePlan.
+      inputSchema: z.object({
+        hook: z.string().optional(),
+        coreLoop: z.string().optional(),
+        mechanics: z.array(z.string()).optional(),
+        controls: z.array(z.object({ keys: z.array(z.string()), action: z.string() })).optional(),
+        artDirection: z.string().optional(),
+        winLose: z.string().optional(),
+        files: z.array(z.object({ path: z.string(), purpose: z.string() })).optional(),
+        acceptance: z.array(z.string()).optional(),
+      }),
       execute: async (changes) => {
         if (!deps.updatePlan) throw new Error("There is no plan yet. Propose a brief first.");
-        const plan = await deps.updatePlan(changes);
+        const plan = await deps.updatePlan(changes as Partial<GamePlan>);
         return { updated: Object.keys(changes), acceptance: plan.acceptance };
       },
     }),

@@ -27,7 +27,7 @@ export type HistoryWindow = {
   summarizedCount: number;
 };
 
-export const HISTORY_TOKEN_BUDGET = 6_000;
+export const HISTORY_TOKEN_BUDGET = 3_000;
 export const MIN_RECENT_MESSAGES = 4;
 
 function messageText(m: ChatMessage): string {

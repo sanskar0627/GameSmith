@@ -26,8 +26,9 @@ import { ASK_TOOL, BRIEF_TOOL, toModelMessages } from "./history";
 import { addNotes, loadMemory, noteDelete, noteWrite, refreshFileMap, removeNotes, saveMemory, type ProjectMemory } from "./memory";
 import { expandBrief } from "./planner";
 import { verifyGame, playtestConfig, type PlaytestConfig, type VerifyResult } from "./playtest";
+import { syncKit } from "./kit-sync";
 import { agentInstructions } from "./prompt";
-import { reviewScreenshots } from "./review";
+import { reviewPasses, reviewScreenshots } from "./review";
 import { canRun, routeModel, type AgentTask } from "./router";
 import { agentTools, FILE_TOOLS, WRITE_TOOLS, type CheckpointResult } from "./tools";
 import { billableUsage, emptyRunUsage, estimateTokens, recordUsage, type RunUsage, type SdkUsage } from "./usage";
@@ -66,13 +67,17 @@ export type RunnerDeps = {
   verify?: (input: { gameId: string; plan: GamePlan | null; label: string; attempt: number }) => Promise<VerifyResult>;
   /** Fix rounds allowed after a failed playtest before saving anyway. */
   maxFixRounds?: number;
-  /** Ask a vision model to review screenshots (default on when available). */
+  /** Ask a vision model to score screenshots against the rubric (default on when available). */
   visualReview?: boolean;
+  /** Fix rounds driven by a failed visual review (default 1). */
+  maxReviewRounds?: number;
   maxSteps?: number;
   /** Wall-clock cap for one run. */
   timeoutMs?: number;
   heartbeatMs?: number;
   cancelPollMs?: number;
+  /** Bring the game's src/kit up to date before the run (default true). */
+  syncKit?: boolean;
   /** Receives the run's token usage (the usage/BYOK layer persists it). */
   onUsage?: (runId: string, usage: RunUsage) => Promise<void> | void;
 };
@@ -80,6 +85,7 @@ export type RunnerDeps = {
 export type RunSummary = { outcome: Outcome; usage: RunUsage } | undefined;
 
 export const MAX_STEPS = 50;
+export const MAX_OUTPUT_TOKENS = 24_000;
 const DELTA_FLUSH_MS = 40;
 const BUILD_STEPS = ["Reading the project", "Writing code", "Playtesting", "Saving the version"];
 /** Consecutive failing tool calls before the run stops (no infinite fix loops). */
@@ -145,6 +151,10 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   } catch {
     await failEarly(run, deps, database, "The game's sandbox couldn't start. Try again in a minute.");
     return;
+  }
+  // Older games (or images) carry an older kit than the one the prompt documents.
+  if (deps.syncKit !== false) {
+    await syncKit(sandbox, game.id).catch((error) => console.error("[agent] kit sync failed", (error as Error)?.message));
   }
 
   /* --- Models ------------------------------------------------------------- */
@@ -326,7 +336,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   const maxFixRounds = deps.maxFixRounds ?? 2;
   let attempts = 0;
   let fixRounds = 0;
-  let reviewed = false;
+  let reviews = 0;
+  const maxReviewRounds = deps.maxReviewRounds ?? 1;
 
   const checkpoint = async (label: string): Promise<CheckpointResult> => {
     attempts++;
@@ -376,17 +387,29 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       }
       warnings = report.problems;
 
-      // One visual review per run, on a build that works.
+      // Rubric review by a vision model on a build that works (at most one review-driven fix round).
       const shots = [result.screenshots.started, result.screenshots.input].filter((b): b is Buffer => !!b);
-      const reviewer = deps.visualReview === false || reviewed || report.verdict === "fail" ? null : helper("review");
+      const reviewer = deps.visualReview === false || report.verdict === "fail" || reviews >= maxReviewRounds + 1 ? null : helper("review");
       if (reviewer && shots.length) {
-        reviewed = true;
+        reviews++;
         activity({ state: "working", detail: "Reviewing the look" });
         const review = await reviewScreenshots({ model: reviewer.model, plan: memory.plan, screenshots: shots, abortSignal: abort.signal });
         if (review) {
           if (review.usage) recordUsage(runUsage, reviewer.spec.id, "review", review.usage);
           part.review = { score: review.score, issues: review.issues };
           reviewNotes = review.issues;
+          if (!reviewPasses(review) && reviews <= maxReviewRounds && !abort.signal.aborted) {
+            part.state = "warned";
+            setPart(partIndex, part);
+            activity({ state: "thinking" });
+            const low = Object.entries(review.scores).filter(([, v]) => v < 3).map(([k, v]) => `${k} ${v}/5`);
+            return {
+              saved: false,
+              attempt: attempts,
+              problems: [`Visual review below the bar (${low.join(", ") || `average ${(review.score / 2).toFixed(1)}/5`}). Fix:`, ...review.issues],
+              note: "Not saved yet: polish the look as listed, then call checkpoint again.",
+            };
+          }
         }
       }
       setPart(partIndex, part);
@@ -452,7 +475,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         },
         updatePlan: async (changes) => {
           if (!memory.plan) throw new Error("There is no plan yet. Propose a brief first.");
-          memory.plan = planSchema.parse({ ...memory.plan, ...changes });
+          // Plans saved before hooks existed get one from the core loop.
+          memory.plan = planSchema.parse({ ...memory.plan, hook: memory.plan.hook || memory.plan.coreLoop.slice(0, 240), ...changes });
           pushPart({ type: "plan", plan: memory.plan, source: "model" });
           return memory.plan;
         },
@@ -471,6 +495,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       },
       stopWhen: [isStepCount(deps.maxSteps ?? MAX_STEPS), hasToolCall(ASK_TOOL, BRIEF_TOOL), budget, notStuck],
       abortSignal: abort.signal,
+      // Without a cap, OpenRouter reserves the model's whole output window per call (and refuses
+      // when the account can't cover it). 24K covers a large file write plus some reasoning.
+      maxOutputTokens: Math.min(spec.maxOutput, MAX_OUTPUT_TOKENS),
       // Transient provider errors (429, 5xx, overloaded) retry with exponential backoff.
       maxRetries: 3,
     });
@@ -655,6 +682,7 @@ async function summarizeTurns(
       instructions:
         "Summarize this part of a conversation between a player and Smith, an AI that builds a browser game. Output 3 to 10 short lines starting with '- '. Keep: what the player asked for, decisions, preferences, what was built and saved, unresolved problems. Drop chit-chat.",
       prompt: extract,
+      maxOutputTokens: 800,
       maxRetries: 1,
       abortSignal: AbortSignal.any([abortSignal, AbortSignal.timeout(30_000)]),
     });

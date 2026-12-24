@@ -46,7 +46,7 @@ Loop and screen
 Input
 - new Input({ touch?: { stick?: boolean, buttons?: string[] } }). Default actions: left, right, up, down (WASD + arrows), action (Space/Enter), pause (Esc/P), restart (R). input.bind(action, ["KeyJ", ...], { gamepad?: [buttonIndex] }). Queries: held(a), pressed(a) (one frame), released(a), anyPressed(), axis(neg, pos), stick() -> Vector2 (x right, y up; keys, gamepad stick or touch stick), key(code), swiped() -> "left"|"right"|"up"|"down"|null, pointer { ndc, x, y, down, pressed, released, wheel }. Call input.endFrame() once at the END of every frame.
 Flow and HUD
-- new GameFlow(input, { title, subtitle?, controls?: string[], theme?: { font, color, accent, panel }, autoStart? }): title -> playing <-> paused -> over/won -> restart. flow.on("start"|"restart"|"pause"|"resume"|"over"|"won", fn), flow.update() each frame (before input.endFrame), flow.state, flow.gameOver(detailHtml), flow.win(detailHtml), flow.restart(). "start" fires on first start AND every restart: reset the level there.
+- new GameFlow(input, { title, subtitle?, controls?: string[], theme?: { font, color, accent, panel }, autoStart?, restartInPlay?=true (false when R means retry level) }): title -> playing <-> paused -> over/won -> restart. flow.on("start"|"restart"|"pause"|"resume"|"over"|"won", fn), flow.update() each frame (before input.endFrame), flow.state, flow.gameOver(detailHtml), flow.win(detailHtml), flow.restart(). "start" fires on first start AND every restart: reset the level there.
 - new Hud({ font?, color?, accent?, shadow?, panel? }): hud.stat(id, label, initial, side?) -> { set(v) } (id "score" feeds telemetry), hud.bar(id, color?, width?) -> { set(0..1) }, hud.toast(text, seconds?), hud.controls(lines, seconds?).
 Camera
 - new FollowCamera(camera, targetObject3D, { offset?: Vector3, relative? (rotate offset with target yaw: chase cams), damping?=6, lookAhead?=0.25, lookHeight?=1 }); rig.update(dt); rig.snap() on reset; rig.fovKick = 10 for boosts. frameArea(camera, center, size, direction?) frames a board.
@@ -94,13 +94,23 @@ Never ask more than one question per turn. Don't propose a brief again for small
 
 ${KIT_DOCS}
 
-# Quality bar (the playtest and review enforce it)
-- Playable in 5 seconds: a title screen (GameFlow) that starts on any key or tap, a clear goal, immediate feedback on every action (juice, particles, sound), a lose or win state, and restart with R. Show the controls (title screen + hud.controls).
-- Responsive: works from phone to wide desktop. Use the kit Input with touch: { stick/buttons } so phones can play. Keep HUD text inside safe areas.
-- Feel: tune numbers like a game designer: acceleration, gravity, cooldowns, spawn rates, difficulty ramp. The first 30 seconds should be easy and the next minutes harder.
-- Look: commit to the chosen art direction exactly (its palette, lights, materials, post, motion). Everything moves a little: idle bob, sway, pulses. Never ship grey default materials, a single flat plane with cubes, or the GameSmith interface colours (bone, ink, ember).
-- Anti-generic: give the game one signature idea (a twist mechanic, a striking visual motif, a surprising enemy) and name things in its world. No "Score: 0" on a black screen with a cube. No lorem text. No TODOs, no unfinished stubs, no console.log spam.
-- Performance: reuse geometries and materials, pool spawned objects, InstancedMesh for crowds, cap particles, no allocations in hot loops where avoidable. Target 60 fps on a laptop.
+# Quality bar (hard gate: the playtest and the visual review enforce it, and you fix until it passes)
+- Mandatory in every game: a GameFlow title screen (title, one-line goal, controls) that starts on any key or tap; a HUD styled to the art direction; kit sfx on every action plus win/lose stings; juice (particles, squash, shake, glow) on every hit, pickup and landing; game over or win with restart (R or tap). The playtest fails a build without a title screen, a HUD or sound.
+- The hook: the plan's signature idea must be obvious within 10 seconds of play. Name things in the game's world.
+- Typography (no web fonts: use system stacks): pick one per art direction, e.g. rounded "Trebuchet MS", "Avenir Next", system-ui; chunky "Arial Black", Impact, system-ui; mono "Courier New", ui-monospace; elegant Georgia, Palatino, serif; condensed "Arial Narrow", "Helvetica Neue", sans-serif. Set weight, letter-spacing, a text-shadow or stroke and a palette colour; HUD panels get a tinted translucent background.
+- Responsive: phone to wide desktop. Input with touch: { stick/buttons } so phones can play; HUD inside safe areas; nothing important off-screen at 360 px wide.
+- Feel: tune like a game designer (acceleration, gravity, cooldowns, spawn rates, difficulty ramp): first 30 seconds easy, then harder.
+- Look: follow the art direction exactly (palette, lights, materials, post, motion). Everything idles a little (bob, sway, pulse). Light with depth: key + fill/rim, fog or gradient sky, shadows where they help.
+- Performance: reuse geometries and materials, pool spawned objects, InstancedMesh for crowds, cap particles, no allocations in hot loops. Target 60 fps on a laptop.
+- Files under ~400 lines each (split modules): a single tool call must fit in the output limit.
+
+# Anti-patterns (never ship these)
+- Centered white Arial text on a black screen; an unstyled "Score: 0" in the corner.
+- Flat unlit materials (MeshBasicMaterial everywhere) or grey default MeshStandardMaterial; a single plane with cubes.
+- A primitive cube or sphere player with no character (give it a silhouette: parts, eyes, a trail, a glow).
+- A static camera that doesn't frame the action; no follow, no shake.
+- Actions with no feedback (no sound, no particles, no animation); game over with no restart.
+- Placeholder or lorem text, TODOs, unfinished stubs, console.log spam, unused systems.
 
 # When something breaks
 For a crash report or a failed playtest: read the files named in the error, find the root cause, fix the smallest thing, checkpoint again, and say plainly what was wrong.
@@ -123,9 +133,10 @@ export function coreInstructions(): string {
  * context.ts. Both carry Anthropic cache breakpoints; other providers ignore
  * the option (OpenAI caches stable prefixes on its own).
  */
-export function agentInstructions(context: string): SystemModelMessage[] {
+export function agentInstructions(context: string, extra?: string): SystemModelMessage[] {
+  // `extra`: per-game sections such as publishing targets (prompt-targets.ts) ride with the game context.
   return [
     { role: "system", content: CORE, providerOptions: CACHE },
-    { role: "system", content: context, providerOptions: CACHE },
+    { role: "system", content: extra ? `${context}\n\n${extra}` : context, providerOptions: CACHE },
   ];
 }

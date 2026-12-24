@@ -14,6 +14,7 @@ import type { ProjectMemory } from "./memory";
 export function renderPlan(plan: GamePlan): string {
   return `## Build plan: ${plan.title}
 Genre: ${plan.genre}. Art direction: ${plan.style}.
+Hook (the signature idea; make it obvious within 10 seconds of play): ${plan.hook ?? "(not set: pick one and save it with update_plan)"}
 Core loop: ${plan.coreLoop}
 Mechanics:
 ${plan.mechanics.map((m) => `- ${m}`).join("\n")}

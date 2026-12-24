@@ -22,6 +22,8 @@ export type FlowOptions = {
   theme?: { font?: string; color?: string; accent?: string; panel?: string };
   /** Skip the title screen (start playing immediately). */
   autoStart?: boolean;
+  /** R restarts the whole game while playing (default true). Turn off when R means "retry level". */
+  restartInPlay?: boolean;
 };
 
 type Event = "start" | "pause" | "resume" | "over" | "won" | "restart";
@@ -141,7 +143,7 @@ export class GameFlow {
         break;
       case "playing":
         if (i.pressed("pause")) this.pause();
-        else if (i.pressed("restart")) this.restart();
+        else if (this.options.restartInPlay !== false && i.pressed("restart")) this.restart();
         break;
       case "paused":
         if (i.pressed("pause")) this.resume();

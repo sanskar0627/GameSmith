@@ -11,6 +11,8 @@ export const planSchema = z.object({
   /** Art direction preset id (knowledge/styles.ts), or "custom". */
   style: z.string().min(1).max(40),
   title: z.string().min(1).max(60),
+  /** The one signature idea that makes this game not generic (twist mechanic, striking motif). */
+  hook: z.string().min(1).max(240),
   coreLoop: z.string().min(1).max(400),
   mechanics: z.array(z.string().min(1).max(200)).min(1).max(12),
   controls: z.array(z.object({ keys: z.array(z.string().min(1).max(24)).min(1).max(6), action: z.string().min(1).max(60) })).min(1).max(10),

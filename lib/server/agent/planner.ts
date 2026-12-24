@@ -57,6 +57,7 @@ export function planFromBrief(brief: GameBrief): GamePlan {
     genre: genre?.id ?? "custom",
     style: style?.id ?? "custom",
     title: brief.title,
+    hook: (brief.challenge || brief.feel || brief.pitch).slice(0, 240),
     coreLoop: brief.loop || genre?.loop || brief.pitch,
     mechanics: [...(genre?.mechanics.slice(0, 3) ?? []), brief.challenge].filter(Boolean).slice(0, 12),
     controls,
@@ -75,7 +76,8 @@ export function planFromBrief(brief: GameBrief): GamePlan {
 
 const PLANNER = `You are the planner for GameSmith, which builds small polished three.js browser games with a fixed kit.
 Expand the approved brief into a build plan. Choose genre and style ids from the catalogs ("custom" only if nothing fits).
-Keep it buildable in one session by one agent: 4 to 8 files under src/game/ plus src/main.ts. Mechanics are concrete (numbers where useful). Acceptance items are observable checks a playtester could verify.
+Keep it buildable in one session by one agent: 4 to 8 files under src/game/ plus src/main.ts, each under ~400 lines. Mechanics are concrete (numbers where useful). Acceptance items are observable checks a playtester could verify.
+Never generic: commit to exactly one art direction id, and write a hook: the single signature idea (twist mechanic, striking visual motif, memorable enemy) this game is remembered for. The acceptance list must include the hook, a title screen, a styled HUD, sound on actions, and game over or win with restart.
 
 Genres:
 ${genreCatalog()}
@@ -95,6 +97,7 @@ export async function expandBrief(brief: GameBrief, model: LanguageModel | null,
       instructions: PLANNER,
       prompt: `Brief:\n${JSON.stringify(brief, null, 1)}${genre ? `\n\nLikely playbook:\n${renderGenre(genre)}` : ""}`,
       output: Output.object({ schema: planSchema }),
+      maxOutputTokens: 4_000,
       maxRetries: 2,
       abortSignal: abortSignal ?? AbortSignal.timeout(60_000),
     });
