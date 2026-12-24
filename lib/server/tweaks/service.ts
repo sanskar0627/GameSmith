@@ -20,6 +20,7 @@ import {
 const MAX_SCANNED_FILES = 60;
 const MAX_SCANNED_BYTES = 200_000;
 const MAX_OVERRIDE_NAMES = 200;
+const READ_CONCURRENCY = 6;
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
@@ -30,11 +31,22 @@ async function sourceFiles(userId: string, gameId: string, database: Database) {
     .filter((f) => isTunableCandidate(f.path) && f.size <= MAX_SCANNED_BYTES)
     .sort((a, b) => Number(TUNABLE_FILE_NAMES.has(b.path.split("/").pop() ?? "")) - Number(TUNABLE_FILE_NAMES.has(a.path.split("/").pop() ?? "")))
     .slice(0, MAX_SCANNED_FILES);
-  const files: { path: string; source: string }[] = [];
-  for (const file of candidates) {
-    files.push({ path: file.path, source: decoder.decode(await readGameFile(userId, gameId, file.path, database)) });
-  }
+  const files = await readAll(userId, gameId, candidates.map((f) => f.path), database);
   return { files, hasOverrides: listing.some((f) => f.path === OVERRIDES_FILE) };
+}
+
+async function readAll(userId: string, gameId: string, paths: string[], database: Database) {
+  const files: { path: string; source: string }[] = new Array(paths.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < paths.length) {
+      const index = next++;
+      const path = paths[index]!;
+      files[index] = { path, source: decoder.decode(await readGameFile(userId, gameId, path, database)) };
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, paths.length) }, worker));
+  return files;
 }
 
 export function parseOverrides(text: string): ObjectOverrides {
@@ -93,6 +105,15 @@ export async function locateObject(
   preferFile: string | undefined,
   database: Database = db(),
 ): Promise<NameLocation | null> {
+  if (preferFile && isTunableCandidate(preferFile)) {
+    try {
+      const [hinted] = await readAll(userId, gameId, [preferFile], database);
+      const found = hinted ? locateName([hinted], name) : null;
+      if (found) return found;
+    } catch {
+      return locateName((await sourceFiles(userId, gameId, database)).files, name);
+    }
+  }
   const { files } = await sourceFiles(userId, gameId, database);
   return locateName(files, name, preferFile);
 }

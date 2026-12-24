@@ -156,8 +156,9 @@ export function PreviewPanel({
 
   const selectedName = selection?.name;
   const selectedFile = selection?.file;
+  const selectedType = selection?.type;
   useEffect(() => {
-    if (!gameId || !selectedName || selection?.line) return;
+    if (!gameId || !selectedName || selection?.line || selectedName === selectedType) return;
     const key = `${selectedName}|${selectedFile ?? ""}`;
     const apply = (found: { file: string; line: number } | null) => {
       if (found) setSelection((s) => (s && s.name === selectedName ? { ...s, file: found.file, line: found.line } : s));
@@ -175,7 +176,7 @@ export function PreviewPanel({
     return () => {
       cancelled = true;
     };
-  }, [gameId, selectedName, selectedFile, selection?.line]);
+  }, [gameId, selectedName, selectedFile, selectedType, selection?.line]);
 
   const saveTweaks = async () => {
     try {
