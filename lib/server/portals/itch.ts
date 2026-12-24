@@ -99,10 +99,15 @@ export function butlerPush(input: ButlerPush): Promise<{ ok: boolean; log: strin
     const child = spawn(input.butler, ["push", input.zipPath, `${input.target}:${input.channel}`, "--userversion", input.userVersion, "--if-changed"], {
       env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: input.home, BUTLER_API_KEY: input.apiKey, BUTLER_NO_TELEMETRY: "1" },
       stdio: ["ignore", "pipe", "pipe"],
+      detached: true,
     });
     const timer = setTimeout(() => {
       append("\nTimed out.\n");
-      child.kill("SIGKILL");
+      try {
+        if (child.pid) process.kill(-child.pid, "SIGKILL");
+      } catch {
+        child.kill("SIGKILL");
+      }
     }, input.timeoutMs ?? 10 * 60_000);
     child.stdout?.on("data", append);
     child.stderr?.on("data", append);
