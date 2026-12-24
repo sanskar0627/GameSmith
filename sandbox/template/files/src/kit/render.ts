@@ -404,6 +404,15 @@ const SHADOW_SIZE: Record<QualityTier, number> = { low: 512, med: 1024, high: 20
  */
 export function tuneShadows(light: DirectionalLight, game: Pick<Game, "quality" | "onQuality" | "renderer">, options: { radius?: number; softness?: number; bias?: number } = {}) {
   const radius = options.radius ?? 20;
+  // The shadow camera sits at the light: its depth range must reach past the target.
+  const fitDepth = () => {
+    const cam = light.shadow.camera;
+    const far = light.position.distanceTo(light.target.position) + radius * 3;
+    if (Math.abs(cam.far - far) > 0.5) {
+      cam.far = far;
+      cam.updateProjectionMatrix();
+    }
+  };
   const apply = (tier: QualityTier) => {
     light.castShadow = true;
     const size = SHADOW_SIZE[tier];
@@ -416,7 +425,7 @@ export function tuneShadows(light: DirectionalLight, game: Pick<Game, "quality" 
     cam.top = radius;
     cam.bottom = -radius;
     cam.near = 0.5;
-    cam.far = radius * 6;
+    fitDepth();
     cam.updateProjectionMatrix();
     light.shadow.radius = tier === "low" ? 1 : (options.softness ?? 3);
     light.shadow.blurSamples = tier === "high" ? 16 : 8;
@@ -436,6 +445,7 @@ export function tuneShadows(light: DirectionalLight, game: Pick<Game, "quality" 
       light.target.position.copy(snap);
       light.position.copy(snap).add(offset);
       light.target.updateMatrixWorld();
+      fitDepth();
     },
   };
 }

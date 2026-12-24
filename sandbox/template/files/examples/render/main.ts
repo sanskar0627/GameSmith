@@ -33,11 +33,11 @@ let gradeIndex = fixedGrade ? Math.max(0, names.indexOf(fixedGrade)) : 1;
 const look = createRenderPipeline(game, {
   grade: names[gradeIndex],
   toneMapping: (params.get("tm") as "aces" | "agx" | null) ?? "aces",
-  bloom: { strength: 0.7, radius: 0.5 },
+  bloom: { strength: 0.5, radius: 0.5 },
   ssao: { radius: 0.6, intensity: 1.2 },
   outline: { color: "#ffe27a", thickness: 2, strength: 5, glow: 0.4 },
   vignette: 0.35,
-  grain: 0.03,
+  grain: 0.02,
 });
 
 const shadow = <T extends Mesh>(m: T, y = 0) => {
@@ -48,7 +48,7 @@ const shadow = <T extends Mesh>(m: T, y = 0) => {
 };
 
 // Plinth and floor.
-const floor = shadow(new Mesh(new CylinderGeometry(9, 9, 0.4, 72), new MeshStandardMaterial({ color: "#d8d2c8", roughness: 0.85, map: makeNoiseTexture("#d8d2c8", 0.12, 6, 4) })), -0.2);
+const floor = shadow(new Mesh(new CylinderGeometry(9, 9, 0.4, 72), new MeshStandardMaterial({ color: "#d8d2c8", roughness: 0.85, map: makeNoiseTexture("#d8d2c8", 0.05, 4, 4) })), -0.2);
 floor.receiveShadow = true;
 const plinth = shadow(new Mesh(new RoundedBoxGeometry(5.6, 0.6, 3.2, 4, 0.12), new MeshStandardMaterial({ color: "#2b2d3a", roughness: 0.35 })), 0.3);
 
@@ -59,7 +59,7 @@ const copper = new MeshStandardMaterial({ color: "#e08a5a", metalness: 1, roughn
 const clay = new MeshStandardMaterial({ color: "#e25d4b", roughness: 0.9 });
 const jade = new MeshPhysicalMaterial({ color: "#4fbf9a", roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.1 });
 const glass = new MeshPhysicalMaterial({ color: "#bfe8ff", roughness: 0.05, transmission: 1, thickness: 0.6, ior: 1.45 });
-const neon = new MeshStandardMaterial({ color: "#200826", emissive: "#ff3df2", emissiveIntensity: 5 });
+const neon = new MeshStandardMaterial({ color: "#200826", emissive: "#ff3df2", emissiveIntensity: 2.2 });
 
 const spheres = [gold, chrome, copper].map((m, i) => {
   const s = shadow(new Mesh(new SphereGeometry(0.45, 48, 32), m));
