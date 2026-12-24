@@ -1,0 +1,59 @@
+import { archiveName, writeZip } from "@/lib/server/sandbox/archive";
+import { requireGameAccessFor } from "@/lib/server/games/access";
+import { ensureIcon } from "@/lib/server/ship/assets";
+import { download, notFound, ownerId, shipErrorResponse } from "@/lib/server/ship/http";
+import { projectDownloadEntries } from "@/lib/server/ship/native-project";
+import { readBuildFiles } from "@/lib/server/ship/preview-server";
+import { pwaEntries } from "@/lib/server/ship/pwa";
+import { getOrCreateProject, publishedBuildFor, ShipError } from "@/lib/server/ship/projects";
+
+type Ctx = { params: Promise<{ gameId: string; platform: string }> };
+
+/**
+ * "Download Android Studio project" / "Download Xcode project": a complete
+ * Capacitor project with the published build, icons, splash, app id,
+ * version and orientation. Never includes signing keys. `pwa`: the
+ * published build as an installable, offline web app. Owner only.
+ */
+export async function GET(_request: Request, { params }: Ctx) {
+  try {
+    const userId = await ownerId();
+    const { gameId, platform } = await params;
+    if (platform !== "android" && platform !== "ios" && platform !== "pwa") return notFound();
+    const game = await requireGameAccessFor(gameId, userId, "write");
+    const project = await getOrCreateProject(userId, gameId);
+    const published = await publishedBuildFor(game);
+    if (!published) throw new ShipError(422, "Publish the web version first. The project is made from the published build.");
+    const web = await readBuildFiles(published);
+    if (platform === "pwa") {
+      const zip = writeZip(
+        await pwaEntries(web, await ensureIcon(project), {
+          appName: project.appName,
+          shortName: project.appName,
+          description: project.listing.shortDescription,
+          brandColor: project.brandColor,
+          orientation: game.orientation,
+        }),
+        `${archiveName(project.appName)}-web-app`,
+      );
+      return download(zip, `${archiveName(project.appName)}-web-app.zip`, "application/zip");
+    }
+    const entries = await projectDownloadEntries(platform, {
+      config: {
+        appName: project.appName,
+        packageId: project.packageId,
+        iosBundleId: project.iosBundleId ?? project.packageId,
+        versionName: project.versionName,
+        versionCode: Math.max(project.versionCode, project.lastBuiltCode + 1),
+        orientation: game.orientation,
+        brandColor: project.brandColor,
+      },
+      web,
+      icon: await ensureIcon(project),
+    });
+    const name = `${archiveName(project.appName)}-${platform === "android" ? "android-studio" : "xcode"}`;
+    return download(writeZip(entries, name), `${name}.zip`, "application/zip");
+  } catch (error) {
+    return shipErrorResponse(error);
+  }
+}

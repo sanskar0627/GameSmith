@@ -34,3 +34,4 @@ export { Bursts } from "./particles";
 export { ease, juice } from "./juice";
 export { makePalette, paletteFrom, PRESETS, type Harmony, type Palette } from "./palette";
 export { audioContext, blip, engineTone, isMuted, noise, Sequencer, setMuted, sfx, type Pattern } from "./audio";
+export { hudFontSize, isTouchDevice, onSwipe, onTap, pauseButton, safePadding, setupMobile, TouchButton, unlockAudio, VirtualJoystick, type MobileRuntime, type Orientation, type SwipeDirection } from "./mobile";

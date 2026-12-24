@@ -66,6 +66,13 @@ const schema = z.object({
   // still sandboxed by CSP and the iframe.
   PUBLISH_STORAGE_DIR: z.string().min(1).optional(),
   PUBLISH_CONTENT_ORIGIN: z.url().optional(),
+  // App store shipping. The Android builder service (builders/android) makes
+  // signed AAB/APK files; without it the ship page still offers the Android
+  // Studio and Xcode project downloads. Chrome runs the mobile playtest and
+  // captures store screenshots; without it those steps say they're unavailable.
+  ANDROID_BUILDER_URL: z.url().optional(),
+  ANDROID_BUILDER_TOKEN: optionalSecret,
+  PLAYTEST_CHROME_PATH: optionalSecret,
   // Agent runs (Phase 9). "redis": BullMQ queue + worker + Redis Streams.
   // "inline": the run executes in this process (development only).
   AGENT_QUEUE: z.enum(["redis", "inline"]),
@@ -120,7 +127,7 @@ export function serverEnv(): ServerEnv {
   }
   if (!input.REDIS_URL) delete input.REDIS_URL;
   // An empty line in an env file (KEY=) means "not set", not an invalid value.
-  for (const name of ["SANDBOX_MANAGER_URL", "SANDBOX_PREVIEW_ORIGIN", "NEXT_PUBLIC_APP_URL", "PUBLISH_STORAGE_DIR", "PUBLISH_CONTENT_ORIGIN"]) {
+  for (const name of ["SANDBOX_MANAGER_URL", "SANDBOX_PREVIEW_ORIGIN", "NEXT_PUBLIC_APP_URL", "PUBLISH_STORAGE_DIR", "PUBLISH_CONTENT_ORIGIN", "ANDROID_BUILDER_URL"]) {
     if (!input[name]) delete input[name];
   }
 

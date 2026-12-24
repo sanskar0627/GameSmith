@@ -15,6 +15,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 import type { FileMap, GamePlan, MemoryNotes } from "@/lib/workspace/plan";
+import type { Orientation, Target } from "@/lib/games/targets";
+import type { AppListing, ContentRating, DataSafety, MobilePlaytestResult, PrivacyPolicy, ScreenshotAsset, ShipActivity } from "@/lib/ship/types";
 import type { Attachment, MessagePart } from "@/lib/workspace/types";
 
 /**
@@ -95,6 +97,9 @@ export const games = pgTable(
     /** The build /play serves (Phase 11). Null = not published. */
     publishedBuildId: uuid("published_build_id").references((): AnyPgColumn => gameBuilds.id, { onDelete: "set null" }),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    /** Where people will play it (asked in the composer): web, android, ios. Shapes generation. */
+    targets: text("targets").array().$type<Target[]>().notNull().default(sql`'{web}'::text[]`),
+    orientation: text("orientation").$type<Orientation>().notNull().default("landscape"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     /** Soft delete, so the library can offer "restore". */
@@ -104,6 +109,8 @@ export const games = pgTable(
     index("games_owner_updated_idx").on(t.ownerId, t.updatedAt.desc()),
     check("games_title_length", sql`char_length(${t.title}) between 1 and 120`),
     check("games_current_version_nonneg", sql`${t.currentVersion} >= 0`),
+    check("games_orientation", sql`${t.orientation} in ('landscape', 'portrait', 'both')`),
+    check("games_targets", sql`cardinality(${t.targets}) between 1 and 3 and ${t.targets} <@ array['web','android','ios']::text[]`),
   ],
 );
 
@@ -500,3 +507,168 @@ export const gameMemory = pgTable("game_memory", {
 });
 
 export type GameMemory = typeof gameMemory.$inferSelect;
+
+/* --- Mobile and app store shipping (stores) ------------------------------- */
+
+export const nativeBuildStatusEnum = pgEnum("native_build_status", ["queued", "building", "succeeded", "failed"]);
+export const storeEnum = pgEnum("store", ["google_play", "app_store"]);
+export const storeReleaseStatusEnum = pgEnum("store_release_status", ["uploading", "uploaded", "failed"]);
+/** Where the owner says the store listing stands (set from the wizard; the APIs can't see review state). */
+export const storeStageEnum = pgEnum("store_stage", ["none", "in_review", "live"]);
+
+/**
+ * The ship wizard's saved state, one per game. `packageId` is the Android
+ * application id and (by default) the iOS bundle id; unique per owner so two
+ * of their games can't claim the same app. The upload keystore is sealed with
+ * the keyring (AAD binds it to owner + game) and never sent to the browser.
+ */
+export const appProjects = pgTable(
+  "app_projects",
+  {
+    gameId: uuid("game_id")
+      .primaryKey()
+      .references(() => games.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    appName: text("app_name").notNull(),
+    packageId: text("package_id").notNull(),
+    iosBundleId: text("ios_bundle_id"),
+    versionName: text("version_name").notNull().default("1.0.0"),
+    /** Android versionCode and iOS build number. Only ever goes up. */
+    versionCode: integer("version_code").notNull().default(1),
+    /** versionCode of the last successful native build (the next build must be higher). */
+    lastBuiltCode: integer("last_built_code").notNull().default(0),
+    brandColor: text("brand_color").notNull().default("#1a1a2e"),
+    listing: jsonb("listing").$type<AppListing>().notNull(),
+    contentRating: jsonb("content_rating").$type<ContentRating>().notNull(),
+    privacy: jsonb("privacy").$type<PrivacyPolicy>().notNull(),
+    dataSafety: jsonb("data_safety").$type<DataSafety>().notNull(),
+    /** Public, unguessable path segment of the hosted privacy policy. */
+    privacySlug: text("privacy_slug").notNull(),
+    /** Wizard steps the owner has completed (resume where they left off). */
+    completedSteps: text("completed_steps").array().notNull().default(sql`'{}'::text[]`),
+    /** Storage keys of the generated or uploaded art (in build storage under ship/<gameId>/). */
+    iconKey: text("icon_key"),
+    iconSource: text("icon_source").$type<"generated" | "uploaded">(),
+    splashKey: text("splash_key"),
+    screenshots: jsonb("screenshots").$type<ScreenshotAsset[]>().notNull().default(sql`'[]'::jsonb`),
+    mobilePlaytest: jsonb("mobile_playtest").$type<MobilePlaytestResult>(),
+    /** Last background task (playtest, screenshots) and how it went, for the wizard to follow. */
+    activity: jsonb("activity").$type<ShipActivity>(),
+    keystoreCiphertext: text("keystore_ciphertext"),
+    keystoreIv: text("keystore_iv"),
+    keystoreTag: text("keystore_tag"),
+    keystoreKeyVersion: integer("keystore_key_version"),
+    keystoreSha256: text("keystore_sha256"),
+    keystoreBackedUpAt: timestamp("keystore_backed_up_at", { withTimezone: true }),
+    playStage: storeStageEnum("play_stage").notNull().default("none"),
+    appStoreStage: storeStageEnum("app_store_stage").notNull().default("none"),
+    /** Owner confirmed the first release was uploaded by hand in the Play Console (the API can't create apps). */
+    playFirstUploadDone: boolean("play_first_upload_done").notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("app_projects_owner_package_uq").on(t.ownerId, t.packageId),
+    uniqueIndex("app_projects_privacy_slug_uq").on(t.privacySlug),
+    check("app_projects_version_code", sql`${t.versionCode} between 1 and 2100000000`),
+    check("app_projects_package_id", sql`${t.packageId} ~ '^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$'`),
+  ],
+);
+
+/** Native Android builds (AAB + APK) made by the builder service from a published web build. */
+export const nativeBuilds = pgTable(
+  "native_builds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    platform: text("platform").$type<"android">().notNull().default("android"),
+    status: nativeBuildStatusEnum("status").notNull().default("queued"),
+    /** The published web build that was wrapped. */
+    gameBuildId: uuid("game_build_id").references(() => gameBuilds.id, { onDelete: "set null" }),
+    gameVersion: integer("game_version").notNull(),
+    versionName: text("version_name").notNull(),
+    versionCode: integer("version_code").notNull(),
+    packageId: text("package_id").notNull(),
+    phase: text("phase"),
+    log: text("log").notNull().default(""),
+    error: text("error"),
+    aabKey: text("aab_key"),
+    apkKey: text("apk_key"),
+    aabBytes: integer("aab_bytes"),
+    apkBytes: integer("apk_bytes"),
+    /** Parsed `aapt2 dump badging` and verification facts. */
+    report: jsonb("report").$type<Record<string, unknown>>(),
+    /** Unguessable token for the "install on your phone" link (QR code). */
+    installToken: text("install_token"),
+    heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("native_builds_game_created_idx").on(t.gameId, t.createdAt.desc()),
+    uniqueIndex("native_builds_install_token_uq").on(t.installToken),
+    // One build in flight per game.
+    uniqueIndex("native_builds_one_active_uq").on(t.gameId).where(sql`${t.status} in ('queued', 'building')`),
+  ],
+);
+
+/**
+ * Store credentials (BYOK style): a Google Play service account JSON or an
+ * App Store Connect API key. Sealed with the keyring, AAD bound to user +
+ * store. Only `label` (service account email / key id) is ever shown.
+ */
+export const storeConnections = pgTable(
+  "store_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    store: storeEnum("store").notNull(),
+    ciphertext: text("ciphertext").notNull(),
+    iv: text("iv").notNull(),
+    tag: text("tag").notNull(),
+    keyVersion: integer("key_version").notNull(),
+    label: text("label").notNull(),
+    status: keyStatusEnum("status").notNull().default("unverified"),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("store_connections_user_store_uq").on(t.userId, t.store)],
+);
+
+/** Uploads to a store track (Google Play via the Android Publisher API). */
+export const storeReleases = pgTable(
+  "store_releases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    nativeBuildId: uuid("native_build_id").references(() => nativeBuilds.id, { onDelete: "set null" }),
+    store: storeEnum("store").notNull(),
+    track: text("track").notNull(),
+    versionCode: integer("version_code").notNull(),
+    status: storeReleaseStatusEnum("status").notNull().default("uploading"),
+    /** Release status sent to the API (completed, or draft for apps not yet published). */
+    releaseStatus: text("release_status"),
+    error: text("error"),
+    createdAt: createdAt(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("store_releases_game_created_idx").on(t.gameId, t.createdAt.desc())],
+);
+
+export type AppProject = typeof appProjects.$inferSelect;
+export type NativeBuild = typeof nativeBuilds.$inferSelect;
+export type StoreConnectionRow = typeof storeConnections.$inferSelect;
+export type StoreRelease = typeof storeReleases.$inferSelect;

@@ -1,0 +1,5 @@
+*
+!native/package.json
+!native/package-lock.json
+!native/template/android
+!builders/android/server.mjs

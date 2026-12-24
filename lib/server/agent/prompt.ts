@@ -37,6 +37,7 @@ export const KIT_EXPORTS = [
   "addLightingRig", "Bursts", "ease", "juice",
   "makePalette", "paletteFrom", "PRESETS", "Harmony", "Palette",
   "audioContext", "blip", "engineTone", "isMuted", "noise", "Sequencer", "setMuted", "sfx", "Pattern",
+  "hudFontSize", "isTouchDevice", "onSwipe", "onTap", "pauseButton", "safePadding", "setupMobile", "TouchButton", "unlockAudio", "VirtualJoystick", "MobileRuntime", "Orientation", "SwipeDirection",
 ] as const;
 
 export const KIT_DOCS = `# The kit (src/kit, import from "./kit" or "../kit"). Use it; don't rebuild it.
@@ -65,6 +66,10 @@ Look
 Feel
 - juice.tween(seconds, (k) => ..., done?, ease?), juice.squash(obj, amount?, seconds?), juice.popIn(obj, seconds?), juice.shake(strength), juice.hitStop(seconds), juice.clear(); const dt = juice.update(rawDt) once per frame at the top (returns 0 during hit-stop; use it for game logic). FollowCamera applies the shake itself; without a rig pass the camera: juice.update(rawDt, camera). ease.outCubic/outBack/inOutSine/outElastic/outQuad.
 - rng(seed) -> () => 0..1, range(rand, min, max), pick(rand, items), new Pool(create, reset?, max?) { get() | null, release(item), releaseAll(), active }.
+Mobile (phone and tablet games; see the platform section when the game ships as an app)
+- setupMobile({ orientation?: Orientation ("portrait"|"landscape"|"both"), renderer?, maxPixelRatio?=2, onPause?, onResume? }) -> MobileRuntime { touch, paused, safeArea() -> { top, right, bottom, left }, frame(dt), dispose() }. Viewport, notch cover, audio unlock on first touch, pause when backgrounded, orientation lock or "turn your device" card, adaptive pixel ratio. isTouchDevice(), unlockAudio().
+- new VirtualJoystick({ side?: "left"|"right", radius?=56, deadZone?=0.12, always?, color? }) { x, y (-1..1, y down), active }. new TouchButton({ label, onPress?, onRelease?, corner?, slot?, size?=64, always?, color? }) { pressed, element }.
+- onSwipe(target, (dir: SwipeDirection) => void, { minDistance?, maxTime? }) and onTap(target, ({ x, y }) => void, opts?) return an unsubscribe function. pauseButton(onToggle) adds a safe-area pause button. hudFontSize(minPx?, maxPx?) and safePadding(extraPx?) return CSS values for readable, notch-safe HUDs.
 Sound (starts on first input, M mutes)
 - sfx.pickup/coin(step)/jump/land/shoot/hit/explode/powerup/win/lose/click(); blip(freq, seconds, type, volume, sweep); noise(seconds, volume, filterHz); engineTone(baseHz) -> { setSpeed(0..1), stop() }; new Sequencer(bpm, { kick: "x...x...", snare, hat, bass: [midi...], lead }) { start(), stop(), time(), stepSeconds, onStep(step, audioTime) }; audioContext(), setMuted(b), isMuted().`;
 

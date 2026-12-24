@@ -5,6 +5,7 @@ import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { isModelId } from "@/lib/ai/models";
 import { db, type Database, type Executor } from "@/lib/db";
 import { gameVersions, games, messages, type Game, type GameVersionRow, type MessageRow } from "@/lib/db/schema";
+import { normalizeTargets, type Orientation, type Target } from "@/lib/games/targets";
 import type { GameCard, GameSummary, GameVersion, GameVisibility } from "@/lib/games/types";
 import type { ChatMessage } from "@/lib/workspace/types";
 
@@ -120,6 +121,7 @@ export async function createGame(
   prompt: string,
   database: Executor = db(),
   modelId: string | null = null,
+  platforms: { targets: Target[]; orientation: Orientation } = { targets: ["web"], orientation: "landscape" },
 ): Promise<Game> {
   const text = prompt.trim().slice(0, PROMPT_MAX);
   if (!text) throw new Error("Prompt is empty");
@@ -127,7 +129,14 @@ export async function createGame(
   return database.transaction(async (tx) => {
     const [game] = await tx
       .insert(games)
-      .values({ ownerId, title: titleFromPrompt(text), pitch: text.slice(0, PITCH_MAX), modelId })
+      .values({
+        ownerId,
+        title: titleFromPrompt(text),
+        pitch: text.slice(0, PITCH_MAX),
+        modelId,
+        targets: normalizeTargets(platforms.targets),
+        orientation: platforms.orientation,
+      })
       .returning();
     await tx.insert(messages).values({ gameId: game.id, role: "user", parts: [{ type: "text", text }] });
     return game;

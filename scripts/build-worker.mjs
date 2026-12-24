@@ -33,6 +33,8 @@ const result = await build({
   // server-only modules load outside Next under this condition (same as `npm run worker`).
   conditions: ["react-server"],
   alias: { "@": root.replace(/\/$/, "") },
+  // Native (sharp) or browser-driving (playwright-core) packages are installed in the image instead.
+  external: ["sharp", "playwright-core"],
   banner: { js: banner },
   minifySyntax: true,
   minifyWhitespace: true,

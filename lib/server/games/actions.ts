@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { isModelId } from "@/lib/ai/models";
+import { ORIENTATIONS, TARGETS, type Orientation, type Target } from "@/lib/games/targets";
 import type { GameCard, GameVisibility } from "@/lib/games/types";
 import { copyGameFiles } from "@/lib/server/sandbox/service";
 import { ensureUser } from "@/lib/server/users";
@@ -50,10 +51,19 @@ async function run<T>(label: string, fn: (userId: string) => Promise<T>): Promis
   }
 }
 
-export async function createGameAction(input: string, model?: string): Promise<ActionResult<{ id: string }>> {
+const platforms = z.object({
+  targets: z.array(z.enum(TARGETS)).min(1, "Pick at least one place to play").max(3),
+  orientation: z.enum(ORIENTATIONS),
+});
+
+export async function createGameAction(
+  input: string,
+  model?: string,
+  where?: { targets: Target[]; orientation: Orientation },
+): Promise<ActionResult<{ id: string }>> {
   return run("create", async (userId) => {
     const chosen = model === undefined ? null : modelId.parse(model);
-    const game = await createGame(userId, prompt.parse(input), undefined, chosen);
+    const game = await createGame(userId, prompt.parse(input), undefined, chosen, where ? platforms.parse(where) : undefined);
     refresh();
     return { id: game.id };
   });

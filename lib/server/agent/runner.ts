@@ -35,6 +35,7 @@ import { reviewPasses, reviewScreenshots } from "./review";
 import { canRun, routeModel, type AgentTask } from "./router";
 import { agentTools, FILE_TOOLS, WRITE_TOOLS, type CheckpointResult } from "./tools";
 import { emptyRunUsage, estimateTokens, recordUsage, type RunUsage, type SdkUsage } from "./usage";
+import { briefAdditions, targetInstructions } from "./prompt-targets";
 
 /**
  * Executes one agent run: plan, build, verify, save.
@@ -566,7 +567,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       segmentBase = { ...usage };
       const result = streamText({
         model: codeModel,
-        instructions: agentInstructions(context),
+        // stores: platform-specific rules (touch, safe areas, orientation) from prompt-targets.ts
+        instructions: agentInstructions(context, targetInstructions(game.targets, game.orientation) + briefAdditions(game.targets, game.orientation)),
         messages: conversation,
         tools,
         prepareStep: ({ messages: stepMessages, stepNumber }) => {
