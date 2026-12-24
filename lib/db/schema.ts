@@ -19,6 +19,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import type { FileMap, GamePlan, MemoryNotes } from "@/lib/workspace/plan";
+import type { ServicesUsage } from "@/lib/services/usage";
 import type { ServicesConfig } from "@/lib/services/config";
 import type { Orientation, Target } from "@/lib/games/targets";
 import type { AppListing, ContentRating, DataSafety, MobilePlaytestResult, PrivacyPolicy, ScreenshotAsset, ShipActivity } from "@/lib/ship/types";
@@ -818,6 +819,8 @@ export const gameServices = pgTable("game_services", {
     .references(() => games.id, { onDelete: "cascade" }),
   publicKey: text("public_key").notNull().unique(),
   config: jsonb("config").$type<ServicesConfig>().notNull().default({ boards: [], achievements: [] }),
+  usage: jsonb("usage").$type<ServicesUsage>(),
+  allowedOrigins: text("allowed_origins").array().notNull().default(sql`'{}'::text[]`),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

@@ -13,6 +13,7 @@ import { archiveName, writeZip, type ArchiveEntry } from "@/lib/server/sandbox/a
 import { SandboxError, type SandboxClient } from "@/lib/server/sandbox/client";
 import { readTarGz, recordSandbox, runSandbox } from "@/lib/server/sandbox/service";
 import { ensureServices, saveServicesConfig } from "@/lib/server/play/service";
+import { clearServicesUsage, liveSourceUsage, storeServicesUsage } from "@/lib/server/play/usage";
 import { emptyServicesConfig, parseServicesConfig, SERVICES_CONFIG_FILE, type ServicesConfig } from "@/lib/services/config";
 
 import { GameNotFoundError, isUuid, requireGameAccessFor } from "./access";
@@ -138,8 +139,13 @@ export async function publishGame(userId: string, gameId: string, database: Data
       userId,
       gameId,
       async (tx, game) => {
-        const entries = await buildFiles(runSandbox(), game, tx);
+        const sandbox = runSandbox();
+        const entries = await buildFiles(sandbox, game, tx);
         const servicesConfig = servicesConfigFrom(entries);
+        const usage = await liveSourceUsage(sandbox, game.id, servicesConfig).catch((error) => {
+          console.error("[publish] could not read the source for services usage", (error as Error)?.message);
+          return null;
+        });
         const buildId = randomUUID();
         written = `${game.id}/${buildId}`;
         for (const entry of entries) await storage.put(buildFileKey(game.id, buildId, entry.path), entry.data);
@@ -162,6 +168,8 @@ export async function publishGame(userId: string, gameId: string, database: Data
           .returning();
         await ensureServices(game.id, tx);
         await saveServicesConfig(game.id, servicesConfig, tx);
+        if (usage) await storeServicesUsage(game.id, usage, tx);
+        else await clearServicesUsage(game.id, tx);
         return info(updated, build);
       },
       database,
