@@ -45,8 +45,8 @@ export function WelcomeDialog() {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg" showCloseButton={false}>
-        <div className="dark relative h-36 bg-background" aria-hidden>
+      <DialogContent className="gap-0 overflow-x-hidden overflow-y-auto p-0 sm:max-w-lg" showCloseButton={false}>
+        <div className="dark relative h-28 shrink-0 bg-background sm:h-36 squat:hidden" aria-hidden>
           <DitherField scene="dawn" seed={4} pixel={3} palette={["--dither-ink", "--color-ember-900", "--ember", "--color-ember-200"]} />
         </div>
         <div className="px-6 pt-5 pb-6">
@@ -67,7 +67,7 @@ export function WelcomeDialog() {
               </li>
             ))}
           </ol>
-          <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
             <Button variant="ghost" onClick={close}>
               Look around first
             </Button>

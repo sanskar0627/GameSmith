@@ -46,6 +46,8 @@ export const KIT_EXPORTS = [
   "CameraDirector",
   "FloatingText", "ui", "UI_THEMES", "IconName", "MenuItem", "UiTheme",
   "portal", "Haptic", "PortalEvent", "PortalName",
+  "defineTunables", "onTune", "TunableSpec", "TunableValues",
+  "named",
   "createServices", "services", "Achievement", "DailyChallenge", "LeaderboardWindow", "SaveResult", "ScoreEntry", "ScoreResult", "Services", "ServicesMode", "ServicesPlayer",
 ] as const;
 
@@ -99,7 +101,10 @@ Mobile (phone and tablet games; see the platform section when the game ships as 
 - onSwipe(target, (dir: SwipeDirection) => void, { minDistance?, maxTime? }) and onTap(target, ({ x, y }) => void, opts?) return an unsubscribe function. pauseButton(onToggle) adds a safe-area pause button. hudFontSize(minPx?, maxPx?) and safePadding(extraPx?) return CSS values for readable, notch-safe HUDs.
 Web portals (Poki, CrazyGames, YouTube Playables, Telegram, Discord). GameFlow already reports loading done, gameplay start/stop and plays an ad break before restart and resume, so most games need nothing more. In previews every call is a harmless stub.
 - portal.name: PortalName ("none" in previews), portal.active, portal.loading(0..1) while preloading, portal.ready() when the first screen is interactive (GameFlow does it), portal.gameplayStart()/gameplayStop() (GameFlow does it), await portal.commercialBreak() at natural breaks, const ok = await portal.rewardedBreak() for an optional reward the player asked for (grant only when ok; previews grant), portal.happyTime() after a big moment, portal.haptic(kind: Haptic = "light"|"medium"|"heavy"|"success"|"warning"|"error"|"select"), portal.onBack(fn) -> unsubscribe (Telegram back button), portal.on(event: PortalEvent = "pause"|"resume", fn). Never load portal SDK scripts yourself: GameSmith adds them when packaging.
-Models: loadModel(id, { height?, fit?, ground? }) -> Promise<{ scene, animations, clip(...names), size }>, preloadModels(ids), assetUrl(id, "model"|"thumb"); ids from search_assets (see the asset library section).
+Tunables and names (the player's zero-cost Tweak panel and inspector read these; always use them)
+- src/game/tunables.ts: export const T = defineTunables({ player: { speed: { value: 9, min: 2, max: 20, step: 0.5 }, jump: 12 }, world: { sky: "#7fc8ff", fog: true, mode: { value: "day", options: ["day", "night"] } }, palette: ["#ff6f91", "#ffd27a"] }). Returns plain values (T.player.speed is a number). Leaves: numbers (ranges optional), booleans, "#rrggbb" colors, enums ({ value, options }), color arrays. Top-level keys become panel groups (types: TunableSpec, TunableValues). Put every feel, difficulty, size and color number here (or in config.ts/theme.ts objects for templates), and READ T.x.y where it is used each frame (never copy it into a local const at startup), so slider changes apply live. onTune((path, value) => ...) to rebuild things that can't read per frame (materials, geometry).
+- named(object3D, "coin") names an object for the inspector and for Ask Smith (use world names: "coin", "train", "player", "crate"). Name every important mesh, group and pooled object. loadModel names its root after the asset (option name to override).
+Models: loadModel(id, { height?, fit?, ground?, name? }) -> Promise<{ scene, animations, clip(...names), size }>, preloadModels(ids), assetUrl(id, "model"|"thumb"); ids from search_assets (see the asset library section).
 Online services (free for every game: leaderboards, cloud saves, achievements, daily challenge, analytics). The ONLY network the game may use; it handles itself.
 - import { services } from "./kit" (one shared instance; createServices() makes a separate one, rarely needed). Works everywhere: on the published game and in the apps it talks to GameSmith; in the preview (no network) services.mode is "local" and everything still works from local storage, so never branch on it. Never await services calls inside the frame loop; fire and forget or await in menus.
 - await services.ready(); services.player { id, name, named }; services.setName(name) -> { ok, error?, name } (2 to 20 chars, filtered; players are anonymous by default, never ask for emails or real names).
@@ -135,6 +140,7 @@ Never ask more than one question per turn. Don't propose a brief again for small
 - index.html loads /src/main.ts; keep that entry. Don't edit vite.config.ts or package.json.
 - Dependencies are fixed: three (with three/examples/jsm addons), src/kit, and Rapier through the kit's createPhysics. There is NO network: no npm installs, no CDN, no remote assets, no fetch (the kit services module is the one exception and needs nothing from you). 3D models come from the built-in asset library (search_assets + loadModel, see the asset library section); make everything else with code: geometry, materials, canvas textures, shaders.
 - Split the game into modules under src/game/ (world, player, enemies, hud...). src/main.ts wires them: createGame, Input, GameFlow, Hud, then one game.onUpdate. The starter main.ts is a placeholder: replace it.
+- Always write src/game/tunables.ts with defineTunables (template games: their config.ts and theme.ts objects play that role) and name objects with named(). The player tweaks those values live without spending sparks. A message may carry "Selected object" context from the inspector (name, source file and line, values): edit exactly that, starting at that file.
 - TypeScript is strict ("noEmit", "strict": true). It must compile: typed function parameters, no implicit any, check array lookups.
 
 ${KIT_DOCS}

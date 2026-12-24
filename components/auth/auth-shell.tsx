@@ -42,9 +42,9 @@ export function AuthShell({ variant, children }: AuthShellProps) {
   const copy = COPY[variant];
 
   return (
-    <div className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-1">
+    <div className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,7fr)_minmax(28rem,5fr)] lg:grid-rows-1 spanned:grid-cols-[env(viewport-segment-left_1_0)_minmax(0,1fr)] spanned:grid-rows-1">
       {/* World */}
-      <aside className="dark relative isolate flex h-44 flex-col overflow-hidden bg-background p-5 text-foreground sm:h-56 sm:p-8 lg:h-auto lg:min-h-dvh lg:p-12">
+      <aside className="dark relative isolate flex h-44 flex-col overflow-hidden bg-background p-5 text-foreground sm:h-56 sm:p-8 max-lg:squat:h-20 max-lg:squat:p-4 lg:h-auto lg:min-h-dvh lg:p-12 spanned:h-auto spanned:min-h-dvh">
         <div className="absolute inset-0 -z-10">
           <DitherField
             scene={copy.scene}
@@ -58,7 +58,7 @@ export function AuthShell({ variant, children }: AuthShellProps) {
           <Wordmark height={15} className="text-foreground sm:hidden" />
         </Link>
         <div className="mt-5 max-w-xl sm:mt-8 lg:mt-[9vh] short:lg:mt-[6vh]">
-          <p className="label-pixel flex items-center gap-2 text-ember-text lg:mb-4">
+          <p className="label-pixel flex items-center gap-2 text-ember-text max-lg:squat:hidden lg:mb-4">
             <Spark size={14} /> {copy.eyebrow}
           </p>
           {/* On small screens the form carries the heading; the band is atmosphere. */}
@@ -68,7 +68,7 @@ export function AuthShell({ variant, children }: AuthShellProps) {
       </aside>
 
       {/* Form */}
-      <main id="main" className="grain flex flex-col bg-background px-5 py-8 sm:px-10 lg:py-10">
+      <main id="main" className="grain flex flex-col bg-background px-5 py-8 sm:px-10 max-lg:squat:py-4 lg:px-6 lg:py-10 xl:px-10">
         <div className="relative z-10 mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-6">{children}</div>
         <footer className="relative z-10 mx-auto flex w-full max-w-sm items-center justify-between pt-6">
           <span className="label-pixel text-muted-foreground">&copy; {new Date().getFullYear()} GameSmith</span>

@@ -22,7 +22,7 @@ export default async function LegalPage({ params }: Props) {
   const updated = policy.privacy.updatedAt ? new Date(policy.privacy.updatedAt) : null;
 
   return (
-    <main id="main" className="min-h-dvh bg-background text-foreground">
+    <main id="main" className="spanned-right min-h-dvh bg-background text-foreground">
       <article className="mx-auto max-w-2xl px-5 py-14 sm:py-20">
         <p className="label-pixel text-muted-foreground">Privacy policy</p>
         <h1 className="mt-2 font-display text-display-md sm:text-display-lg">{policy.appName}</h1>

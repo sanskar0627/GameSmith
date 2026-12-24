@@ -11,7 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
  */
 export function ErrorState({ digest, retry, homeHref = "/" }: { digest?: string; retry: () => void; homeHref?: string }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-6 py-24 text-center">
+    <div className="spanned-right flex flex-1 flex-col items-center justify-center px-6 py-24 text-center">
       <Spark size={28} className="text-destructive" />
       <p className="label-pixel mt-5 text-destructive">Something broke</p>
       <h1 className="mt-2 font-display text-display-md sm:text-display-lg">The forge sputtered.</h1>

@@ -6,7 +6,8 @@ import { Color, DirectionalLight, Mesh, MeshStandardMaterial, OctahedronGeometry
 import { ARENA, buildArena } from "./game/arena";
 import { Bullets } from "./game/bullets";
 import { Swarm } from "./game/enemies";
-import { Bursts, createGame, createPost, GameFlow, Hud, Input, juice, overlapsSphere, sfx } from "./kit";
+import { T } from "./game/tunables";
+import { Bursts, createGame, createPost, GameFlow, Hud, Input, juice, named, overlapsSphere, sfx } from "./kit";
 
 const game = createGame({ background: "#120424", fov: 50 });
 const arena = buildArena(game.scene);
@@ -28,7 +29,7 @@ const flow = new GameFlow(input, {
   theme: { font: "'Courier New', monospace", color: "#19e3ff", accent: "#ffd23f", panel: "rgba(18,4,36,.7)" },
 });
 
-const ship = new Mesh(new OctahedronGeometry(0.6, 0), new MeshStandardMaterial({ color: "#19e3ff", emissive: "#19e3ff", emissiveIntensity: 2 }));
+const ship = named(new Mesh(new OctahedronGeometry(0.6, 0), new MeshStandardMaterial({ color: T.colors.ship, emissive: T.colors.ship, emissiveIntensity: 2 })), "ship");
 ship.scale.set(1, 0.5, 1.4);
 ship.position.y = 0.6;
 game.scene.add(ship);
@@ -65,7 +66,7 @@ game.onUpdate((raw, t) => {
   arena.update(t);
   if (flow.state === "playing") {
     const move = input.stick();
-    const speed = dash > 0 ? 22 : 9;
+    const speed = dash > 0 ? T.ship.dashSpeed : T.ship.speed;
     ship.position.x = Math.max(-ARENA + 1, Math.min(ARENA - 1, ship.position.x + move.x * speed * dt));
     ship.position.z = Math.max(-ARENA + 1, Math.min(ARENA - 1, ship.position.z - move.y * speed * dt));
     dash = Math.max(0, dash - dt);
@@ -79,7 +80,7 @@ game.onUpdate((raw, t) => {
     cooldown -= dt;
     if ((input.pointer.down || input.held("action")) && cooldown <= 0) {
       bullets.fire(ship.position, aim.lengthSq() > 0.01 ? aim : new Vector3(0, 0, -1));
-      cooldown = 0.11;
+      cooldown = T.ship.fireDelay;
       sfx.shoot();
     }
     bullets.update(dt);
@@ -109,7 +110,7 @@ game.onUpdate((raw, t) => {
       }
       if (e.mesh.visible && invuln <= 0 && overlapsSphere(ship.position, 0.6, e.mesh.position, e.radius)) {
         hp -= e.kind === "tank" ? 0.35 : 0.2;
-        invuln = 0.8;
+        invuln = T.ship.invulnerable;
         health.set(hp);
         juice.shake(0.7);
         sfx.hit();
@@ -123,7 +124,7 @@ game.onUpdate((raw, t) => {
     }
     if (swarm.remaining === 0) {
       waveBreak += dt;
-      if (waveBreak > 1.2) {
+      if (waveBreak > T.swarm.waveBreak) {
         waveBreak = 0;
         swarm.nextWave();
         waveStat.set(swarm.wave);

@@ -3,11 +3,11 @@
  */
 import { CapsuleGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, type Scene } from "three";
 
-import { juice, PlatformerBody, sfx, type Palette } from "../kit";
+import { juice, named, PlatformerBody, sfx, type Palette } from "../kit";
 
 export class Player {
   readonly body: PlatformerBody;
-  readonly mesh = new Group();
+  readonly mesh = named(new Group(), "player");
 
   constructor(scene: Scene, palette: Palette, spawn: { x: number; y: number; z: number }) {
     this.body = new PlatformerBody(spawn.x, spawn.y, spawn.z, { x: 0.8, y: 1.1, z: 0.8 });

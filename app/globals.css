@@ -9,6 +9,11 @@
 @custom-variant dark (&:is(.dark *));
 /* Short viewports (small laptops): drop secondary hero content. */
 @custom-variant short (@media (max-height: 760px));
+/* Phones held sideways: very little height, so bands and heroes shrink. */
+@custom-variant squat (@media (max-height: 500px));
+/* Dual-screen devices spanned across a vertical hinge (Surface Duo, Galaxy Fold).
+   Pair with env(viewport-segment-*) to keep content off the hinge. */
+@custom-variant spanned (@media (horizontal-viewport-segments: 2));
 
 /* ==========================================================================
    GameSmith design system: "Ember on Bone"
@@ -72,6 +77,9 @@
   --text-micro: 0.6875rem;
   --text-micro--line-height: 1;
   --text-micro--letter-spacing: 0.08em;
+
+  /* Large monitors: grids may add a column past this width. */
+  --breakpoint-3xl: 112.5rem;
 
   /* Motion */
   --ease-forge: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -379,6 +387,29 @@
   line-height: 1;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+/* Spanned dual-screen: a slimmer sidebar so the left screen still holds a usable chat. */
+@media (horizontal-viewport-segments: 2) {
+  [data-slot="sidebar-wrapper"] {
+    --sidebar-width: 12rem !important;
+    /* Where app content starts: right of the sidebar. */
+    --spanned-offset: 12rem;
+  }
+  /* Dialogs open whole on the right screen instead of folding over the hinge. */
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"] {
+    left: calc(env(viewport-segment-left 1 0) + env(viewport-segment-width 1 0) / 2) !important;
+    max-width: calc(env(viewport-segment-width 1 0) - 2rem) !important;
+  }
+}
+
+/* A full-width container whose centered content should sit on the right screen
+   of a spanned dual-screen device, not across the hinge. No effect elsewhere. */
+@utility spanned-right {
+  @media (horizontal-viewport-segments: 2) {
+    padding-left: max(1rem, calc(env(viewport-segment-left 1 0, 0px) - var(--spanned-offset, 0px) + 1rem));
+  }
 }
 
 @layer base {

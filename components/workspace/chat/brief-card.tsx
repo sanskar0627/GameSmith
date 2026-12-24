@@ -44,7 +44,7 @@ export function BriefCard({
             </span>
           )}
         </div>
-        <h3 className="mt-2 font-display text-display-sm">{brief.title}</h3>
+        <h2 className="mt-2 font-display text-display-sm">{brief.title}</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{brief.pitch}</p>
       </header>
       <dl className="grid gap-x-6 gap-y-3 px-4 py-4 text-[13px] sm:grid-cols-2">

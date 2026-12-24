@@ -59,7 +59,8 @@ export function EditorActions({ gameId }: { gameId: string }) {
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="sm" className="text-muted-foreground" />}
         >
-          <Download data-icon="inline-start" /> Download <ChevronDown data-icon="inline-end" />
+          <Download data-icon="inline-start" /> <span className="max-sm:sr-only">Download</span>{" "}
+          <ChevronDown data-icon="inline-end" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-56">
           <DropdownMenuItem render={<a href={downloadUrl(gameId)} download />}>
@@ -84,7 +85,7 @@ export function EditorActions({ gameId }: { gameId: string }) {
         title={agentBusy ? "Wait for Smith to finish first" : undefined}
         onClick={() => setOpen(true)}
       >
-        <Save data-icon="inline-start" /> Save version
+        <Save data-icon="inline-start" /> <span className="max-sm:sr-only">Save version</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-sm">

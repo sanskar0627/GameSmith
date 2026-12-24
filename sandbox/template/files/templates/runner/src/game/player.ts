@@ -12,7 +12,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
-import type { Model } from "../kit";
+import { named, type Model } from "../kit";
 import { Animator } from "./animator";
 import { CONFIG, LANE_X } from "./config";
 import { THEME } from "./theme";
@@ -38,7 +38,7 @@ export function blobShadow(size: number): Mesh {
 }
 
 export class Player {
-  readonly root = new Group();
+  readonly root = named(new Group(), "player");
   readonly position = this.root.position;
   private body = new Group();
   private model: Object3D | null = null;
@@ -71,7 +71,7 @@ export class Player {
     this.root.add(this.body);
     scene.add(this.root, this.shadow);
     // Hoverboard: a rounded deck with a glowing underside.
-    this.board = new Group();
+    this.board = named(new Group(), "hoverboard");
     const deck = new Mesh(new RoundedBoxGeometry(0.9, 0.12, 1.9, 3, 0.05), new MeshStandardMaterial({ color: THEME.board.color, roughness: 0.35, metalness: 0.2 }));
     const glow = new Mesh(
       new PlaneGeometry(0.9, 1.9),

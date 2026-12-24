@@ -147,7 +147,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
   const close = () => setDialog((d) => (d ? { ...d, open: false } : d));
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-16 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-16 sm:px-8 3xl:max-w-[90rem]">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="font-display text-display-md">Your games</h2>
@@ -162,8 +162,9 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
       </div>
 
       {/* Toolbar */}
-      <div className="mt-6 flex flex-col gap-3 border-b border-hairline pb-4 lg:flex-row lg:items-center">
-        <div className="relative lg:w-72">
+      {/* Phones: search + sort, then the filters. Wide screens: one row. */}
+      <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-hairline pb-4">
+        <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
@@ -177,7 +178,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
               type="button"
               onClick={() => setQuery("")}
               aria-label="Clear search"
-              className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+              className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground hover:text-foreground"
             >
               <X className="size-3.5" />
             </button>
@@ -186,7 +187,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
         <div
           role="tablist"
           aria-label="Filter by status"
-          className="-mx-1 flex gap-1 overflow-x-auto px-1"
+          className="order-last -mx-1 flex w-full gap-1 overflow-x-auto px-1 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] max-sm:pr-6 xl:order-none xl:w-auto"
         >
           {FILTERS.map((f) => (
             <button
@@ -214,7 +215,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-muted-foreground lg:ml-auto"
+                className="ml-auto shrink-0 text-muted-foreground"
               />
             }
           >
@@ -237,7 +238,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
 
       {/* Grid */}
       {visible.length > 0 ? (
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5">
           {visible.map((g) => (
             <li key={g.id}>
               <GameCard game={g} onAction={onAction} />

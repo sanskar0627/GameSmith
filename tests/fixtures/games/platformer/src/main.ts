@@ -5,10 +5,11 @@ import { Vector3 } from "three";
 
 import { Level } from "./game/level";
 import { Player } from "./game/player";
+import { T } from "./game/tunables";
 import { addLightingRig, Bursts, createGame, FollowCamera, GameFlow, Hud, Input, juice, paletteFrom, sfx } from "./kit";
 
-const palette = paletteFrom({ sky: "#bfe6ff", ground: "#c9f2c7", primary: "#ff9fb2", secondary: "#a79bff", accent: "#ffd27a", glow: "#fff4d6" });
-const game = createGame({ background: "#bfe6ff" });
+const palette = paletteFrom(T.colors);
+const game = createGame({ background: T.colors.sky });
 addLightingRig(game.scene, palette);
 
 const input = new Input({ touch: { stick: true, buttons: ["jump"] } });
@@ -48,6 +49,9 @@ game.onUpdate((raw, t) => {
     elapsed += dt;
     timer.set(elapsed.toFixed(1));
     const body = player.body;
+    body.speed = T.player.speed;
+    body.jumpSpeed = T.player.jumpSpeed;
+    body.gravity = T.player.gravity;
     body.move(input.stick(), dt);
     if (input.pressed("jump")) {
       body.jump();
@@ -61,14 +65,14 @@ game.onUpdate((raw, t) => {
       body.position.z += carry.z;
     }
     body.step(dt, level.boxes);
-    if (body.position.y < -12) {
+    if (body.position.y < T.world.fallLimit) {
       sfx.hit();
       juice.shake(0.4);
       player.respawn(level.spawn);
       rig.snap();
     }
     for (const c of level.crystals) {
-      if (c.visible && c.position.distanceTo(player.mesh.position) < 1.1) {
+      if (c.visible && c.position.distanceTo(player.mesh.position) < T.world.pickupRadius) {
         c.visible = false;
         got++;
         crystals.set(`${got}/5`);

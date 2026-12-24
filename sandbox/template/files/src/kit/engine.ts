@@ -1,6 +1,9 @@
 import { ACESFilmicToneMapping, Color, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Timer, WebGLRenderer } from "three";
 import { portal } from "./portal";
 
+import { attachInspector } from "./bridge";
+import { trackOverrides } from "./objects";
+
 /**
  * The game loop and renderer, set up the way every game needs it:
  * full-window canvas, resize handling, pixel ratio cap, dt clamp, and a
@@ -193,6 +196,20 @@ export function createGame(options: GameOptions = {}): Game {
     resizers.forEach((fn) => fn(game.width, game.height));
   };
   window.addEventListener("resize", resize);
+
+  trackOverrides(scene);
+  if (import.meta.env.DEV) {
+    attachInspector({
+      scene,
+      camera,
+      canvas: renderer.domElement,
+      setPaused(paused) {
+        const was = game.paused;
+        game.paused = paused;
+        return was;
+      },
+    });
+  }
 
   // Performance guard: average frame time over ~2 s windows.
   let windowTime = 0;

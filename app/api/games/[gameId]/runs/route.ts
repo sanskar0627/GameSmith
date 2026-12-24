@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireApiUser } from "@/lib/auth";
 import { runErrorResponse } from "@/lib/server/agent/http";
 import { activeRun, createRun, type RunInput } from "@/lib/server/agent/service";
+import { describeSelection, selectedObjectSchema } from "@/lib/tweaks/bridge";
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
@@ -11,7 +12,14 @@ const body = z.discriminatedUnion("kind", [
     kind: z.literal("prompt"),
     text: z.string().trim().min(1, "Write something first").max(4000, "That message is too long"),
     attachments: z
-      .array(z.object({ kind: z.literal("runtime-error"), message: z.string().max(8000) }))
+      .array(
+        z.union([
+          z.object({ kind: z.literal("runtime-error"), message: z.string().max(8000) }),
+          z
+            .object({ kind: z.literal("selection"), object: selectedObjectSchema })
+            .transform((a) => ({ kind: "selection" as const, object: a.object, message: describeSelection(a.object) })),
+        ]),
+      )
       .max(3)
       .optional(),
   }),
