@@ -42,6 +42,9 @@ const worker = new Worker<{ runId: string }>(
   {
     connection: redisOptions(),
     concurrency: env.AGENT_CONCURRENCY,
+    // Playtests (headless Chrome, tsc, PNG diffs) can starve the event loop on a busy box;
+    // with the 30 s default a live run lost its lock and was reported as a stalled failure.
+    lockDuration: 120_000,
     // A job whose worker died is not retried: the sweeper fails the run and releases its sparks.
     maxStalledCount: 0,
   },
