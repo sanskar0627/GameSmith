@@ -109,6 +109,27 @@ describe("kit sync", () => {
     expect(marker.version).toBe(localKit()!.version);
   });
 
+  it("bundles the kit for servers without the sandbox folder", async () => {
+    const { localKit } = await import("@/lib/server/agent/kit-sync");
+    const bundle = JSON.parse(readFileSync("lib/server/agent/kit.generated.json", "utf8")) as { version: string; files: unknown[] };
+    // Run `npx tsx --conditions=react-server scripts/brain/kit-version.mts` after editing the kit.
+    expect(bundle).toEqual(localKit());
+  });
+
+  it("falls back to the bundle when the template folder isn't there", async () => {
+    vi.resetModules();
+    vi.stubEnv("PLAYTEST_TEMPLATE_DIR", "/nonexistent/template");
+    try {
+      const { localKit } = await import("@/lib/server/agent/kit-sync");
+      const kit = localKit();
+      expect(kit?.files.length).toBeGreaterThan(10);
+      expect(kit?.files.some((f) => f.path === "src/kit/storage.ts")).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it("rewrites an outdated kit once, then leaves it alone", async () => {
     const { syncKit, localKit, KIT_VERSION_FILE } = await import("@/lib/server/agent/kit-sync");
     const { fakeSandbox } = await import("./support/agent");
