@@ -22,7 +22,7 @@ import { styleCatalog } from "./knowledge/styles";
 
 /** Every kit export documented below. Must equal the kit's index.ts exports (tested). */
 export const KIT_EXPORTS = [
-  "createGame", "fixedStep", "telemetry", "Game", "GameOptions", "Telemetry",
+  "createGame", "detectQuality", "fixedStep", "telemetry", "Game", "GameOptions", "QualityTier", "Telemetry",
   "Input", "TouchLayout",
   "GameFlow", "FlowState", "FlowOptions",
   "Hud", "HudTheme",
@@ -39,11 +39,18 @@ export const KIT_EXPORTS = [
   "audioContext", "blip", "engineTone", "isMuted", "noise", "Sequencer", "setMuted", "sfx", "Pattern",
   "assetUrl", "loadModel", "preloadModels", "Model", "ModelOptions",
   "hudFontSize", "isTouchDevice", "onSwipe", "onTap", "pauseButton", "safePadding", "setupMobile", "TouchButton", "unlockAudio", "VirtualJoystick", "MobileRuntime", "Orientation", "SwipeDirection",
+  "createPhysics", "loadRapier", "BodyOptions", "Character", "CharacterOptions", "JointOptions", "Physics", "PhysicsBody", "RayHit", "ShapeSpec",
+  "AnimationController", "cloneModel", "procedural", "stripRootMotion", "AnimationOptions",
+  "addRoomEnvironment", "addSky", "createRenderPipeline", "GRADES", "tuneShadows", "Grade", "PipelineOptions", "RenderPipeline", "SkyOptions",
+  "batchMeshes", "cellSeed", "ChunkManager", "InstancedPool", "makeLOD", "ChunkOptions", "InstanceSpec",
+  "CameraDirector",
+  "FloatingText", "ui", "UI_THEMES", "IconName", "MenuItem", "UiTheme",
 ] as const;
 
 export const KIT_DOCS = `# The kit (src/kit, import from "./kit" or "../kit"). Use it; don't rebuild it.
 Loop and screen
 - createGame({ background?, fov?, maxPixelRatio?=2, shadows?=true, maxDelta?=0.05, autoQuality?=true }) -> game { renderer, scene, camera (Perspective), onUpdate((dt, elapsed) => void), setRender(fn), onResize((w,h) => void), paused, timeScale, start(), width, height, setPixelRatio(r) }. Handles resize, dt clamp, pixel-ratio cap and lowers resolution when slow. fixedStep(step, hz=60) returns (dt) => alpha for fixed-step physics.
+- Quality: game.quality "low"|"med"|"high" (detectQuality(): phones and software GL low; URL ?quality=high forces), game.onQuality(fn), setQuality(t). Auto quality lowers pixel ratio, then the tier; createRenderPipeline and tuneShadows follow it. game.rawDelta = unscaled dt.
 - telemetry(): window.__gamesmith { fps, frames, state, score, data } read by the playtester. GameFlow and Hud fill it; put extra checkable values in telemetry().data.
 Input
 - new Input({ touch?: { stick?: boolean, buttons?: string[] } }). Default actions: left, right, up, down (WASD + arrows), action (Space/Enter), pause (Esc/P), restart (R). input.bind(action, ["KeyJ", ...], { gamepad?: [buttonIndex] }). Queries: held(a), pressed(a) (one frame), released(a), anyPressed(), axis(neg, pos), stick() -> Vector2 (x right, y up; keys, gamepad stick or touch stick), key(code), swiped() -> "left"|"right"|"up"|"down"|null, pointer { ndc, x, y, down, pressed, released, wheel }. Call input.endFrame() once at the END of every frame.
@@ -57,9 +64,15 @@ Physics (plain {x,y,z} or Vector3)
 - new PlatformerBody(x,y,z, size?) { box, position, velocity, grounded, ground, gravity=-30, speed=7, jumpSpeed=12, coyoteTime, bufferTime, onLand(speed) }: body.move(stick, dt), body.jump(), body.cutJump() on release, body.step(dt, solidBoxes). Copy body.position to the mesh.
 - new World() { gravity, substeps=4, onContact(contact) }: world.add({ shape: "sphere"|"box", position, velocity?, radius?, half?, mass? (0 = static), restitution?, friction?, userData? }) -> Body; world.step(dt) (use with fixedStep); world.remove(b); world.wake(b). Axis-aligned boxes only (no rotation). collide(a,b) -> Contact | null.
 - new SpatialHash<T>(cellSize): clear(), insert(item, x, z), query(x, z, radius) for crowds.
+Which physics: the light kit physics above for runners, grid/puzzle, top-down and arcade platformers (axis-aligned boxes, tiny, synchronous). Rapier (createPhysics, a separate ~1.7 MB gzip chunk loaded only when called) for tumbling/stacking/rotating bodies, ramps and slopes, trimesh or heightfield levels, joints, vehicles, and characters on uneven ground.
+- const physics = await createPhysics({ gravity?={x:0,y:-20,z:0}, hz?=60 }) (call loadRapier() on the title screen to warm it up). physics.add(object3D | null, { type?: "dynamic"|"kinematic"|"fixed", shape, position?, rotation?, offset?, density?, friction?=0.6, restitution?=0, sensor?, ccd?, lockRotations?, linearDamping?, gravityScale?, velocity?, userData?, onCollide?(other, started) }) -> PhysicsBody { rigidBody, object, userData, moveTo(pos, quat?) (kinematic), teleport(pos), impulse(v), velocity(), setVelocity(v) }. shape (or an array): { box: [hx,hy,hz] } | { sphere: r } | { capsule: [halfH, r] } | { cylinder: [halfH, r] } | { mesh: geometry|mesh } (trimesh, fixed) | { hull: geometry|mesh } | { heightfield: { heights, rows, cols, size: [x, yScale, z] } } (heights[(rows+1)*col+row]) | { fit: "box"|"sphere"|"capsule" } (object bounds).
+- physics.step(dt) every frame: fixed 60 Hz steps plus interpolation of synced objects (keep them direct scene children). remove(b), onCollision = (a, b, started) => ..., raycast(origin, dir, max?, exclude?) and shapeCast(shape, from, dir, max, exclude?) -> { body, point, normal, distance } | null, overlaps(shape, pos) -> bodies, joint(a, b, { type: "fixed"|"ball"|"hinge"|"slider"|"spring"|"rope", anchorA?, anchorB?, axis?, limits?, motor?: { velocity }, length?, stiffness?, damping? }), debug(scene, on?), plus RAPIER and world for the raw API.
+- physics.character(object, { radius?=0.35, height?=1, speed?=6, jumpSpeed?=10, gravity?=-28, maxSlope?=50, step?=0.35, snap?=0.3, coyoteTime?=0.1, acceleration?=14 }) -> Character { move(x, z) every frame (world direction, length <= 1), jump(), grounded, velocity, position (feet), onLand(speed), teleport(p) }: climbs slopes and steps, snaps to ground, pushes dynamic bodies.
 Look
 - makePalette(seed, harmony) and PRESETS (sunsetIslands, neonNight, candyMeadow, deepSea); paletteFrom({ sky, ground, primary, secondary, accent, glow } hex) -> Palette of THREE.Color. addLightingRig(scene, palette, { fog? }) -> { hemi, key, rim, ambient } (tune or replace to match the art direction).
-- createPost(game, { bloom?: { strength, radius, threshold }, vignette?: 0..1, grain?: 0..0.2, crt?: { scanlines, curvature, chromatic } }) takes over rendering; post.bloom is the UnrealBloomPass.
+- createRenderPipeline(game, { grade?: name | { exposure, lift, gamma, gain, saturation, contrast, warmth, tint, shadows, highlights (hex split toning) }, toneMapping?: "aces"|"agx"|"neutral", bloom?: { strength?=0.6, radius?, threshold?=0.85 }, ssao?: true | { radius, intensity }, outline?: { color, thickness, strength, glow, pulse }, aa?: "auto"|"msaa"|"smaa"|"fxaa", vignette?=0.25, grain?, tier? }) -> { setGrade(name | partial) (animate: hit flash, death desaturate), outline(objects), setVignette(v), bloom, ao, tier }. The default for a finished look; per tier: low = grade + vignette, med = + bloom, FXAA, light AO, high = + full AO, MSAA. GRADES: neutral golden moonlit cinematic vivid noir dreamy retro neon bleak (pick by art direction; art-direction bloom/vignette/grain values carry over).
+- addSky(game, { elevation?=25 (2 = sunset), azimuth?, turbidity?, rayleigh?, clouds?=0.35, envIntensity?=1, brightness?=0.5, background?, baked? (default on low tier: sky rendered once), sunLight? }) -> { sky, sun, update(opts) }: sky dome plus matching environment lighting for PBR materials. addRoomEnvironment(game, intensity?) for studio/indoor light. tuneShadows(dirLight, game, { radius?=20, softness? }) -> { follow(pos) }: soft shadows sized per tier; call follow(player.position) in big worlds.
+- createPost(game, { bloom?, vignette?, grain?, crt?: { scanlines, curvature, chromatic } }): older, lighter post (use for the CRT look). Never both.
 - Textures: makeGridTexture(line, bg, cells, repeat), makeNoiseTexture(base, contrast, repeat, seed), makeCausticsTexture(color, bg, repeat), makeStripeTexture(a, b, stripes, repeat), makeToonRamp(steps) for MeshToonMaterial.gradientMap, jitterColor(color, amount, rand?), addOutline(mesh, thickness, color).
 - makeNoise2D(seed) -> (x, y) => -1..1; makeTerrain({ size, segments, height, scale, octaves, seed, color, flatShading }) -> { mesh, heightAt(x, z) }.
 - new Trail(scene, color, length, width, { additive?, flat? (ground skid marks) }): trail.push(position) each frame, trail.clear().
@@ -67,6 +80,17 @@ Look
 Feel
 - juice.tween(seconds, (k) => ..., done?, ease?), juice.squash(obj, amount?, seconds?), juice.popIn(obj, seconds?), juice.shake(strength), juice.hitStop(seconds), juice.clear(); const dt = juice.update(rawDt) once per frame at the top (returns 0 during hit-stop; use it for game logic). FollowCamera applies the shake itself; without a rig pass the camera: juice.update(rawDt, camera). ease.outCubic/outBack/inOutSine/outElastic/outQuad.
 - rng(seed) -> () => 0..1, range(rand, min, max), pick(rand, items), new Pool(create, reset?, max?) { get() | null, release(item), releaseAll(), active }.
+- new CameraDirector(game, { follow?: FollowCamera, blend?=0.8 }) { rail(points, { seconds?, lookAt?, loop?, onDone? }) (intros, level flyovers), orbit(target, { radius?, height?, speed? }) (title screens), hold(pos, lookAt), follow() (back to the rig, blended), shake(trauma 0..1), kick(fovDeg), punch(), slowMo(scale?=0.3, seconds?) }. Call director.update() every frame INSTEAD of rig.update (real time, so slow-mo works).
+Animation (GLB characters and props)
+- new AnimationController(model, clips, { states?: { idle: "Idle", run: "Run", jump: { clip: "Jump", loop: false } }, fade?=0.2, initial?, rootMotion?=false }) { play(state, fade?), oneShot(state, { then?, speed?, onDone? }), locomotion([["idle", 0], ["walk", 1.6], ["run", 5]]) + setSpeed(metresPerSecond) (blend and playback synced to speed, no foot sliding), busy, names, weight(state), update(dt), mixer }. Clip names match loosely. cloneModel(gltf.scene) for each skinned copy (never .clone()). stripRootMotion(clip).
+- procedural.face(obj, dx, dz, dt), lookAt(headBone, worldPoint, dt), bob(obj, t, amp?, freq?), lean(obj, turnRate, accel, dt), breathe(obj, t), stretch(obj, vy): life for primitive models and props too.
+Scale (many objects, big worlds)
+- new InstancedPool(geometry, material, capacity, { static?, shadows? }) { spawn({ position, rotation? (yaw | Euler | Quaternion), scale?, color? }) -> id | -1, set(id, spec), color(id, c), position(id), release(id), clear(), forEach(fn), count, mesh }; pool.update() once per frame after changes. batchMeshes(meshes, material) -> BatchedMesh: static props sharing one material in one draw call. makeLOD([[detailed, 0], [simple, 40]]).
+- new ChunkManager(scene, { size, radius: n | [rx, rz] ([0, 6] for a runner track), build(cx, cz, group) => data, dispose?(data, cx, cz, group), budget?=2 }) { update(playerPos) every frame, clear(), chunks }: streams nearest chunks first, drops far ones. rng(cellSeed(cx, cz)) rebuilds a chunk identically.
+UI (menus and HUD must never look like default HTML)
+- const t = ui.theme("arcade"|"glass"|"neon"|"storybook"|"minimal"|"candy", overrides?) -> { hud, flow, theme }: new Hud(t.hud), new GameFlow(input, { ..., theme: t.flow }); it restyles their screens (display type, accent pill, panels). UI_THEMES holds the values (font, display, color, accent, panel...).
+- ui.chip(icon, initial, { corner? }) -> { set } (icon + number pill, bumps on change); ui.menu({ title, subtitle?, items: [{ label, icon?, hint?, onSelect }], footer? }) -> { close } (keyboard + touch); ui.button(label, onClick, { icon?, ghost? }); ui.panel(html, css); ui.icon(name) -> SVG string. Icons: play pause restart home settings sound mute heart star coin gem trophy lock bolt shield timer close check left right flag crown skull plus users.
+- new FloatingText(camera, { color?, size? }) { pop(text, worldPos, { color?, crit?, size?, seconds? }), update(dt), clear() }: damage numbers, +score, "PERFECT!" over the world.
 Mobile (phone and tablet games; see the platform section when the game ships as an app)
 - setupMobile({ orientation?: Orientation ("portrait"|"landscape"|"both"), renderer?, maxPixelRatio?=2, onPause?, onResume? }) -> MobileRuntime { touch, paused, safeArea() -> { top, right, bottom, left }, frame(dt), dispose() }. Viewport, notch cover, audio unlock on first touch, pause when backgrounded, orientation lock or "turn your device" card, adaptive pixel ratio. isTouchDevice(), unlockAudio().
 - new VirtualJoystick({ side?: "left"|"right", radius?=56, deadZone?=0.12, always?, color? }) { x, y (-1..1, y down), active }. new TouchButton({ label, onPress?, onRelease?, corner?, slot?, size?=64, always?, color? }) { pressed, element }.
@@ -95,7 +119,7 @@ Never ask more than one question per turn. Don't propose a brief again for small
 
 # The project (Vite + TypeScript + three.js 0.186, already running with hot reload)
 - index.html loads /src/main.ts; keep that entry. Don't edit vite.config.ts or package.json.
-- Dependencies are fixed: three (with three/examples/jsm addons) and src/kit. There is NO network: no npm installs, no CDN, no remote assets, no fetch. 3D models come from the built-in asset library (search_assets + loadModel, see the asset library section); make everything else with code: geometry, materials, canvas textures, shaders.
+- Dependencies are fixed: three (with three/examples/jsm addons), src/kit, and Rapier through the kit's createPhysics. There is NO network: no npm installs, no CDN, no remote assets, no fetch. 3D models come from the built-in asset library (search_assets + loadModel, see the asset library section); make everything else with code: geometry, materials, canvas textures, shaders.
 - Split the game into modules under src/game/ (world, player, enemies, hud...). src/main.ts wires them: createGame, Input, GameFlow, Hud, then one game.onUpdate. The starter main.ts is a placeholder: replace it.
 - TypeScript is strict ("noEmit", "strict": true). It must compile: typed function parameters, no implicit any, check array lookups.
 
@@ -107,7 +131,7 @@ ${KIT_DOCS}
 - Typography (no web fonts: use system stacks): pick one per art direction, e.g. rounded "Trebuchet MS", "Avenir Next", system-ui; chunky "Arial Black", Impact, system-ui; mono "Courier New", ui-monospace; elegant Georgia, Palatino, serif; condensed "Arial Narrow", "Helvetica Neue", sans-serif. Set weight, letter-spacing, a text-shadow or stroke and a palette colour; HUD panels get a tinted translucent background.
 - Responsive: phone to wide desktop. Input with touch: { stick/buttons } so phones can play; HUD inside safe areas; nothing important off-screen at 360 px wide.
 - Feel: tune like a game designer (acceleration, gravity, cooldowns, spawn rates, difficulty ramp): first 30 seconds easy, then harder.
-- Look: follow the art direction exactly (palette, lights, materials, post, motion). Everything idles a little (bob, sway, pulse). Light with depth: key + fill/rim, fog or gradient sky, shadows where they help.
+- Look: follow the art direction exactly (palette, lights, materials, post, motion). Finished look = createRenderPipeline with a fitting grade + addSky (outdoor) or addRoomEnvironment + tuneShadows, and ui.theme for every screen. Everything idles a little (bob, sway, pulse). Light with depth: key + fill/rim, fog or gradient sky, shadows where they help.
 - Performance: reuse geometries and materials, pool spawned objects, InstancedMesh for crowds, cap particles, no allocations in hot loops. Target 60 fps on a laptop.
 - Files under ~400 lines each (split modules): a single tool call must fit in the output limit.
 
