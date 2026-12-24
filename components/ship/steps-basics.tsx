@@ -391,9 +391,11 @@ export function PrivacyStep() {
     <StepFrame
       title="Privacy policy and data answers"
       intro={
-        detected?.services
-          ? "Both stores need a public privacy policy and answers about data. Your game uses GameSmith services, so it sends a little anonymous play data. The answers below come from your game's code: check them, then publish."
-          : "Both stores need a public privacy policy URL and answers about data. Your game doesn't use GameSmith services, so it sends nothing and this is mostly confirming."
+        !detected
+          ? "Both stores need a public privacy policy URL and answers about data. Check the answers below against what your game does."
+          : detected.services
+            ? "Both stores need a public privacy policy and answers about data. Your game uses GameSmith services, so it sends a little anonymous play data. The answers below come from your game's code: check them, then publish."
+            : "Both stores need a public privacy policy URL and answers about data. Your game doesn't use GameSmith services, so it sends nothing and this is mostly confirming."
       }
       footer={
         <SaveButton
@@ -421,9 +423,11 @@ export function PrivacyStep() {
         description={
           !state.published
             ? "Publish the game first. GameSmith reads the published version's code to fill these in."
-            : detected?.services
-              ? "Found in your game's code. Sent to GameSmith over HTTPS, never sold, never used for ads."
-              : "Nothing. Your game doesn't call GameSmith services, so no data leaves the device."
+            : !detected
+              ? "GameSmith couldn't read the published version's code. Publish again so it can check what the game sends."
+              : detected.services
+                ? "Found in your game's code. Sent to GameSmith over HTTPS, never sold, never used for ads."
+                : "Nothing. Your game doesn't call GameSmith services, so no data leaves the device."
         }
       >
         {items.length > 0 && (
