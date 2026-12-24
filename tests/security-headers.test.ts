@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { APP_PATHS, clerkFrontendApiOrigin, contentSecurityPolicy, securityHeaders } from "@/lib/security-headers";
+import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
+
+import { contentHeaders } from "@/lib/server/games/content";
+import { APP_PAGES, clerkFrontendApiOrigin, contentSecurityPolicy, securityHeaders } from "@/lib/security-headers";
 
 const pk = `pk_test_${Buffer.from("happy-cat-1.clerk.accounts.dev$").toString("base64")}`;
 
@@ -43,7 +46,7 @@ describe("security headers", () => {
 
   it("forbids framing the app, except the demo build by the app itself", () => {
     const rules = securityHeaders({ clerkPublishableKey: pk, dev: false });
-    const all = rules.find((r) => r.source === APP_PATHS)!;
+    const all = rules.find((r) => r.source === APP_PAGES)!;
     const demo = rules.find((r) => r.source === "/preview-demo.html")!;
     const get = (r: typeof all, k: string) => r.headers.find((h) => h.key === k)?.value;
     expect(get(all, "X-Frame-Options")).toBe("DENY");
@@ -56,10 +59,19 @@ describe("security headers", () => {
     expect(rules.indexOf(demo)).toBeGreaterThan(rules.indexOf(all));
   });
 
-  it("leaves published game files to their own route's headers", async () => {
-    const { getPathMatch } = await import("next/dist/shared/lib/router/utils/path-match");
-    const match = getPathMatch(APP_PATHS, { removeUnnamedParams: true, strict: true });
-    for (const path of ["/", "/games", "/g/abc/files", "/play/abc", "/api/games/abc/publish", "/sign-in/factor-one"]) expect(match(path), path).toBeTruthy();
-    for (const path of ["/play/abc/b/key/index.html", "/play/abc/b/key/assets/index-1.js"]) expect(match(path), path).toBeFalsy();
+  it("leaves published game files to their own sandboxed CSP", () => {
+    // Same matcher Next.js uses for next.config headers. A header from next.config
+    // replaces the route's header of the same name, so the app CSP (frame-ancestors
+    // 'none', no sandbox) must never apply to game content.
+    const matches = getPathMatch(APP_PAGES, { removeUnnamedParams: true, strict: true });
+    for (const path of ["/", "/games", "/g/abc/ship", "/api/games/x/files", "/play/abc", "/legal/slug", "/install/token"]) {
+      expect(matches(path), path).toBeTruthy();
+    }
+    for (const path of ["/play/abc/b/key", "/play/abc/b/key/index.html", "/play/abc/b/key/assets/index-1.js"]) {
+      expect(matches(path), path).toBeFalsy();
+    }
+    const csp = contentHeaders("index.html", "https://gamesmith.app")["content-security-policy"];
+    expect(directive(csp, "sandbox")).toEqual(["allow-scripts", "allow-pointer-lock"]);
+    expect(directive(csp, "frame-ancestors")).toEqual(["'self'", "https://gamesmith.app"]);
   });
 });

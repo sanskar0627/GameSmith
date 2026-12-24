@@ -3,11 +3,12 @@ import "server-only";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { findChrome } from "@/lib/server/chrome";
 import type { SandboxClient } from "@/lib/server/sandbox/client";
 import type { GamePlan } from "@/lib/workspace/plan";
 
 import { analyze, inputsFromControls, type Observation, type PlaytestReport } from "./analysis";
-import { findChrome, playInBrowser } from "./browser";
+import { playInBrowser } from "./browser";
 import { typecheckGame, type TypecheckResult } from "./typecheck";
 
 /**

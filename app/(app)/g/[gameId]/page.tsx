@@ -17,9 +17,12 @@ type Props = {
   searchParams: Promise<{ demo?: string; panel?: string }>;
 };
 
+/** The design-review fixture lives at /g/demo outside production only. */
+const isReviewRoute = (gameId: string) => gameId === "demo" && process.env.NODE_ENV !== "production";
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { gameId } = await params;
-  if (gameId === "demo") return { title: "Workspace (review)" };
+  if (isReviewRoute(gameId)) return { title: "Workspace (review)" };
   const user = await ensureUser();
   const game = await requireGameAccessFor(gameId, user.id, "write").catch(() => null);
   return { title: game?.title ?? "Workspace" };
@@ -29,17 +32,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * Game workspace. Owner only: anyone else gets a 404.
  *
  * `/g/demo?demo=fresh|ask|building|thread|crash` is a design-review route that
- * renders the scripted fixtures in lib/workspace/mock.ts. It stores nothing.
+ * renders the scripted fixtures in lib/workspace/mock.ts. It stores nothing,
+ * and production answers 404 like any other unknown id.
  */
 export default async function GamePage({ params, searchParams }: Props) {
   const { gameId } = await params;
   const { demo, panel } = await searchParams;
-  const initialPanel = panel === "versions" || panel === "share" ? panel : undefined;
+  const initialPanel = panel === "versions" || panel === "share" || panel === "assets" ? panel : undefined;
 
   const user = await ensureUser();
   const models = await listModelOptions(user.id);
 
-  if (gameId === "demo") {
+  if (isReviewRoute(gameId)) {
     const scenario = isDemoScenario(demo) ? demo : "thread";
     return (
       <Workspace

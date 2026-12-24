@@ -19,10 +19,6 @@ export const DEMO_GAMES: GameCard[] = [
   { id: "tidal-maze", title: "Tidal Maze", status: "ready", version: 3, genre: "Puzzle", pitch: "The maze floods every 30 seconds. Learn the tides or swim.", updatedAt: at(9, 0), createdAt: at(20), visibility: "private", coverSeed: 8 },
 ];
 
-export function getDemoGame(id: string): GameCard | undefined {
-  return DEMO_GAMES.find((g) => g.id === id);
-}
-
 /** Public showcase games on the landing page, playable at /play/<slug>. */
 export const SHOWCASE_GAMES = DEMO_GAMES.filter((g) => g.visibility === "link").slice(0, 3);
 

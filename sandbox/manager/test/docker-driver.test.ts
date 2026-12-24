@@ -8,7 +8,7 @@ import { DockerDriver } from "../src/driver.js";
 
 const GAME = "11111111-1111-4111-8111-111111111111";
 
-function fakeDocker() {
+function fakeDocker(existingNetwork: { Options?: Record<string, string> } | null = null) {
   const calls: string[] = [];
   const created: Record<string, unknown> = {};
   const notFound = Object.assign(new Error("not found"), { statusCode: 404 });
@@ -16,6 +16,7 @@ function fakeDocker() {
     getNetwork: (name: string) => ({
       inspect: async () => {
         calls.push(`network.inspect ${name}`);
+        if (existingNetwork) return existingNetwork;
         throw notFound;
       },
       connect: async (opts: unknown) => void calls.push(`network.connect ${name} ${JSON.stringify(opts)}`),
@@ -58,16 +59,21 @@ describe("DockerDriver", () => {
     await driver.start({ gameId: GAME, base: `/p/${GAME}-secret/`, restore: Readable.from([Buffer.from("tar")]) });
 
     expect(calls).toEqual([
+      `container.remove gs-sbx-${GAME}`,
       `network.inspect gs-net-${GAME}`,
       `createNetwork gs-net-${GAME}`,
       `network.connect gs-net-${GAME} {"Container":"gamesmith-sandbox-proxy"}`,
       `createVolume gs-ws-${GAME}`,
-      `container.remove gs-sbx-${GAME}`,
       `createContainer gs-sbx-${GAME}`,
       "putArchive",
       "start",
     ]);
-    expect(created.network).toMatchObject({ Internal: true, Driver: "bridge" });
+    // No host address on the bridge: game code can't reach services on the Docker host.
+    expect(created.network).toMatchObject({
+      Internal: true,
+      Driver: "bridge",
+      Options: { "com.docker.network.bridge.gateway_mode_ipv4": "isolated" },
+    });
     const opts = created.container as Docker.ContainerCreateOptions;
     expect(opts.User).toBe("node");
     expect(opts.Env).toContain(`GS_BASE=/p/${GAME}-secret/`);
@@ -86,6 +92,34 @@ describe("DockerDriver", () => {
     // No published ports, no privileged mode, no host network.
     expect(opts.HostConfig?.PortBindings).toBeUndefined();
     expect(opts.HostConfig?.Privileged).toBeUndefined();
+  });
+
+  it("replaces a leftover network that still has a host gateway", async () => {
+    const { docker, calls, created } = fakeDocker({ Options: {} });
+    await new DockerDriver(config, docker).start({ gameId: GAME, base: `/p/${GAME}-secret/` });
+    expect(calls.slice(0, 5)).toEqual([
+      `container.remove gs-sbx-${GAME}`,
+      `network.inspect gs-net-${GAME}`,
+      `network.disconnect gs-net-${GAME}`,
+      `network.remove gs-net-${GAME}`,
+      `createNetwork gs-net-${GAME}`,
+    ]);
+    expect(created.network).toMatchObject({ Options: { "com.docker.network.bridge.gateway_mode_ipv4": "isolated" } });
+
+    // An isolated network is reused as is.
+    const reuse = fakeDocker({ Options: { "com.docker.network.bridge.gateway_mode_ipv4": "isolated" } });
+    await new DockerDriver(config, reuse.docker).start({ gameId: GAME, base: `/p/${GAME}-secret/` });
+    expect(reuse.calls).not.toContain(`createNetwork gs-net-${GAME}`);
+    expect(reuse.calls).not.toContain(`network.remove gs-net-${GAME}`);
+  });
+
+  it("can skip gateway isolation only when asked (older Docker)", async () => {
+    const old = loadConfig({ SANDBOX_MANAGER_TOKEN: "x".repeat(32), SANDBOX_ISOLATE_GATEWAY: "false" });
+    expect(old.isolateGateway).toBe(false);
+    expect(config.isolateGateway).toBe(true);
+    const { docker, created } = fakeDocker();
+    await new DockerDriver(old, docker).start({ gameId: GAME, base: `/p/${GAME}-secret/` });
+    expect(created.network).toMatchObject({ Internal: true, Options: {} });
   });
 
   it("refuses to run production sandboxes without gVisor", () => {

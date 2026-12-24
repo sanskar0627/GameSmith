@@ -68,6 +68,13 @@ describe("pricing", () => {
 });
 
 describe("wallet periods", () => {
+  it("adds a month without spilling into the next one", async () => {
+    const { wallet } = await load();
+    expect(wallet.addMonth(new Date("2026-01-31T12:00:00Z")).toISOString()).toBe("2026-02-28T12:00:00.000Z");
+    expect(wallet.addMonth(new Date("2028-01-31T00:00:00Z")).toISOString()).toBe("2028-02-29T00:00:00.000Z");
+    expect(wallet.addMonth(new Date("2026-12-15T08:30:00Z")).toISOString()).toBe("2027-01-15T08:30:00.000Z");
+  });
+
   it("grants the free allowance once per month and expires it at the end", async () => {
     const { wallet } = await load();
     await createUser("user_a");

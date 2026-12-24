@@ -15,7 +15,7 @@ import { readTarGz, recordSandbox, runSandbox } from "@/lib/server/sandbox/servi
 
 import { GameNotFoundError, isUuid, requireGameAccessFor } from "./access";
 import { withGameLock } from "./lock";
-import { buildStorage } from "./storage";
+import { buildFileKey, buildStorage } from "./storage";
 
 /**
  * Publishing (Phase 11). The game is built inside its own sandbox (vite
@@ -64,7 +64,6 @@ export function contentBase(gameId: string, contentKey: string): string {
   return `${origin}/play/${gameId}/b/${contentKey}/`;
 }
 
-const storageKey = (gameId: string, buildId: string, path: string) => `${gameId}/${buildId}/${path}`;
 
 function info(game: Game, build: GameBuild | null): PublishInfo {
   return {
@@ -78,7 +77,8 @@ function info(game: Game, build: GameBuild | null): PublishInfo {
   };
 }
 
-async function publishedBuild(game: Game, database: Executor): Promise<GameBuild | null> {
+/** The build /play serves for this game, if it is published. */
+export async function publishedBuildFor(game: Game, database: Executor = db()): Promise<GameBuild | null> {
   if (!game.publishedBuildId) return null;
   const [build] = await database.select().from(gameBuilds).where(eq(gameBuilds.id, game.publishedBuildId)).limit(1);
   return build ?? null;
@@ -87,7 +87,7 @@ async function publishedBuild(game: Game, database: Executor): Promise<GameBuild
 /** Publish state for the owner's share dialog. */
 export async function publishInfo(userId: string, gameId: string, database: Executor = db()): Promise<PublishInfo> {
   const game = await requireGameAccessFor(gameId, userId, "write", database);
-  return info(game, await publishedBuild(game, database));
+  return info(game, await publishedBuildFor(game, database));
 }
 
 async function ensureRunning(sandbox: SandboxClient, game: Game, database: Executor) {
@@ -131,7 +131,7 @@ export async function publishGame(userId: string, gameId: string, database: Data
         const entries = await buildFiles(runSandbox(), game, tx);
         const buildId = randomUUID();
         written = `${game.id}/${buildId}`;
-        for (const entry of entries) await storage.put(storageKey(game.id, buildId, entry.path), entry.data);
+        for (const entry of entries) await storage.put(buildFileKey(game.id, buildId, entry.path), entry.data);
         const files: BuildFile[] = entries.map((e) => ({ path: e.path, size: e.data.length }));
         const [build] = await tx
           .insert(gameBuilds)
@@ -225,7 +225,7 @@ export async function playableGame(gameId: string, viewerId: string | null, data
   const isOwner = viewerId === game.ownerId;
   // A deleted account's shared games stop being playable.
   if (!owner || (owner.deletedAt && !isOwner)) return null;
-  const build = await publishedBuild(game, database);
+  const build = await publishedBuildFor(game, database);
   return {
     id: game.id,
     title: game.title,
@@ -280,7 +280,7 @@ export async function buildFile(
   if (!row) return null;
   const file = row.build.files.find((f) => f.path === path);
   if (!file) return null;
-  const data = await buildStorage().get(storageKey(gameId, row.build.id, file.path));
+  const data = await buildStorage().get(buildFileKey(gameId, row.build.id, file.path));
   return data ? { data, path: file.path } : null;
 }
 

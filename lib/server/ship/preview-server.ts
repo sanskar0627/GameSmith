@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 
 import type { GameBuild } from "@/lib/db/schema";
 import { contentType } from "@/lib/server/games/content";
-import { buildStorage } from "@/lib/server/games/storage";
+import { buildFileKey, buildStorage } from "@/lib/server/games/storage";
 
 /**
  * Serves one published build from build storage on 127.0.0.1 (random port)
@@ -27,7 +27,7 @@ export async function servePublishedBuild(build: GameBuild): Promise<{ url: stri
         res.writeHead(404).end();
         return;
       }
-      const data = await buildStorage().get(`${build.gameId}/${build.id}/${path}`);
+      const data = await buildStorage().get(buildFileKey(build.gameId, build.id, path));
       if (!data) {
         res.writeHead(404).end();
         return;
@@ -42,7 +42,12 @@ export async function servePublishedBuild(build: GameBuild): Promise<{ url: stri
   const { port } = server.address() as AddressInfo;
   return {
     url: `http://127.0.0.1:${port}/index.html`,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    // Drop keep-alive sockets too, or close() waits for the browser's idle connections to time out.
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
   };
 }
 
@@ -50,7 +55,7 @@ export async function servePublishedBuild(build: GameBuild): Promise<{ url: stri
 export async function readBuildFiles(build: GameBuild): Promise<{ path: string; data: Buffer }[]> {
   const out: { path: string; data: Buffer }[] = [];
   for (const file of build.files) {
-    const data = await buildStorage().get(`${build.gameId}/${build.id}/${file.path}`);
+    const data = await buildStorage().get(buildFileKey(build.gameId, build.id, file.path));
     if (!data) throw new Error(`Published file missing from storage: ${file.path}`);
     out.push({ path: file.path, data: Buffer.from(data) });
   }

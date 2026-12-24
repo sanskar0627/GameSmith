@@ -20,6 +20,10 @@ browser ──► app (Next.js) ──token──► sandbox-manager ──docke
 - **One private network per sandbox**, created `internal`: no internet, no
   host, no Postgres, no Redis, no other sandboxes. Only the preview proxy
   joins it. The manager (Docker socket) is never reachable from a sandbox.
+  The bridge gets no host address (`gateway_mode_ipv4=isolated`, Docker 28+):
+  a plain internal network still lets game code reach anything the host
+  serves on 0.0.0.0 through the bridge IP. `SANDBOX_ISOLATE_GATEWAY=false`
+  turns this off, for an older Docker only.
 - **gVisor** (`runsc`) in production: game code talks to gVisor's user-space
   kernel, not the host kernel. The manager refuses to start without it when
   `SANDBOX_REQUIRE_GVISOR=true`.

@@ -8,6 +8,7 @@ import { ORIENTATIONS, TARGETS, type Orientation, type Target } from "@/lib/game
 import type { GameCard, GameVisibility } from "@/lib/games/types";
 import { runBus } from "@/lib/server/agent/queue";
 import { activeRun } from "@/lib/server/agent/service";
+import { RateLimiter } from "@/lib/server/rate-limit";
 import { copyGameFiles } from "@/lib/server/sandbox/service";
 import { ensureUser } from "@/lib/server/users";
 
@@ -35,6 +36,15 @@ import {
 
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
+class TooMany extends Error {}
+// Duplicating copies every saved snapshot of the game (up to 100 MB each).
+const creates = new RateLimiter({ name: "game-create", limit: 60, windowMs: 10 * 60_000 });
+const duplicates = new RateLimiter({ name: "game-duplicate", limit: 20, windowMs: 10 * 60_000 });
+
+async function limit(limiter: RateLimiter, userId: string) {
+  if (!(await limiter.take(userId))) throw new TooMany();
+}
+
 const gameId = z.string().uuid();
 const title = z.string().trim().min(1, "Give it a name").max(TITLE_MAX, `Keep it under ${TITLE_MAX} characters`);
 const prompt = z.string().trim().min(1, "Describe your game first").max(PROMPT_MAX, "That prompt is too long");
@@ -47,6 +57,7 @@ async function run<T>(label: string, fn: (userId: string) => Promise<T>): Promis
     return { ok: true, data: await fn(user.id) };
   } catch (error) {
     if (error instanceof GameNotFoundError) return { ok: false, error: "That game no longer exists." };
+    if (error instanceof TooMany) return { ok: false, error: "That's a lot in a short time. Give it a few minutes." };
     if (error instanceof z.ZodError) return { ok: false, error: error.issues[0]?.message ?? "Invalid input" };
     console.error(`[games] ${label} failed`, error);
     return { ok: false, error: "Something went wrong. Try again." };
@@ -64,6 +75,7 @@ export async function createGameAction(
   where?: { targets: Target[]; orientation: Orientation },
 ): Promise<ActionResult<{ id: string }>> {
   return run("create", async (userId) => {
+    await limit(creates, userId);
     const chosen = model === undefined ? null : modelId.parse(model);
     const game = await createGame(userId, prompt.parse(input), undefined, chosen, where ? platforms.parse(where) : undefined);
     refresh();
@@ -109,6 +121,7 @@ export async function restoreGameAction(id: string): Promise<ActionResult<GameCa
 
 export async function duplicateGameAction(id: string): Promise<ActionResult<GameCard>> {
   return run("duplicate", async (userId) => {
+    await limit(duplicates, userId);
     const source = gameId.parse(id);
     const game = await duplicateGame(userId, source);
     const versions = await listVersions(game.id);

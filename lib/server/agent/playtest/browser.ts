@@ -1,8 +1,8 @@
 import "server-only";
 
-import { existsSync } from "node:fs";
-
 import type { Browser, Page } from "playwright-core";
+
+import { launchLockedChrome } from "@/lib/server/chrome";
 
 import type { Observation, TelemetrySnapshot } from "./analysis";
 import { decodePng, imageDiff, imageStats } from "./png";
@@ -56,12 +56,6 @@ const INIT = `(() => {
   }
 })();`;
 
-export function findChrome(configured?: string): string | null {
-  const candidates = [configured, "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"];
-  for (const c of candidates) if (c && existsSync(c)) return c;
-  return null;
-}
-
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function frameStats(frames: number[]): { median: number; p95: number } | null {
@@ -85,7 +79,6 @@ async function shot(page: Page): Promise<Buffer | null> {
 
 export async function playInBrowser(options: BrowserPlaytestOptions): Promise<BrowserPlaytestResult> {
   const started = Date.now();
-  const { chromium } = await import("playwright-core");
   const target = new URL(options.url);
   const origin = target.origin;
   const viewport = options.viewport ?? { width: 960, height: 600 };
@@ -113,26 +106,13 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
   const screenshots: BrowserPlaytestResult["screenshots"] = { started: null, input: null };
   let thumbnail: string | null = null;
 
-  const args = [
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-    "--ignore-gpu-blocklist",
-    "--autoplay-policy=no-user-gesture-required",
-    "--mute-audio",
-    "--disable-background-networking",
-    "--disable-features=Translate,OptimizationHints,MediaRouter",
-    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-    // Everything except the preview host goes to a proxy that doesn't exist.
-    "--proxy-server=http://127.0.0.1:9",
-    // "<-loopback>" must come first (it removes the implicit loopback bypass), then the one allowed host:port.
-    `--proxy-bypass-list=<-loopback>;${target.host}`,
-  ];
-  // Chrome refuses its own sandbox as root (dev boxes); production workers run unprivileged.
-  if (typeof process.getuid === "function" && process.getuid() === 0) args.push("--no-sandbox");
-
   let browser: Browser | null = null;
   const work = (async () => {
-    browser = await chromium.launch({ executablePath: options.chromePath, headless: true, args, timeout: 30_000 });
+    browser = await launchLockedChrome({
+      executablePath: options.chromePath,
+      url: options.url,
+      extraArgs: ["--autoplay-policy=no-user-gesture-required", "--mute-audio"],
+    });
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: false });
     await context.route("**/*", (route) => {
       const url = route.request().url();
