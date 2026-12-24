@@ -189,7 +189,7 @@ export class Services {
   private opening: Promise<void> | null = null;
   private events: GameEvent[] = [];
   private queue: QueueItem[] = [];
-  private queueLoaded = false;
+  private queueLoad: Promise<void> | null = null;
   private flushing: Promise<void> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private backoffMs = 2000;
@@ -244,11 +244,14 @@ export class Services {
     return this.opening;
   }
 
+  private loadQueue(): Promise<void> {
+    this.queueLoad ??= this.readJson<QueueItem[]>("queue", []).then((stored) => {
+      this.queue = [...(Array.isArray(stored) ? stored : []), ...this.queue].slice(-MAX_QUEUE);
+    });
+    return this.queueLoad;
+  }
+
   private async open() {
-    if (!this.queueLoaded) {
-      this.queue = await this.readJson<QueueItem[]>("queue", []);
-      this.queueLoaded = true;
-    }
     if (!this.config) {
       const local = await this.readJson<{ name?: string }>("player", {});
       this.player = { id: "local", name: local.name ?? "You", named: Boolean(local.name) };
@@ -309,7 +312,7 @@ export class Services {
   }
 
   private async enqueue(item: Omit<QueueItem, "tries">) {
-    await this.ready();
+    await this.loadQueue();
     this.queue.push({ ...item, tries: 0 });
     if (this.queue.length > MAX_QUEUE) this.queue.splice(0, this.queue.length - MAX_QUEUE);
     await this.writeJson("queue", this.queue);
@@ -334,24 +337,24 @@ export class Services {
   }
 
   private async drain(keepalive: boolean) {
-    if (this.events.length) {
-      const events = this.events.splice(0, this.events.length);
-      for (let i = 0; i < events.length; i += 50) {
-        this.queue.push({ kind: "events", path: "/events", body: { batch: randomId(12), events: events.slice(i, i + 50) }, tries: 0 });
+    await this.loadQueue();
+    for (;;) {
+      if (this.events.length) {
+        const events = this.events.splice(0, this.events.length);
+        for (let i = 0; i < events.length; i += 50) {
+          this.queue.push({ kind: "events", path: "/events", body: { batch: randomId(12), events: events.slice(i, i + 50) }, tries: 0 });
+        }
+        await this.writeJson("queue", this.queue);
       }
-      await this.writeJson("queue", this.queue);
-    }
-    if (!this.queue.length) return;
-    await this.ready();
-    if (!this.token) {
-      this.scheduleRetry();
-      return;
-    }
-    while (this.queue.length) {
-      const item = this.queue[0]!;
+      const item = this.queue[0];
+      if (!item) return;
+      await this.ready();
+      if (!this.token) {
+        this.scheduleRetry();
+        return;
+      }
       try {
         await this.authed(item.path, item.body, keepalive);
-        this.queue.shift();
         this.backoffMs = 2000;
       } catch (error) {
         if (this.retryable(error) && item.tries < 20) {
@@ -360,8 +363,8 @@ export class Services {
           this.scheduleRetry();
           return;
         }
-        this.queue.shift();
       }
+      this.queue = this.queue.filter((q) => q !== item);
       await this.writeJson("queue", this.queue);
     }
   }
