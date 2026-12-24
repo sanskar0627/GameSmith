@@ -28,12 +28,28 @@ import bundled from "./templates.generated.json";
  */
 
 export type TemplateFile = { path: string; content: string };
+/** One customization task the runner tracks (template-context.ts). */
+export type ChecklistItem = {
+  id: string;
+  label: string;
+  file: string;
+  /** Done when at least this many lines differ from the template's copy. */
+  minChangedLines?: number;
+  /** Done when none of these template strings remain in the file. */
+  gone?: string[];
+  optional?: boolean;
+};
 export type GameTemplate = {
   id: string;
   name: string;
   description: string;
   genres: string[];
   match: string[];
+  /** Files Smith customizes; everything else from the template is template-owned. */
+  editable?: string[];
+  /** Editable files whose current contents ride in the instructions (no reads needed). */
+  context?: string[];
+  checklist?: ChecklistItem[];
   version: string;
   doc: string;
   files: TemplateFile[];

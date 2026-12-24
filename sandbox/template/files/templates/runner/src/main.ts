@@ -5,6 +5,7 @@ import { Chaser } from "./game/chaser";
 import { Coins } from "./game/coins";
 import { CONFIG, LANE_X, type PowerupKind } from "./game/config";
 import { Fx } from "./game/fx";
+import { createHook } from "./game/hook";
 import { Missions } from "./game/missions";
 import { safeModel, tintModel } from "./game/models";
 import { Obstacles, type Obstacle } from "./game/obstacles";
@@ -55,6 +56,7 @@ let toPlay = 0; // camera blend from the title shot to the run camera
 const power: Record<PowerupKind, number> = { magnet: 0, jetpack: 0, multiplier: 0 };
 let board = 0;
 let jetCoinsUntil = 0;
+let runTime = 0;
 const dodged = new WeakSet<Obstacle>();
 const rand = Math.random;
 
@@ -106,6 +108,29 @@ missions.onComplete = (m) => {
 };
 missions.onSetComplete = (level) => ui.toast(`Multiplier up: x${level + 1}`);
 
+// The game's signature idea lives in game/hook.ts; these calls are its only wiring.
+const hook = createHook({
+  scene: game.scene,
+  camera: game.camera,
+  player,
+  obstacles,
+  coins,
+  fx,
+  sound,
+  ui,
+  world,
+  speed: () => speed,
+  setSpeed: (v) => {
+    speed = Math.max(0, Math.min(CONFIG.speed.max, v));
+  },
+  addScore: (points) => {
+    score += points * multiplier();
+  },
+  runTime: () => runTime,
+  distance: () => distance(),
+  rand,
+});
+
 const mobile = setupMobile({
   orientation: "both",
   renderer: game.renderer,
@@ -146,6 +171,7 @@ async function boot() {
     runCoins++;
     sound.coin();
     fx.coin(at);
+    hook.coin?.(at);
     if (runCoins % 10 === 0) missions.add("coins", 10);
   };
   powerups.onPickup = (kind, at) => activate(kind, at);
@@ -187,6 +213,7 @@ function startRun() {
   sound.click();
   const fromTitle = state === "title";
   startZ = 0;
+  runTime = 0;
   speed = CONFIG.speed.start;
   score = 0;
   runCoins = 0;
@@ -206,6 +233,7 @@ function startRun() {
   else fx.snap(player.position, game.camera.aspect);
   state = "playing";
   sound.startMusic();
+  hook.start?.();
 }
 
 function pauseGame() {
@@ -229,6 +257,7 @@ function resumeGame() {
 function goHome() {
   game.paused = false;
   setupTitle();
+  hook.home?.();
 }
 
 function endRun() {
@@ -241,11 +270,13 @@ function endRun() {
   missions.add("score", Math.floor(score), true);
   missions.add("distance", Math.floor(distance()), true);
   writeSave(save);
+  hook.end?.(Math.floor(score));
   ui.showOver({ reason: deathReason, score, coins: runCoins, distance: distance(), best });
 }
 
 function die(reason: string) {
   if (state !== "playing") return;
+  if (hook.crash?.(reason)) return;
   deathReason = reason;
   player.die();
   sound.crash();
@@ -263,6 +294,7 @@ function die(reason: string) {
 function activate(kind: PowerupKind, at: Vector3) {
   sound.powerup();
   fx.burst(at, 30);
+  hook.powerup?.(kind, at);
   missions.add("powerups", 1);
   ui.toast(THEME.powerups[kind].label);
   if (kind === "magnet") power.magnet = magnetDuration();
@@ -434,6 +466,8 @@ game.onUpdate((rawDt, elapsed) => {
       if (board <= 0) player.setBoard(false);
     }
 
+    runTime += dt;
+    hook.update?.(dt);
     score += speed * dt * CONFIG.score.perMeter * multiplier();
     coins.update(dt, player.position, power.magnet > 0, player.position.z);
     powerups.update(dt, player.position, player.height);

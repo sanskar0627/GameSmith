@@ -32,7 +32,10 @@ import { expandBrief } from "./planner";
 import { verifyGame, playtestConfig, type PlaytestConfig, type VerifyResult } from "./playtest";
 import { syncKit } from "./kit-sync";
 import { ASSETS_DOCS } from "./assets-tool";
-import { applyTemplate, planForTemplate, selectTemplate, templateInstructions, workspaceTemplate, type GameTemplate } from "./templates";
+import { applyTemplate, planForTemplate, selectTemplate, workspaceTemplate, type GameTemplate } from "./templates";
+import { isTemplateOwned, planChecklist, renderTasks, templateChecklist, templateContext, templateOriginal, type Task } from "./template-context";
+import { RunTracker, type RunMetrics, type RunMode } from "./budget";
+import { outline } from "./fastcheck";
 import { agentInstructions } from "./prompt";
 import { reviewPasses, reviewScreenshots } from "./review";
 import { canRun, routeModel, type AgentTask } from "./router";
@@ -91,8 +94,9 @@ export type RunnerDeps = {
   onUsage?: (runId: string, usage: RunUsage) => Promise<void> | void;
 };
 
-export type RunSummary = { outcome: Outcome; usage: RunUsage } | undefined;
+export type RunSummary = { outcome: Outcome; usage: RunUsage; metrics: RunMetrics } | undefined;
 
+/** Step cap for a from-scratch build; template builds and edits get less (budget.ts). */
 export const MAX_STEPS = 50;
 export const MAX_OUTPUT_TOKENS = 24_000;
 const DELTA_FLUSH_MS = 40;
@@ -105,6 +109,9 @@ const MAX_CONTINUATIONS = 2;
 const MAX_SAVES_PER_RUN = 2;
 /** Consecutive steps without writing anything before the run stops (re-reading loops). */
 const MAX_IDLE_STEPS = 18;
+/** Automatic save attempts per run (each one type-checks and playtests). */
+const MAX_AUTOSAVES = 2;
+const VERDICT_RANK = { fail: 0, warn: 1, pass: 2 } as const;
 /** Summaries of aged-out turns go to the helper model above this size; below it, extractive is enough. */
 const MODEL_SUMMARY_MIN_TOKENS = 1_500;
 
@@ -310,6 +317,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let context: string;
   let freshTemplate: GameTemplate | null = null;
   let activeTemplate: GameTemplate | null = null;
+  /** Current text of the files the checklist and the template context look at (kept in step with writes). */
+  const currentFiles = new Map<string, string>();
   try {
     memory = await loadMemory(game.id, database);
     const listing = await sandbox.listFiles(game.id).catch(() => null);
@@ -368,6 +377,19 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     }
     context = buildContext({ title: game.title, pitch: game.pitch, memory, version: game.currentVersion });
     activeTemplate = freshTemplate ?? workspaceTemplate([...Object.keys(memory.fileMap), ...(listing ?? []).map((f) => f.path)]);
+    if (activeTemplate) {
+      // The editable files as they are now (the template's copy on a fresh build), for the instructions and the checklist.
+      const wanted = new Set([...(activeTemplate.context ?? []), ...(activeTemplate.checklist ?? []).map((c) => c.file)]);
+      for (const path of wanted) {
+        const text = freshTemplate
+          ? templateOriginal(activeTemplate, path)
+          : await sandbox
+              .readFile(game.id, path)
+              .then((b) => new TextDecoder().decode(b))
+              .catch(() => undefined);
+        if (text !== undefined) currentFiles.set(path, text);
+      }
+    }
   } catch (error) {
     clearInterval(cancelPoll);
     clearInterval(heartbeat);
@@ -376,6 +398,15 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     await failEarly(run, deps, database, "The agent couldn't load this game's project. Try again.", messageId);
     return;
   }
+
+  /* --- Budget and progress ------------------------------------------------- */
+
+  const runMode: RunMode = activeTemplate ? (freshTemplate ? "template" : "edit") : game.currentVersion > 0 ? "edit" : "scratch";
+  const tracker = new RunTracker(runMode, deps.maxSteps);
+  /** Files written in this run (from-scratch checklist). */
+  const touched = new Set<string>();
+  const tasks = (): Task[] =>
+    activeTemplate ? templateChecklist(activeTemplate, currentFiles) : runMode === "scratch" ? planChecklist(memory.plan, currentFiles, touched) : [];
 
   /* --- Versions and verification ------------------------------------------- */
 
@@ -389,7 +420,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     return (row?.n ?? 0) + 1;
   };
 
-  const save = async (label: string) => {
+  let lastSavedVerdict: keyof typeof VERDICT_RANK | null = null;
+  const save = async (label: string, auto = false) => {
     const version = await nextVersion();
     const snapshotKey = `v${version}`;
     await sandbox.snapshot(game.id, snapshotKey);
@@ -407,10 +439,12 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     });
     saved = { version, label };
     changed.clear();
+    tracker.onSaved(auto);
     pushPart({ type: "checkpoint", version, label });
     setBuild({ status: "ready", version });
     return version;
   };
+  const savedVersion = () => (saved as { version: number } | null)?.version ?? null;
 
   const config = deps.playtest === undefined ? playtestConfig() : deps.playtest;
   const maxFixRounds = deps.maxFixRounds ?? 2;
@@ -418,6 +452,52 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let fixRounds = 0;
   let reviews = 0;
   const maxReviewRounds = deps.maxReviewRounds ?? 1;
+
+  /** One verification pass (type check + playtest), shown as a playtest part. */
+  const verifyOnce = async (label: string) => {
+    attempts++;
+    const partIndex = pushPart({ type: "playtest", id: `pt-${attempts}`, state: "running", attempt: attempts, checks: [] });
+    activity({ state: "working", detail: attempts > 1 ? "Playtesting the fix" : "Playtesting the game" });
+    setBuild({ status: "building", version: (previous ?? 0) + 1, steps: steps(2), previousVersion: previous });
+    tracker.verify(true);
+    let result: VerifyResult;
+    try {
+      result = deps.verify
+        ? await deps.verify({ gameId: game.id, plan: memory.plan, label, attempt: attempts })
+        : await verifyGame({ sandbox, gameId: game.id, plan: memory.plan, config: config!, label });
+    } catch (error) {
+      console.error("[agent] playtest crashed", (error as Error)?.message);
+      result = {
+        report: { verdict: "pass", checks: [{ id: "browser", label: "Playtest", state: "skip", detail: "The playtester failed to run" }], problems: [] },
+        typecheck: { ok: true, errors: [], skipped: "Playtest failed", durationMs: 0 },
+        thumbnail: null,
+        screenshots: { started: null, input: null },
+        durationMs: 0,
+      };
+    } finally {
+      tracker.verify(false);
+    }
+    const { report } = result;
+    const allSkipped = report.checks.every((c) => c.state === "skip");
+    const part: PlaytestPart = {
+      type: "playtest",
+      id: `pt-${attempts}`,
+      state: allSkipped ? "skipped" : report.verdict === "pass" ? "passed" : report.verdict === "warn" ? "warned" : "failed",
+      attempt: attempts,
+      checks: report.checks,
+      thumbnail: result.thumbnail ?? undefined,
+      durationMs: result.durationMs,
+    };
+    setPart(partIndex, part);
+    return { result, part, partIndex };
+  };
+  const verifying = () => !!(config?.enabled || deps.verify);
+  const recordPlaytestIssues = (problems: string[]) => {
+    const issues = problems.map((p) => `Playtest: ${p.split("\n")[0]}`);
+    memory.notes = issues.length
+      ? addNotes(memory.notes, "issues", issues)
+      : removeNotes(memory.notes, "issues", memory.notes.issues.filter((i) => i.startsWith("Playtest:")));
+  };
 
   let saves = 0;
   const checkpoint = async (label: string): Promise<CheckpointResult> => {
@@ -429,49 +509,36 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         note: `Already saved ${saves} versions in this turn. Stop here: reply to the player with what changed and what to try.`,
       };
     }
-    attempts++;
+    const current = savedVersion();
+    if (current && changed.size === 0) {
+      return { saved: false, attempt: attempts, problems: [], note: `Nothing changed since v${current} was saved. Finish the turn now with a short summary.` };
+    }
     let warnings: string[] = [];
     let reviewNotes: string[] | undefined;
-    if (config?.enabled || deps.verify) {
-      const partIndex = pushPart({ type: "playtest", id: `pt-${attempts}`, state: "running", attempt: attempts, checks: [] });
-      activity({ state: "working", detail: attempts > 1 ? "Playtesting the fix" : "Playtesting the game" });
-      setBuild({ status: "building", version: (previous ?? 0) + 1, steps: steps(2), previousVersion: previous });
-      let result: VerifyResult;
-      try {
-        result = deps.verify
-          ? await deps.verify({ gameId: game.id, plan: memory.plan, label, attempt: attempts })
-          : await verifyGame({ sandbox, gameId: game.id, plan: memory.plan, config: config!, label });
-      } catch (error) {
-        console.error("[agent] playtest crashed", (error as Error)?.message);
-        result = {
-          report: { verdict: "pass", checks: [{ id: "browser", label: "Playtest", state: "skip", detail: "The playtester failed to run" }], problems: [] },
-          typecheck: { ok: true, errors: [], skipped: "Playtest failed", durationMs: 0 },
-          thumbnail: null,
-          screenshots: { started: null, input: null },
-          durationMs: 0,
-        };
-      }
+    let verdict: keyof typeof VERDICT_RANK = "pass";
+    if (verifying()) {
+      const { result, part, partIndex } = await verifyOnce(label);
       const { report } = result;
-      const allSkipped = report.checks.every((c) => c.state === "skip");
-      const part: PlaytestPart = {
-        type: "playtest",
-        id: `pt-${attempts}`,
-        state: allSkipped ? "skipped" : report.verdict === "pass" ? "passed" : report.verdict === "warn" ? "warned" : "failed",
-        attempt: attempts,
-        checks: report.checks,
-        thumbnail: result.thumbnail ?? undefined,
-        durationMs: result.durationMs,
-      };
+      verdict = report.verdict;
 
       if (report.verdict === "fail" && fixRounds < maxFixRounds && !abort.signal.aborted) {
         fixRounds++;
-        setPart(partIndex, part);
         activity({ state: "thinking" });
         return {
           saved: false,
           attempt: attempts,
           problems: report.problems,
           note: `Not saved yet. Fix these problems, then call checkpoint again (${maxFixRounds - fixRounds + 1} attempt(s) left before it saves anyway).`,
+        };
+      }
+      // Later checkpoints only when they are at least as good as the version this run saved.
+      if (current && lastSavedVerdict && VERDICT_RANK[report.verdict] < VERDICT_RANK[lastSavedVerdict]) {
+        activity({ state: "thinking" });
+        return {
+          saved: false,
+          attempt: attempts,
+          problems: report.problems,
+          note: `Not saved: v${current} is better (it ${lastSavedVerdict === "pass" ? "passed" : "only had warnings"}). Fix these, or stop and keep v${current}.`,
         };
       }
       warnings = report.problems;
@@ -499,17 +566,15 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
               note: "Not saved yet: polish the look as listed, then call checkpoint again.",
             };
           }
+          setPart(partIndex, part);
         }
       }
-      setPart(partIndex, part);
-      const issues = report.problems.map((p) => `Playtest: ${p.split("\n")[0]}`);
-      memory.notes = issues.length
-        ? addNotes(memory.notes, "issues", issues)
-        : removeNotes(memory.notes, "issues", memory.notes.issues.filter((i) => i.startsWith("Playtest:")));
+      recordPlaytestIssues(report.problems);
     }
     setBuild({ status: "building", version: (previous ?? 0) + 1, steps: steps(3), previousVersion: previous });
     activity({ state: "working", detail: "Saving a version" });
     const version = await save(label);
+    lastSavedVerdict = verdict;
     saves++;
     activity({ state: "thinking" });
     return {
@@ -522,6 +587,115 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       warnings: warnings.length ? warnings : undefined,
       review: reviewNotes?.length ? reviewNotes : undefined,
     };
+  };
+
+  /* --- Automatic saves ------------------------------------------------------ */
+
+  let autosaves = 0;
+  /** changed-set size at the last automatic attempt: don't retry an unchanged game. */
+  let autosaveDirty = true;
+  /** A game with no version yet gets one as soon as it plays (runs no model step). */
+  const wantsFirstVersion = () => game.currentVersion === 0 && savedVersion() === null;
+  const autosave = async (label: string): Promise<string | undefined> => {
+    if (!wantsFirstVersion() || autosaves >= MAX_AUTOSAVES || !autosaveDirty || abort.signal.aborted) return undefined;
+    autosaves++;
+    autosaveDirty = false;
+    if (!verifying()) {
+      await save(label, true);
+      lastSavedVerdict = "pass";
+      return `GameSmith saved v${savedVersion()} automatically. Keep going; call checkpoint only for a meaningfully better version.`;
+    }
+    const { result } = await verifyOnce(label);
+    if (result.report.verdict === "fail") {
+      activity({ state: "thinking" });
+      return `Automatic save skipped: the playtest found problems. Fix them next: ${result.report.problems.slice(0, 3).join(" | ")}`;
+    }
+    recordPlaytestIssues(result.report.problems);
+    await save(label, true);
+    lastSavedVerdict = result.report.verdict;
+    activity({ state: "thinking" });
+    return `GameSmith saved v${savedVersion()} automatically (it plays${result.report.verdict === "warn" ? ", with warnings" : ""}). Keep improving; call checkpoint only when it is meaningfully better.`;
+  };
+  /** The first meaningful edits are in and the code compiles: time for an automatic first version. */
+  const readyForAutosave = (compileErrors: number) => {
+    if (compileErrors > 0 || !wantsFirstVersion()) return false;
+    const list = tasks();
+    if (activeTemplate) return list.length > 0 && list[0]!.done;
+    if (runMode !== "scratch" || !touched.has("src/main.ts")) return false;
+    const required = list.filter((t) => !t.optional);
+    return required.length > 0 && required.filter((t) => t.done).length / required.length >= 0.75;
+  };
+
+  /* --- Final save (and salvage) --------------------------------------------- */
+
+  const restore = async (paths: Iterable<string>) => {
+    const done: string[] = [];
+    for (const path of paths) {
+      const original = activeTemplate ? templateOriginal(activeTemplate, path) : undefined;
+      if (original === undefined) {
+        // A file this run created that breaks the build: nothing in the template needs it.
+        await sandbox.deleteFile(game.id, path).catch(() => null);
+        currentFiles.delete(path);
+        memory.fileMap = noteDelete(memory.fileMap, path);
+      } else {
+        await sandbox.writeFile(game.id, path, new TextEncoder().encode(original));
+        currentFiles.set(path, original);
+        memory.fileMap = noteWrite(memory.fileMap, path, original);
+      }
+      changed.add(path);
+      done.push(path);
+    }
+    return done;
+  };
+  const trySave = async (label: string, how: string, force = false) => {
+    if (verifying()) {
+      const { result } = await verifyOnce(label);
+      if (result.report.verdict === "fail" && !force) return { saved: false, errors: result.typecheck.errors };
+      recordPlaytestIssues(result.report.problems);
+      lastSavedVerdict = result.report.verdict;
+    }
+    await save(label, true);
+    tracker.metrics.salvaged = how;
+    return { saved: true, errors: [] as string[] };
+  };
+  const finalizeVersion = async () => {
+    if (savedVersion() !== null) return;
+    if (game.currentVersion > 0) {
+      // An edit that ended without a checkpoint: keep it if it still plays.
+      if (changed.size > 0 && verifying()) await trySave("Latest changes", "edit");
+      return;
+    }
+    if (changed.size === 0 && !freshTemplate) return;
+    const first = await trySave("First playable", "as-is");
+    if (first.saved || !activeTemplate) return;
+
+    // Template builds always end playable: undo what broke it, smallest undo first.
+    const template = activeTemplate;
+    const errorFiles = (errors: string[]) => new Set(errors.map((e) => e.split(":")[0]!).filter((p) => p.startsWith("src/")));
+    const steps: { how: string; paths: () => string[] }[] = [
+      { how: "restored template modules", paths: () => [...changed].filter((p) => isTemplateOwned(template, p)) },
+      { how: "restored broken files", paths: () => [...errorFiles(first.errors)].filter((p) => !p.startsWith("src/kit/")) },
+      { how: "restored the template", paths: () => [...new Set([...template.files.map((f) => f.path).filter((p) => p.startsWith("src/")), ...[...touched].filter((p) => p.startsWith("src/") && !templateOriginal(template, p))])] },
+    ];
+    for (let i = 0; i < steps.length; i++) {
+      const paths = steps[i]!.paths().filter((p) => {
+        const original = templateOriginal(template, p);
+        return original === undefined ? touched.has(p) : currentFiles.get(p) !== original || changed.has(p);
+      });
+      if (!paths.length) continue;
+      const restored = await restore(paths);
+      const last = i === steps.length - 1;
+      const attempt = await trySave(last ? "Template base" : "First playable", steps[i]!.how, last);
+      if (attempt.saved) {
+        pushPart({
+          type: "notice",
+          text: last
+            ? "The changes in this turn didn't run, so GameSmith saved the working template instead. Ask again to re-theme it."
+            : `Some edits broke the game, so GameSmith put back ${restored.length === 1 ? restored[0] : `${restored.length} files`} from the template and saved the rest.`,
+        });
+        return;
+      }
+    }
   };
 
   /* --- The loop ---------------------------------------------------------- */
@@ -570,8 +744,36 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     step: () => currentStep,
     onChange: (path, content) => {
       changed.add(path);
+      touched.add(path);
+      autosaveDirty = true;
+      if (content === null) currentFiles.delete(path);
+      else currentFiles.set(path, content);
       memory.fileMap = content === null ? noteDelete(memory.fileMap, path) : noteWrite(memory.fileMap, path, content);
     },
+    afterChange: async (_path, _content, check) => {
+      tracker.onWrite(check.errors.length);
+      const out: Record<string, unknown> = {};
+      if (readyForAutosave(check.errors.length)) {
+        const note = await autosave(activeTemplate ? "First playable" : "First playable build");
+        if (note) out.autosave = note;
+      }
+      const list = tasks();
+      if (list.length) out.tasks = renderTasks(list, savedVersion());
+      return out;
+    },
+    readGuard: activeTemplate
+      ? (path) => {
+          const template = activeTemplate!;
+          if (!isTemplateOwned(template, path) || changed.has(path)) return null;
+          tracker.onRead(true);
+          const original = templateOriginal(template, path) ?? "";
+          return {
+            note: `${path} is template-owned and works as is: you don't need its code. Restyle through theme.ts/config.ts and put new behavior in the editable files (see the template instructions), using the public API below. If you truly need its code, ask for it again or read a line range.`,
+            outline: outline(path, original).join("\n"),
+          };
+        }
+      : undefined,
+    onEditFailure: (reason) => tracker.onEditFailure(reason),
     updatePlan: async (changes) => {
       if (!memory.plan) throw new Error("There is no plan yet. Propose a brief first.");
       // Plans saved before hooks existed get one from the core loop.
@@ -602,7 +804,25 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       if (notes.fixed) memory.notes = removeNotes(memory.notes, "issues", notes.fixed);
     },
   });
-  const maxSteps = deps.maxSteps ?? MAX_STEPS;
+  // Budget notes ride on every tool result (they persist in the conversation, unlike a per-step message).
+  for (const [name, t] of Object.entries(tools) as [string, { execute?: (input: unknown, options: unknown) => Promise<unknown> }][]) {
+    const execute = t.execute;
+    if (!execute) continue;
+    t.execute = async (input, options) => {
+      if (name === "read_file") tracker.onRead();
+      let output: unknown;
+      try {
+        output = await execute(input, options);
+      } catch (error) {
+        const note = tracker.notice(savedVersion());
+        if (note && error instanceof Error) error.message = `${error.message}\n\n${note}`;
+        throw error;
+      }
+      const note = tracker.notice(savedVersion());
+      return note && output && typeof output === "object" && !Array.isArray(output) ? { ...output, budget: note } : output;
+    };
+  }
+  const maxSteps = tracker.budget.maxSteps;
   let conversation = history;
 
   try {
@@ -621,12 +841,14 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
           targetInstructions(game.targets, game.orientation) +
             briefAdditions(game.targets, game.orientation) +
             `\n\n${ASSETS_DOCS}` +
-            (activeTemplate ? `\n\n${templateInstructions(activeTemplate, activeTemplate === freshTemplate)}` : ""),
+            (activeTemplate ? `\n\n${templateContext(activeTemplate, currentFiles, activeTemplate === freshTemplate)}` : ""),
         ),
         messages: conversation,
         tools,
-        prepareStep: ({ messages: stepMessages, stepNumber }) => {
+        prepareStep: async ({ messages: stepMessages, stepNumber }) => {
           currentStep = stepNumber;
+          // At the wrap-up mark a game with no version gets one without waiting for the model.
+          if (tracker.wrapUp && changed.size > 0) await autosave("Playable build");
           let next = compactSteps(stepMessages, initialCount, stepNumber);
           if (cacheable) next = withCacheBreakpoint(next);
           return next === stepMessages ? undefined : { messages: next };
@@ -725,6 +947,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
           case "finish-step":
             lastFinish = part.finishReason;
             stepCount++;
+            tracker.onStep();
             accumulateUsage(usage, part, spec);
             recordUsage(runUsage, spec.id, "code", part.usage as SdkUsage);
             beat();
@@ -759,6 +982,14 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     clearInterval(heartbeat);
     clearTimeout(timeout);
     flush();
+  }
+
+  /* --- Never end without a version ------------------------------------------ */
+
+  // Whatever stopped the loop (done, out of steps, going in circles, a provider error, the clock),
+  // a game that plays gets saved. Only the player's own Stop skips this.
+  if (cancelReason !== "canceled") {
+    await finalizeVersion().catch((error) => console.error("[agent] final save failed", (error as Error)?.message ?? error));
   }
 
   /* --- Wrap up ------------------------------------------------------------ */
@@ -819,7 +1050,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   activity(waiting && outcome === "settled" ? { state: "waiting" } : { state: "idle" });
   emit({ type: "done", status: outcome });
   await chain;
-  return { outcome, usage: runUsage };
+  console.info("[agent] run metrics", runId, JSON.stringify({ ...tracker.metrics, outcome, inputTokens: runUsage.total.inputTokens, outputTokens: runUsage.total.outputTokens }));
+  return { outcome, usage: runUsage, metrics: tracker.metrics };
 }
 
 /** Summary lines for aged-out turns: extractive when short, the helper model when long. */

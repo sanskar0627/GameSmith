@@ -139,12 +139,20 @@ describe("runner template end to end (scripted model)", () => {
     const theme = files.get("src/game/theme.ts")!;
     expect(theme).toContain('title: "Neon Rooftop Run"');
     expect(theme).toContain('"kenney-cube-pets/animal-cat"');
-    expect(sandbox.snapshots).toEqual(["v1"]);
+    // v1 is saved automatically once the re-theme lands; the model's checkpoint after more edits is v2.
+    expect(sandbox.snapshots).toEqual(["v1", "v2"]);
+    const afterFirstEdit = JSON.stringify(second.model.doStreamCalls[2]!.prompt);
+    expect(afterFirstEdit).toContain("saved v1 automatically");
+    expect(afterFirstEdit).toMatch(/Tasks 2\/3/);
 
     // The template contract and the asset docs were in the instructions; the search returned the cat.
     const prompt = JSON.stringify(second.model.doStreamCalls[0]!.prompt);
     expect(prompt).toContain("Runner template: how to make it THIS game");
     expect(prompt).toContain("Do NOT rewrite it");
+    // The editable files ride in the instructions, and the template-owned modules as an outline.
+    expect(prompt).toContain("### src/game/theme.ts (current");
+    expect(prompt).toContain("src/game/player.ts");
+    expect(prompt).toContain("jump(): boolean");
     expect(prompt).toContain("search_assets");
     const afterSearch = JSON.stringify(second.model.doStreamCalls[1]!.prompt);
     expect(afterSearch).toContain("kenney-cube-pets/animal-cat");

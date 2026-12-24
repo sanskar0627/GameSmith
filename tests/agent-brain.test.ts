@@ -82,7 +82,7 @@ describe("edit_file", () => {
       { find: "const a = 1;", replace: "const a = 10;" },
       { find: "return a + 1;", replace: "return a + b;" },
     ]);
-    expect(ok).toEqual({ ok: true, replaced: 2, content: "const a = 10;\nfunction go() {\n  return a + b;\n}\nconst b = 2;\n" });
+    expect(ok).toEqual({ ok: true, replaced: 2, fuzzy: [], content: "const a = 10;\nfunction go() {\n  return a + b;\n}\nconst b = 2;\n" });
     const bad = applyEdits(file, [{ find: "const a = 1;", replace: "x" }, { find: "nope", replace: "y" }]);
     expect(bad).toMatchObject({ ok: false, editIndex: 1 });
   });
@@ -90,14 +90,15 @@ describe("edit_file", () => {
   it("rejects ambiguous matches with line numbers unless all is set", () => {
     const res = applyEdits(file, [{ find: "const", replace: "let" }]);
     expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.error).toMatch(/appears 2 times \(first at lines 1 and 5\)/);
+    if (!res.ok) expect(res.error).toMatch(/appears 2 times \(at lines 1, 5\)/);
     expect(applyEdits(file, [{ find: "const", replace: "let", all: true }])).toMatchObject({ ok: true, replaced: 2 });
   });
 
-  it("shows the closest text when whitespace differs", () => {
-    const res = applyEdits(file, [{ find: "function go() {\n    return a + 1;\n}", replace: "x" }]);
+  it("shows the closest text when a few characters differ", () => {
+    const res = applyEdits(file, [{ find: "function go() {\n  return a + 2;\n}", replace: "x" }]);
     expect(res.ok).toBe(false);
     if (!res.ok) {
+      expect(res.reason).toBe("not-found");
       expect(res.error).toMatch(/closest text is at lines 2-4/);
       expect(res.error).toContain("   3|   return a + 1;");
     }
@@ -106,7 +107,7 @@ describe("edit_file", () => {
 
   it("keeps CRLF files CRLF and rejects no-op edits", () => {
     const crlf = "a\r\nb\r\nc";
-    expect(applyEdits(crlf, [{ find: "a\nb", replace: "A\nB" }])).toEqual({ ok: true, replaced: 1, content: "A\r\nB\r\nc" });
+    expect(applyEdits(crlf, [{ find: "a\nb", replace: "A\nB" }])).toEqual({ ok: true, replaced: 1, fuzzy: [], content: "A\r\nB\r\nc" });
     expect(applyEdits(crlf, [{ find: "a", replace: "a" }])).toMatchObject({ ok: false });
     expect(applyEdits(crlf, [])).toMatchObject({ ok: false });
   });
