@@ -89,7 +89,7 @@ afterEach(() => {
   clerk.userId = null;
 });
 
-async function settled<T>(tasks: (() => Promise<T>)[]) {
+async function settled(tasks: (() => Promise<unknown>)[]) {
   return Promise.allSettled(tasks.map((t) => t()));
 }
 

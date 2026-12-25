@@ -72,7 +72,7 @@ function newValueFor(t: Tunable): fc.Arbitrary<TunableValue> {
     case "text":
       return fc.string({ unit: "grapheme", maxLength: 40 }).filter((s) => !/[\u0000-\u001f]/.test(s));
     case "enum":
-      return fc.constantFrom(...t.options);
+      return fc.constantFrom(...(t.options ?? [""]));
     case "palette":
       return fc.array(hex6, { minLength: 1, maxLength: 6 });
   }
@@ -96,8 +96,8 @@ describe("tunables parser and write-back properties", () => {
         for (const t of found) {
           expect(t.id).toBe(`src/config.ts#${t.path.join(".")}`);
           if (t.kind === "number") {
-            expect(t.min).toBeLessThanOrEqual(t.value);
-            expect(t.max).toBeGreaterThanOrEqual(t.value);
+            expect(t.min).toBeLessThanOrEqual(t.value as number);
+            expect(t.max).toBeGreaterThanOrEqual(t.value as number);
             expect(t.step).toBeGreaterThan(0);
           }
         }
