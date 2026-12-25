@@ -11,8 +11,8 @@ import { createGame, createUser } from "./support/factories";
 const anyText = fc.string({ unit: "binary", maxLength: 40 });
 
 describe("storable text", () => {
-  it("is always well formed and free of NUL, and leaves clean text alone", () => {
-    fc.assert(
+  it("is always well formed and free of NUL, and leaves clean text alone", async () => {
+    await fc.assert(
       fc.property(anyText, (s) => {
         const out = storableText(s);
         expect(out.isWellFormed()).toBe(true);
@@ -23,8 +23,8 @@ describe("storable text", () => {
     );
   });
 
-  it("cleans JSON text only when it has to", () => {
-    fc.assert(
+  it("cleans JSON text only when it has to", async () => {
+    await fc.assert(
       fc.property(fc.jsonValue({ maxDepth: 3 }), anyText, (value, extra) => {
         const json = JSON.stringify({ value, extra });
         const out = storableJson(json);

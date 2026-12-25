@@ -146,7 +146,7 @@ function locate(content: string, find: string, replace: string): Match {
 
 export function applyEdits(original: string, edits: Edit[]): EditOutcome {
   if (edits.length === 0) return { ok: false, error: "No edits given.", editIndex: 0, reason: "empty" };
-  const crlf = original.includes("\r\n");
+  const crlf = original.includes("\r\n") && !/(^|[^\r])\n/.test(original);
   let content = crlf ? original.replace(/\r\n/g, "\n") : original;
   let replaced = 0;
   const fuzzy: string[] = [];
