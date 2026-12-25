@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { generateText, hasToolCall, isStepCount, streamText, type LanguageModel, type ModelMessage, type StopCondition } from "ai";
-import { eq, max } from "drizzle-orm";
+import { and, eq, isNull, max } from "drizzle-orm";
 
 import { describeProviderError, type ProviderErrorInfo } from "@/lib/ai/errors";
 import { getModel, modelOrDefault, stepClass, type ModelSpec } from "@/lib/ai/models";
@@ -91,6 +91,13 @@ const VERB: Record<FileTool, string> = {
 };
 
 type Outcome = "settled" | "failed" | "canceled";
+
+export class RunStoppedError extends Error {
+  constructor() {
+    super("This run was stopped, so it can't save a version.");
+    this.name = "RunStoppedError";
+  }
+}
 
 function friendlyError(error: unknown, spec: ModelSpec, mode: "byok" | "credits"): ProviderErrorInfo {
   return describeProviderError(error, { provider: spec.provider, modelLabel: spec.label, mode });
@@ -250,7 +257,14 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
             outputTokens: Math.floor(spent.outputTokens),
             costMicroUsd: Math.ceil(spent.costMicroUsd ?? 0),
           })
-          .where(eq(agentRuns.id, runId));
+          .where(and(eq(agentRuns.id, runId), eq(agentRuns.status, "running")))
+          .returning({ id: agentRuns.id });
+      })
+      .then((updated) => {
+        if (updated.length === 0 && !abort.signal.aborted) {
+          cancelReason = "canceled";
+          abort.abort();
+        }
       })
       .catch((error) => console.error("[agent] heartbeat failed", error));
   };
@@ -353,17 +367,21 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let saved: { version: number; label: string } | null = null;
   const steps = (active: number): BuildStep[] =>
     BUILD_STEPS.map((label, i) => ({ label, state: i < active ? "done" : i === active ? "active" : "pending" }));
-  const nextVersion = async () => {
-    const [row] = await database.select({ n: max(gameVersions.number) }).from(gameVersions).where(eq(gameVersions.gameId, game.id));
-    return (row?.n ?? 0) + 1;
-  };
 
   let lastSavedVerdict: keyof typeof VERDICT_RANK | null = null;
   const save = async (label: string, auto = false) => {
-    const version = await nextVersion();
-    const snapshotKey = `v${version}`;
-    await sandbox.snapshot(game.id, snapshotKey);
-    await database.transaction(async (tx) => {
+    const version = await database.transaction(async (tx) => {
+      const [owned] = await tx
+        .select({ id: games.id })
+        .from(games)
+        .where(and(eq(games.id, game.id), isNull(games.deletedAt)))
+        .for("update");
+      const [current] = await tx.select({ status: agentRuns.status }).from(agentRuns).where(eq(agentRuns.id, run.id)).for("update");
+      if (!owned || current?.status !== "running") throw new RunStoppedError();
+      const [latest] = await tx.select({ n: max(gameVersions.number) }).from(gameVersions).where(eq(gameVersions.gameId, game.id));
+      const version = (latest?.n ?? 0) + 1;
+      const snapshotKey = `v${version}`;
+      await sandbox.snapshot(game.id, snapshotKey);
       await tx.insert(gameVersions).values({
         gameId: game.id,
         number: version,
@@ -374,6 +392,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         snapshotKey,
       });
       await tx.update(games).set({ currentVersion: version, status: "ready" }).where(eq(games.id, game.id));
+      return version;
     });
     saved = { version, label };
     changed.clear();

@@ -1,0 +1,67 @@
+name: Formal models
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, production]
+    paths:
+      - "formal/**"
+      - "lib/server/agent/service.ts"
+      - "lib/server/agent/runner.ts"
+      - "lib/server/agent/queue.ts"
+      - "lib/server/billing/**"
+      - "lib/server/games/**"
+      - "lib/server/sandbox/service.ts"
+      - "lib/server/webhooks/polar.ts"
+      - "lib/server/play/**"
+      - "lib/server/csrf.ts"
+      - "proxy.ts"
+      - "worker/main.mts"
+      - "app/api/**"
+      - ".github/workflows/formal.yml"
+  pull_request:
+    paths:
+      - "formal/**"
+      - "lib/server/agent/service.ts"
+      - "lib/server/agent/runner.ts"
+      - "lib/server/agent/queue.ts"
+      - "lib/server/billing/**"
+      - "lib/server/games/**"
+      - "lib/server/sandbox/service.ts"
+      - "lib/server/webhooks/polar.ts"
+      - "lib/server/play/**"
+      - "lib/server/csrf.ts"
+      - "proxy.ts"
+      - "worker/main.mts"
+      - "app/api/**"
+      - ".github/workflows/formal.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: formal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  models:
+    name: TLA+ and Alloy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/gamesmith-formal
+          key: formal-tools-tla-1.7.4-alloy-6.2.0
+      - name: Model check
+        run: bash formal/run.sh
+        env:
+          FORMAL_WORKERS: "4"

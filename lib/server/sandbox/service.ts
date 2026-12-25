@@ -6,7 +6,7 @@ import { db, type Executor } from "@/lib/db";
 import { sandboxes } from "@/lib/db/schema";
 import { serverEnv } from "@/lib/env";
 import { requireGameAccessFor } from "@/lib/server/games/access";
-import { assertNoLiveRun } from "@/lib/server/games/lock";
+import { withGameEditLock } from "@/lib/server/games/lock";
 import { RateLimiter } from "@/lib/server/rate-limit";
 
 import { archiveName, readTar, writeZip, type ArchiveEntry } from "./archive";
@@ -106,9 +106,8 @@ export async function getSandbox(userId: string, gameId: string, database: Execu
     : { running: false };
 }
 
-async function awake(userId: string, gameId: string, database: Executor, { edit = false } = {}) {
+async function awake(userId: string, gameId: string, database: Executor) {
   await requireGameAccessFor(gameId, userId, "write", database);
-  if (edit) await assertNoLiveRun(gameId, database);
   const c = client();
   const status = await c.status(gameId);
   if (!status.running) {
@@ -137,13 +136,13 @@ export async function writeGameFile(
 ) {
   const target = normalizeFilePath(path);
   if (data.byteLength > MAX_FILE_BYTES) throw new SandboxError(413, "File too large");
-  await (await awake(userId, gameId, database, { edit: true })).writeFile(gameId, target, data);
+  await withGameEditLock(userId, gameId, async (tx) => (await awake(userId, gameId, tx)).writeFile(gameId, target, data), database);
 }
 
 export async function deleteGameFile(userId: string, gameId: string, path: string, database: Executor = db()) {
   const target = normalizeFilePath(path);
   assertUnlocked(target);
-  await (await awake(userId, gameId, database, { edit: true })).deleteFile(gameId, target);
+  await withGameEditLock(userId, gameId, async (tx) => (await awake(userId, gameId, tx)).deleteFile(gameId, target), database);
 }
 
 export async function renameGameFile(
@@ -157,15 +156,22 @@ export async function renameGameFile(
   const target = normalizeFilePath(to);
   assertUnlocked(source);
   if (source === target) return target;
-  const c = await awake(userId, gameId, database, { edit: true });
-  const files = await c.listFiles(gameId);
-  if (!files.some((f) => f.path === source)) throw new SandboxError(404, "File not found");
-  if (files.some((f) => f.path === target)) throw new SandboxError(409, "A file with that name already exists.");
-  if (files.some((f) => f.path.startsWith(`${target}/`))) throw new SandboxError(409, "A folder with that name already exists.");
-  const data = await c.readFile(gameId, source);
-  await c.writeFile(gameId, target, data);
-  await c.deleteFile(gameId, source);
-  return target;
+  return withGameEditLock(
+    userId,
+    gameId,
+    async (tx) => {
+      const c = await awake(userId, gameId, tx);
+      const files = await c.listFiles(gameId);
+      if (!files.some((f) => f.path === source)) throw new SandboxError(404, "File not found");
+      if (files.some((f) => f.path === target)) throw new SandboxError(409, "A file with that name already exists.");
+      if (files.some((f) => f.path.startsWith(`${target}/`))) throw new SandboxError(409, "A folder with that name already exists.");
+      const data = await c.readFile(gameId, source);
+      await c.writeFile(gameId, target, data);
+      await c.deleteFile(gameId, source);
+      return target;
+    },
+    database,
+  );
 }
 
 export async function readTarGz(stream: ReadableStream<Uint8Array>): Promise<ArchiveEntry[]> {

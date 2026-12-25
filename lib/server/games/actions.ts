@@ -5,11 +5,11 @@ import { z } from "zod";
 
 import { isModelId } from "@/lib/ai/models";
 import { cleanLine, cleanText } from "@/lib/text";
+import { db } from "@/lib/db";
 import { ORIENTATIONS, TARGETS, type Orientation, type Target } from "@/lib/games/targets";
 import type { GameCard, GameVisibility } from "@/lib/games/types";
 import { runBus } from "@/lib/server/agent/queue";
-import { activeRun, latestRunningRun } from "@/lib/server/agent/service";
-import { db } from "@/lib/db";
+import { latestRunningRun } from "@/lib/server/agent/service";
 import { RateLimiter } from "@/lib/server/rate-limit";
 import { copyGameFiles } from "@/lib/server/sandbox/service";
 import { ensureUser } from "@/lib/server/users";
@@ -95,13 +95,9 @@ export async function setVisibilityAction(id: string, value: GameVisibility): Pr
 
 export async function deleteGameAction(id: string): Promise<ActionResult> {
   return run("delete", async (userId) => {
-    const game = gameId.parse(id);
-    const running = await activeRun(userId, game).catch(() => null);
-    await softDeleteGame(userId, game);
-    const startedMeanwhile = (await latestRunningRun(db(), game))?.id ?? null;
-    for (const runId of new Set([running, startedMeanwhile])) {
-      if (runId) await runBus().cancel(runId).catch((error) => console.error("[games] couldn't stop the run", (error as Error)?.message));
-    }
+    const deleted = await softDeleteGame(userId, gameId.parse(id));
+    const running = await latestRunningRun(db(), deleted.id);
+    if (running) await runBus().cancel(running.id).catch((error) => console.error("[games] couldn't stop the run", (error as Error)?.message));
     refresh();
     return undefined;
   });
