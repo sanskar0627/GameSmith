@@ -18,7 +18,7 @@ import { setAgentRuntimeForTests } from "@/lib/server/agent/queue";
 import { executeRun } from "@/lib/server/agent/runner";
 import { createRun } from "@/lib/server/agent/service";
 import { db } from "@/lib/db";
-import { gameVersions, messages } from "@/lib/db/schema";
+import { gameVersions, messages, runUsage } from "@/lib/db/schema";
 import { setSandboxClientForTests } from "@/lib/server/sandbox/service";
 import { getWallet } from "@/lib/server/billing/wallet";
 
@@ -158,5 +158,27 @@ describe("runner template end to end (scripted model)", () => {
         writeFileSync(out, content);
       }
     }
+  });
+
+  it("records a template build that saved a version as a template run, even when the model wrote nothing", async () => {
+    await createUser("user_a");
+    const game = await createGame("user_a");
+    await getWallet("user_a");
+    useModel(scriptedModel([[call("b1", "propose_brief", { brief }), finish("tool-calls")]]).model);
+    const briefRun = await createRun("user_a", game.id, { kind: "prompt", text: "neon cyberpunk rooftop runner with a robot cat" });
+    await Promise.all(running);
+    running = [];
+    useModel(
+      scriptedModel([
+        [call("k1", "checkpoint", { label: "Runner as is" }), finish("tool-calls")],
+        [...text("t1", "Saved the runner."), finish("stop")],
+      ]).model,
+    );
+    const build = await createRun("user_a", game.id, { kind: "approve" });
+    await Promise.all(running);
+    expect(sandbox.snapshots).toEqual(["v1"]);
+    const rows = await db().select().from(runUsage).where(eq(runUsage.gameId, game.id));
+    expect(rows.find((r) => r.runId === build.runId)?.runMode).toBe("template");
+    expect(rows.find((r) => r.runId === briefRun.runId)?.runMode ?? null).toBeNull();
   });
 });

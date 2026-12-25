@@ -1031,7 +1031,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         outcome,
         error: errorMessage?.message,
         errorCode: errorMessage?.code,
-        runMode: tracker.metrics.writes > 0 ? runMode : null,
+        runMode: tracker.metrics.writes > 0 || savedVersion() !== null ? runMode : null,
       },
       database,
       deps.settleDelaysMs ? { delaysMs: deps.settleDelaysMs } : {},
