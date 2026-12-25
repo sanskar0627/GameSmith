@@ -60,16 +60,17 @@ export function parseOverrides(text: string): ObjectOverrides {
 }
 
 export function mergeOverrides(current: ObjectOverrides, changes: ObjectOverrides): ObjectOverrides {
-  const next: ObjectOverrides = { ...current };
+  const next: ObjectOverrides = {};
+  for (const [name, value] of Object.entries(current)) Object.defineProperty(next, name, { value, enumerable: true, writable: true, configurable: true });
   for (const [name, change] of Object.entries(changes)) {
-    const before: ObjectOverride = next[name] ?? {};
+    const before: ObjectOverride = (Object.hasOwn(next, name) ? next[name] : undefined) ?? {};
     const merged: ObjectOverride = { ...before };
     if (change.scale !== undefined) merged.scale = Number(((before.scale ?? 1) * change.scale).toPrecision(6));
     if (change.color !== undefined) merged.color = change.color;
     if (change.hidden !== undefined) merged.hidden = change.hidden;
     if (change.copies?.length) merged.copies = [...(before.copies ?? []), ...change.copies].slice(-50);
     if (merged.scale !== undefined && Math.abs(merged.scale - 1) < 1e-6) delete merged.scale;
-    next[name] = merged;
+    Object.defineProperty(next, name, { value: merged, enumerable: true, writable: true, configurable: true });
   }
   if (Object.keys(next).length > MAX_OVERRIDE_NAMES) throw new TunableError(400, "Too many object changes in one game.");
   return next;
