@@ -42,7 +42,6 @@ export function SettingsSection({
   title,
   description,
   children,
-  tone,
 }: {
   title: string;
   description?: string;
@@ -51,7 +50,7 @@ export function SettingsSection({
 }) {
   return (
     <section className="border-b border-hairline py-8 first:pt-0 last:border-0">
-      <h2 className={cn("font-display text-display-sm", tone === "danger" && "text-destructive")}>{title}</h2>
+      <h2 className="font-display text-display-sm">{title}</h2>
       {description && <p className="mt-1 max-w-lg text-sm text-muted-foreground">{description}</p>}
       <div className="mt-5">{children}</div>
     </section>

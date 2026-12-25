@@ -52,7 +52,7 @@ export function InspectCard({
           <p className="truncate font-medium" title={object.name}>
             {object.name}
           </p>
-          <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+          <p className="mt-0.5 truncate text-caption text-muted-foreground">
             {object.type}
             {object.count > 1 ? ` · ${object.count} in the scene` : ""}
             {object.file ? (
@@ -70,7 +70,7 @@ export function InspectCard({
           <X />
         </Button>
       </div>
-      <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-[11.5px]">
+      <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-caption">
         <dt className="text-muted-foreground">pos</dt>
         <dd className="truncate tabular-nums">{fmt(object.position)}</dd>
         <dt className="text-muted-foreground">scale</dt>
@@ -95,7 +95,7 @@ export function InspectCard({
         <label
           title="Recolor"
           aria-disabled={unsaveable || undefined}
-          className="relative flex h-12 aria-disabled:pointer-events-none aria-disabled:opacity-35 cursor-pointer flex-col items-center justify-center gap-1 rounded-md text-[11px] text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-within:ring-1 focus-within:ring-ember"
+          className="relative flex h-12 aria-disabled:pointer-events-none aria-disabled:opacity-35 cursor-pointer flex-col items-center justify-center gap-1 rounded-md text-caption text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-within:ring-1 focus-within:ring-ember"
         >
           <span className="size-4 rounded-[4px] ring-1 ring-border" style={{ background: object.color ?? "#e4663a" }} />
           Color
@@ -116,11 +116,11 @@ export function InspectCard({
         </CardAction>
       </div>
       {unsaveable ? (
-        <p className="mt-1.5 text-[11px] text-muted-foreground/80">This part has no name in the code, so edits here can’t be saved. Ask Smith to change it.</p>
+        <p className="mt-1.5 text-caption text-muted-foreground/80">This part has no name in the code, so edits here can’t be saved. Ask Smith to change it.</p>
       ) : instanced ? (
-        <p className="mt-1.5 text-[11px] text-muted-foreground/80">Drawn as one batch: change its size in Tweak or ask Smith.</p>
+        <p className="mt-1.5 text-caption text-muted-foreground/80">Drawn as one batch: change its size in Tweak or ask Smith.</p>
       ) : (
-        object.count > 1 && <p className="mt-1.5 text-[11px] text-muted-foreground/80">Size, color and hide apply to every {object.name}.</p>
+        object.count > 1 && <p className="mt-1.5 text-caption text-muted-foreground/80">Size, color and hide apply to every {object.name}.</p>
       )}
       <form
         className="mt-3 flex items-center gap-1.5 rounded-lg border border-border bg-background/40 py-1 pr-1 pl-2.5 focus-within:border-ember/60"
@@ -137,7 +137,7 @@ export function InspectCard({
           aria-label="Ask Smith about this object"
           maxLength={2000}
           disabled={busy}
-          className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/70"
+          className="min-w-0 flex-1 bg-transparent text-ui outline-none placeholder:text-muted-foreground/70"
         />
         <Button type="submit" variant="ember" size="icon-sm" aria-label="Send to Smith" disabled={busy || !question.trim()}>
           <ArrowUp />
@@ -153,7 +153,7 @@ function CardAction({ label, onClick, disabled, children }: { label: string; onC
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex h-12 disabled:pointer-events-none disabled:opacity-35 flex-col items-center justify-center gap-1 rounded-md text-[11px] text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ember focus-visible:outline-none [&_svg]:size-4"
+      className="flex h-12 disabled:pointer-events-none disabled:opacity-35 flex-col items-center justify-center gap-1 rounded-md text-caption text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ember focus-visible:outline-none [&_svg]:size-4"
     >
       {children}
       {label}

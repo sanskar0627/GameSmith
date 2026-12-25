@@ -230,12 +230,12 @@ function WorkspaceView({
                 <TooltipTrigger
                   render={
                     <Badge
-                      variant="pixel"
-                      className="hidden cursor-default sm:inline-flex"
+                      variant="secondary"
+                      className="hidden h-6 cursor-default gap-1.5 px-2 text-caption font-normal text-muted-foreground sm:inline-flex"
                     />
                   }
                 >
-                  <Spark size={7} /> Demo agent
+                  <Spark size={7} /> Demo
                 </TooltipTrigger>
                 <TooltipContent>
                   This review page uses scripted responses.
@@ -294,13 +294,6 @@ function WorkspaceView({
               </TooltipTrigger>
               <TooltipContent>Edit code</TooltipContent>
             </Tooltip>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShareOpen(true)}
-            >
-              <Share2 data-icon="inline-start" /> Share
-            </Button>
             {!game.isDemo && (
               <Tooltip>
                 <TooltipTrigger
@@ -317,6 +310,14 @@ function WorkspaceView({
                 <TooltipContent>Players, leaderboards and stats</TooltipContent>
               </Tooltip>
             )}
+            <span aria-hidden className="mx-1 hidden h-4 w-px bg-border sm:block" />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShareOpen(true)}
+            >
+              <Share2 data-icon="inline-start" /> <span className="max-sm:sr-only">Share</span>
+            </Button>
             {!game.isDemo && (
               <Tooltip>
                 <TooltipTrigger

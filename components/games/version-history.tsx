@@ -104,7 +104,7 @@ export function VersionHistory({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
         <SheetHeader className="border-b border-hairline px-5 pt-5 pb-4">
-          <span className="label-pixel text-ember-text">Version history</span>
+          <span className="label-meta text-muted-foreground">Version history</span>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>
             Every build is saved. Restoring creates a new version, so nothing is
@@ -148,18 +148,18 @@ export function VersionHistory({
                     </span>
                     <div className="min-w-0 flex-1 pt-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="label-pixel text-ember-text">v{v.version}</span>
+                        <span className="font-mono text-caption text-muted-foreground">v{v.version}</span>
                         <span className="truncate text-sm font-medium">{v.label}</span>
                         {isCurrent && (
-                          <span className="label-pixel ml-auto rounded-sm border border-border px-1 py-0.5 text-muted-foreground">
-                            Current
+                          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
+                            <span className="size-1.5 rounded-[1px] bg-ember" /> Current
                           </span>
                         )}
                       </div>
                       {v.prompt && (
-                        <p className="mt-1 line-clamp-2 text-[13px] text-muted-foreground italic">&ldquo;{v.prompt}&rdquo;</p>
+                        <p className="mt-1 line-clamp-2 text-ui text-muted-foreground italic">&ldquo;{v.prompt}&rdquo;</p>
                       )}
-                      <p className="mt-1.5 text-[12px] text-muted-foreground">
+                      <p className="mt-1.5 text-caption text-muted-foreground">
                         {v.filesChanged} {v.filesChanged === 1 ? "file" : "files"} changed ·{" "}
                         <time dateTime={v.createdAt} suppressHydrationWarning>
                           {timeAgo(v.createdAt)}
@@ -261,7 +261,7 @@ function SaveVersionForm({ gameId, busy, onSaved }: { gameId: string; busy: bool
         maxLength={60}
         placeholder="Name this version (optional)"
         aria-label="Version name"
-        className="h-8 text-[13px]"
+        className="h-8 text-ui"
       />
       <Button type="submit" size="sm" variant="outline" disabled={saving || busy} className="h-8 shrink-0">
         {saving ? <PixelLoader size="sm" label="Saving" /> : <Save data-icon="inline-start" />}
@@ -294,10 +294,10 @@ function VersionChanges({ gameId, version, onView }: { gameId: string; version: 
     };
   }, [gameId, version]);
 
-  if (error) return <p className="mt-2 text-[12px] text-destructive">{error}</p>;
+  if (error) return <p className="mt-2 text-caption text-destructive">{error}</p>;
   if (!detail) {
     return (
-      <div className="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground">
+      <div className="mt-2 flex items-center gap-2 text-caption text-muted-foreground">
         <PixelLoader size="sm" label="Loading" /> Loading changes…
       </div>
     );
@@ -306,11 +306,11 @@ function VersionChanges({ gameId, version, onView }: { gameId: string; version: 
   return (
     <div className="mt-2 rounded-md border border-border bg-muted/30 p-2.5">
       {detail.diff ? (
-        <p className="label-pixel text-muted-foreground">
+        <p className="label-meta text-muted-foreground">
           Since v{detail.comparedTo}: {detail.diff.changed} changed · {detail.diff.added} added · {detail.diff.removed} removed
         </p>
       ) : (
-        <p className="label-pixel text-muted-foreground">First saved version</p>
+        <p className="label-meta text-muted-foreground">First saved version</p>
       )}
       {changes.length > 0 && (
         <ul className="mt-1.5 flex flex-col">
@@ -320,7 +320,7 @@ function VersionChanges({ gameId, version, onView }: { gameId: string; version: 
                 type="button"
                 disabled={f.status === "removed"}
                 onClick={() => onView(f.path)}
-                className="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left font-mono text-[12px] hover:bg-muted disabled:hover:bg-transparent"
+                className="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left font-mono text-caption hover:bg-muted disabled:hover:bg-transparent"
               >
                 <span aria-hidden className={cn("w-3 shrink-0", STATUS_STYLE[f.status])}>
                   {STATUS_MARK[f.status]}
@@ -340,7 +340,7 @@ function VersionChanges({ gameId, version, onView }: { gameId: string; version: 
       <button
         type="button"
         onClick={() => setShowAll((s) => !s)}
-        className="mt-2 inline-flex items-center gap-1 text-[12px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        className="mt-2 inline-flex items-center gap-1 text-caption text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
         <Eye className="size-3" /> {showAll ? "Hide files" : `All ${detail.files.length} files`}
       </button>
@@ -351,7 +351,7 @@ function VersionChanges({ gameId, version, onView }: { gameId: string; version: 
               <button
                 type="button"
                 onClick={() => onView(f.path)}
-                className="w-full truncate rounded px-1 py-0.5 text-left font-mono text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="w-full truncate rounded px-1 py-0.5 text-left font-mono text-caption text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 {f.path}
               </button>
@@ -381,9 +381,9 @@ function FileViewer({ gameId, version, path, onBack }: { gameId: string; version
         <Button variant="ghost" size="icon-sm" aria-label="Back to versions" onClick={onBack} className="text-muted-foreground">
           <ArrowLeft />
         </Button>
-        <span className="label-pixel text-ember-text">v{version}</span>
-        <span className="truncate font-mono text-[12.5px]">{path}</span>
-        <span className="label-pixel ml-auto text-muted-foreground">Read only</span>
+        <span className="font-mono text-caption text-muted-foreground">v{version}</span>
+        <span className="truncate font-mono text-ui">{path}</span>
+        <span className="ml-auto text-caption text-muted-foreground">Read only</span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto bg-card">
         {!state && (
@@ -393,7 +393,7 @@ function FileViewer({ gameId, version, path, onBack }: { gameId: string; version
         )}
         {state && "error" in state && <p className="p-4 text-sm text-destructive">{state.error}</p>}
         {state && "text" in state && (
-          <pre className="p-4 font-mono text-[12.5px] leading-relaxed whitespace-pre">
+          <pre className="p-4 font-mono text-ui leading-relaxed whitespace-pre">
             {state.text ?? "Not a text file. Images and sounds can’t be shown here."}
           </pre>
         )}

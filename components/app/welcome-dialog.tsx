@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Spark } from "@/components/brand/spark";
 import { DitherField } from "@/components/dither/dither-field";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -43,15 +42,12 @@ export function WelcomeDialog() {
           <DitherField scene="dawn" seed={4} pixel={3} palette={["--dither-ink", "--color-ember-900", "--ember", "--color-ember-200"]} />
         </div>
         <div className="px-6 pt-5 pb-6">
-          <span className="label-pixel flex items-center gap-1.5 text-ember-text">
-            <Spark size={7} /> Welcome
-          </span>
-          <DialogTitle className="mt-2 text-display-md!">Welcome to the forge.</DialogTitle>
+          <DialogTitle className="text-display-md!">Welcome to the forge.</DialogTitle>
           <DialogDescription className="mt-1">Here&rsquo;s how a game gets made here.</DialogDescription>
           <ol className="mt-5 flex flex-col gap-3.5">
             {STEPS.map((s, i) => (
               <li key={s.title} className="flex gap-3">
-                <span className="grid size-6 shrink-0 place-items-center rounded-sm border border-border font-pixel text-[11px] text-ember-text">
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-caption font-medium tabular-nums">
                   {i + 1}
                 </span>
                 <span className="text-sm">

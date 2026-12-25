@@ -30,7 +30,7 @@ export function UsageSettings({ report, hasKeys }: { report: UsageReport; hasKey
         description="What Smith used to build your games: tokens, the cost on your own keys, and sparks."
       >
         <div className="mb-4 flex items-center justify-between gap-3">
-          <span className="label-pixel text-muted-foreground">Last {report.days} days</span>
+          <span className="label-meta text-muted-foreground">Last {report.days} days</span>
           <nav aria-label="Time range" className="flex gap-1 rounded-md border border-border p-0.5">
             {RANGES.map((days) => (
               <Link
@@ -39,7 +39,7 @@ export function UsageSettings({ report, hasKeys }: { report: UsageReport; hasKey
                 aria-current={report.days === days ? "page" : undefined}
                 scroll={false}
                 className={cn(
-                  "rounded-sm px-2 py-0.5 font-pixel text-micro tracking-[0.08em] uppercase transition-colors",
+                  "rounded-md px-2 py-0.5 text-caption font-medium transition-colors",
                   report.days === days ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -54,7 +54,6 @@ export function UsageSettings({ report, hasKeys }: { report: UsageReport; hasKey
             label="On your keys"
             value={formatUsd(t.byokCostMicroUsd)}
             hint={`${fmt(t.byokRuns)} ${t.byokRuns === 1 ? "run" : "runs"}, estimated at list price`}
-            accent
           />
           <Tile
             label="Sparks spent"
@@ -75,8 +74,8 @@ export function UsageSettings({ report, hasKeys }: { report: UsageReport; hasKey
 
         <div className="mt-6 rounded-xl border border-border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="label-pixel text-muted-foreground">By day</span>
-            <div role="radiogroup" aria-label="Chart metric" className="flex gap-3 text-[13px]">
+            <span className="label-meta text-muted-foreground">By day</span>
+            <div role="radiogroup" aria-label="Chart metric" className="flex gap-3 text-ui">
               {(["byok", "sparks"] as const).map((m) => (
                 <button
                   key={m}
@@ -99,7 +98,7 @@ export function UsageSettings({ report, hasKeys }: { report: UsageReport; hasKey
             </div>
           </div>
           {empty ? (
-            <p className="py-12 text-center text-[13px] text-muted-foreground">
+            <p className="py-12 text-center text-ui text-muted-foreground">
               No runs in this range yet. Usage shows up here after Smith works on a game.
             </p>
           ) : (
@@ -110,10 +109,10 @@ export function UsageSettings({ report, hasKeys }: { report: UsageReport; hasKey
 
       <SettingsSection title="By model" description="Tokens and cost per model in this range.">
         {report.byModel.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nothing yet.</p>
+          <p className="text-ui text-muted-foreground">Nothing yet.</p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
-            <table className="w-full min-w-[34rem] text-[13px]">
+            <table className="w-full min-w-[34rem] text-ui">
               <thead>
                 <tr className="border-b border-hairline text-left text-muted-foreground">
                   <th scope="col" className="px-4 py-2.5 font-normal">Model</th>
@@ -145,11 +144,11 @@ export function UsageSettings({ report, hasKeys }: { report: UsageReport; hasKey
 
       <SettingsSection title="By game" description="Where the work went.">
         {report.byGame.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nothing yet.</p>
+          <p className="text-ui text-muted-foreground">Nothing yet.</p>
         ) : (
           <ByGame rows={report.byGame} />
         )}
-        <p className="mt-6 max-w-lg text-[12px] text-muted-foreground">
+        <p className="mt-6 max-w-lg text-caption text-muted-foreground">
           Costs on your keys are estimates at each provider&rsquo;s list price (OpenRouter&rsquo;s own figure when it
           sends one). Your provider&rsquo;s invoice is the final word.
         </p>
@@ -158,12 +157,12 @@ export function UsageSettings({ report, hasKeys }: { report: UsageReport; hasKey
   );
 }
 
-function Tile({ label, value, hint, accent }: { label: string; value: string; hint: string; accent?: boolean }) {
+function Tile({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4">
-      <dt className="label-pixel text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-2 font-pixel text-3xl tabular-nums", accent && "text-ember-text")}>{value}</dd>
-      <dd className="mt-1 text-[12px] text-muted-foreground">{hint}</dd>
+      <dt className="label-meta text-muted-foreground">{label}</dt>
+      <dd className={cn("mt-2 font-pixel text-3xl tabular-nums")}>{value}</dd>
+      <dd className="mt-1 text-caption text-muted-foreground">{hint}</dd>
     </div>
   );
 }
@@ -174,7 +173,7 @@ function ByGame({ rows }: { rows: UsageReport["byGame"] }) {
   return (
     <ul className="flex flex-col gap-2.5">
       {rows.map((g) => (
-        <li key={g.gameId ?? "deleted"} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 text-[13px]">
+        <li key={g.gameId ?? "deleted"} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 text-ui">
           {g.gameId ? (
             <Link href={`/g/${g.gameId}`} className="truncate hover:underline">
               {g.title}
@@ -185,7 +184,7 @@ function ByGame({ rows }: { rows: UsageReport["byGame"] }) {
           <span className="h-1.5 overflow-hidden rounded-[1px] bg-muted">
             <span className="block h-full bg-ember/80" style={{ width: `${(value(g) / max) * 100}%` }} />
           </span>
-          <span className="font-pixel text-[12px] text-muted-foreground tabular-nums">
+          <span className="text-caption text-muted-foreground tabular-nums">
             {[g.byokCostMicroUsd > 0 ? formatUsd(g.byokCostMicroUsd) : null, g.sparks > 0 ? `${fmt(g.sparks)} sparks` : null]
               .filter(Boolean)
               .join(" · ") || "–"}

@@ -69,10 +69,10 @@ export function TweakPanel({
   return (
     <aside aria-label="Tweak panel" className={cn("flex min-h-0 flex-col bg-night text-foreground", className)}>
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline pr-1.5 pl-3">
-        <SlidersHorizontal className="size-3.5 text-ember-text" />
-        <span className="label-pixel">Tweak</span>
+        <SlidersHorizontal className="size-3.5 text-muted-foreground" />
+        <span className="text-ui font-medium">Tweak</span>
         {tweaks.dirty > 0 && (
-          <span className="rounded-sm bg-ember/15 px-1.5 py-0.5 text-[11px] font-medium text-ember-text">{tweaks.dirty} unsaved</span>
+          <span className="rounded-sm bg-ember/15 px-1.5 py-0.5 text-caption font-medium text-ember-text">{tweaks.dirty} unsaved</span>
         )}
         <Button variant="ghost" size="icon-sm" aria-label="Close tweak panel" className="ml-auto text-muted-foreground" onClick={onClose}>
           <X />
@@ -90,7 +90,7 @@ export function TweakPanel({
               className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground/70"
             />
           </label>
-          {!live && <p className="mt-2 text-[12px] text-muted-foreground">The preview isn’t listening yet. Changes show after you save.</p>}
+          {!live && <p className="mt-2 text-caption text-muted-foreground">The preview isn’t listening yet. Changes show after you save.</p>}
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -126,12 +126,12 @@ export function TweakPanel({
                     type="button"
                     onClick={() => toggle(key)}
                     aria-expanded={open}
-                    className="flex h-8 w-full items-center gap-2 rounded-md px-1.5 text-left text-[13px] font-medium hover:bg-muted/50"
+                    className="flex h-8 w-full items-center gap-2 rounded-md px-1.5 text-left text-ui font-medium hover:bg-muted/50"
                   >
                     <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform", !open && "-rotate-90")} />
                     {group}
                     {changedHere > 0 && <span className="size-1.5 rounded-[1px] bg-ember" aria-label={`${changedHere} changed`} />}
-                    <span className="ml-auto text-[11px] font-normal text-muted-foreground/70">{items.length}</span>
+                    <span className="ml-auto text-caption font-normal text-muted-foreground/70">{items.length}</span>
                   </button>
                   {open && (
                     <div className="flex flex-col gap-3 px-1.5 pt-1 pb-3">
@@ -155,7 +155,7 @@ export function TweakPanel({
       </div>
       <div className="flex shrink-0 flex-col gap-2 border-t border-hairline p-3">
         {tweaks.objectCount > 0 && (
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             Plus changes to {tweaks.objectCount} {tweaks.objectCount === 1 ? "object" : "objects"} from the inspector.
           </p>
         )}
@@ -170,7 +170,7 @@ export function TweakPanel({
             {tweaks.saving ? <PixelLoader size="sm" /> : null} Save
           </Button>
         </div>
-        <p className="text-[11px] text-muted-foreground/80">
+        <p className="text-caption text-muted-foreground/80">
           {busy ? "Smith is working. Save when it’s done." : "Saving writes the code and makes a version. No sparks used."}
         </p>
       </div>
@@ -182,7 +182,7 @@ function Row({ tunable, changed, onReset, children, inline }: { tunable: Tunable
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex min-h-5 items-center gap-1.5">
-        <span className="truncate text-[12.5px] text-foreground/90" title={tunable.path.join(".")}>
+        <span className="truncate text-ui text-foreground/90" title={tunable.path.join(".")}>
           {tunable.label}
         </span>
         {changed && (
@@ -263,7 +263,7 @@ function Control({
                 aria-checked={value === option}
                 onClick={() => onChange(option)}
                 className={cn(
-                  "h-7 flex-1 truncate rounded-[5px] px-2 text-[12px] font-medium transition-colors",
+                  "h-7 flex-1 truncate rounded-[5px] px-2 text-caption font-medium transition-colors",
                   value === option ? "bg-ember text-ink" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -310,7 +310,7 @@ function NumberControl({ tunable, value, changed, onChange, onReset }: { tunable
             if (e.key === "Enter") commit();
             if (e.key === "Escape") setDraft(null);
           }}
-          className="h-6 w-16 rounded-[5px] border border-transparent bg-background/40 px-1.5 text-right font-mono text-[12px] tabular-nums outline-none hover:border-border focus:border-ember/60"
+          className="h-6 w-16 rounded-[5px] border border-transparent bg-background/40 px-1.5 text-right font-mono text-caption tabular-nums outline-none hover:border-border focus:border-ember/60"
         />
       }
     >
@@ -333,7 +333,7 @@ function NumberControl({ tunable, value, changed, onChange, onReset }: { tunable
 function ColorSwatch({ label, value, onChange, withHex }: { label: string; value: string; onChange: (v: TunableValue) => void; withHex?: boolean }) {
   return (
     <span className="flex items-center gap-1.5">
-      {withHex && <span className="font-mono text-[11.5px] text-muted-foreground uppercase">{value}</span>}
+      {withHex && <span className="font-mono text-caption text-muted-foreground uppercase">{value}</span>}
       <label
         className="relative size-6 cursor-pointer overflow-hidden rounded-[5px] ring-1 ring-border focus-within:ring-ember"
         style={{ background: value }}
@@ -368,7 +368,7 @@ function TextField({ value, label, onCommit }: { value: string; label: string; o
         if (e.key === "Enter") commit();
         if (e.key === "Escape") setDraft(null);
       }}
-      className="h-8 w-full rounded-md border border-border bg-background/40 px-2 text-[13px] outline-none focus:border-ember/60"
+      className="h-8 w-full rounded-md border border-border bg-background/40 px-2 text-ui outline-none focus:border-ember/60"
     />
   );
 }

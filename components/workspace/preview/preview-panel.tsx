@@ -241,10 +241,10 @@ export function PreviewPanel({
       </div>
 
       <div className="relative flex min-h-0 flex-1">
-      <div className="min-h-0 min-w-0 flex-1 p-2 sm:p-3">
+      <div className="min-h-0 min-w-0 flex-1 p-2">
         <div
           ref={stageRef}
-          className={cn("relative isolate size-full overflow-hidden rounded-xl bg-night ring-1 ring-border", inspecting && "ring-2 ring-ember/70")}
+          className={cn("relative isolate size-full overflow-hidden rounded-xl bg-night ring-1 ring-hairline", inspecting && "ring-2 ring-ember/70")}
         >
           {playableVersion !== undefined && !frameSrc && <StartingStage problem={problem} asleep={asleep} onWake={onWake} />}
           {playableVersion !== undefined && frameSrc && (
@@ -274,7 +274,7 @@ export function PreviewPanel({
           )}
           {build.status === "ready" && !inspecting && <PlayHint />}
           {inspecting && !selection && (
-            <div className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-md bg-night/85 px-2.5 py-1 text-[12px] text-foreground backdrop-blur">
+            <div className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-md bg-night/85 px-2.5 py-1 text-caption text-foreground backdrop-blur">
               <Crosshair className="size-3.5 text-ember-text" /> Click anything in the game · Esc to stop
             </div>
           )}
@@ -296,7 +296,7 @@ export function PreviewPanel({
             />
           )}
           {inspecting && tweaks.objectCount > 0 && !tweakOpen && (
-            <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5 rounded-lg border border-border bg-night/95 p-1 pl-2.5 text-[12px] shadow-float">
+            <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5 rounded-lg border border-border bg-night/95 p-1 pl-2.5 text-caption shadow-float">
               {tweaks.objectCount} unsaved
               <Button variant="ghost" size="xs" onClick={() => setReloadKey((k) => k + 1)}>
                 Discard
@@ -332,26 +332,29 @@ function ToolbarButton({
 }
 
 function StatusChip({ build }: { build: BuildState }) {
-  const base = "label-pixel flex items-center gap-1.5 rounded-sm border px-1.5 py-1";
+  const base = "flex items-center gap-1.5 px-1 text-caption font-medium";
   switch (build.status) {
     case "empty":
-      return <span className={cn(base, "border-border text-muted-foreground")}>No build yet</span>;
+      return <span className={cn(base, "text-muted-foreground")}>No build yet</span>;
     case "building":
       return (
-        <span className={cn(base, "border-ember/40 text-ember-text")}>
-          <PixelLoader size="sm" /> Building v{build.version}
+        <span className={cn(base, "text-foreground")}>
+          <PixelLoader size="sm" /> Building
+          <span className="font-normal text-muted-foreground">v{build.version}</span>
         </span>
       );
     case "ready":
       return (
-        <span className={cn(base, "border-border text-foreground")}>
-          <span className="size-1.5 rounded-[1px] bg-ember" /> v{build.version} · Live
+        <span className={cn(base, "text-foreground")}>
+          <span className="size-1.5 rounded-[1px] bg-ember" /> Live
+          <span className="font-normal text-muted-foreground">v{build.version}</span>
         </span>
       );
     case "crashed":
       return (
-        <span className={cn(base, "border-destructive/40 text-destructive")}>
-          <TriangleAlert className="size-3" /> v{build.version} · Crashed
+        <span className={cn(base, "text-destructive")}>
+          <TriangleAlert className="size-3.5" /> Crashed
+          <span className="font-normal text-muted-foreground">v{build.version}</span>
         </span>
       );
   }
@@ -360,10 +363,10 @@ function StatusChip({ build }: { build: BuildState }) {
 function EmptyStage({ editHref }: { editHref?: string }) {
   return (
     <div className="absolute inset-0 grid place-items-center">
-      <div className="absolute inset-0 opacity-80">
+      <div className="absolute inset-0 opacity-45">
         <DitherField scene="glow" pixel={4} palette={["--color-night", "--color-ember-900", "--ember"]} bias={-0.3} />
       </div>
-      <div className="relative mx-6 max-w-xs rounded-lg bg-night/90 px-6 py-5 text-center backdrop-blur-sm">
+      <div className="relative mx-6 max-w-xs rounded-xl bg-night/75 px-6 py-5 text-center backdrop-blur-sm">
         <p className="font-display text-display-sm">Your game appears here.</p>
         <p className="mt-2 text-sm text-muted-foreground">Describe it in the chat. Smith will ask what matters, then build.</p>
         {editHref && (
@@ -383,7 +386,7 @@ function Steps({ steps }: { steps: BuildStep[] }) {
         <li
           key={s.label}
           className={cn(
-            "flex items-center gap-2.5 text-[13px]",
+            "flex items-center gap-2.5 text-ui",
             s.state === "pending" && "text-muted-foreground/60",
             s.state === "done" && "text-muted-foreground",
           )}
@@ -433,7 +436,7 @@ function Rebuild({ steps, version }: { steps: BuildStep[]; version: number }) {
   return (
     <div className="absolute inset-x-0 top-0">
       <DitherProgress className="h-1 bg-transparent" label="Rebuild progress" />
-      <div className="m-3 inline-flex items-center gap-2 rounded-md border border-border bg-night/90 px-2.5 py-1.5 text-[13px] backdrop-blur">
+      <div className="m-3 inline-flex items-center gap-2 rounded-md border border-border bg-night/90 px-2.5 py-1.5 text-ui backdrop-blur">
         <PixelLoader size="sm" /> {active} · v{version}
       </div>
     </div>
@@ -443,12 +446,12 @@ function Rebuild({ steps, version }: { steps: BuildStep[]; version: number }) {
 function CrashOverlay({ error, onFix, onReload }: { error: { message: string; stack?: string }; onFix: () => void; onReload: () => void }) {
   return (
     <div className="absolute inset-0 grid place-items-center bg-night/70 p-4 backdrop-blur-[2px]">
-      <div role="alert" className="w-full max-w-md rounded-xl border border-destructive/40 bg-night/95 p-5 shadow-float">
-        <p className="label-pixel flex items-center gap-2 text-destructive">
+      <div role="alert" className="w-full max-w-md rounded-xl border border-destructive/30 bg-night/95 p-5 shadow-overlay">
+        <p className="label-meta flex items-center gap-2 text-destructive">
           <TriangleAlert className="size-3.5" /> Runtime error
         </p>
         <p className="mt-3 font-display text-display-sm">The game crashed.</p>
-        <pre tabIndex={0} aria-label="Error details" className="mt-3 max-h-36 overflow-auto rounded-md bg-background/70 p-3 font-mono text-[12px] leading-relaxed text-muted-foreground">
+        <pre tabIndex={0} aria-label="Error details" className="mt-3 max-h-36 overflow-auto rounded-md bg-background/70 p-3 font-mono text-caption leading-relaxed text-muted-foreground">
           {error.message}
           {error.stack ? `\n  ${error.stack.replaceAll("\n", "\n  ")}` : ""}
         </pre>
@@ -495,7 +498,7 @@ function StartingStage({ problem, asleep, onWake }: { problem?: string | null; a
 
 function PlayHint() {
   return (
-    <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 animate-hint-out items-center gap-1.5 rounded-md bg-night/80 px-2 py-1 text-[12px] text-muted-foreground backdrop-blur">
+    <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 animate-hint-out items-center gap-1.5 rounded-md bg-night/80 px-2 py-1 text-caption text-muted-foreground backdrop-blur">
       <MousePointerClick className="size-3.5" /> Click the game to play
     </div>
   );

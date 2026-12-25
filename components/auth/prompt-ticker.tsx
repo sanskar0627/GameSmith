@@ -66,7 +66,7 @@ export function PromptTicker({ className }: { className?: string }) {
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
-      <span className="label-pixel text-muted-foreground">Try describing</span>
+      <span className="label-meta text-muted-foreground">Try describing</span>
       <p aria-hidden className="min-h-[3.4em] font-display text-display-sm text-foreground italic">
         &ldquo;{text}
         <span className="ml-0.5 inline-block h-[0.8em] w-[0.45em] translate-y-[0.08em] animate-caret bg-ember align-baseline" />

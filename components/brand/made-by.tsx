@@ -13,7 +13,7 @@ export function MadeBy({
   return (
     <div
       className={cn(
-        "flex text-[13px] text-muted-foreground",
+        "flex text-ui text-muted-foreground",
         layout === "stack" ? "flex-col gap-2" : "flex-wrap items-center justify-between gap-x-4 gap-y-1",
         className,
       )}

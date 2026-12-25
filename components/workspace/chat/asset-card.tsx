@@ -36,19 +36,19 @@ export function AssetBlock({ part }: { part: AssetPart }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2 text-sm">
-          <span className="label-pixel text-ember-text">{LABELS[part.kind]}</span>
+          <span className="text-caption text-muted-foreground">{LABELS[part.kind]}</span>
           <span className="truncate font-medium">{part.name}</span>
         </p>
-        <p className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground italic">&ldquo;{part.prompt}&rdquo;</p>
+        <p className="mt-0.5 line-clamp-2 text-caption text-muted-foreground italic">&ldquo;{part.prompt}&rdquo;</p>
         {part.state === "done" && part.path && (
           <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
             {part.path.replace(/^public/, "")}
             {part.facts?.length ? ` · ${part.facts.join(" · ")}` : ""}
           </p>
         )}
-        {part.state === "error" && part.error && <p className="mt-1 text-[12px] text-destructive">{part.error}</p>}
+        {part.state === "error" && part.error && <p className="mt-1 text-caption text-destructive">{part.error}</p>}
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-1 text-[12px] text-muted-foreground">
+      <div className="flex shrink-0 flex-col items-end gap-1 text-caption text-muted-foreground">
         {part.state === "running" ? (
           <span className="flex items-center gap-1.5">
             <PixelLoader size="sm" label={STEPS[part.step ?? "queued"]} />

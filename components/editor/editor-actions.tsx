@@ -65,13 +65,13 @@ export function EditorActions({ gameId }: { gameId: string }) {
           <DropdownMenuItem render={<a href={downloadUrl(gameId)} download />}>
             <span className="flex flex-col">
               <span>Source code</span>
-              <span className="text-[12px] text-muted-foreground">Edit it anywhere with Vite</span>
+              <span className="text-caption text-muted-foreground">Edit it anywhere with Vite</span>
             </span>
           </DropdownMenuItem>
           <DropdownMenuItem render={<a href={playableDownloadUrl(gameId)} download />}>
             <span className="flex flex-col">
               <span>Playable build</span>
-              <span className="text-[12px] text-muted-foreground">Upload to any static host</span>
+              <span className="text-caption text-muted-foreground">Upload to any static host</span>
             </span>
           </DropdownMenuItem>
         </DropdownMenuContent>

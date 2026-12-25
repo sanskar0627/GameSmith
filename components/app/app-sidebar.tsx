@@ -52,7 +52,7 @@ export function AppSidebar({ games, sparks }: { games: GameSummary[]; sparks: { 
                 tooltip="New game"
                 isActive={pathname === "/new"}
                 render={<Link href="/new" />}
-                className="h-9 border border-sidebar-border bg-background/70 font-medium hover:bg-sidebar-accent data-active:border-ember/40 data-active:bg-sidebar-accent group-data-[collapsible=icon]:size-8!"
+                className="h-9 border border-sidebar-border bg-background/70 font-medium hover:bg-sidebar-accent data-active:border-foreground/20 data-active:bg-sidebar-accent group-data-[collapsible=icon]:size-8!"
               >
                 <Plus className="text-ember-text" />
                 <span className="group-data-[collapsible=icon]:hidden">New game</span>
@@ -83,7 +83,7 @@ export function AppSidebar({ games, sparks }: { games: GameSummary[]; sparks: { 
           </SidebarGroup>
 
           <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-            <SidebarGroupLabel className="label-pixel text-muted-foreground">Recent</SidebarGroupLabel>
+            <SidebarGroupLabel className="label-meta text-muted-foreground">Recent</SidebarGroupLabel>
             <SidebarGroupContent>
               {games.length > 0 ? (
                 <SidebarMenu>
@@ -92,7 +92,7 @@ export function AppSidebar({ games, sparks }: { games: GameSummary[]; sparks: { 
                   ))}
                 </SidebarMenu>
               ) : (
-                <p className="px-2 py-1.5 text-[13px] leading-relaxed text-muted-foreground">
+                <p className="px-2 py-1.5 text-ui leading-relaxed text-muted-foreground">
                   Games you forge will show up here.
                 </p>
               )}

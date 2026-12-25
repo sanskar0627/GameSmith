@@ -23,7 +23,7 @@ export default async function NewGamePage({ searchParams }: { searchParams: Prom
           <h2 className="mt-5 font-display text-display-md sm:text-display-lg">
             What should we <em className="text-ember-text">forge?</em>
           </h2>
-          <p className="mt-3 mb-8 max-w-md text-[15px] text-muted-foreground">
+          <p className="mt-3 mb-8 max-w-md text-body text-muted-foreground">
             Describe the world, the goal, and what makes it hard. You can change anything after.
           </p>
           <NewGameComposer initialPrompt={initial} models={models} initialModel={pickInitialModel(models)} />

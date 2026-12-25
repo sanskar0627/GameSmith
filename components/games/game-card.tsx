@@ -33,33 +33,32 @@ export function GameCard({
   onAction: (a: GameAction, game: GameCardData) => void;
 }) {
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-[border-color,translate] duration-200 ease-forge hover:-translate-y-0.5 hover:border-foreground/20 focus-within:border-ember/50">
+    <article className="group relative flex flex-col">
       <Link
         href={`/g/${game.id}`}
         className="absolute inset-0 z-0 rounded-xl"
         aria-label={`Open ${game.title}`}
       />
-      <div className="pointer-events-none relative aspect-[16/10]">
+      <div className="pointer-events-none relative aspect-[16/10] overflow-hidden rounded-xl ring-1 ring-border transition-[box-shadow,translate] duration-200 ease-forge group-hover:-translate-y-0.5 group-hover:shadow-float">
         <GameCover
           title={game.title}
           thumbnailUrl={game.thumbnailUrl}
           seed={game.coverSeed}
           className="absolute inset-0"
         />
-        <GameStatusChip
-          status={game.status}
-          version={game.version || undefined}
-          className="absolute top-2.5 left-2.5"
-        />
+        {game.status !== "ready" && (
+          <GameStatusChip status={game.status} className="absolute top-2.5 left-2.5" />
+        )}
       </div>
-      <div className="flex items-start gap-2 px-3.5 pt-3 pb-3.5">
+      <div className="flex items-start gap-2 pt-3">
         <div className="pointer-events-none min-w-0 flex-1">
-          <h3 className="truncate text-[15px] font-medium">{game.title}</h3>
-          <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+          <h3 className="truncate text-sm font-medium">{game.title}</h3>
+          <p className="mt-0.5 line-clamp-1 text-ui text-muted-foreground">
             {game.pitch}
           </p>
-          <p className="label-pixel mt-2.5 text-muted-foreground">
-            {game.genre && <>{game.genre} · </>}
+          <p className="mt-1 text-caption text-muted-foreground/80">
+            {game.genre && <span className="capitalize">{game.genre} · </span>}
+            {game.version ? <>v{game.version} · </> : null}
             <time dateTime={game.updatedAt} suppressHydrationWarning>
               {timeAgo(game.updatedAt)}
             </time>
@@ -72,7 +71,7 @@ export function GameCard({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`Actions for ${game.title}`}
-                className="relative z-10 -mr-1.5 text-muted-foreground"
+                className="relative z-10 -mt-1 -mr-1.5 text-muted-foreground opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:aria-expanded:opacity-100"
               />
             }
           >

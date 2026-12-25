@@ -63,8 +63,8 @@ export function AuthShell({ variant, children }: AuthShellProps) {
       <main id="main" className="grain flex flex-col bg-background px-5 py-8 sm:px-10 max-lg:squat:py-4 lg:px-6 lg:py-10 xl:px-10">
         <div className="relative z-10 mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-6">{children}</div>
         <footer className="relative z-10 mx-auto flex w-full max-w-sm items-center justify-between pt-6">
-          <span className="label-pixel text-muted-foreground">&copy; {new Date().getFullYear()} GameSmith</span>
-          <Link href="/" className="text-[13px] text-muted-foreground transition-colors hover:text-foreground">
+          <span className="text-caption text-muted-foreground">&copy; {new Date().getFullYear()} GameSmith</span>
+          <Link href="/" className="text-ui text-muted-foreground transition-colors hover:text-foreground">
             Back home
           </Link>
         </footer>

@@ -32,7 +32,7 @@ export default async function Home() {
           <h1 className="max-w-3xl font-display text-display-lg text-foreground sm:text-display-2xl">
             Describe a world. <em className="text-ember">We&rsquo;ll forge it.</em>
           </h1>
-          <p className="mt-6 max-w-md text-[15px] leading-relaxed text-bone-400">
+          <p className="mt-6 max-w-md text-body leading-relaxed text-bone-400">
             Type an idea. GameSmith designs it, builds it in real code, and hands you a playable 3D game you can keep shaping in
             conversation.
           </p>
@@ -47,16 +47,16 @@ export default async function Home() {
 
       <section id="how" className="scroll-mt-16 border-b border-hairline">
         <div className="mx-auto w-full max-w-6xl px-4 py-24 sm:px-8">
-          <p className="label-pixel text-ember-text">How it works</p>
+          <p className="label-pixel text-muted-foreground">How it works</p>
           <h2 className="mt-3 max-w-xl font-display text-display-md sm:text-display-lg">From one sentence to something you can play.</h2>
           <ol className="mt-12 grid gap-6 lg:grid-cols-3">
             <Step n={1} title="Describe" body="The world, the goal, what makes it hard. One sentence is enough to start.">
               <div className="rounded-lg border border-border bg-card p-3 shadow-float">
-                <p className="text-[13px] leading-relaxed text-muted-foreground">
+                <p className="text-ui leading-relaxed text-muted-foreground">
                   A knight crossing floating islands, collecting crystals before the sun sets.
                 </p>
                 <div className="mt-3 flex items-center justify-between">
-                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <span className="flex items-center gap-1 text-caption text-muted-foreground">
                     <Kbd>Enter</Kbd> to forge
                   </span>
                   <span className="grid size-7 place-items-center rounded-md bg-ember text-ember-foreground shadow-key">
@@ -67,17 +67,17 @@ export default async function Home() {
             </Step>
             <Step n={2} title="Shape" body="Smith asks what matters, then shows you a plan before writing a line of code.">
               <div className="rounded-lg border border-border bg-card p-3 shadow-float">
-                <span className="label-pixel flex items-center gap-1.5 text-ember-text">
-                  <Spark size={7} /> Game brief
+                <span className="label-meta flex items-center gap-1.5 text-muted-foreground">
+                  <Spark size={7} className="text-ember" /> Game brief
                 </span>
                 <p className="mt-1.5 font-display text-xl">Floating Islands</p>
-                <dl className="mt-2 grid grid-cols-2 gap-2 text-[12px]">
+                <dl className="mt-2 grid grid-cols-2 gap-2 text-caption">
                   <div>
-                    <dt className="label-pixel text-muted-foreground">Goal</dt>
+                    <dt className="label-meta text-muted-foreground">Goal</dt>
                     <dd className="mt-0.5">Reach the castle by sunset</dd>
                   </div>
                   <div>
-                    <dt className="label-pixel text-muted-foreground">Feel</dt>
+                    <dt className="label-meta text-muted-foreground">Feel</dt>
                     <dd className="mt-0.5">Calm, tense jumps</dd>
                   </div>
                 </dl>
@@ -89,7 +89,7 @@ export default async function Home() {
                   <GameCover title="Floating Islands" seed={10} className="absolute inset-0" />
                   <GameStatusChip status="ready" version={3} className="absolute top-2 left-2" />
                 </div>
-                <p className="px-3 py-2.5 text-[12px] text-muted-foreground">&ldquo;Make the sentinels faster&rdquo; → v3</p>
+                <p className="px-3 py-2.5 text-caption text-muted-foreground">&ldquo;Make the sentinels faster&rdquo; → v3</p>
               </div>
             </Step>
           </ol>
@@ -99,9 +99,9 @@ export default async function Home() {
       <section className="border-b border-hairline bg-surface">
         <div className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-24 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center">
           <div>
-            <p className="label-pixel text-ember-text">Not a demo reel</p>
+            <p className="label-pixel text-muted-foreground">Not a demo reel</p>
             <h2 className="mt-3 font-display text-display-md sm:text-display-lg">Real code you own.</h2>
-            <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted-foreground">
+            <p className="mt-4 max-w-md text-body leading-relaxed text-muted-foreground">
               Every game is a real three.js project built on a shared runtime. Smith edits the files you can read, so changes
               are targeted, not regenerated from scratch.
             </p>
@@ -113,7 +113,7 @@ export default async function Home() {
               ].map(({ icon: Icon, title, body }) => (
                 <li key={title} className="flex gap-3">
                   <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-card">
-                    <Icon className="size-4 text-ember-text" />
+                    <Icon className="size-4 text-muted-foreground" />
                   </span>
                   <span>
                     <span className="block font-medium">{title}</span>
@@ -125,14 +125,14 @@ export default async function Home() {
           </div>
           <figure className="overflow-hidden rounded-xl border border-border bg-card shadow-float">
             <figcaption className="flex items-center gap-2 border-b border-hairline px-4 py-2.5">
-              <span className="font-mono text-[12.5px]">src/main.ts</span>
-              <span className="label-pixel ml-auto text-muted-foreground">Written by Smith</span>
+              <span className="font-mono text-ui">src/main.ts</span>
+              <span className="ml-auto text-caption text-muted-foreground">Written by Smith</span>
             </figcaption>
             <pre
               tabIndex={0}
               role="region"
               aria-label="Example game source code"
-              className="overflow-x-auto px-4 py-4 font-mono text-[12.5px] leading-[1.7] text-foreground"
+              className="overflow-x-auto px-4 py-4 font-mono text-ui leading-[1.7] text-foreground"
             >
               <code>{snippet}</code>
             </pre>
@@ -145,7 +145,7 @@ export default async function Home() {
           <div className="mx-auto w-full max-w-6xl px-4 py-24 sm:px-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="label-pixel text-ember-text">Forged with GameSmith</p>
+                <p className="label-pixel text-muted-foreground">Forged with GameSmith</p>
                 <h2 className="mt-3 font-display text-display-md sm:text-display-lg">Play a few.</h2>
               </div>
               <p className="max-w-xs text-sm text-muted-foreground">Each one started as a single sentence.</p>
@@ -161,9 +161,9 @@ export default async function Home() {
                     <div className="px-4 py-3.5">
                       <p className="flex items-center justify-between font-medium">
                         {g.title}
-                        <span className="text-[13px] text-ember-text opacity-0 transition-opacity group-hover:opacity-100">Play →</span>
+                        <span className="text-ui text-ember-text opacity-0 transition-opacity group-hover:opacity-100">Play →</span>
                       </p>
-                      <p className="mt-0.5 line-clamp-2 text-[13px] text-muted-foreground">{g.pitch}</p>
+                      <p className="mt-0.5 line-clamp-2 text-ui text-muted-foreground">{g.pitch}</p>
                     </div>
                   </Link>
                 </li>
@@ -181,7 +181,7 @@ export default async function Home() {
           <h2 className="mx-auto max-w-2xl font-display text-display-md sm:text-display-xl">
             Your first world is <em className="text-ember">one sentence away.</em>
           </h2>
-          <ul className="mx-auto mt-6 flex max-w-md flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] text-bone-400">
+          <ul className="mx-auto mt-6 flex max-w-md flex-wrap justify-center gap-x-5 gap-y-2 text-ui text-bone-400">
             {["Free to start", "No game engine required", "Runs in the browser"].map((t) => (
               <li key={t} className="flex items-center gap-1.5">
                 <Check className="size-3.5 text-ember" /> {t}
@@ -201,7 +201,7 @@ export default async function Home() {
             <Link href="/architecture" className="text-sm text-bone-400 underline-offset-4 transition-colors hover:text-foreground hover:underline">
               How GameSmith works inside
             </Link>
-            <span className="label-pixel text-muted-foreground">&copy; {new Date().getFullYear()} GameSmith</span>
+            <span className="text-caption text-muted-foreground">&copy; {new Date().getFullYear()} GameSmith</span>
           </div>
         </footer>
       </section>
@@ -213,7 +213,7 @@ function Step({ n, title, body, children }: { n: number; title: string; body: st
   return (
     <li className="flex flex-col gap-5 rounded-xl border border-border bg-background p-5">
       <div className="flex items-start gap-3">
-        <span className="grid size-7 shrink-0 place-items-center rounded-sm border border-border font-pixel text-[12px] text-ember-text">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-caption font-medium text-foreground tabular-nums">
           {n}
         </span>
         <div>
