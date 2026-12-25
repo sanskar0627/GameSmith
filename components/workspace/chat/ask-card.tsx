@@ -38,7 +38,7 @@ export function AskCard({ part, onAnswer, disabled }: { part: AskPart; onAnswer:
         <p id={groupId} className="mt-2 font-display text-[1.375rem] leading-snug">
           {part.question}
         </p>
-        {part.hint && <p className="mt-1 text-[13px] text-muted-foreground">{part.hint}</p>}
+        {part.hint && <p className="mt-1 text-ui text-muted-foreground">{part.hint}</p>}
       </div>
       <div role="radiogroup" aria-labelledby={groupId} className="flex flex-col gap-1.5 px-3 pb-3">
         {part.options.map((o, i) => {
@@ -69,7 +69,7 @@ export function AskCard({ part, onAnswer, disabled }: { part: AskPart; onAnswer:
               </span>
               <span className="min-w-0">
                 <span className="block text-sm font-medium">{o.label}</span>
-                {o.description && <span className="block text-[13px] text-muted-foreground">{o.description}</span>}
+                {o.description && <span className="block text-ui text-muted-foreground">{o.description}</span>}
               </span>
             </button>
           );

@@ -184,11 +184,11 @@ function PortalGrid({ state, selected, onSelect }: { state: PortalsState; select
           >
             {active && <span aria-hidden className="absolute top-3 bottom-3 left-0 w-0.5 bg-ember" />}
             <span className="flex items-start justify-between gap-2">
-              <span className="text-[15px] font-medium">{meta.name}</span>
+              <span className="text-body font-medium">{meta.name}</span>
               <StatusPill status={card.status} />
             </span>
-            <span className="mt-1 text-[13px] text-muted-foreground">{meta.tagline}</span>
-            <span className="mt-auto flex flex-wrap gap-x-3 pt-3 text-[12px] text-muted-foreground">
+            <span className="mt-1 text-ui text-muted-foreground">{meta.tagline}</span>
+            <span className="mt-auto flex flex-wrap gap-x-3 pt-3 text-caption text-muted-foreground">
               {card.blocking > 0 && <span className="text-destructive">{card.blocking} to fix</span>}
               {warn > 0 && <span>{warn} worth a look</span>}
               {card.packageBytes !== null && <span>{formatBytes(card.packageBytes)} package</span>}
@@ -252,7 +252,7 @@ function PortalDetail({ state, card, act, pending }: { state: PortalsState; card
             </li>
           ))}
         </ol>
-        <a href={meta.submitUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 text-[13px] text-ember-text underline-offset-4 hover:underline">
+        <a href={meta.submitUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 text-ui text-ember-text underline-offset-4 hover:underline">
           Open {meta.name} <ExternalLink className="size-3.5" />
         </a>
       </Panel>
@@ -289,7 +289,7 @@ function ChecklistPanel({ checks }: { checks: PortalCheck[] }) {
                   {CHECK_ICON[c.status]}
                   <div className="min-w-0 flex-1">
                     <p className={cn("text-sm", c.status === "pass" && "text-muted-foreground")}>{c.label}</p>
-                    {c.detail && <p className="text-[13px] break-words text-muted-foreground">{c.detail}</p>}
+                    {c.detail && <p className="text-ui break-words text-muted-foreground">{c.detail}</p>}
                   </div>
                 </li>
               ))}
@@ -334,7 +334,7 @@ function SettingField({
         <label htmlFor={id} className="text-sm font-medium">
           {label}
         </label>
-        <p className="text-[13px] text-muted-foreground">{hint}</p>
+        <p className="text-ui text-muted-foreground">{hint}</p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input id={id} value={value} placeholder={placeholder} inputMode={inputMode} maxLength={64} onChange={(e) => setValue(e.target.value)} className="font-mono" />
           <Button type="submit" variant="outline" disabled={pending || value === (state.settings[field] ?? "")}>
@@ -421,7 +421,7 @@ function ItchPanel({ state, act, pending }: { state: PortalsState; act: Act; pen
             <Button disabled={!canUpload || pending} onClick={() => void act(() => uploadToItchAction(state.gameId), (s) => s, "Upload started")}>
               <Upload data-icon="inline-start" /> {card.status === "uploading" ? "Uploading" : "Upload to itch.io"}
             </Button>
-            {state.published && <span className="text-[13px] text-muted-foreground">Sends version {state.published.version} as v{state.published.version}.</span>}
+            {state.published && <span className="text-ui text-muted-foreground">Sends version {state.published.version} as v{state.published.version}.</span>}
           </div>
         </div>
       ) : (
@@ -443,7 +443,7 @@ function ItchPanel({ state, act, pending }: { state: PortalsState; act: Act; pen
           <label htmlFor="itch-key" className="text-sm font-medium">
             API key
           </label>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-ui text-muted-foreground">
             itch.io, Settings, API keys, Generate new API key. It&apos;s stored encrypted and never shown again.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -457,7 +457,7 @@ function ItchPanel({ state, act, pending }: { state: PortalsState; act: Act; pen
       {releases.length > 0 && (
         <ul className="mt-4 divide-y divide-hairline border-t border-hairline">
           {releases.slice(0, 4).map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13px]">
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-ui">
               <span className="min-w-0 font-mono break-all">
                 v{r.version} to {r.target}
               </span>
@@ -505,15 +505,15 @@ function OnlineFeatures({ state, act, pending }: { state: PortalsState; act: Act
             <li key={preset.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
               <div className="min-w-0 flex-1 basis-60">
                 <p className="text-sm font-medium">{preset.label}</p>
-                {preset.origins.length > 0 && <p className="font-mono text-[12px] break-all text-muted-foreground">{preset.origins.join(", ")}</p>}
-                <p className="text-[13px] text-muted-foreground">{preset.note}</p>
+                {preset.origins.length > 0 && <p className="font-mono text-caption break-all text-muted-foreground">{preset.origins.join(", ")}</p>}
+                <p className="text-ui text-muted-foreground">{preset.note}</p>
               </div>
               {preset.kind === "blocked" ? (
-                <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5 text-ui text-muted-foreground">
                   <Ban className="size-3.5" aria-hidden /> Device only
                 </span>
               ) : preset.kind === "own-host" ? (
-                <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5 text-ui text-muted-foreground">
                   <Globe className="size-3.5" aria-hidden /> Add your address below
                 </span>
               ) : (
@@ -567,18 +567,18 @@ function OnlineFeatures({ state, act, pending }: { state: PortalsState; act: Act
               setDraft(e.target.value);
               setError(null);
             }}
-            className="min-w-0 flex-1 basis-56 font-mono text-[13px]"
+            className="min-w-0 flex-1 basis-56 font-mono text-ui"
           />
           <Button type="submit" variant="outline" disabled={pending || !draft.trim()}>
             <Plus data-icon="inline-start" /> Allow site
           </Button>
         </div>
         {error ? (
-          <p id="origin-new-error" role="alert" className="text-[13px] text-destructive">
+          <p id="origin-new-error" role="alert" className="text-ui text-destructive">
             {error}
           </p>
         ) : (
-          <p id="origin-new-hint" className="text-[13px] text-muted-foreground">
+          <p id="origin-new-hint" className="text-ui text-muted-foreground">
             The exact https:// address the game is served from, like your PWA host or Telegram Mini App host. No wildcards.
           </p>
         )}
@@ -586,7 +586,7 @@ function OnlineFeatures({ state, act, pending }: { state: PortalsState; act: Act
       {custom.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-2" aria-label="Your allowed sites">
           {custom.map((origin) => (
-            <li key={origin} className="inline-flex max-w-full items-center gap-1 rounded-sm border border-border py-0.5 pr-0.5 pl-2 font-mono text-[12px]">
+            <li key={origin} className="inline-flex max-w-full items-center gap-1 rounded-sm border border-border py-0.5 pr-0.5 pl-2 font-mono text-caption">
               <span className="truncate">{origin}</span>
               <Button
                 variant="ghost"

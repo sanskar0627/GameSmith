@@ -92,7 +92,7 @@ export function AppSidebar({ games, sparks }: { games: GameSummary[]; sparks: { 
                   ))}
                 </SidebarMenu>
               ) : (
-                <p className="px-2 py-1.5 text-[13px] leading-relaxed text-muted-foreground">
+                <p className="px-2 py-1.5 text-ui leading-relaxed text-muted-foreground">
                   Games you forge will show up here.
                 </p>
               )}

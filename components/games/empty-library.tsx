@@ -27,7 +27,7 @@ export function EmptyLibrary() {
           <h2 className="mt-5 font-display text-display-md sm:text-display-lg">
             Nothing forged yet.
           </h2>
-          <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-muted-foreground">
+          <p className="mt-3 max-w-sm text-body leading-relaxed text-muted-foreground">
             Describe one sentence of a world. GameSmith designs it, builds it,
             and hands you something to play.
           </p>

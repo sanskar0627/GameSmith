@@ -71,11 +71,11 @@ export function FieldRow({
       </div>
       {children}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-[13px] text-destructive">
+        <p id={`${id}-error`} role="alert" className="text-ui text-destructive">
           {error}
         </p>
       ) : (
-        hint && <p className="text-[13px] text-muted-foreground">{hint}</p>
+        hint && <p className="text-ui text-muted-foreground">{hint}</p>
       )}
     </div>
   );
@@ -119,7 +119,7 @@ export function PlatformsStep() {
           title="Make it feel native on a phone"
           description="Smith now follows mobile rules on every change. To bring the current version up to them, ask once in the workspace:"
         >
-          <p className="rounded-md bg-muted px-3 py-2 font-mono text-[13px]">
+          <p className="rounded-md bg-muted px-3 py-2 font-mono text-ui">
             Make this game great on phones: touch controls, safe areas, a pause button, and a tap to start screen.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -195,11 +195,11 @@ export function IdentityStep() {
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-medium">Build number</span>
           <p className="flex h-8 items-center font-mono text-sm">{nextCode}</p>
-          <p className="text-[13px] text-muted-foreground">Goes up by itself with every build. Stores never accept the same one twice.</p>
+          <p className="text-ui text-muted-foreground">Goes up by itself with every build. Stores never accept the same one twice.</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[13px] text-muted-foreground">Next release:</span>
+        <span className="text-ui text-muted-foreground">Next release:</span>
         {(["patch", "minor", "major"] as const).map((kind) => (
           <Button
             key={kind}
@@ -273,7 +273,7 @@ export function ListingStep() {
       }
     >
       {state.project.listing.drafted && (
-        <p className="flex items-start gap-2 rounded-md border border-ember/30 bg-ember-soft px-3 py-2 text-[13px] text-ember-text">
+        <p className="flex items-start gap-2 rounded-md border border-ember/30 bg-ember-soft px-3 py-2 text-ui text-ember-text">
           <Sparkles className="mt-0.5 size-3.5 shrink-0" />
           Drafted from your brief. Specific beats generic: name the one thing that makes your game different.
         </p>
@@ -338,7 +338,7 @@ export function ListingStep() {
               <li key={q.key} className="flex items-center justify-between gap-4 py-2.5">
                 <label htmlFor={`r-${q.key}`} className="text-sm">
                   {q.label}
-                  {q.hint && <span className="block text-[13px] text-muted-foreground">{q.hint}</span>}
+                  {q.hint && <span className="block text-ui text-muted-foreground">{q.hint}</span>}
                 </label>
                 <Switch id={`r-${q.key}`} checked={Boolean(rating[q.key])} onCheckedChange={(v) => setRating({ ...rating, [q.key]: v })} />
               </li>
@@ -399,13 +399,13 @@ export function PrivacyStep() {
     >
       <Panel title="Your policy's public address" description="Paste it into the Play Console (App content > Privacy policy) and App Store Connect (App Privacy). It updates when you save.">
         <div className="flex flex-wrap items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-2.5 py-1.5 font-mono text-[13px]">{state.privacyUrl}</code>
+          <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-2.5 py-1.5 font-mono text-ui">{state.privacyUrl}</code>
           <CopyButton value={state.privacyUrl} />
           <a href={state.privacyUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "ghost", size: "sm" })}>
             Open <ExternalLink data-icon="inline-end" />
           </a>
         </div>
-        <p className="mt-2 text-[13px] text-muted-foreground">
+        <p className="mt-2 text-ui text-muted-foreground">
           Support URL for the App Store: <span className="font-mono break-all">{state.supportUrl}</span>
         </p>
       </Panel>
@@ -429,8 +429,8 @@ export function PrivacyStep() {
                   {item.label}
                   {item.optional && <span className="ml-1.5 font-normal text-muted-foreground">(optional)</span>}
                 </p>
-                <p className="mt-0.5 text-[13px] text-muted-foreground">{item.why}</p>
-                <p className="mt-1 text-[12px] text-muted-foreground">
+                <p className="mt-0.5 text-ui text-muted-foreground">{item.why}</p>
+                <p className="mt-1 text-caption text-muted-foreground">
                   Play: {item.play} · App Store: {item.apple} · For: {item.purposes.join(", ")}
                 </p>
               </li>
@@ -461,7 +461,7 @@ export function PrivacyStep() {
                 <div className="flex items-center justify-between gap-4">
                   <label htmlFor={`s-${q.key}`} className="text-sm">
                     {q.label}
-                    {q.hint && <span className="block text-[13px] text-muted-foreground">{q.hint}</span>}
+                    {q.hint && <span className="block text-ui text-muted-foreground">{q.hint}</span>}
                   </label>
                   <Switch
                     id={`s-${q.key}`}
@@ -471,7 +471,7 @@ export function PrivacyStep() {
                   />
                 </div>
                 {warning && (
-                  <p id={`s-${q.key}-warning`} className="mt-1.5 flex items-start gap-1.5 text-[13px] text-ember-text">
+                  <p id={`s-${q.key}-warning`} className="mt-1.5 flex items-start gap-1.5 text-ui text-ember-text">
                     <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                     {warning}
                   </p>
@@ -485,7 +485,7 @@ export function PrivacyStep() {
             <RotateCcw data-icon="inline-start" /> Use the answers from your game
           </Button>
         )}
-        <div className="mt-4 rounded-md bg-muted px-3 py-2.5 text-[13px]">
+        <div className="mt-4 rounded-md bg-muted px-3 py-2.5 text-ui">
           <p className="font-medium">What to answer in the consoles</p>
           {collects ? (
             <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">

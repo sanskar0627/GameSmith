@@ -53,7 +53,7 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="font-display text-display-sm">How people play it</h2>
-            <p className="mt-1 max-w-xl text-[13px] text-muted-foreground">
+            <p className="mt-1 max-w-xl text-ui text-muted-foreground">
               From the published game on the web and in the apps. Anonymous: no cookies, no names unless players pick one, no IP addresses kept.
             </p>
           </div>
@@ -76,7 +76,7 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
         </div>
 
         {!report.published && (
-          <p className="mb-5 rounded-xl border border-border bg-card px-4 py-3 text-[13px] text-muted-foreground">
+          <p className="mb-5 rounded-xl border border-border bg-card px-4 py-3 text-ui text-muted-foreground">
             Publish the game to start collecting stats. Previews don&rsquo;t count.
           </p>
         )}
@@ -95,7 +95,7 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
         <section className="mt-6 rounded-xl border border-border bg-card p-4" aria-labelledby="by-day">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 id="by-day" className="label-pixel text-muted-foreground">By day</h3>
-            <div role="radiogroup" aria-label="Chart metric" className="flex gap-3 text-[13px]">
+            <div role="radiogroup" aria-label="Chart metric" className="flex gap-3 text-ui">
               {(["plays", "players"] as const).map((m) => (
                 <button
                   key={m}
@@ -112,7 +112,7 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
             </div>
           </div>
           {empty ? (
-            <p className="py-12 text-center text-[13px] text-muted-foreground">No plays in this range yet. Share the game and they show up here.</p>
+            <p className="py-12 text-center text-ui text-muted-foreground">No plays in this range yet. Share the game and they show up here.</p>
           ) : (
             <PlaysChart byDay={report.byDay} metric={metric} />
           )}
@@ -135,7 +135,7 @@ function Tile({ label, value, hint, accent }: { label: string; value: string; hi
     <div className="rounded-xl border border-border bg-card p-4">
       <dt className="label-pixel text-muted-foreground">{label}</dt>
       <dd className={cn("mt-2 font-pixel text-2xl tabular-nums sm:text-3xl", accent && "text-ember-text")}>{value}</dd>
-      <dd className="mt-1 text-[12px] text-muted-foreground">{hint}</dd>
+      <dd className="mt-1 text-caption text-muted-foreground">{hint}</dd>
     </div>
   );
 }
@@ -147,16 +147,16 @@ function Levels({ levels }: { levels: AnalyticsReport["levels"] }) {
     <section className="min-w-0 rounded-xl border border-border bg-card p-4" aria-labelledby="levels">
       <h3 id="levels" className="label-pixel text-muted-foreground">Levels</h3>
       {levels.length === 0 ? (
-        <p className="py-8 text-center text-[13px] text-muted-foreground">No level data yet. Smith adds level tracking when it builds levels.</p>
+        <p className="py-8 text-center text-ui text-muted-foreground">No level data yet. Smith adds level tracking when it builds levels.</p>
       ) : (
         <>
           {worst && worst.quits > 0 && (
-            <p className="mt-3 rounded-md bg-ember-soft px-3 py-2 text-[13px] text-ember-text">
+            <p className="mt-3 rounded-md bg-ember-soft px-3 py-2 text-ui text-ember-text">
               Most players who quit leave on level {worst.level}: {Math.round((worst.quits / worst.starts) * 100)}% of those who start it.
             </p>
           )}
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[30rem] text-[13px]">
+            <table className="w-full min-w-[30rem] text-ui">
               <thead>
                 <tr className="border-b border-hairline text-left text-muted-foreground">
                   <th scope="col" className="py-2 pr-3 font-normal">Level</th>
@@ -177,7 +177,7 @@ function Levels({ levels }: { levels: AnalyticsReport["levels"] }) {
                           <span className="h-1.5 flex-1 overflow-hidden rounded-[1px] bg-muted">
                             <span className="block h-full bg-foreground/70" style={{ width: `${(l.starts / max) * 100}%` }} />
                           </span>
-                          <span className="w-10 text-right font-pixel text-[12px]">{compact(l.starts)}</span>
+                          <span className="w-10 text-right font-pixel text-caption">{compact(l.starts)}</span>
                         </span>
                       </td>
                       <td className="px-2 py-2 text-right">{pct(l.starts ? l.completes / l.starts : null)}</td>
@@ -200,19 +200,19 @@ function Boards({ boards }: { boards: AnalyticsReport["boards"] }) {
     <section className="rounded-xl border border-border bg-card p-4" aria-labelledby="boards">
       <h3 id="boards" className="label-pixel text-muted-foreground">Leaderboards</h3>
       {boards.every((b) => b.top.length === 0) ? (
-        <p className="py-6 text-center text-[13px] text-muted-foreground">No scores yet.</p>
+        <p className="py-6 text-center text-ui text-muted-foreground">No scores yet.</p>
       ) : (
         boards.map((b) => (
           <div key={b.id} className="mt-3">
-            <p className="flex items-center gap-1.5 text-[13px] font-medium">
+            <p className="flex items-center gap-1.5 text-ui font-medium">
               <Trophy className="size-3.5 text-ember" aria-hidden /> {b.title}
             </p>
             <ol className="mt-1.5 flex flex-col">
               {b.top.map((e) => (
-                <li key={e.playerId} className="flex items-center gap-3 border-b border-hairline py-1.5 text-[13px] last:border-0">
-                  <span className="w-5 font-pixel text-[12px] text-muted-foreground tabular-nums">{e.rank}</span>
+                <li key={e.playerId} className="flex items-center gap-3 border-b border-hairline py-1.5 text-ui last:border-0">
+                  <span className="w-5 font-pixel text-caption text-muted-foreground tabular-nums">{e.rank}</span>
                   <span className="min-w-0 flex-1 truncate">{e.name}</span>
-                  <span className="font-pixel text-[12px] tabular-nums">{scoreText(e.score, b.unit)}</span>
+                  <span className="font-pixel text-caption tabular-nums">{scoreText(e.score, b.unit)}</span>
                 </li>
               ))}
             </ol>
@@ -231,12 +231,12 @@ function Events({ events }: { events: AnalyticsReport["events"] }) {
       <h3 id="events" className="label-pixel text-muted-foreground">Moments</h3>
       <ul className="mt-3 flex flex-col gap-2">
         {events.map((e) => (
-          <li key={e.name} className="grid grid-cols-[minmax(0,7rem)_1fr_auto] items-center gap-3 text-[13px]">
-            <span className="truncate font-mono text-[12px]">{e.name}</span>
+          <li key={e.name} className="grid grid-cols-[minmax(0,7rem)_1fr_auto] items-center gap-3 text-ui">
+            <span className="truncate font-mono text-caption">{e.name}</span>
             <span className="h-1.5 overflow-hidden rounded-[1px] bg-muted">
               <span className="block h-full bg-ember/80" style={{ width: `${(e.count / max) * 100}%` }} />
             </span>
-            <span className="font-pixel text-[12px] text-muted-foreground tabular-nums">
+            <span className="font-pixel text-caption text-muted-foreground tabular-nums">
               {compact(e.count)}
               {e.average !== null ? ` · avg ${Math.round(e.average * 10) / 10}` : ""}
             </span>

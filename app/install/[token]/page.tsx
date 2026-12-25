@@ -27,13 +27,13 @@ export default async function InstallPage({ params }: Props) {
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-10">
         <p className="label-pixel text-muted-foreground">Test build · Android</p>
         <h1 className="mt-2 font-display text-display-md">{appName}</h1>
-        <p className="mt-2 text-[15px] text-muted-foreground">
+        <p className="mt-2 text-body text-muted-foreground">
           Version {build.versionName} (build {build.versionCode}){build.apkBytes ? ` · ${formatBytes(build.apkBytes)}` : ""}
         </p>
         <a href={`/install/${token}/app.apk`} className={buttonVariants({ variant: "ember", size: "lg", className: "mt-8 w-full" })}>
           <Download data-icon="inline-start" /> Download the app
         </a>
-        <ol className="mt-8 space-y-4 text-[15px]">
+        <ol className="mt-8 space-y-4 text-body">
           <li className="flex gap-3">
             <span className="label-pixel mt-0.5 text-ember-text">1</span>
             <span>Open the downloaded file. Android asks to allow installs from your browser: allow it for this install.</span>

@@ -43,7 +43,7 @@ export function BriefCard({
         <h2 className="mt-2 font-display text-display-sm">{brief.title}</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{brief.pitch}</p>
       </header>
-      <dl className="grid gap-x-6 gap-y-3 px-4 py-4 text-[13px] sm:grid-cols-2">
+      <dl className="grid gap-x-6 gap-y-3 px-4 py-4 text-ui sm:grid-cols-2">
         {rows.map(([k, v]) => (
           <div key={k}>
             <dt className="label-pixel text-muted-foreground">{k}</dt>
@@ -72,7 +72,7 @@ export function BriefCard({
             type="button"
             onClick={onRevise}
             disabled={disabled}
-            className="text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+            className="text-ui text-muted-foreground transition-colors hover:text-foreground"
           >
             Change something
           </button>

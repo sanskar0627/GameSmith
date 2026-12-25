@@ -157,9 +157,9 @@ export function VersionHistory({
                         )}
                       </div>
                       {v.prompt && (
-                        <p className="mt-1 line-clamp-2 text-[13px] text-muted-foreground italic">&ldquo;{v.prompt}&rdquo;</p>
+                        <p className="mt-1 line-clamp-2 text-ui text-muted-foreground italic">&ldquo;{v.prompt}&rdquo;</p>
                       )}
-                      <p className="mt-1.5 text-[12px] text-muted-foreground">
+                      <p className="mt-1.5 text-caption text-muted-foreground">
                         {v.filesChanged} {v.filesChanged === 1 ? "file" : "files"} changed ·{" "}
                         <time dateTime={v.createdAt} suppressHydrationWarning>
                           {timeAgo(v.createdAt)}
@@ -261,7 +261,7 @@ function SaveVersionForm({ gameId, busy, onSaved }: { gameId: string; busy: bool
         maxLength={60}
         placeholder="Name this version (optional)"
         aria-label="Version name"
-        className="h-8 text-[13px]"
+        className="h-8 text-ui"
       />
       <Button type="submit" size="sm" variant="outline" disabled={saving || busy} className="h-8 shrink-0">
         {saving ? <PixelLoader size="sm" label="Saving" /> : <Save data-icon="inline-start" />}
@@ -294,10 +294,10 @@ function VersionChanges({ gameId, version, onView }: { gameId: string; version: 
     };
   }, [gameId, version]);
 
-  if (error) return <p className="mt-2 text-[12px] text-destructive">{error}</p>;
+  if (error) return <p className="mt-2 text-caption text-destructive">{error}</p>;
   if (!detail) {
     return (
-      <div className="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground">
+      <div className="mt-2 flex items-center gap-2 text-caption text-muted-foreground">
         <PixelLoader size="sm" label="Loading" /> Loading changes…
       </div>
     );
@@ -320,7 +320,7 @@ function VersionChanges({ gameId, version, onView }: { gameId: string; version: 
                 type="button"
                 disabled={f.status === "removed"}
                 onClick={() => onView(f.path)}
-                className="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left font-mono text-[12px] hover:bg-muted disabled:hover:bg-transparent"
+                className="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left font-mono text-caption hover:bg-muted disabled:hover:bg-transparent"
               >
                 <span aria-hidden className={cn("w-3 shrink-0", STATUS_STYLE[f.status])}>
                   {STATUS_MARK[f.status]}
@@ -340,7 +340,7 @@ function VersionChanges({ gameId, version, onView }: { gameId: string; version: 
       <button
         type="button"
         onClick={() => setShowAll((s) => !s)}
-        className="mt-2 inline-flex items-center gap-1 text-[12px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        className="mt-2 inline-flex items-center gap-1 text-caption text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
         <Eye className="size-3" /> {showAll ? "Hide files" : `All ${detail.files.length} files`}
       </button>
@@ -351,7 +351,7 @@ function VersionChanges({ gameId, version, onView }: { gameId: string; version: 
               <button
                 type="button"
                 onClick={() => onView(f.path)}
-                className="w-full truncate rounded px-1 py-0.5 text-left font-mono text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="w-full truncate rounded px-1 py-0.5 text-left font-mono text-caption text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 {f.path}
               </button>
@@ -382,7 +382,7 @@ function FileViewer({ gameId, version, path, onBack }: { gameId: string; version
           <ArrowLeft />
         </Button>
         <span className="label-pixel text-ember-text">v{version}</span>
-        <span className="truncate font-mono text-[12.5px]">{path}</span>
+        <span className="truncate font-mono text-ui">{path}</span>
         <span className="label-pixel ml-auto text-muted-foreground">Read only</span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto bg-card">
@@ -393,7 +393,7 @@ function FileViewer({ gameId, version, path, onBack }: { gameId: string; version
         )}
         {state && "error" in state && <p className="p-4 text-sm text-destructive">{state.error}</p>}
         {state && "text" in state && (
-          <pre className="p-4 font-mono text-[12.5px] leading-relaxed whitespace-pre">
+          <pre className="p-4 font-mono text-ui leading-relaxed whitespace-pre">
             {state.text ?? "Not a text file. Images and sounds can’t be shown here."}
           </pre>
         )}

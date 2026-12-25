@@ -274,7 +274,7 @@ export function PreviewPanel({
           )}
           {build.status === "ready" && !inspecting && <PlayHint />}
           {inspecting && !selection && (
-            <div className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-md bg-night/85 px-2.5 py-1 text-[12px] text-foreground backdrop-blur">
+            <div className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-md bg-night/85 px-2.5 py-1 text-caption text-foreground backdrop-blur">
               <Crosshair className="size-3.5 text-ember-text" /> Click anything in the game · Esc to stop
             </div>
           )}
@@ -296,7 +296,7 @@ export function PreviewPanel({
             />
           )}
           {inspecting && tweaks.objectCount > 0 && !tweakOpen && (
-            <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5 rounded-lg border border-border bg-night/95 p-1 pl-2.5 text-[12px] shadow-float">
+            <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5 rounded-lg border border-border bg-night/95 p-1 pl-2.5 text-caption shadow-float">
               {tweaks.objectCount} unsaved
               <Button variant="ghost" size="xs" onClick={() => setReloadKey((k) => k + 1)}>
                 Discard
@@ -383,7 +383,7 @@ function Steps({ steps }: { steps: BuildStep[] }) {
         <li
           key={s.label}
           className={cn(
-            "flex items-center gap-2.5 text-[13px]",
+            "flex items-center gap-2.5 text-ui",
             s.state === "pending" && "text-muted-foreground/60",
             s.state === "done" && "text-muted-foreground",
           )}
@@ -433,7 +433,7 @@ function Rebuild({ steps, version }: { steps: BuildStep[]; version: number }) {
   return (
     <div className="absolute inset-x-0 top-0">
       <DitherProgress className="h-1 bg-transparent" label="Rebuild progress" />
-      <div className="m-3 inline-flex items-center gap-2 rounded-md border border-border bg-night/90 px-2.5 py-1.5 text-[13px] backdrop-blur">
+      <div className="m-3 inline-flex items-center gap-2 rounded-md border border-border bg-night/90 px-2.5 py-1.5 text-ui backdrop-blur">
         <PixelLoader size="sm" /> {active} · v{version}
       </div>
     </div>
@@ -448,7 +448,7 @@ function CrashOverlay({ error, onFix, onReload }: { error: { message: string; st
           <TriangleAlert className="size-3.5" /> Runtime error
         </p>
         <p className="mt-3 font-display text-display-sm">The game crashed.</p>
-        <pre tabIndex={0} aria-label="Error details" className="mt-3 max-h-36 overflow-auto rounded-md bg-background/70 p-3 font-mono text-[12px] leading-relaxed text-muted-foreground">
+        <pre tabIndex={0} aria-label="Error details" className="mt-3 max-h-36 overflow-auto rounded-md bg-background/70 p-3 font-mono text-caption leading-relaxed text-muted-foreground">
           {error.message}
           {error.stack ? `\n  ${error.stack.replaceAll("\n", "\n  ")}` : ""}
         </pre>
@@ -495,7 +495,7 @@ function StartingStage({ problem, asleep, onWake }: { problem?: string | null; a
 
 function PlayHint() {
   return (
-    <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 animate-hint-out items-center gap-1.5 rounded-md bg-night/80 px-2 py-1 text-[12px] text-muted-foreground backdrop-blur">
+    <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 animate-hint-out items-center gap-1.5 rounded-md bg-night/80 px-2 py-1 text-caption text-muted-foreground backdrop-blur">
       <MousePointerClick className="size-3.5" /> Click the game to play
     </div>
   );

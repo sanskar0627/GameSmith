@@ -23,7 +23,7 @@ export function SparksMeter({ used, allowance, extra = 0 }: { used: number; allo
         <span className="block h-full bg-ember" style={{ width: `${100 - pct}%` }} />
       </span>
       {extra > 0 && (
-        <span className="mt-1 block text-[11px] text-muted-foreground">+{extra.toLocaleString("en-US")} pack sparks</span>
+        <span className="mt-1 block text-caption text-muted-foreground">+{extra.toLocaleString("en-US")} pack sparks</span>
       )}
     </Link>
   );

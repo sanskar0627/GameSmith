@@ -188,7 +188,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
               aria-selected={filter === f}
               onClick={() => setFilter(f)}
               className={cn(
-                "flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[13px] transition-colors",
+                "flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-ui transition-colors",
                 filter === f
                   ? "bg-muted font-medium text-foreground"
                   : "text-muted-foreground hover:text-foreground",

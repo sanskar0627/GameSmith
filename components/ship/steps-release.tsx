@@ -74,10 +74,10 @@ export function Checklist({ store }: { store: StoreKind }) {
       )}
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm", item.ok && "text-muted-foreground")}>{item.label}</p>
-        {!item.ok && item.hint && <p className="text-[13px] text-muted-foreground">{item.hint}</p>}
+        {!item.ok && item.hint && <p className="text-ui text-muted-foreground">{item.hint}</p>}
       </div>
       {!item.ok && item.step && (
-        <button type="button" onClick={() => go(item.step!)} className="shrink-0 text-[13px] text-ember-text underline-offset-4 hover:underline">
+        <button type="button" onClick={() => go(item.step!)} className="shrink-0 text-ui text-ember-text underline-offset-4 hover:underline">
           {STEP_LABELS[item.step]}
         </button>
       )}
@@ -116,7 +116,7 @@ export function Checklist({ store }: { store: StoreKind }) {
       )}
       {done.length > 0 && (
         <details className="mt-4">
-          <summary className="cursor-pointer text-[13px] text-muted-foreground">{done.length} done</summary>
+          <summary className="cursor-pointer text-ui text-muted-foreground">{done.length} done</summary>
           <ul className="divide-y divide-hairline">
             {done.map((i) => (
               <Row key={i.id} item={i} />
@@ -146,7 +146,7 @@ function StageControl({ store }: { store: StoreKind }) {
   const status = state.stores[store].status;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-[13px] text-muted-foreground">Where it stands in the console:</span>
+      <span className="text-ui text-muted-foreground">Where it stands in the console:</span>
       {(["none", "in_review", "live"] as const).map((stage) => {
         const current = stage === "none" ? status !== "in_review" && status !== "live" : status === stage;
         return (
@@ -193,8 +193,8 @@ function GooglePlay() {
               production. Start it early: share the internal test link or the QR install link with friends.
             </>,
             <>
-              Create the app in the Play Console with package name <code className="font-mono text-[13px] break-all">{state.project.packageId}</code>. Fill in App content: privacy policy (
-              <span className="font-mono text-[13px] break-all">{state.privacyUrl}</span>), ads (No), content rating questionnaire, target audience, data safety.
+              Create the app in the Play Console with package name <code className="font-mono text-ui break-all">{state.project.packageId}</code>. Fill in App content: privacy policy (
+              <span className="font-mono text-ui break-all">{state.privacyUrl}</span>), ads (No), content rating questionnaire, target audience, data safety.
             </>,
             <>
               <strong className="font-medium">Upload the first AAB by hand</strong> (Testing &gt; Internal testing &gt; Create release). Google&apos;s API can&apos;t create an app or its first
@@ -224,9 +224,9 @@ function GooglePlay() {
             <div className="min-w-0">
               <p className="flex items-center gap-2 text-sm">
                 <Link2 className="size-4 text-success" />
-                <span className="truncate font-mono text-[13px]">{connection.label}</span>
+                <span className="truncate font-mono text-ui">{connection.label}</span>
               </p>
-              <p className="mt-0.5 text-[13px] text-muted-foreground">
+              <p className="mt-0.5 text-ui text-muted-foreground">
                 {connection.status === "valid" ? "Checked" : "Saved, not checked yet"}
                 {connection.verifiedAt && (
                   <>
@@ -248,7 +248,7 @@ function GooglePlay() {
               placeholder='{"type": "service_account", "client_email": "...", "private_key": "..."}'
               value={json}
               onChange={(e) => setJson(e.target.value)}
-              className="font-mono text-[12px]"
+              className="font-mono text-caption"
               spellCheck={false}
             />
             <div className="flex flex-wrap items-center gap-2">
@@ -298,7 +298,7 @@ function GooglePlay() {
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
-              <p className="text-[13px] text-muted-foreground">{TRACKS.find((t) => t.id === track)?.hint}</p>
+              <p className="text-ui text-muted-foreground">{TRACKS.find((t) => t.id === track)?.hint}</p>
             </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium">Build</span>
@@ -319,8 +319,8 @@ function GooglePlay() {
             >
               <Upload data-icon="inline-start" /> Upload to {TRACKS.find((t) => t.id === track)?.label}
             </Button>
-            {blocking > 0 && <span className="text-[13px] text-muted-foreground">Fix the must-fix items in the checklist first.</span>}
-            {blocking === 0 && !state.project.playFirstUploadDone && <span className="text-[13px] text-muted-foreground">Tick step 4 once the first build is in the console.</span>}
+            {blocking > 0 && <span className="text-ui text-muted-foreground">Fix the must-fix items in the checklist first.</span>}
+            {blocking === 0 && !state.project.playFirstUploadDone && <span className="text-ui text-muted-foreground">Tick step 4 once the first build is in the console.</span>}
           </div>
           {releases.length > 0 && (
             <ul className="divide-y divide-hairline border-t border-hairline">
@@ -330,7 +330,7 @@ function GooglePlay() {
                     Build {r.versionCode} → {TRACKS.find((t) => t.id === r.track)?.label ?? r.track}
                     {r.releaseStatus === "draft" && <span className="text-muted-foreground"> (draft: finish it in the console)</span>}
                   </span>
-                  <span className={cn("text-[13px]", r.status === "failed" ? "text-destructive" : "text-muted-foreground")}>
+                  <span className={cn("text-ui", r.status === "failed" ? "text-destructive" : "text-muted-foreground")}>
                     {r.status === "uploaded" ? "Uploaded" : r.status === "failed" ? r.error : "Uploading…"} · <time suppressHydrationWarning>{timeAgo(r.createdAt)}</time>
                   </span>
                 </li>
@@ -369,8 +369,8 @@ function AppStore() {
               </a>
             </>,
             <>
-              In App Store Connect, create the app with bundle id <code className="font-mono text-[13px] break-all">{state.project.packageId}</code>. Add the privacy policy URL, support URL (
-              <span className="font-mono text-[13px] break-all">{state.supportUrl}</span>) and App Privacy: {state.project.dataSafety.collectsData ? "declare your data types" : "Data Not Collected"}.
+              In App Store Connect, create the app with bundle id <code className="font-mono text-ui break-all">{state.project.packageId}</code>. Add the privacy policy URL, support URL (
+              <span className="font-mono text-ui break-all">{state.supportUrl}</span>) and App Privacy: {state.project.dataSafety.collectsData ? "declare your data types" : "Data Not Collected"}.
             </>,
             <>
               Download the Xcode project (Build and test step). On a Mac: open it, pick your team, Product &gt; Archive. No Mac: push it to a private GitHub repo; the included workflow
@@ -408,7 +408,7 @@ function AppStore() {
                 <Unlink data-icon="inline-start" /> Disconnect
               </Button>
             </div>
-            <div className="rounded-md bg-muted px-3 py-2.5 text-[13px]">
+            <div className="rounded-md bg-muted px-3 py-2.5 text-ui">
               <p className="font-medium">GitHub repository secrets for the workflow</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 font-mono text-muted-foreground">
                 <li>ASC_KEY_ID</li>
@@ -425,7 +425,7 @@ function AppStore() {
               <Input aria-label="Key id" placeholder="Key id (2X9R4HXF34)" value={keyId} onChange={(e) => setKeyId(e.target.value)} className="font-mono" />
               <Input aria-label="Issuer id" placeholder="Issuer id" value={issuerId} onChange={(e) => setIssuerId(e.target.value)} className="font-mono" />
             </div>
-            <Textarea aria-label="Private key (.p8)" rows={4} placeholder="-----BEGIN PRIVATE KEY-----" value={p8} onChange={(e) => setP8(e.target.value)} className="font-mono text-[12px]" spellCheck={false} />
+            <Textarea aria-label="Private key (.p8)" rows={4} placeholder="-----BEGIN PRIVATE KEY-----" value={p8} onChange={(e) => setP8(e.target.value)} className="font-mono text-caption" spellCheck={false} />
             <div>
               <Button
                 variant="outline"

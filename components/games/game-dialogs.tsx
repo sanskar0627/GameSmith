@@ -142,7 +142,7 @@ function DeleteForm({
           undo this right after.
         </AlertDialogDescription>
       </AlertDialogHeader>
-      <label className="flex flex-col gap-1.5 text-[13px]">
+      <label className="flex flex-col gap-1.5 text-ui">
         <span className="text-muted-foreground">
           Type <span className="font-medium text-foreground">{title}</span> to
           confirm
@@ -254,7 +254,7 @@ export function ShareDialog({
               <Icon className="mt-0.5 size-4 text-muted-foreground" />
               <span>
                 <span className="block text-sm font-medium">{label}</span>
-                <span className="block text-[13px] text-muted-foreground">
+                <span className="block text-ui text-muted-foreground">
                   {hint}
                 </span>
               </span>
@@ -268,7 +268,7 @@ export function ShareDialog({
               value={url}
               onFocus={(e) => e.currentTarget.select()}
               aria-label="Share link"
-              className="h-9 font-mono text-[12.5px]"
+              className="h-9 font-mono text-ui"
             />
             <Button onClick={copy} variant="outline" className="h-9 shrink-0">
               {copied ? (
@@ -325,7 +325,7 @@ function PublishPanel({ gameId }: { gameId: string }) {
 
   if (demo) {
     return (
-      <div className="rounded-lg border border-border px-3 py-2.5 text-[13px] text-muted-foreground">
+      <div className="rounded-lg border border-border px-3 py-2.5 text-ui text-muted-foreground">
         Publishing works on saved games. This is a review page.
       </div>
     );
@@ -353,7 +353,7 @@ function PublishPanel({ gameId }: { gameId: string }) {
           )}
         </span>
         {published && info?.publishedAt && (
-          <time dateTime={info.publishedAt} className="text-[12px] text-muted-foreground" suppressHydrationWarning>
+          <time dateTime={info.publishedAt} className="text-caption text-muted-foreground" suppressHydrationWarning>
             {timeAgo(info.publishedAt)}
           </time>
         )}
@@ -362,13 +362,13 @@ function PublishPanel({ gameId }: { gameId: string }) {
             href={info.playPath}
             target="_blank"
             rel="noopener noreferrer"
-            className="ml-auto inline-flex items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            className="ml-auto inline-flex items-center gap-1 text-ui text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
             Open <ExternalLink className="size-3" />
           </a>
         )}
       </div>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-ui text-muted-foreground">
         {published
           ? newer
             ? `v${info!.currentVersion} is newer than what players see. Republish to ship it.`
@@ -376,7 +376,7 @@ function PublishPanel({ gameId }: { gameId: string }) {
           : "Builds the game and puts it at its share link. It plays even when the editor is asleep."}
       </p>
       {state.status === "error" && (
-        <pre role="alert" className="max-h-40 overflow-auto rounded-md bg-muted/60 p-2.5 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-destructive">
+        <pre role="alert" className="max-h-40 overflow-auto rounded-md bg-muted/60 p-2.5 font-mono text-caption leading-relaxed whitespace-pre-wrap text-destructive">
           {state.message}
         </pre>
       )}

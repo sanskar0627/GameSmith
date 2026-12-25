@@ -54,8 +54,8 @@ export function GameCard({
       </div>
       <div className="flex items-start gap-2 px-3.5 pt-3 pb-3.5">
         <div className="pointer-events-none min-w-0 flex-1">
-          <h3 className="truncate text-[15px] font-medium">{game.title}</h3>
-          <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+          <h3 className="truncate text-body font-medium">{game.title}</h3>
+          <p className="mt-0.5 line-clamp-2 text-ui leading-snug text-muted-foreground">
             {game.pitch}
           </p>
           <p className="label-pixel mt-2.5 text-muted-foreground">

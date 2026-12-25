@@ -6,7 +6,7 @@ import type { BoardNode, StoryStep } from "./types";
 
 function FileChip({ file }: { file: string }) {
   return (
-    <p className="mt-5 flex items-start gap-2 text-[13px] text-muted-foreground">
+    <p className="mt-5 flex items-start gap-2 text-ui text-muted-foreground">
       <FileCode2 className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
       <span>
         <span className="sr-only">Code: </span>
@@ -32,7 +32,7 @@ export function StepNotes({ step, number, total }: { step: StoryStep; number: nu
         {step.planned ? <PlannedChip /> : null}
       </p>
       <h2 className="mt-3 font-display text-display-sm text-balance">{step.title}</h2>
-      <p className="mt-3 text-[15px] leading-relaxed text-pretty">{step.text}</p>
+      <p className="mt-3 text-body leading-relaxed text-pretty">{step.text}</p>
       {step.moves?.length ? (
         <ol className="mt-4 space-y-2">
           {step.moves.map((move, i) => (
@@ -82,7 +82,7 @@ export function NodeNotes({ node, onClose }: { node: BoardNode; onClose: () => v
         {node.planned ? <PlannedChip /> : null}
       </p>
       <h2 className={node.kind === "table" ? "mt-3 font-mono text-xl font-semibold" : "mt-3 font-display text-display-sm"}>{node.title}</h2>
-      <p className="mt-3 text-[15px] leading-relaxed text-pretty">{node.about}</p>
+      <p className="mt-3 text-body leading-relaxed text-pretty">{node.about}</p>
       {node.facts?.length ? (
         <ul className="mt-4 space-y-2">
           {node.facts.map((fact) => (
@@ -95,7 +95,7 @@ export function NodeNotes({ node, onClose }: { node: BoardNode; onClose: () => v
       ) : null}
       {node.columns?.length ? (
         <div className="mt-5 overflow-hidden rounded-md border border-border">
-          <table className="w-full text-left text-[13px]">
+          <table className="w-full text-left text-ui">
             <caption className="sr-only">Columns of {node.title}</caption>
             <thead className="bg-muted/60">
               <tr>

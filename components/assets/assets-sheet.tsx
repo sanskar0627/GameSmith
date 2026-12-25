@@ -182,10 +182,10 @@ export function AssetsSheet({
           <span className="label-pixel text-ember-text">Assets</span>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>
-            Models, art and sound made for this game. They live in <code className="font-mono text-[12px]">public/assets/gen</code>.
+            Models, art and sound made for this game. They live in <code className="font-mono text-caption">public/assets/gen</code>.
           </SheetDescription>
           {state && state.totals.costMicroUsd > 0 && (
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               Spent on this game:{" "}
               {state.totals.sparks > 0 ? `${state.totals.sparks.toLocaleString("en-US")} sparks` : formatUsd(state.totals.costMicroUsd)}
             </p>
@@ -220,7 +220,7 @@ export function AssetsSheet({
                         disabled={!!replacing && replacing.kind !== k}
                         onClick={() => setKind(k)}
                         className={cn(
-                          "flex flex-col items-center gap-1 rounded-md border px-1.5 py-2 text-[11px] leading-tight transition-colors disabled:opacity-40",
+                          "flex flex-col items-center gap-1 rounded-md border px-1.5 py-2 text-caption leading-tight transition-colors disabled:opacity-40",
                           selected ? "border-ember/50 bg-ember-soft text-foreground" : "border-border text-muted-foreground hover:bg-muted",
                         )}
                       >
@@ -231,7 +231,7 @@ export function AssetsSheet({
                   })}
                 </div>
                 {replacing && (
-                  <div className="flex items-center gap-2 rounded-sm bg-muted px-2.5 py-1.5 text-[12px]">
+                  <div className="flex items-center gap-2 rounded-sm bg-muted px-2.5 py-1.5 text-caption">
                     <RefreshCw className="size-3.5 shrink-0" aria-hidden />
                     <span className="min-w-0 flex-1 truncate">
                       Regenerating <strong className="font-medium">{replacing.name}</strong>. The new file keeps its path.
@@ -254,11 +254,11 @@ export function AssetsSheet({
                   }}
                 />
                 {available && !available.available ? (
-                  <p className="text-[12px] text-muted-foreground">
+                  <p className="text-caption text-muted-foreground">
                     {available.reason} Smith uses the built-in asset library until then. You can still use your own file.
                   </p>
                 ) : (
-                  <p className="text-[12px] text-muted-foreground">{ASSET_SPECS[kind].blurb} {priceLabel(state, kind)}.</p>
+                  <p className="text-caption text-muted-foreground">{ASSET_SPECS[kind].blurb} {priceLabel(state, kind)}.</p>
                 )}
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="submit" variant="ember" size="sm" disabled={!available?.available || !prompt.trim() || submitting}>
@@ -346,7 +346,7 @@ function AssetCard({
           // eslint-disable-next-line @next/next/no-img-element -- private, per-user image served by our API
           <img src={`${base}/${a.id}/thumb`} alt="" className="size-full object-cover" loading="lazy" />
         ) : busy ? (
-          <div className="flex flex-col items-center gap-2 text-[12px] text-muted-foreground">
+          <div className="flex flex-col items-center gap-2 text-caption text-muted-foreground">
             <PixelLoader label={step} />
             {step}
           </div>
@@ -362,14 +362,14 @@ function AssetCard({
       <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5">
         <span className="truncate text-sm font-medium" title={a.name}>{a.name}</span>
         {a.status === "failed" ? (
-          <p className="line-clamp-3 text-[12px] text-destructive">{a.error ?? "This asset failed."}</p>
+          <p className="line-clamp-3 text-caption text-destructive">{a.error ?? "This asset failed."}</p>
         ) : (
           <>
             {a.path && <code className="truncate font-mono text-[11px] text-muted-foreground" title={a.path}>{a.path.replace(/^public/, "")}</code>}
-            {a.facts.length > 0 && <p className="text-[12px] text-muted-foreground">{a.facts.join(" · ")}</p>}
+            {a.facts.length > 0 && <p className="text-caption text-muted-foreground">{a.facts.join(" · ")}</p>}
           </>
         )}
-        {cost && <p className="text-[12px] text-muted-foreground">{cost}</p>}
+        {cost && <p className="text-caption text-muted-foreground">{cost}</p>}
         {audio && (
           <audio controls preload="none" src={`${base}/${a.id}/file`} className="mt-1 h-8 w-full">
             <track kind="captions" />

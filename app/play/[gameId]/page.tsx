@@ -88,7 +88,7 @@ export default async function PlayPage({ params }: Props) {
         </div>
       </header>
       {game.isOwner && game.visibility === "private" && game.build && (
-        <p className="shrink-0 border-b border-hairline px-4 py-1.5 text-center text-[13px] text-muted-foreground">
+        <p className="shrink-0 border-b border-hairline px-4 py-1.5 text-center text-ui text-muted-foreground">
           Only you can see this. Change who can play from Share in the workspace.
         </p>
       )}

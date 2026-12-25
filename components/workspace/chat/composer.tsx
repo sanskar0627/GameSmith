@@ -53,7 +53,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
         >
           {attachCrash && crash && (
             <div className="mb-1 flex px-1">
-              <span className="flex max-w-full items-center gap-1.5 rounded-sm border border-destructive/30 bg-destructive/5 py-1 pr-1 pl-2 text-[12px] text-destructive">
+              <span className="flex max-w-full items-center gap-1.5 rounded-sm border border-destructive/30 bg-destructive/5 py-1 pr-1 pl-2 text-caption text-destructive">
                 <TriangleAlert className="size-3 shrink-0" />
                 <span className="truncate font-mono">{crash.message}</span>
                 <button
@@ -83,7 +83,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
             }}
             rows={1}
             placeholder={placeholder}
-            className="field-sizing-content max-h-48 min-h-11 resize-none border-0 bg-transparent px-2.5 py-2 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
+            className="field-sizing-content max-h-48 min-h-11 resize-none border-0 bg-transparent px-2.5 py-2 text-body shadow-none focus-visible:ring-0 dark:bg-transparent"
           />
           <div className="@container flex items-center justify-between gap-2 px-0.5">
             <span className="flex min-w-0 items-center gap-0.5">
@@ -129,7 +129,7 @@ function StatusLine({ activity }: { activity: AgentActivity }) {
       </>
     );
   return (
-    <div className="flex h-7 items-center gap-2 px-1 text-[12.5px] text-muted-foreground" role="status" aria-live="polite">
+    <div className="flex h-7 items-center gap-2 px-1 text-ui text-muted-foreground" role="status" aria-live="polite">
       {content}
     </div>
   );

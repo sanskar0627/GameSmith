@@ -56,10 +56,10 @@ export function StoreCard({ store }: { store: StoreKind }) {
       <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
         <div className="h-full bg-foreground/70 transition-[width]" style={{ width: `${Math.round((done / Math.max(1, info.checklist.length)) * 100)}%` }} />
       </div>
-      <p className="mt-2 text-[13px] text-muted-foreground">
+      <p className="mt-2 text-ui text-muted-foreground">
         {info.blocking === 0 ? "Nothing blocking. Ready when you are." : `${info.blocking} thing${info.blocking === 1 ? "" : "s"} to fix before uploading.`}
       </p>
-      <button type="button" onClick={() => go("release")} className="mt-2 text-[13px] text-ember-text underline-offset-4 hover:underline">
+      <button type="button" onClick={() => go("release")} className="mt-2 text-ui text-ember-text underline-offset-4 hover:underline">
         Open the checklist
       </button>
     </section>
@@ -80,7 +80,7 @@ export function StepFrame({
   return (
     <div className="max-w-2xl">
       <h2 className="font-display text-display-sm sm:text-display-md">{title}</h2>
-      <p className="mt-2 max-w-xl text-[15px] text-muted-foreground">{intro}</p>
+      <p className="mt-2 max-w-xl text-body text-muted-foreground">{intro}</p>
       <div className="mt-8 flex flex-col gap-8">{children}</div>
       {footer && <div className="mt-10 flex flex-wrap items-center gap-3 border-t border-hairline pt-6">{footer}</div>}
     </div>
@@ -90,8 +90,8 @@ export function StepFrame({
 export function Panel({ title, description, children, className }: { title?: ReactNode; description?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cn("rounded-lg border border-border bg-card p-4 sm:p-5", className)}>
-      {title && <h3 className="text-[15px] font-medium">{title}</h3>}
-      {description && <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>}
+      {title && <h3 className="text-body font-medium">{title}</h3>}
+      {description && <p className="mt-1 text-ui text-muted-foreground">{description}</p>}
       <div className={cn(title || description ? "mt-4" : undefined)}>{children}</div>
     </section>
   );

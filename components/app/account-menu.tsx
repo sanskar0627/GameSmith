@@ -44,7 +44,7 @@ export function AccountMenu() {
               <Skeleton className="size-8 shrink-0 rounded-md" />
             )}
             <span className="grid flex-1 text-left leading-tight">
-              <span className="truncate text-[13px] font-medium">{isLoaded ? name : "Loading"}</span>
+              <span className="truncate text-ui font-medium">{isLoaded ? name : "Loading"}</span>
               <span className="truncate text-xs text-muted-foreground group-hover/account:text-foreground/75 group-data-popup-open/account:text-foreground/75">
                 {email}
               </span>
@@ -60,7 +60,7 @@ export function AccountMenu() {
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="label-pixel text-muted-foreground">Signed in as</DropdownMenuLabel>
-              <div className="truncate px-2 pb-2 text-[13px]">{email || name}</div>
+              <div className="truncate px-2 pb-2 text-ui">{email || name}</div>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => openUserProfile()}>

@@ -97,7 +97,7 @@ export function NewGameComposer({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "prompt-error" : undefined}
           placeholder="A knight crossing floating islands, collecting crystals before the sun sets…"
-          className="min-h-24 resize-none border-0 bg-transparent px-2.5 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
+          className="min-h-24 resize-none border-0 bg-transparent px-2.5 text-body shadow-none focus-visible:ring-0 dark:bg-transparent"
         />
         <div className="@container flex items-center justify-between gap-2 px-1 pt-1">
           <ModelPicker options={models} value={model} onChange={setModel} disabled={pending} side="bottom" />
@@ -130,7 +130,7 @@ export function NewGameComposer({
               key={idea.label}
               type="button"
               onClick={() => pick(idea.prompt)}
-              className="inline-flex items-center gap-1.5 rounded-sm border border-ember/50 bg-ember-soft/40 px-2.5 py-1 text-[13px] text-foreground transition-colors hover:border-ember"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-ember/50 bg-ember-soft/40 px-2.5 py-1 text-ui text-foreground transition-colors hover:border-ember"
             >
               <Hand className="size-3.5 text-ember-text" aria-hidden />
               {idea.label}
@@ -142,7 +142,7 @@ export function NewGameComposer({
             key={idea}
             type="button"
             onClick={() => pick(IDEA_PROMPTS[idea])}
-            className="rounded-sm border border-border bg-transparent px-2.5 py-1 text-[13px] text-muted-foreground transition-colors hover:border-ember/50 hover:text-foreground"
+            className="rounded-sm border border-border bg-transparent px-2.5 py-1 text-ui text-muted-foreground transition-colors hover:border-ember/50 hover:text-foreground"
           >
             {idea}
           </button>
@@ -152,7 +152,7 @@ export function NewGameComposer({
       <div className="mt-8 border-t border-hairline pt-6">
         <PlatformPicker targets={where.targets} orientation={where.orientation} onChange={setWhere} disabled={pending} compact />
         {mobile && (
-          <p className="mx-auto mt-4 flex max-w-md items-start justify-center gap-1.5 text-center text-[13px] text-muted-foreground">
+          <p className="mx-auto mt-4 flex max-w-md items-start justify-center gap-1.5 text-center text-ui text-muted-foreground">
             <Hand className="mt-0.5 size-3.5 shrink-0 text-ember-text" aria-hidden />
             <span>{TOUCH_TEMPLATE_NOTE} Smith says so in the brief when your idea fits one.</span>
           </p>

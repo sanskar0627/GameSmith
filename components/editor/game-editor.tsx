@@ -524,7 +524,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
     />
   );
   const banner = busy && (
-    <div role="status" className="flex shrink-0 items-center gap-2 border-b border-ember/30 bg-ember-soft/40 px-3 py-1.5 text-[13px]">
+    <div role="status" className="flex shrink-0 items-center gap-2 border-b border-ember/30 bg-ember-soft/40 px-3 py-1.5 text-ui">
       <PixelLoader size="sm" label="Smith is working" />
       <span className="min-w-0 flex-1">
         Smith is editing this game. Files update here as it writes; your own changes wait and save when it&rsquo;s done.
@@ -549,7 +549,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
                   void open(e.target.value);
                   setTab("code");
                 }}
-                className="h-9 w-full rounded-md border border-input bg-card px-2 font-mono text-[13px]"
+                className="h-9 w-full rounded-md border border-input bg-card px-2 font-mono text-ui"
               >
                 {files.map((f) => (
                   <option key={f.path} value={f.path}>
@@ -662,7 +662,7 @@ function FileTree({
         </Tooltip>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
-        {files.length === 0 && <p className="px-2 py-3 text-[13px] text-muted-foreground">No files yet.</p>}
+        {files.length === 0 && <p className="px-2 py-3 text-ui text-muted-foreground">No files yet.</p>}
         {groups.map(([dir, items]) => (
           <div key={dir || "root"} className="mb-2">
             {dir && <p className="label-pixel truncate px-2 pt-2 pb-1 text-muted-foreground">{dir}/</p>}
@@ -679,7 +679,7 @@ function FileTree({
                       onClick={() => onOpen(f.path)}
                       aria-current={isActive ? "true" : undefined}
                       className={cn(
-                        "relative flex w-full items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-left font-mono text-[12.5px] transition-colors",
+                        "relative flex w-full items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-left font-mono text-ui transition-colors",
                         isActive
                           ? "bg-sidebar-accent text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-ember"
                           : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
@@ -769,7 +769,7 @@ function EditorPane({
   return (
     <section aria-label={path} className="flex h-full min-h-0 min-w-0 flex-col">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-hairline px-3">
-        <span className="truncate font-mono text-[12.5px]">{path}</span>
+        <span className="truncate font-mono text-ui">{path}</span>
         {doc?.status === "ready" && (
           <span
             role="status"
@@ -795,7 +795,7 @@ function EditorPane({
         )}
       </div>
       {conflict && (
-        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-destructive/30 bg-destructive/5 px-3 py-2 text-[13px]">
+        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-destructive/30 bg-destructive/5 px-3 py-2 text-ui">
           <TriangleAlert className="size-3.5 shrink-0 text-destructive" />
           <span className="min-w-0 flex-1">
             {conflict.kind === "changed"
