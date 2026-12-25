@@ -28,7 +28,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSandboxPreview, type SandboxPreview } from "@/components/workspace/use-sandbox-preview";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useIsMobile, useMediaQuery } from "@/hooks/use-mobile";
+import { useSidebar } from "@/components/ui/sidebar";
 import {
   activeRunId,
   decodeText,
@@ -103,7 +104,11 @@ function fileName(path: string): string {
 }
 
 export function GameEditor({ gameId }: { gameId: string }) {
-  const isMobile = useIsMobile();
+  const phone = useIsMobile();
+  const { state: sidebarState } = useSidebar();
+  const narrowWithSidebar = useMediaQuery("(max-width: 1115px)");
+  const narrowWithRail = useMediaQuery("(max-width: 907px)");
+  const isMobile = phone || (sidebarState === "expanded" ? narrowWithSidebar : narrowWithRail);
   const session = useEditorSession();
   const [files, setFiles] = useState<FileEntry[] | null>(null);
   const [listError, setListError] = useState<{ message: string; unavailable: boolean } | null>(null);
