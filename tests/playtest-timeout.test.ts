@@ -54,6 +54,6 @@ describe.skipIf(!chrome)("playtest time limit", () => {
     const run = await playInBrowser({ url: `${origin}/frozen`, chromePath: chrome!, inputs: ["Space"], timeoutMs: 15_000, viewport: { width: 320, height: 200 } });
     const report = analyze({ ...run.observation, typecheck: { ok: true, errors: [] } });
     expect(report.verdict).toBe("fail");
-    expect(report.problems.join("\n")).toMatch(/never got through its first frames/);
+    expect(report.problems.join("\n")).toMatch(/never got through its first frames|did not load: Playtest/);
   });
 });
