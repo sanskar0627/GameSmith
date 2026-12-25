@@ -1,3 +1,4 @@
 states/
 *.out
 _*.cfg
+alloy/generated/
