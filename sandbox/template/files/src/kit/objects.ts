@@ -32,6 +32,22 @@ export function objectKey(object: Object3D): string | null {
   return typeof key === "string" && key ? key : null;
 }
 
+const NEAR_WRAPPER_HOPS = 2;
+const MAX_WRAPPER_HOPS = 4;
+
+function within(node: Object3D, ancestor: Object3D): boolean {
+  for (let o: Object3D | null = node; o; o = o.parent) if (o === ancestor) return true;
+  return false;
+}
+
+function wrapsOnly(wrapper: Object3D, asset: Object3D): boolean {
+  let other = false;
+  wrapper.traverse((o) => {
+    if (!other && o !== wrapper && typeof o.userData.gsName === "string" && !within(o, asset)) other = true;
+  });
+  return !other;
+}
+
 export function selectable(hit: Object3D): Object3D {
   let nearest: Object3D | null = null;
   for (let o: Object3D | null = hit; o; o = o.parent) {
@@ -43,8 +59,8 @@ export function selectable(hit: Object3D): Object3D {
   }
   if (nearest?.userData.gsAsset) {
     let parent = nearest.parent;
-    for (let i = 0; i < 2 && parent && !(parent as Scene).isScene; i++, parent = parent.parent) {
-      if (typeof parent.userData.gsName === "string" && !parent.userData.gsAsset) return parent;
+    for (let i = 0; i < MAX_WRAPPER_HOPS && parent && !(parent as Scene).isScene; i++, parent = parent.parent) {
+      if (typeof parent.userData.gsName === "string" && !parent.userData.gsAsset) return i < NEAR_WRAPPER_HOPS || wrapsOnly(parent, nearest) ? parent : nearest;
     }
   }
   if (nearest) return nearest;
