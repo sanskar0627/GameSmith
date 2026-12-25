@@ -11,7 +11,7 @@ import type { SandboxClient } from "@/lib/server/sandbox/client";
 function sandboxWith(files: () => Record<string, string>): SandboxClient {
   return {
     archive: async () =>
-      new Response(writeTarGz(Object.entries(files()).map(([path, content]) => ({ path, dir: false, data: Buffer.from(content), mtime: new Date() })))).body!,
+      new Response(new Uint8Array(writeTarGz(Object.entries(files()).map(([path, content]) => ({ path, dir: false, data: Buffer.from(content), mtime: new Date() }))))).body!,
   } as unknown as SandboxClient;
 }
 

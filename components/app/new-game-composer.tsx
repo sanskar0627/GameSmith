@@ -1,15 +1,16 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Hand } from "lucide-react";
-import { ModelPicker } from "@/components/ai/model-picker";
+import { ArrowUp, Hand, TriangleAlert } from "lucide-react";
+import { balanceWarning, estimateText, ModelPicker } from "@/components/ai/model-picker";
 import { PlatformPicker } from "@/components/ship/platform-picker";
 import { useModKey } from "@/hooks/use-mod-key";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Textarea } from "@/components/ui/textarea";
-import type { ModelOption } from "@/lib/ai/models";
+import { cheaperFit, exceedsBalance, type ModelOption } from "@/lib/ai/models";
 import { isMobileTarget, type Orientation, type Target } from "@/lib/games/targets";
 import { TOUCH_IDEAS, TOUCH_TEMPLATE_NOTE } from "@/lib/games/touch-ideas";
 import { createGameAction } from "@/lib/server/games/actions";
@@ -33,10 +34,12 @@ export function NewGameComposer({
   initialPrompt = "",
   models,
   initialModel,
+  balance = null,
 }: {
   initialPrompt?: string;
   models: ModelOption[];
   initialModel: string;
+  balance?: number | null;
 }) {
   const [value, setValue] = useState(initialPrompt);
   const modKey = useModKey();
@@ -48,6 +51,9 @@ export function NewGameComposer({
   const [error, setError] = useState<string | null>(null);
   const empty = value.trim().length === 0;
   const mobile = isMobileTarget(where.targets);
+  const current = models.find((m) => m.id === model);
+  const tight = !!current && balance !== null && exceedsBalance(current, balance);
+  const cheaper = tight && balance !== null ? cheaperFit(models, balance) : null;
   const pick = (prompt: string) => {
     setValue(prompt);
     ref.current?.focus();
@@ -100,7 +106,7 @@ export function NewGameComposer({
           className="min-h-24 resize-none border-0 bg-transparent px-2.5 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
         />
         <div className="@container flex items-center justify-between gap-2 px-1 pt-1">
-          <ModelPicker options={models} value={model} onChange={setModel} disabled={pending} side="bottom" />
+          <ModelPicker options={models} value={model} onChange={setModel} disabled={pending} side="bottom" balance={balance} />
           <span className="ml-auto hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
             <Kbd>{modKey}</Kbd>
             <Kbd>Enter</Kbd>
@@ -117,6 +123,27 @@ export function NewGameComposer({
           </Button>
         </div>
       </form>
+      {tight && current && balance !== null && (
+        <div role="status" className="mt-2 flex items-start gap-2 rounded-lg border border-ember/40 bg-ember-soft/40 px-3 py-2.5 text-left text-[13px]">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-ember-text" aria-hidden />
+          <div className="min-w-0">
+            <p>{balanceWarning(current, balance)}</p>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              {cheaper && (
+                <button type="button" onClick={() => setModel(cheaper.id)} disabled={pending} className="font-medium text-ember-text hover:underline">
+                  Use {cheaper.label} ({estimateText(cheaper, true)})
+                </button>
+              )}
+              <Link href="/settings/keys" className="font-medium text-ember-text hover:underline">
+                Add your own key
+              </Link>
+              <Link href="/settings/billing" className="font-medium text-ember-text hover:underline">
+                Get sparks
+              </Link>
+            </p>
+          </div>
+        </div>
+      )}
       {error && (
         <p id="prompt-error" role="alert" className="mt-2 text-sm text-destructive">
           {error}

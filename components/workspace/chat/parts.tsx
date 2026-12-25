@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, ChevronRight, CircleDashed, ExternalLink, FilePen, FilePlus, FileSearch, FileX, FolderTree, Gamepad2, ListChecks, TriangleAlert, X } from "lucide-react";
 import { PixelLoader } from "@/components/brand/pixel-loader";
 import { Spark } from "@/components/brand/spark";
@@ -174,8 +175,25 @@ export function ErrorBlock({ part, onRetry }: { part: ErrorPart; onRetry?: () =>
   );
 }
 
-export function Notice({ part }: { part: NoticePart }) {
-  return <p className="text-[13px] text-muted-foreground italic">{part.text}</p>;
+export function Notice({ part, onRetry }: { part: NoticePart; onRetry?: () => void }) {
+  if (!part.links?.length && !onRetry) return <p className="text-[13px] text-muted-foreground italic">{part.text}</p>;
+  return (
+    <div className="rounded-lg border border-hairline bg-surface/60 px-3.5 py-3">
+      <p className="text-[13px] text-muted-foreground">{part.text}</p>
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        {onRetry && (
+          <button type="button" onClick={onRetry} className="text-[13px] font-medium text-ember-text hover:underline">
+            {part.retry}
+          </button>
+        )}
+        {part.links?.map((link) => (
+          <Link key={link.href} href={link.href} className="text-[13px] font-medium text-ember-text hover:underline">
+            {link.label}
+          </Link>
+        ))}
+      </p>
+    </div>
+  );
 }
 
 export function PlanBlock({ part }: { part: PlanPart }) {

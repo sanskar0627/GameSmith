@@ -6,6 +6,7 @@ import { getDemoVersions } from "@/lib/games/mock";
 import type { GameCard } from "@/lib/games/types";
 import { listModelOptions } from "@/lib/server/ai/access";
 import { activeRun } from "@/lib/server/agent/service";
+import { spendableSparks } from "@/lib/server/billing/summary";
 import { GameNotFoundError, requireGameAccessFor } from "@/lib/server/games/access";
 import { listMessages, listVersions, toChatMessage, toGameVersion } from "@/lib/server/games/queries";
 import { ensureUser } from "@/lib/server/users";
@@ -33,7 +34,7 @@ export default async function GamePage({ params, searchParams }: Props) {
   const initialPanel = panel === "versions" || panel === "share" || panel === "assets" ? panel : undefined;
 
   const user = await ensureUser();
-  const models = await listModelOptions(user.id);
+  const [models, balance] = await Promise.all([listModelOptions(user.id), spendableSparks(user.id)]);
 
   if (isReviewRoute(gameId)) {
     const scenario = isDemoScenario(demo) ? demo : "thread";
@@ -78,7 +79,7 @@ export default async function GamePage({ params, searchParams }: Props) {
     id: game.id,
     title: game.title,
     visibility: game.visibility,
-    modelId: game.modelId ?? pickInitialModel(models),
+    modelId: game.modelId ?? pickInitialModel(models, null, balance),
     isDemo: false,
   };
 
@@ -88,6 +89,7 @@ export default async function GamePage({ params, searchParams }: Props) {
       game={workspaceGame}
       versions={versions.map(toGameVersion)}
       models={models}
+      balance={balance}
       initial={initial}
       autoPrompt={pending}
       activeRunId={runId}

@@ -79,6 +79,10 @@ const MAX_IDLE_STEPS = 18;
 const MAX_AUTOSAVES = 2;
 const AUTOSAVE_RETRY_AFTER_WRITES = 3;
 const VERDICT_RANK = { fail: 0, warn: 1, pass: 2 } as const;
+const OUT_OF_SPARKS_LINKS = [
+  { label: "Get sparks", href: "/settings/billing" },
+  { label: "Add your own key", href: "/settings/keys" },
+];
 const MODEL_SUMMARY_MIN_TOKENS = 1_500;
 
 const VERB: Record<FileTool, string> = {
@@ -991,11 +995,16 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   } else if (errorMessage) {
     pushPart({ type: "error", message: errorMessage.message, action: errorMessage.action });
   } else if (outOfSparks) {
-    pushPart({ type: "notice", text: "Paused: this run used up its sparks. Top up or switch to your own API key to continue." });
+    pushPart({
+      type: "notice",
+      text: `Paused: you're out of sparks for now. ${live ? `v${live} is saved and your` : "Your"} work so far is kept. Get more sparks, add your own API key, or pick a cheaper model, then keep going.`,
+      links: OUT_OF_SPARKS_LINKS,
+      retry: "Keep going",
+    });
   } else if (stuck) {
     pushPart({ type: "notice", text: "Stopped: Smith was going in circles (failed edits or re-reading without changes). Ask again and it will take a fresh look." });
   } else if (stepCount >= tracker.budget.maxSteps && savedVersion() === null) {
-    pushPart({ type: "notice", text: `Paused after ${tracker.budget.maxSteps} steps without a saved version. Say "keep going" and Smith picks up where it left off.` });
+    pushPart({ type: "notice", text: `Paused after ${tracker.budget.maxSteps} steps without a saved version. Keep going and Smith picks up where it left off.`, retry: "Keep going" });
   }
   if (changed.size > 0) {
     pushPart({ type: "notice", text: "Some changes are live in the preview but not saved as a version yet." });

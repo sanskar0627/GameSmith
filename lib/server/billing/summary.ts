@@ -54,6 +54,11 @@ export async function getUsageSummary(userId: string, database: Executor = db(),
   };
 }
 
+export async function spendableSparks(userId: string, database: Executor = db(), now = new Date()): Promise<number> {
+  const wallet = await getWallet(userId, database, now);
+  return wallet.granted + wallet.purchased;
+}
+
 const OFFER_NAMES = new Map<string, string>([
   ...PLANS.map((p) => [p.id, `${p.name} plan`] as const),
   ...PACKS.map((p) => [p.id, p.name] as const),
