@@ -25,7 +25,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (isReviewRoute(gameId)) return { title: "Workspace (review)" };
   const user = await ensureUser();
   const game = await requireGameAccessFor(gameId, user.id, "write").catch(() => null);
-  return { title: game?.title ?? "Workspace" };
+  if (!game) notFound();
+  return { title: game.title };
 }
 
 export default async function GamePage({ params, searchParams }: Props) {

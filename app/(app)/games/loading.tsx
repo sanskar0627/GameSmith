@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-export default function AppLoading() {
+export default function LibraryLoading() {
   return (
     <div role="status" aria-busy="true" aria-label="Loading" className="flex flex-1 flex-col">
       <div className="flex h-12 items-center gap-3 border-b border-hairline px-4">
