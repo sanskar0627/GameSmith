@@ -6,6 +6,7 @@ import path from "node:path";
 const ROOT = process.env.GS_WORKSPACE ?? "/workspace";
 const MAX_FILE = Number(process.env.GS_MAX_FILE_BYTES ?? 2 * 1024 * 1024);
 const MAX_FILES = 5000;
+const MAX_WORKSPACE = Number(process.env.GS_MAX_WORKSPACE_BYTES ?? 100 * 1024 * 1024);
 const SKIP = new Set(["node_modules", ".vite", "dist", ".git"]);
 
 class Fail extends Error {
@@ -95,9 +96,31 @@ async function readStdin() {
   return Buffer.concat(chunks);
 }
 
+async function sourceUsage(except) {
+  let bytes = 0;
+  let files = 0;
+  async function walk(dir, prefix) {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (prefix === "" && SKIP.has(entry.name)) continue;
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) await walk(path.join(dir, entry.name), rel);
+      else if (entry.isFile() && rel !== except) {
+        bytes += (await lstat(path.join(dir, entry.name))).size;
+        files++;
+      }
+    }
+  }
+  await walk(ROOT, "");
+  return { bytes, files };
+}
+
 async function write(rel) {
   const data = await readStdin();
   await noSymlinks(rel);
+  const usage = await sourceUsage(rel);
+  if (usage.bytes + data.length > MAX_WORKSPACE) throw new Fail(4, "the game's files are over the workspace limit");
+  if (usage.files >= MAX_FILES) throw new Fail(4, "the game has too many files");
   const parent = path.dirname(rel);
   if (parent !== ".") await mkdir(path.join(ROOT, parent), { recursive: true });
   await noSymlinks(rel);

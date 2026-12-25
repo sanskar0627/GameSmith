@@ -8,7 +8,7 @@ import { TRASH_DAYS, type TrashedGame } from "@/lib/games/trash";
 
 import { GameNotFoundError, isUuid } from "./access";
 import { toGameCard } from "./queries";
-import { buildStorage } from "./storage";
+import { destroyGameFiles } from "@/lib/server/account-cleanup";
 
 export const TRASH_LIST_MAX = 200;
 const PURGE_BATCH = 100;
@@ -34,12 +34,9 @@ export async function trashCount(ownerId: string, database: Executor = db()): Pr
 }
 
 export async function removeGameFiles(gameIds: string[]) {
-  const storage = buildStorage();
   await Promise.all(
-    gameIds.flatMap((id) =>
-      [id, `assets/${id}`, `ship/${id}`].map((prefix) =>
-        storage.deletePrefix(prefix).catch((error) => console.error("[trash] couldn't remove files", prefix, (error as Error)?.message)),
-      ),
+    gameIds.map((id) =>
+      destroyGameFiles(id).catch((error) => console.error("[trash] couldn't remove files", id, (error as Error)?.message)),
     ),
   );
 }

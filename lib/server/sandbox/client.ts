@@ -79,6 +79,10 @@ export class SandboxClient {
     return this.json<SandboxStatus>("POST", `/v1/sandboxes/${gameId}/stop`, { snapshot });
   }
 
+  destroy(gameId: string) {
+    return this.json<{ destroyed: boolean }>("DELETE", `/v1/sandboxes/${gameId}`);
+  }
+
   snapshot(gameId: string, name: string) {
     return this.json<{ bytes: number }>("POST", `/v1/sandboxes/${gameId}/snapshots`, { name });
   }

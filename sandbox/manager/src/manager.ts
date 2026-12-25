@@ -207,7 +207,7 @@ export class SandboxManager {
     if (result.exitCode === 0) return result.stdout;
     if (result.exitCode === 2) throw new ManagerError(400, result.stderr || "Bad request");
     if (result.exitCode === 3) throw new ManagerError(404, "File not found");
-    if (result.exitCode === 4) throw new ManagerError(413, "File too large");
+    if (result.exitCode === 4) throw new ManagerError(413, result.stderr || "File too large");
     throw new ManagerError(500, "File operation failed");
   }
 
@@ -226,6 +226,16 @@ export class SandboxManager {
 
   async deleteFile(gameId: string, path: string) {
     await this.fsop(gameId, ["delete", path]);
+  }
+
+  async destroy(gameId: string) {
+    return this.locked(gameId, async () => {
+      await this.driver.stop(gameId);
+      this.sessions.delete(gameId);
+      await this.driver.removeWorkspace(gameId);
+      await this.snapshots.removeAll(gameId);
+      return { destroyed: true as const };
+    });
   }
 
   async reap(): Promise<string[]> {
