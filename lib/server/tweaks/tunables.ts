@@ -105,7 +105,10 @@ function round(value: number): number {
   return Number(value.toPrecision(10));
 }
 
+const TINY = 1e-6;
+
 function niceStep(span: number, integer: boolean): number {
+  if (!(span > TINY) || !Number.isFinite(span)) return integer ? 1 : 0.01;
   if (integer && span >= 20) return 1;
   const raw = span / 200;
   const exponent = Math.floor(Math.log10(raw));
@@ -120,6 +123,7 @@ export function inferRange(key: string, value: number): { min: number; max: numb
   if (UNIT_KEY.test(key) && value >= 0 && value <= 1) return { min: 0, max: 1, step: 0.01 };
   if (UNIT_KEY.test(key) && value > 1 && value <= 2) return { min: 0, max: 2, step: 0.01 };
   if (value === 0) return { min: 0, max: integer && !UNIT_KEY.test(key) ? 10 : 1, step: integer ? 0.1 : 0.01 };
+  if (Math.abs(value) < TINY) return value < 0 ? { min: -1, max: 0, step: 0.01 } : { min: 0, max: 1, step: 0.01 };
   const magnitude = niceCeil(Math.abs(value) * (Math.abs(value) < 1 ? 3 : 2.5));
   const min = value < 0 ? -magnitude : 0;
   const max = value < 0 ? 0 : magnitude;
