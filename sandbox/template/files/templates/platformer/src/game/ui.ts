@@ -31,7 +31,7 @@ const CSS = `
 #pf .tag{margin-top:16px;color:#fff;font-weight:800;font-size:clamp(14px,2.6vmin,21px);text-align:center;max-width:30ch;text-shadow:0 2px 0 rgba(60,30,10,.5),0 2px 10px rgba(0,0,0,.35)}
 #pf .grow{flex:1}
 #pf .pulse{animation:gs-pulse 1.6s ease-in-out infinite}
-#pf .gs-btn.alt{background:#fff;color:var(--gs-color)}
+#pf .gs-btn.alt{background:#fff;color:#1f1a14}
 #pf .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:12px;pointer-events:auto}
 #pf .skin{display:flex;align-items:center;gap:10px;margin-bottom:12px;pointer-events:auto}
 #pf .skin .card{display:flex;align-items:center;gap:12px;padding:6px 18px 6px 6px;border-radius:999px;background:var(--gs-panel);border:3px solid #fff;color:var(--gs-color);font-family:var(--gs-display);font-weight:900;font-size:clamp(15px,2.4vmin,20px);min-width:190px;box-shadow:0 6px 0 rgba(120,60,20,.25)}
