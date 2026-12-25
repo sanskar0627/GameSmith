@@ -31,6 +31,7 @@ type Filter = "all" | GameStatus;
 type Sort = "updated" | "created" | "name";
 
 const FILTERS: Filter[] = ["all", "ready", "building", "error", "draft"];
+export const LIBRARY_PAGE_SIZE = 24;
 const SORT_LABEL: Record<Sort, string> = {
   updated: "Last edited",
   created: "Newest",
@@ -51,6 +52,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("updated");
+  const [limit, setLimit] = useState(LIBRARY_PAGE_SIZE);
   const [dialog, setDialog] = useState<{
     kind: "rename" | "delete" | "share";
     game: GameCardData;
@@ -160,7 +162,10 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setLimit(LIBRARY_PAGE_SIZE);
+            }}
             placeholder="Search games"
             aria-label="Search games"
             className="h-8 pl-8"
@@ -168,7 +173,10 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
           {query && (
             <button
               type="button"
-              onClick={() => setQuery("")}
+              onClick={() => {
+                setQuery("");
+                setLimit(LIBRARY_PAGE_SIZE);
+              }}
               aria-label="Clear search"
               className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground hover:text-foreground"
             >
@@ -177,16 +185,19 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
           )}
         </div>
         <div
-          role="tablist"
+          role="group"
           aria-label="Filter by status"
           className="order-last -mx-1 flex w-full gap-1 overflow-x-auto px-1 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] max-sm:pr-6 xl:order-none xl:w-auto"
         >
           {FILTERS.map((f) => (
             <button
               key={f}
-              role="tab"
-              aria-selected={filter === f}
-              onClick={() => setFilter(f)}
+              type="button"
+              aria-pressed={filter === f}
+              onClick={() => {
+                setFilter(f);
+                setLimit(LIBRARY_PAGE_SIZE);
+              }}
               className={cn(
                 "flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-ui transition-colors",
                 filter === f
@@ -229,13 +240,25 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
       </div>
 
       {visible.length > 0 ? (
-        <ul className="mt-6 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5">
-          {visible.map((g) => (
-            <li key={g.id}>
-              <GameCard game={g} onAction={onAction} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="mt-6 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5">
+            {visible.slice(0, limit).map((g) => (
+              <li key={g.id}>
+                <GameCard game={g} onAction={onAction} />
+              </li>
+            ))}
+          </ul>
+          {visible.length > limit && (
+            <div className="mt-10 flex flex-col items-center gap-2">
+              <p className="text-caption text-muted-foreground" aria-live="polite">
+                Showing {limit} of {visible.length}
+              </p>
+              <Button variant="outline" size="sm" onClick={() => setLimit((l) => l + LIBRARY_PAGE_SIZE)}>
+                Show {Math.min(LIBRARY_PAGE_SIZE, visible.length - limit)} more
+              </Button>
+            </div>
+          )}
+        </>
       ) : (
         <div className="flex flex-col items-center px-4 py-20 text-center">
           <Spark size={21} className="text-muted-foreground" />
@@ -250,6 +273,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
             onClick={() => {
               setQuery("");
               setFilter("all");
+              setLimit(LIBRARY_PAGE_SIZE);
             }}
           >
             Clear filters
