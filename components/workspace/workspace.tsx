@@ -294,13 +294,6 @@ function WorkspaceView({
               </TooltipTrigger>
               <TooltipContent>Edit code</TooltipContent>
             </Tooltip>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShareOpen(true)}
-            >
-              <Share2 data-icon="inline-start" /> Share
-            </Button>
             {!game.isDemo && (
               <Tooltip>
                 <TooltipTrigger
@@ -317,6 +310,14 @@ function WorkspaceView({
                 <TooltipContent>Players, leaderboards and stats</TooltipContent>
               </Tooltip>
             )}
+            <span aria-hidden className="mx-1 hidden h-4 w-px bg-border sm:block" />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShareOpen(true)}
+            >
+              <Share2 data-icon="inline-start" /> Share
+            </Button>
             {!game.isDemo && (
               <Tooltip>
                 <TooltipTrigger
