@@ -17,7 +17,7 @@ const MODEL_REASON: Record<ModelUnavailableError["reason"], string> = {
 export function runErrorResponse(error: unknown): Response {
   if (error instanceof UnauthorizedError) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (error instanceof GameNotFoundError) return Response.json({ error: "Not found" }, { status: 404 });
-  if (error instanceof GameBusyError) return Response.json({ error: error.message, code: "busy" }, { status: 409 });
+  if (error instanceof GameBusyError) return Response.json({ error: error.message, code: error.code }, { status: 409 });
   if (error instanceof RunInProgressError) {
     return Response.json({ error: error.message, runId: error.runId || undefined }, { status: 409 });
   }

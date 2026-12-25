@@ -31,7 +31,7 @@ export async function lockGameRowBriefly<T>(tx: Executor, lock: () => Promise<T>
   try {
     return await lock();
   } catch (error) {
-    if (isLockTimeout(error)) throw new GameBusyError("This game is busy saving, restoring or publishing. Try again in a moment.");
+    if (isLockTimeout(error)) throw new GameBusyError("This game is busy saving, restoring or publishing. Try again in a moment.", "locked");
     throw error;
   } finally {
     await tx.execute(sql`select set_config('lock_timeout', '0', true)`).catch(() => null);
@@ -40,7 +40,10 @@ export async function lockGameRowBriefly<T>(tx: Executor, lock: () => Promise<T>
 
 export class GameBusyError extends Error {
   readonly status = 409;
-  constructor(message = "Smith is working on this game right now. Wait for it to finish, or stop it first.") {
+  constructor(
+    message = "Smith is working on this game right now. Wait for it to finish, or stop it first.",
+    readonly code: "busy" | "locked" = "busy",
+  ) {
     super(message);
     this.name = "GameBusyError";
   }

@@ -14,6 +14,7 @@ import { runErrorResponse } from "@/lib/server/agent/http";
 import { startRun } from "@/lib/server/billing/runs";
 import { getWallet } from "@/lib/server/billing/wallet";
 import { GameBusyError, withGameEditLock, withGameLock } from "@/lib/server/games/lock";
+import { sandboxErrorResponse } from "@/lib/server/sandbox/http";
 
 import { createGame, createUser } from "./support/factories";
 
@@ -36,8 +37,12 @@ describe("waiting on a game another operation holds", () => {
     const game = await createGame("user_a");
     const { release, held } = await holdingGame("user_a", game.id);
     const started = Date.now();
-    await expect(withGameEditLock("user_a", game.id, async () => "wrote")).rejects.toBeInstanceOf(GameBusyError);
+    const error = await withGameEditLock("user_a", game.id, async () => "wrote").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(GameBusyError);
     expect(Date.now() - started).toBeLessThan(3_000);
+    const response = sandboxErrorResponse(error);
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as { code: string }).code).toBe("locked");
     release();
     await held;
     expect(await withGameEditLock("user_a", game.id, async () => "wrote")).toBe("wrote");
@@ -55,7 +60,9 @@ describe("waiting on a game another operation holds", () => {
     );
     expect(Date.now() - started).toBeLessThan(3_000);
     expect(error).toBeInstanceOf(GameBusyError);
-    expect(runErrorResponse(error).status).toBe(409);
+    const response = runErrorResponse(error);
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as { code: string }).code).toBe("locked");
     release();
     await held;
   });
