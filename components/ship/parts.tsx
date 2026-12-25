@@ -20,12 +20,13 @@ export const STORE_NAMES: Record<StoreKind, string> = { google_play: "Google Pla
 
 export function StatusChip({ store, className }: { store: StoreKind; className?: string }) {
   const { state } = useShip();
-  const status = state.stores[store].status;
+  const { status, blocking } = state.stores[store];
+  const label = status === "ready" && blocking > 0 ? "Build ready" : STORE_STATUS_LABELS[status];
   return (
     <span
       className={cn(
-        "label-pixel inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-1",
-        status === "live" ? "border-success/40 text-success" : "border-border text-muted-foreground",
+        "inline-flex shrink-0 items-center gap-1.5 text-caption font-medium",
+        status === "live" ? "text-success" : "text-muted-foreground",
         className,
       )}
     >
@@ -37,7 +38,7 @@ export function StatusChip({ store, className }: { store: StoreKind; className?:
           status === "building" && "animate-pulse",
         )}
       />
-      {STORE_STATUS_LABELS[status]}
+      {label}
     </span>
   );
 }
@@ -48,7 +49,7 @@ export function StoreCard({ store }: { store: StoreKind }) {
   const wanted = store === "google_play" ? state.targets.includes("android") : state.targets.includes("ios");
   const done = info.checklist.filter((i) => i.ok).length;
   return (
-    <section className={cn("rounded-lg border border-border bg-card p-4", !wanted && "border-dashed bg-transparent")} aria-label={`${STORE_NAMES[store]} status`}>
+    <section className={cn("rounded-xl border border-border bg-card p-4", !wanted && "bg-transparent")} aria-label={`${STORE_NAMES[store]} status`}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-medium">{STORE_NAMES[store]}</h2>
         <StatusChip store={store} />
@@ -59,7 +60,7 @@ export function StoreCard({ store }: { store: StoreKind }) {
       <p className="mt-2 text-ui text-muted-foreground">
         {info.blocking === 0 ? "Nothing blocking. Ready when you are." : `${info.blocking} thing${info.blocking === 1 ? "" : "s"} to fix before uploading.`}
       </p>
-      <button type="button" onClick={() => go("release")} className="mt-2 text-ui text-ember-text underline-offset-4 hover:underline">
+      <button type="button" onClick={() => go("release")} className="mt-2 text-ui font-medium text-foreground underline-offset-4 hover:underline">
         Open the checklist
       </button>
     </section>
@@ -89,7 +90,7 @@ export function StepFrame({
 
 export function Panel({ title, description, children, className }: { title?: ReactNode; description?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-lg border border-border bg-card p-4 sm:p-5", className)}>
+    <section className={cn("rounded-xl border border-border bg-card p-4 sm:p-5", className)}>
       {title && <h3 className="text-body font-medium">{title}</h3>}
       {description && <p className="mt-1 text-ui text-muted-foreground">{description}</p>}
       <div className={cn(title || description ? "mt-4" : undefined)}>{children}</div>

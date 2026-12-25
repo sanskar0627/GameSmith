@@ -36,7 +36,7 @@ export function ReleaseStep() {
       title="Release"
       intro="Your launch checklist for each store, the honest list of what each one requires, and the upload itself."
     >
-      <div role="tablist" aria-label="Store" className="grid grid-cols-2 gap-1 rounded-lg border border-border p-1 sm:inline-grid sm:w-auto">
+      <div role="tablist" aria-label="Store" className="grid grid-cols-2 gap-1 rounded-xl border border-border p-1 sm:inline-grid sm:w-auto">
         {(["google_play", "app_store"] as const).map((s) => (
           <button
             key={s}
@@ -77,7 +77,7 @@ export function Checklist({ store }: { store: StoreKind }) {
         {!item.ok && item.hint && <p className="text-ui text-muted-foreground">{item.hint}</p>}
       </div>
       {!item.ok && item.step && (
-        <button type="button" onClick={() => go(item.step!)} className="shrink-0 text-ui text-ember-text underline-offset-4 hover:underline">
+        <button type="button" onClick={() => go(item.step!)} className="shrink-0 text-ui text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline">
           {STEP_LABELS[item.step]}
         </button>
       )}
@@ -96,7 +96,7 @@ export function Checklist({ store }: { store: StoreKind }) {
     >
       {blocking.length > 0 && (
         <>
-          <p className="label-pixel mt-1 text-destructive">Must fix</p>
+          <p className="label-meta mt-1 text-destructive">Must fix</p>
           <ul className="divide-y divide-hairline">
             {blocking.map((i) => (
               <Row key={i.id} item={i} />
@@ -106,7 +106,7 @@ export function Checklist({ store }: { store: StoreKind }) {
       )}
       {warnings.length > 0 && (
         <>
-          <p className="label-pixel mt-4 text-ember-text">Worth doing</p>
+          <p className="label-meta mt-4 text-muted-foreground">Worth doing</p>
           <ul className="divide-y divide-hairline">
             {warnings.map((i) => (
               <Row key={i.id} item={i} />
@@ -133,7 +133,7 @@ function Steps({ items }: { items: React.ReactNode[] }) {
     <ol className="flex flex-col gap-3">
       {items.map((item, i) => (
         <li key={i} className="flex gap-3 text-sm">
-          <span className="label-pixel mt-0.5 w-4 shrink-0 text-ember-text">{i + 1}</span>
+          <span className="w-4 shrink-0 text-ui text-muted-foreground tabular-nums">{i + 1}</span>
           <div className="min-w-0 flex-1">{item}</div>
         </li>
       ))}

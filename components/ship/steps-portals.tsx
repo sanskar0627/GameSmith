@@ -147,8 +147,8 @@ function StatusPill({ status }: { status: PortalCard["status"] }) {
   return (
     <span
       className={cn(
-        "label-pixel inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-1.5 py-1",
-        status === "uploaded" ? "border-success/40 text-success" : status === "ready" ? "border-foreground/30 text-foreground" : "border-border text-muted-foreground",
+        "inline-flex shrink-0 items-center gap-1.5 text-caption font-medium",
+        status === "uploaded" ? "text-success" : status === "ready" ? "text-foreground" : "text-muted-foreground",
       )}
     >
       <span
@@ -178,7 +178,7 @@ function PortalGrid({ state, selected, onSelect }: { state: PortalsState; select
             aria-selected={active}
             onClick={() => onSelect(card.id)}
             className={cn(
-              "relative flex min-h-28 flex-col rounded-lg border bg-card p-4 text-left transition-colors",
+              "relative flex min-h-28 flex-col rounded-xl border bg-card p-4 text-left transition-colors",
               active ? "border-foreground/60" : "border-border hover:border-foreground/30",
             )}
           >
@@ -209,7 +209,7 @@ function PortalDetail({ state, card, act, pending }: { state: PortalsState; card
     <section role="tabpanel" aria-label={meta.name} className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-hairline pb-4">
         <div className="min-w-0">
-          <p className="label-pixel text-ember-text">{meta.ads ? "Ads by the portal" : "No ads"}</p>
+          <p className="label-meta text-muted-foreground">{meta.ads ? "Ads by the portal" : "No ads"}</p>
           <h3 className="mt-1 font-display text-display-sm">{meta.name}</h3>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -247,7 +247,7 @@ function PortalDetail({ state, card, act, pending }: { state: PortalsState; card
         <ol className="flex flex-col gap-3">
           {card.setupSteps.map((step, i) => (
             <li key={i} className="flex gap-3 text-sm">
-              <span className="label-pixel mt-0.5 w-4 shrink-0 text-ember-text">{i + 1}</span>
+              <span className="w-4 shrink-0 text-ui text-muted-foreground tabular-nums">{i + 1}</span>
               <span className="min-w-0 flex-1 break-words">{step}</span>
             </li>
           ))}
@@ -270,7 +270,7 @@ const CHECK_ICON: Record<PortalCheck["status"], React.ReactNode> = {
 function ChecklistPanel({ checks }: { checks: PortalCheck[] }) {
   const groups: { status: PortalCheck["status"]; title: string; className: string }[] = [
     { status: "fail", title: "Must fix", className: "text-destructive" },
-    { status: "warn", title: "Worth a look", className: "text-ember-text" },
+    { status: "warn", title: "Worth a look", className: "text-muted-foreground" },
     { status: "manual", title: "You check this", className: "text-muted-foreground" },
     { status: "pass", title: "Passing", className: "text-muted-foreground" },
   ];
@@ -282,7 +282,7 @@ function ChecklistPanel({ checks }: { checks: PortalCheck[] }) {
         if (!items.length) return null;
         return (
           <div key={g.status} className="mt-1">
-            <p className={cn("label-pixel mt-2", g.className)}>{g.title}</p>
+            <p className={cn("label-meta mt-2", g.className)}>{g.title}</p>
             <ul className="divide-y divide-hairline">
               {items.map((c) => (
                 <li key={c.id} className="flex items-start gap-2.5 py-2">
