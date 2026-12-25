@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type RefObject } from "react";
 import Link from "next/link";
 import { ChartNoAxesColumn, Code2, History, Rocket, Shapes, Share2 } from "lucide-react";
 import { ModelPicker } from "@/components/ai/model-picker";
@@ -21,9 +21,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useSidebar } from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/toast";
-import { useIsMobile, useIsSpanned, useMediaQuery } from "@/hooks/use-mobile";
 import type { ModelOption } from "@/lib/ai/models";
 import type { GameVersion, GameVisibility } from "@/lib/games/types";
 import type { Attachment, BriefPart, RuntimeError, WorkspaceSnapshot } from "@/lib/workspace/types";
@@ -84,6 +82,7 @@ function LiveWorkspace(props: WorkspaceProps) {
 function WorkspaceView({
   game,
   versions,
+  initial,
   initialPanel,
   models,
   balance = null,
@@ -91,13 +90,11 @@ function WorkspaceView({
 }: WorkspaceProps & { agent: AgentHandle }) {
   const { messages, build, activity, send, answer, approveBrief, stop } = agent;
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const phone = useIsMobile();
-  const spanned = useIsSpanned();
-  const { state: sidebarState } = useSidebar();
-  const narrow = useMediaQuery("(max-width: 959px)");
-  const isMobile = phone || (!spanned && narrow && sidebarState === "expanded");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const tablistRef = useRef<HTMLDivElement>(null);
+  const tabbed = useTabbedLayout(rootRef, tablistRef);
   const [tab, setTab] = useState<"chat" | "play">("chat");
-  const [seenVersion, setSeenVersion] = useState<number | null>(null);
+  const [seenVersion, setSeenVersion] = useState<number | null>(initial.build.status === "ready" ? initial.build.version : null);
   const [historyOpen, setHistoryOpen] = useState(initialPanel === "versions");
   const [assetsOpen, setAssetsOpen] = useState(initialPanel === "assets");
   const [shareOpen, setShareOpen] = useState(initialPanel === "share");
@@ -140,7 +137,7 @@ function WorkspaceView({
       : build;
   const liveVersion = shownBuild.status === "ready" ? shownBuild.version : null;
   const unseen =
-    isMobile &&
+    tabbed &&
     tab === "chat" &&
     liveVersion !== null &&
     liveVersion !== seenVersion;
@@ -177,7 +174,7 @@ function WorkspaceView({
           onAnswer={(id, v) => void answer(id, v)}
           onApproveBrief={() => {
             void approveBrief();
-            if (isMobile) selectTab("play");
+            if (tabbed) selectTab("play");
           }}
           onReviseBrief={() => composerRef.current?.focus()}
           onRetry={(text) => send(text)}
@@ -232,7 +229,7 @@ function WorkspaceView({
   );
 
   return (
-    <div className="flex h-dvh min-h-0 flex-col">
+    <div ref={rootRef} data-tab={tab} className="workspace flex h-dvh min-h-0 flex-col">
       <PageHeader
         title={title}
         actions={
@@ -370,60 +367,60 @@ function WorkspaceView({
         onVisibilityChange={changeVisibility}
       />
 
-      {isMobile ? (
-        <>
-          <div
-            role="tablist"
-            aria-label="Workspace view"
-            className="grid shrink-0 grid-cols-2 gap-1 border-b border-hairline p-1.5"
+      <div
+        ref={tablistRef}
+        role="tablist"
+        aria-label="Workspace view"
+        className="workspace-tabs shrink-0 grid-cols-2 gap-1 border-b border-hairline p-1.5"
+      >
+        {(["chat", "play"] as const).map((t) => (
+          <button
+            key={t}
+            id={`workspace-tab-${t}`}
+            role="tab"
+            aria-selected={tab === t}
+            aria-controls={`workspace-${t}`}
+            onClick={() => selectTab(t)}
+            className={cn(
+              "relative flex h-8 items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors",
+              tab === t
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
           >
-            {(["chat", "play"] as const).map((t) => (
-              <button
-                key={t}
-                role="tab"
-                aria-selected={tab === t}
-                onClick={() => selectTab(t)}
-                className={cn(
-                  "relative flex h-8 items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors",
-                  tab === t
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t === "chat" ? "Chat" : "Play"}
-                {t === "play" && crash && tab === "chat" && (
-                  <span aria-label="Crashed" role="img" className="size-1.5 rounded-[1px] bg-destructive" />
-                )}
-                {t === "play" && unseen && !crash && (
-                  <span
-                    aria-label="New version"
-                    className="size-1.5 rounded-[1px] bg-ember"
-                  />
-                )}
-              </button>
-            ))}
-          </div>
-          <div className="min-h-0 flex-1">
-            {tab === "chat" ? chat : preview}
-          </div>
-        </>
-      ) : spanned ? (
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_env(viewport-segment-width_1_0,50%)]">
-          <div className="min-h-0 pr-[calc(env(viewport-segment-left_1_0,0px)_-_env(viewport-segment-right_0_0,0px))]">{chat}</div>
-          <div className="min-h-0">{preview}</div>
-        </div>
-      ) : (
-        <ResizablePanelGroup
-          orientation="horizontal"
-          className="min-h-0 flex-1"
-        >
-          <ResizablePanel defaultSize="42%" minSize={360} maxSize="62%">
+            {t === "chat" ? "Chat" : "Play"}
+            {t === "play" && crash && tab === "chat" && (
+              <span aria-label="Crashed" role="img" className="size-1.5 rounded-[1px] bg-destructive" />
+            )}
+            {t === "play" && unseen && !crash && (
+              <span aria-label="New version" role="img" className="size-1.5 rounded-[1px] bg-ember" />
+            )}
+          </button>
+        ))}
+      </div>
+      <ResizablePanelGroup orientation="horizontal" className="workspace-split min-h-0 flex-1">
+        <ResizablePanel data-pane="chat" defaultSize="42%" minSize={360} maxSize="62%">
+          <div
+            id="workspace-chat"
+            role={tabbed ? "tabpanel" : undefined}
+            aria-labelledby={tabbed ? "workspace-tab-chat" : undefined}
+            className="h-full min-h-0"
+          >
             {chat}
-          </ResizablePanel>
-          <ResizableHandle withHandle aria-label="Resize chat and preview" className="bg-hairline" />
-          <ResizablePanel minSize={320}>{preview}</ResizablePanel>
-        </ResizablePanelGroup>
-      )}
+          </div>
+        </ResizablePanel>
+        <ResizableHandle withHandle aria-label="Resize chat and preview" className="bg-hairline" />
+        <ResizablePanel data-pane="play" minSize={320}>
+          <div
+            id="workspace-play"
+            role={tabbed ? "tabpanel" : undefined}
+            aria-labelledby={tabbed ? "workspace-tab-play" : undefined}
+            className="h-full min-h-0"
+          >
+            {tabbed && tab === "chat" ? null : preview}
+          </div>
+        </ResizablePanel>
+      </ResizablePanelGroup>
     </div>
   );
 }
@@ -440,4 +437,18 @@ function EmptyThread() {
       </p>
     </div>
   );
+}
+
+function useTabbedLayout(root: RefObject<HTMLElement | null>, tablist: RefObject<HTMLElement | null>) {
+  const [tabbed, setTabbed] = useState(false);
+  useEffect(() => {
+    const node = root.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      setTabbed(tablist.current ? getComputedStyle(tablist.current).display !== "none" : false);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [root, tablist]);
+  return tabbed;
 }

@@ -25,6 +25,7 @@ import {
   type LibraryQuery,
   type LibrarySort,
 } from "@/lib/games/library";
+import { TRASH_DAYS } from "@/lib/games/trash";
 import type { GameCard as GameCardData } from "@/lib/games/types";
 import {
   deleteGameAction,
@@ -61,7 +62,7 @@ function uniqueById(list: GameCardData[]): GameCardData[] {
   return list.filter((g) => (seen.has(g.id) ? false : (seen.add(g.id), true)));
 }
 
-export function Library({ query, counts, page }: { query: LibraryQuery; counts: LibraryCounts; page: LibraryPage }) {
+export function Library({ query, counts, page, trashed = 0 }: { query: LibraryQuery; counts: LibraryCounts; page: LibraryPage; trashed?: number }) {
   const router = useRouter();
   const [navigating, startNavigation] = useTransition();
   const [shown, showQuery] = useOptimistic(query);
@@ -104,8 +105,15 @@ export function Library({ query, counts, page }: { query: LibraryQuery; counts: 
         <div>
           <h2 className="font-display text-display-md">Your games</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {counts.all} {counts.all === 1 ? "game" : "games"} · {counts.ready}{" "}
-            live
+            {counts.all} {counts.all === 1 ? "game" : "games"} · {counts.ready} live
+            {trashed > 0 && (
+              <>
+                {" · "}
+                <Link href="/games/trash" className="rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline">
+                  {trashed} in Trash
+                </Link>
+              </>
+            )}
           </p>
         </div>
         <Link href="/new" className={buttonVariants({ variant: "ember" })}>
@@ -288,8 +296,8 @@ function LibraryResults({
       if (!result.ok) return failed(result.error);
       commit({ kind: "remove", id: game.id });
       toast.add({
-        title: "Game deleted",
-        description: `“${game.title}” was removed from your library.`,
+        title: "Moved to Trash",
+        description: `“${game.title}” stays there for ${TRASH_DAYS} days.`,
         actionProps: { children: "Undo", onClick: () => restore(game) },
       });
     });

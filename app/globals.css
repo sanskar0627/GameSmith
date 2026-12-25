@@ -391,6 +391,80 @@
   }
 }
 
+[data-slot="message-scroller-viewport"][data-pending-scroll]:not([data-hydrated]) [data-slot="message-scroller-item"] {
+  content-visibility: visible;
+}
+
+.workspace {
+  container: workspace / inline-size;
+}
+
+.workspace-tabs {
+  display: none;
+}
+
+@container workspace (max-width: 767.98px) {
+  .workspace-tabs {
+    display: grid;
+  }
+  .workspace-split {
+    display: block !important;
+  }
+  .workspace-split > [data-separator] {
+    display: none !important;
+  }
+  .workspace-split > [data-pane] {
+    height: 100% !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .workspace[data-tab="chat"] [data-pane="play"],
+  .workspace[data-tab="play"] [data-pane="chat"] {
+    display: none !important;
+  }
+}
+
+@media (max-height: 500px) and (max-width: 1023.98px) {
+  .workspace-tabs {
+    display: grid;
+  }
+  .workspace-split {
+    display: block !important;
+  }
+  .workspace-split > [data-separator] {
+    display: none !important;
+  }
+  .workspace-split > [data-pane] {
+    height: 100% !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .workspace[data-tab="chat"] [data-pane="play"],
+  .workspace[data-tab="play"] [data-pane="chat"] {
+    display: none !important;
+  }
+}
+
+@media (horizontal-viewport-segments: 2) {
+  .workspace .workspace-tabs {
+    display: none;
+  }
+  .workspace .workspace-split {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) env(viewport-segment-width 1 0, 50%);
+  }
+  .workspace .workspace-split > [data-separator] {
+    display: none !important;
+  }
+  .workspace[data-tab] .workspace-split > [data-pane] {
+    display: flex !important;
+    min-height: 0;
+  }
+  .workspace .workspace-split > [data-pane="chat"] > * {
+    padding-right: calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px));
+  }
+}
+
 @utility spanned-right {
   @media (horizontal-viewport-segments: 2) {
     padding-left: max(1rem, calc(env(viewport-segment-left 1 0, 0px) - var(--spanned-offset, 0px) + 1rem));

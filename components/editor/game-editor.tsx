@@ -28,7 +28,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSandboxPreview, type SandboxPreview } from "@/components/workspace/use-sandbox-preview";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useIsMobile, useMediaQuery } from "@/hooks/use-mobile";
+import { useSidebar } from "@/components/ui/sidebar";
 import {
   activeRunId,
   decodeText,
@@ -62,6 +63,8 @@ type Conflict = { kind: "changed"; remote: string } | { kind: "deleted" };
 type DialogState = { kind: "create" } | { kind: "rename"; path: string } | { kind: "delete"; path: string } | null;
 
 const AUTOSAVE_MS = 700;
+const LOCKED_RETRY_MS = 3000;
+const LOCKED_RETRIES = 5;
 const RUN_POLL_MS = 4000;
 const LOCKED = new Set(["package.json"]);
 const WRITE_TOOLS = new Set(["write_file", "replace_text", "delete_file"]);
@@ -96,8 +99,16 @@ function cleanPath(path: string): string {
     .join("/");
 }
 
+function fileName(path: string): string {
+  return path.split("/").pop() || path;
+}
+
 export function GameEditor({ gameId }: { gameId: string }) {
-  const isMobile = useIsMobile();
+  const phone = useIsMobile();
+  const { state: sidebarState } = useSidebar();
+  const narrowWithSidebar = useMediaQuery("(max-width: 1115px)");
+  const narrowWithRail = useMediaQuery("(max-width: 907px)");
+  const isMobile = phone || (sidebarState === "expanded" ? narrowWithSidebar : narrowWithRail);
   const session = useEditorSession();
   const [files, setFiles] = useState<FileEntry[] | null>(null);
   const [listError, setListError] = useState<{ message: string; unavailable: boolean } | null>(null);
@@ -105,6 +116,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
   const [docs, setDocs] = useState<Record<string, Doc>>({});
   const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [failed, setFailed] = useState<Record<string, boolean>>({});
+  const [waiting, setWaiting] = useState<Record<string, boolean>>({});
   const [conflicts, setConflicts] = useState<Record<string, Conflict>>({});
   const [agentRun, setAgentRun] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -117,6 +129,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
   const agentRef = useRef(agentRun);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const inflight = useRef(new Map<string, Promise<boolean>>());
+  const lockedTries = useRef(new Map<string, number>());
   const recheckPreview = useRef(preview.recheck);
 
   useEffect(() => {
@@ -166,6 +179,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
     };
   }, [gameId, open]);
 
+  const saveRef = useRef<(path: string) => Promise<boolean>>(async () => false);
   const save = useCallback(
     async (path: string): Promise<boolean> => {
       clearTimeout(timers.current.get(path));
@@ -192,11 +206,40 @@ export function GameEditor({ gameId }: { gameId: string }) {
             return current?.status === "ready" ? { ...d, [path]: { ...current, saved: sent } } : d;
           });
           setFailed((f) => ({ ...f, [path]: false }));
+          setWaiting((w) => ({ ...w, [path]: false }));
+          lockedTries.current.delete(path);
           recheckPreview.current();
           return true;
         } catch (error) {
           if (error instanceof FilesApiError && error.code === "busy") {
             setAgentRun((r) => r ?? "starting");
+            return false;
+          }
+          if (error instanceof FilesApiError && error.code === "locked") {
+            const tries = (lockedTries.current.get(path) ?? 0) + 1;
+            lockedTries.current.set(path, tries);
+            if (tries <= LOCKED_RETRIES) {
+              setWaiting((w) => ({ ...w, [path]: true }));
+              if (tries === 1) {
+                toast.add({
+                  title: `Saving ${fileName(path)} in a moment`,
+                  description: "Another save, restore or publish is finishing. Your edit is kept and saves on its own in a few seconds.",
+                });
+              }
+              timers.current.set(
+                path,
+                setTimeout(() => void saveRef.current(path), LOCKED_RETRY_MS),
+              );
+              return false;
+            }
+            lockedTries.current.delete(path);
+            setWaiting((w) => ({ ...w, [path]: false }));
+            setFailed((f) => ({ ...f, [path]: true }));
+            toast.add({
+              type: "error",
+              title: `Couldn’t save ${fileName(path)}`,
+              description: "This game stayed busy for a while. Your edit is still here. Press Save to try again.",
+            });
             return false;
           }
           setFailed((f) => ({ ...f, [path]: true }));
@@ -212,6 +255,10 @@ export function GameEditor({ gameId }: { gameId: string }) {
     },
     [gameId],
   );
+
+  useEffect(() => {
+    saveRef.current = save;
+  }, [save]);
 
   const flushAll = useCallback(async () => {
     const dirtyPaths = Object.keys(docsRef.current).filter((p) => isDirty(docsRef.current[p]));
@@ -515,6 +562,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
       doc={activeDoc}
       saving={active ? !!saving[active] : false}
       failed={active ? !!failed[active] : false}
+      waiting={active ? !!waiting[active] : false}
       held={busy}
       conflict={active ? conflicts[active] : undefined}
       onResolve={(keep) => active && resolveConflict(active, keep)}
@@ -747,6 +795,7 @@ function EditorPane({
   doc,
   saving,
   failed,
+  waiting,
   held,
   conflict,
   onResolve,
@@ -758,6 +807,7 @@ function EditorPane({
   doc: Doc | undefined;
   saving: boolean;
   failed: boolean;
+  waiting: boolean;
   held: boolean;
   conflict?: Conflict;
   onResolve: (keep: "mine" | "theirs") => void;
@@ -775,11 +825,13 @@ function EditorPane({
       ? "Conflict"
       : held && dirty
         ? "Waiting for Smith"
-        : failed && dirty
-          ? "Not saved"
-          : dirty
-            ? "Unsaved"
-            : "Saved";
+        : waiting && dirty
+          ? "Waiting to save"
+          : failed && dirty
+            ? "Not saved"
+            : dirty
+              ? "Unsaved"
+              : "Saved";
 
   return (
     <section aria-label={path} className="flex h-full min-h-0 min-w-0 flex-col">

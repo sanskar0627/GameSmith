@@ -46,7 +46,7 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
         title={report.title}
         actions={
           <Link href={`/g/${report.gameId}`} className={buttonVariants({ variant: "ghost", size: "sm", className: "text-muted-foreground" })}>
-            <ArrowLeft data-icon="inline-start" /> <span className="hidden sm:inline">Back to</span> workspace
+            <ArrowLeft data-icon="inline-start" /> <span className="max-sm:sr-only">Back to workspace</span>
           </Link>
         }
       />

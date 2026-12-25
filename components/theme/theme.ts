@@ -24,6 +24,10 @@ export function applyTheme(choice: ThemeChoice) {
   document.documentElement.classList.toggle("dark", resolveDark(choice));
 }
 
+export function applyStoredTheme() {
+  applyTheme(read());
+}
+
 export function setTheme(choice: ThemeChoice) {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, choice);
