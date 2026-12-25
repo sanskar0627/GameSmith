@@ -112,6 +112,7 @@ export function createGame(options: GameOptions = {}): Game {
   stats.pixelRatio = ratio;
   const qualityFns = new Set<(tier: QualityTier) => void>();
   const initialQuality = !options.quality || options.quality === "auto" ? detectQuality(renderer) : options.quality;
+  const pinned = typeof location !== "undefined" && /^(low|med|high)$/.test(new URLSearchParams(location.search).get("quality") ?? "");
   stats.quality = initialQuality;
   const game: Game = {
     renderer,
@@ -203,7 +204,7 @@ export function createGame(options: GameOptions = {}): Game {
       const avg = windowTime / windowFrames;
       stats.fps = Math.round(1 / avg);
       publishFrameStats(stats, intervals, costs);
-      if (options.autoQuality !== false) {
+      if (options.autoQuality !== false && !pinned) {
         slowWindows = avg > 1 / 40 ? slowWindows + 1 : 0;
         if (slowWindows >= 1 && ratio > 0.75) {
           game.setPixelRatio(ratio - 0.25);
