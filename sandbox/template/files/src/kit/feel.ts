@@ -153,7 +153,9 @@ export class HitStop {
   update(rawDt: number): number {
     if (this.left <= 0) return 1;
     this.left -= rawDt;
-    return this.left > 0 ? this.scale : 1;
+    if (this.left > 1e-6) return this.scale;
+    this.left = 0;
+    return 1;
   }
 
   clear() {

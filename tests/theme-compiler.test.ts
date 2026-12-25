@@ -202,6 +202,25 @@ describe("theme rendering", () => {
     for (const key of Object.keys(t.themeDefaults!)) expect(theme, key).toHaveProperty(key);
   });
 
+  it("turns on the underwater and lava biome packs in every template, and leaves other worlds bare", () => {
+    for (const template of ["runner", "kart", "platformer"]) {
+      const t = getTemplate(template)!;
+      const water = fallbackSpec(brief("Coral Quest", `an underwater ${template} across coral reefs`), template);
+      const lava = fallbackSpec(brief("Lava Run", `a ${template} on a volcano with lava rivers`), template);
+      const city = fallbackSpec(brief("Rail Rush", `a subway city ${template}`), template);
+      const biome = (spec: ThemeSpec) => (buildTheme(template, spec, t.themeDefaults!) as { biome: { kind: string; density: number; colors: Record<string, unknown> } }).biome;
+      expect(water.environment).toBe("underwater");
+      expect(biome(water).kind, template).toBe("underwater");
+      expect(biome(water).colors.coral as string[]).toHaveLength(5);
+      expect(biome(water).colors.bubbles).toMatch(/^#[0-9a-f]{6}$/);
+      expect(biome(lava).kind, template).toBe("lava");
+      expect(biome(lava).colors.magma).toMatch(/^#[0-9a-f]{6}$/);
+      expect(biome(city).kind, template).toBe("none");
+      const source = themeFileFor(template, water, t.themeDefaults!, t.files.find((f) => f.path === "src/game/theme.ts")!.content).content;
+      expect(source).toContain('kind: "underwater" as "none" | "underwater" | "lava"');
+    }
+  });
+
   it("platformer skins share one clip family the models really have", () => {
     for (const hero of ["fox", "robot", "ghost", "hero", "girl"]) {
       const t = getTemplate("platformer")!;
