@@ -636,3 +636,11 @@ export const services = new Proxy({} as Services, {
     return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(instance) : value;
   },
 });
+
+export function startAutomaticSession(doc: Document | undefined = globalThis.document): boolean {
+  if (!readServicesConfig(doc)) return false;
+  void getServices().ready();
+  return true;
+}
+
+startAutomaticSession();
