@@ -80,7 +80,7 @@ function kitImportNames(source: string): { services: string[]; factories: string
 function instanceNames(source: string, factories: string[]): string[] {
   const names: string[] = [];
   for (const factory of factories) {
-    const pattern = new RegExp(`(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*(?::[^=]+)?=\\s*${escapeRegExp(factory)}\\s*\\(`, "g");
+    const pattern = new RegExp(`(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*(?::[^=;\\n]{1,200})?=\\s*${escapeRegExp(factory)}\\s*\\(`, "g");
     for (const [, name] of source.matchAll(pattern)) names.push(name!);
   }
   return names;
