@@ -20,6 +20,7 @@ import { setAgentRuntimeForTests } from "@/lib/server/agent/queue";
 import { executeRun, type RunnerDeps } from "@/lib/server/agent/runner";
 import { createRun, RunInProgressError, RunInputError, sweepStaleRuns } from "@/lib/server/agent/service";
 import { lineChange } from "@/lib/server/agent/tools";
+import { titleFromPrompt } from "@/lib/server/games/queries";
 import { InsufficientSparksError, getWallet } from "@/lib/server/billing/wallet";
 import { saveProviderKey } from "@/lib/server/keys";
 import { setSandboxClientForTests } from "@/lib/server/sandbox/service";
@@ -274,6 +275,28 @@ describe("agent runs", () => {
     expect(prompt).toContain('"toolName":"ask_player"');
     expect(prompt).toContain("Side view");
     await expect(createRun("user_a", game.id, { kind: "answer", askId: "ask1", value: "Top" })).rejects.toBeInstanceOf(RunInputError);
+  });
+
+  it("names the game after the approved brief unless the player renamed it", async () => {
+    const brief = { title: "Neon Rails", pitch: "Run the rails", loop: "Dodge trains", goal: "Go far", challenge: "Faster", controls: [], world: "City", style: "Neon", feel: "Snappy" };
+    const prompt = "An endless runner like Subway Surfers through a neon city at night, dodge trains and grab coins";
+    await createUser("user_a");
+    await getWallet("user_a");
+    const auto = await createGame("user_a", { title: titleFromPrompt(prompt) });
+    const renamed = await createGame("user_a", { title: "My Runner" });
+    for (const game of [auto, renamed]) {
+      await db().insert(messages).values({ gameId: game.id, role: "user", parts: [{ type: "text", text: prompt }] });
+      await db().insert(messages).values({ gameId: game.id, role: "assistant", parts: [{ type: "brief", status: "proposed", brief }] });
+    }
+    useModel(scriptedModel([[...text("t", "Building."), finish("stop")]]).model);
+    await createRun("user_a", auto.id, { kind: "approve" });
+    await settled();
+    useModel(scriptedModel([[...text("t", "Building."), finish("stop")]]).model);
+    await createRun("user_a", renamed.id, { kind: "approve" });
+    await settled();
+    const titles = await db().select({ id: games.id, title: games.title }).from(games);
+    expect(titles.find((g) => g.id === auto.id)?.title).toBe("Neon Rails");
+    expect(titles.find((g) => g.id === renamed.id)?.title).toBe("My Runner");
   });
 
   it("can be stopped mid-run and keeps the hold it didn't use", async () => {
