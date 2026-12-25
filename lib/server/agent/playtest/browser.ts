@@ -230,7 +230,7 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
       await page.mouse.down().catch(() => null);
     }
     for (let i = 0; i < 6; i++) {
-      if (pointer) await page.mouse.move(cx + Math.cos(i) * box.width * 0.3, cy + Math.sin(i) * box.height * 0.3, { steps: 4 }).catch(() => null);
+      if (pointer) await page.mouse.move(cx + Math.cos(i) * box.width * 0.3, cy + Math.sin(i) * box.height * 0.3, { steps: 2 }).catch(() => null);
       await sleep(200);
     }
     const held = await shot(page);
