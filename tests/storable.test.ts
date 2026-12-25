@@ -56,3 +56,20 @@ describe("storable text", () => {
     expect(game.title).toBe("ab\ufffd");
   });
 });
+
+describe("text cleaning at the input edge", () => {
+  it("cleanLine leaves one printable line and cleanText keeps newlines", async () => {
+    const { cleanLine, cleanText } = await import("@/lib/text");
+    await fc.assert(
+      fc.property(anyText, (s) => {
+        const line = cleanLine(s);
+        expect(line.isWellFormed()).toBe(true);
+        expect(/[\u0000-\u001f\u007f\u2028\u2029]/.test(line)).toBe(false);
+        const text = cleanText(s);
+        expect(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)).toBe(false);
+        expect(text.split("\n").length).toBe(s.toWellFormed().split("\n").length);
+      }),
+      { numRuns: 2000 },
+    );
+  });
+});

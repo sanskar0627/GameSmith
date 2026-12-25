@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { isModelId } from "@/lib/ai/models";
+import { cleanLine, cleanText } from "@/lib/text";
 import { ORIENTATIONS, TARGETS, type Orientation, type Target } from "@/lib/games/targets";
 import type { GameCard, GameVisibility } from "@/lib/games/types";
 import { runBus } from "@/lib/server/agent/queue";
@@ -39,8 +40,8 @@ async function limit(limiter: RateLimiter, userId: string) {
 }
 
 const gameId = z.string().uuid();
-const title = z.string().trim().min(1, "Give it a name").max(TITLE_MAX, `Keep it under ${TITLE_MAX} characters`);
-const prompt = z.string().trim().min(1, "Describe your game first").max(PROMPT_MAX, "That prompt is too long");
+const title = z.string().overwrite(cleanLine).trim().min(1, "Give it a name").max(TITLE_MAX, `Keep it under ${TITLE_MAX} characters`);
+const prompt = z.string().overwrite(cleanText).trim().min(1, "Describe your game first").max(PROMPT_MAX, "That prompt is too long");
 const visibility = z.enum(["private", "link", "public"]);
 const modelId = z.string().refine(isModelId, "That model isn't available");
 
