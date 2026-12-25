@@ -1,3 +1,4 @@
+import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
 import * as fc from "fast-check";
@@ -82,7 +83,7 @@ beforeEach(async () => {
 afterAll(() => {
   setSandboxClientForTests(null);
   setAgentRuntimeForTests(null);
-  console.log(`[fuzz-routes] ${stats.cases} cases, ${stats.failures.length} failures`);
+  if (process.env.FUZZ_STATS) appendFileSync(process.env.FUZZ_STATS, `routes ${stats.cases} cases, ${stats.failures.length} failures\n`);
 });
 
 function paramsFor(segments: string[], override: Record<string, string>): Record<string, string | string[]> {
@@ -170,7 +171,7 @@ describe("api fuzzing", () => {
             fc.asyncProperty(fc.jsonValue({ maxDepth: 3 }), async (value) => {
               await hit(file, method, handler, paramsFor(segments, {}), { label: `random ${JSON.stringify(value).slice(0, 120)}`, body: JSON.stringify(value) });
             }),
-            { numRuns: 15 },
+            { numRuns: Number(process.env.FUZZ_RUNS ?? 15) },
           );
         }
         clerk.userId = null;

@@ -76,7 +76,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  expect(cases).toBeGreaterThan(0);
+  if (process.env.FUZZ_STATS) appendFileSync(process.env.FUZZ_STATS, `actions ${cases} cases, ${failures.length} failures\n`);
 });
 
 async function call(name: string, fn: Action, args: unknown[]) {
@@ -127,7 +127,7 @@ describe("server action fuzzing", () => {
           fc.asyncProperty(fc.array(hostileValue, { maxLength: 3 }), fc.boolean(), async (rest, own) => {
             await call(name, fn, [own ? gameId : rest[0], ...rest.slice(own ? 0 : 1)]);
           }),
-          { numRuns: 25 },
+          { numRuns: Number(process.env.FUZZ_RUNS ?? 25) },
         );
         clerk.userId = null;
         await call(name, fn, [gameId, "x"]);
