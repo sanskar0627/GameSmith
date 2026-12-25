@@ -110,7 +110,7 @@ export function TweakPanel({
             <p className="flex items-center gap-2">
               <PixelLoader size="sm" /> Reading the game’s settings…
             </p>
-            {slowSince !== null && <p className="mt-2 text-[12px]">Waking up the game’s workspace. The first load can take a few seconds.</p>}
+            {slowSince !== null && <p className="mt-2 text-caption">Waking up the game’s workspace. The first load can take a few seconds.</p>}
           </div>
         )}
         {status === "error" && (
