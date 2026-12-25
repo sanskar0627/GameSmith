@@ -1,6 +1,6 @@
 import { Group, Object3D, Vector3, type Scene } from "three";
 
-import type { Model } from "../kit";
+import { named, type Model } from "../kit";
 import { CONFIG } from "./config";
 import { project, type TrackHit, type TrackLayout } from "./layout";
 import type { Racer } from "./theme";
@@ -20,7 +20,7 @@ export type KartEvents = {
 const tmp = new Vector3();
 
 export class Kart {
-  readonly root = new Group();
+  readonly root = named(new Group(), "kart");
   readonly body = new Group();
   readonly position = new Vector3();
   readonly forward = new Vector3(0, 0, 1);

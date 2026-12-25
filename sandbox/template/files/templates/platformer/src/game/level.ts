@@ -16,7 +16,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { makeNoiseTexture, rng, type Physics, type PhysicsBody } from "../kit";
+import { makeNoiseTexture, named, rng, type Physics, type PhysicsBody } from "../kit";
 import { CONFIG } from "./config";
 import type { Level, Mover, Platform, V3 } from "./levels";
 import { Props, safeModel, tintModel } from "./models";
@@ -105,14 +105,14 @@ export class LevelWorld {
       this.bodies.push(this.physics.add(null, { type: "fixed", shape: { box: [w / 2, depth / 2, d / 2] }, position: { x, y: y - depth / 2, z }, friction: 0.2 }));
     }
     const noise = makeNoiseTexture("#ffffff", 0.18, 1, 7);
-    const capMesh = new Mesh(mergeGeometries(caps, false)!, new MeshStandardMaterial({ vertexColors: true, map: noise, roughness: 0.9 }));
+    const capMesh = named(new Mesh(mergeGeometries(caps, false)!, new MeshStandardMaterial({ vertexColors: true, map: noise, roughness: 0.9 })), "platform-tops");
     const sideNoise = makeNoiseTexture("#ffffff", 0.28, 1, 9);
-    const sideMesh = new Mesh(mergeGeometries(sides, false)!, new MeshStandardMaterial({ vertexColors: true, map: sideNoise, roughness: 1 }));
+    const sideMesh = named(new Mesh(mergeGeometries(sides, false)!, new MeshStandardMaterial({ vertexColors: true, map: sideNoise, roughness: 1 })), "platform-sides");
     capMesh.receiveShadow = sideMesh.receiveShadow = true;
     capMesh.castShadow = sideMesh.castShadow = true;
     this.root.add(capMesh, sideMesh);
 
-    const water = new Mesh(new PlaneGeometry(900, 900), new MeshStandardMaterial({ color: look.water, roughness: 0.55, metalness: 0, transparent: true, opacity: 0.95 }));
+    const water = named(new Mesh(new PlaneGeometry(900, 900), new MeshStandardMaterial({ color: look.water, roughness: 0.55, metalness: 0, transparent: true, opacity: 0.95 })), "water");
     water.rotation.x = -Math.PI / 2;
     water.position.set(L.goal[0] / 2, WATER_Y, 0);
     this.root.add(water);
@@ -122,7 +122,7 @@ export class LevelWorld {
     for (const def of L.movers) {
       const [w, d] = def.size;
       const h = 0.5;
-      const mesh = new Mesh(new BoxGeometry(w, h, d), [moverSideMat, moverSideMat, moverMat, moverSideMat, moverSideMat, moverSideMat]);
+      const mesh = named(new Mesh(new BoxGeometry(w, h, d), [moverSideMat, moverSideMat, moverMat, moverSideMat, moverSideMat, moverSideMat]), "moving-platform");
       mesh.castShadow = mesh.receiveShadow = true;
       const start = new Vector3(...def.from);
       mesh.position.set(start.x, start.y - h / 2, start.z);

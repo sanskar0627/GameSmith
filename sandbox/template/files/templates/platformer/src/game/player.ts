@@ -1,6 +1,6 @@
 import { Group, Mesh, Vector3, type MeshBasicMaterial, type Scene } from "three";
 
-import { AnimationController, procedural, type Character, type Model, type Physics } from "../kit";
+import { AnimationController, named, procedural, type Character, type Model, type Physics } from "../kit";
 import { CONFIG } from "./config";
 import { blobShadow } from "./shadow";
 import { THEME } from "./theme";
@@ -8,7 +8,7 @@ import { THEME } from "./theme";
 const P = CONFIG.player;
 
 export class Player {
-  readonly root = new Group();
+  readonly root = named(new Group(), "hero");
   readonly holder = new Group();
   readonly shadow = blobShadow(1.1);
   character: Character;

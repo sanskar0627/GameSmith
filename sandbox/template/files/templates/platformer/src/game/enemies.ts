@@ -1,6 +1,6 @@
 import { Group, Vector3, type Scene } from "three";
 
-import { AnimationController, cloneModel, procedural, type Model } from "../kit";
+import { AnimationController, cloneModel, named, procedural, type Model } from "../kit";
 import { CONFIG } from "./config";
 import type { Patrol } from "./levels";
 import { tintModel } from "./models";
@@ -35,7 +35,7 @@ export class Enemies {
   spawn(patrols: Patrol[]) {
     this.clear();
     for (const [i, p] of patrols.entries()) {
-      const root = new Group();
+      const root = named(new Group(), "enemy");
       const from = new Vector3(...p.from);
       const to = new Vector3(...p.to);
       let anim: AnimationController | null = null;
