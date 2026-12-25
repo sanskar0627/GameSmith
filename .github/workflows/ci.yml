@@ -76,6 +76,15 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm ci --no-audit --no-fund --prefix sandbox/template/files
       - run: npx vitest run
+      - name: Worker boots from its bundle (database, Redis, housekeeping) and stops cleanly
+        env:
+          KEY_ENCRYPTION_KEYS: "1:Y2ktb25seS1jaGVjay1rZXktMDEyMzQ1Njc4OWFiY2Q="
+        run: |
+          npm run build:worker
+          DATABASE_URL="$TEST_DATABASE_URL" REDIS_URL="$TEST_REDIS_URL" AGENT_QUEUE=redis timeout 25 node dist/worker.mjs > "$RUNNER_TEMP/worker.log" 2>&1 || true
+          cat "$RUNNER_TEMP/worker.log"
+          grep -q "waiting for runs" "$RUNNER_TEMP/worker.log"
+          grep -q "\[worker\] stopped" "$RUNNER_TEMP/worker.log"
 
   sandbox:
     name: Sandbox manager

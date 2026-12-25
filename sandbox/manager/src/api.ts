@@ -83,6 +83,7 @@ export function createApiServer(manager: SandboxManager, options: { token: strin
       const rest = m[3] ? decodeURIComponent(m[3].slice(1)) : "";
 
       if (action === "" && method === "GET") return send(res, 200, manager.status(gameId));
+      if (action === "" && method === "DELETE") return send(res, 200, await manager.destroy(gameId));
       if (action === "/start" && method === "POST") {
         const body = await readJson(req);
         if (body.restore !== undefined && !isSnapshotName(body.restore)) throw new ManagerError(400, "Invalid snapshot");

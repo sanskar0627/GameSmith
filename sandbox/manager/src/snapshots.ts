@@ -7,6 +7,8 @@ import { createGunzip, createGzip } from "node:zlib";
 
 import tar from "tar-stream";
 
+import { isGameId } from "./ids.js";
+
 const SKIP = new Set(["node_modules", ".vite", "dist", ".git"]);
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const MAX_SNAPSHOT_BYTES = 100 * 1024 * 1024;
@@ -120,6 +122,11 @@ export class SnapshotStore {
 
   openCompressed(gameId: string, name = "latest"): Readable {
     return createReadStream(this.file(gameId, name));
+  }
+
+  async removeAll(gameId: string) {
+    if (!isGameId(gameId)) throw new SnapshotError("Invalid game id");
+    await rm(path.join(this.dir, gameId), { recursive: true, force: true });
   }
 
   async copy(fromGameId: string, toGameId: string, name = "latest") {

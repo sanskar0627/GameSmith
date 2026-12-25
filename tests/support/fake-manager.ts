@@ -18,6 +18,8 @@ export function fakeManager() {
     buildError: null as string | null,
     gate: null as Promise<void> | null,
     onStart: null as (() => void) | null,
+    destroyed: [] as string[],
+    destroyError: null as string | null,
   };
 
   const gz = (files: Map<string, string>) => gzipSync(makeTar([...files].map(([name, data]) => ({ name, data }))));
@@ -44,6 +46,12 @@ export function fakeManager() {
     const rest = m[3] ? decodeURIComponent(m[3]) : "";
 
     if (action === "" && method === "GET") return Response.json(status(gameId));
+    if (action === "" && method === "DELETE") {
+      if (state.destroyError) return Response.json({ error: state.destroyError }, { status: 500 });
+      state.running = false;
+      state.destroyed.push(gameId);
+      return Response.json({ destroyed: true });
+    }
     if (action === "/start") {
       state.onStart?.();
       if (state.gate) await state.gate;

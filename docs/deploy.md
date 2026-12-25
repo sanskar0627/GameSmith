@@ -234,6 +234,15 @@ minute. Restore: any point in time inside the retention window.
    45 4 1 * *   cd /srv/gamesmith && deploy/restore-drill.sh >> /var/log/gamesmith-drill.log 2>&1
    ```
 5. `deploy/backup.sh info` lists backups and the archived WAL range.
+6. Game files (sandbox snapshots and published builds) are Docker volumes, not
+   in Postgres. `deploy/backup.sh files` writes one tarball per volume to
+   `/var/backups/gamesmith` (keeps 14 days; `GS_FILES_BACKUP_DIR`,
+   `GS_FILES_KEEP_DAYS`), and copies them off the VM when `GS_FILES_REMOTE`
+   names an rclone remote (use an rclone `crypt` remote over R2 so the bucket
+   only sees ciphertext). Add it to cron after the database backup:
+   ```
+   45 3 * * * cd /srv/gamesmith && GS_FILES_REMOTE=r2crypt:gamesmith-files deploy/backup.sh files >> /var/log/gamesmith-backup.log 2>&1
+   ```
 
 ### Restore drill (monthly, and after any backup change)
 
@@ -265,11 +274,12 @@ production.
    ```
    Add `--type=time "--target=<timestamp>" --target-action=promote` to the
    restore for a point in time (for example just before a bad deploy).
-3. Game sandboxes' workspaces live on the VM disk (Docker volumes and
-   snapshots), not in Postgres: they are lost with the VM. Saved versions
-   point at snapshot names; a game whose snapshot is gone restarts from its
-   last state the agent can rebuild. (Copying snapshots to R2 is a planned
-   follow-up, see Known limits.)
+3. Game files: copy the newest `files-*-snapshots.tar.gz` and
+   `files-*-builds.tar.gz` back from the rclone remote, then unpack each into
+   its (stopped) volume, for example
+   `docker run --rm -v gamesmith_snapshots:/data -v /var/backups/gamesmith:/in:ro alpine:3 tar -xzf /in/files-<stamp>-snapshots.tar.gz -C /data`.
+   Without a files backup, a game whose snapshot is gone restarts from the
+   last state the agent can rebuild.
 4. Once healthy, take a new full backup: `deploy/backup.sh full`.
 
 ## 10. Upgrades
@@ -343,8 +353,16 @@ one: it adopts the other's sandboxes on start and stops them on shutdown.
 
 - Single VM: no failover. Postgres restore is about a minute of data at worst;
   the VM itself is a single point of failure.
-- Game workspaces and snapshots are on the VM disk only (not in R2 yet) and
-  have no per-sandbox disk quota. Watch disk usage.
+- Game workspaces and snapshots live on the VM disk. File writes through the
+  manager stop at 100 MB of source per game (the snapshot cap), but there is
+  no filesystem quota per sandbox. Watch disk usage. They reach R2 only
+  through the daily `deploy/backup.sh files` tarballs (at most a day old on
+  restore).
+- Housekeeping (in the worker, every 10 minutes; by hand with
+  `npm run housekeeping`): deleted games are kept 30 days for undo, then
+  their sandbox, snapshots, builds, assets and rows are removed. A deleted
+  account's games go at once, and any subscription still live for a deleted
+  account is revoked in Polar.
 - All previews share one origin (`/p/<game>-<secret>/` paths on the preview
   domain). They are isolated from the app, but not from each other.
 - The CSP keeps `'unsafe-inline'` for scripts (Next.js inline bootstrap without

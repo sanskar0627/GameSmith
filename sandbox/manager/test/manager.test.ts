@@ -1,6 +1,6 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -242,6 +242,37 @@ describe("manager API", () => {
     expect(await copy.json()).toEqual({ copied: true, names: ["v1"] });
     expect(await manager.snapshots.exists(OTHER, "v1")).toBe(true);
     expect((await call("POST", "/v1/snapshots/copy", { from: FRESH, to: OTHER, names: ["../x"] })).status).toBe(400);
+  });
+
+  it("destroys a game's sandbox, workspace and snapshots for good", async () => {
+    await call("POST", `/v1/sandboxes/${FRESH}/start`, {});
+    expect((await call("POST", `/v1/sandboxes/${FRESH}/stop`, { snapshot: false })).status).toBe(200);
+    mkdirSync(path.join(config.snapshotsDir, FRESH), { recursive: true });
+    writeFileSync(path.join(config.snapshotsDir, FRESH, "latest.tar.gz"), "saved");
+    writeFileSync(path.join(config.snapshotsDir, FRESH, "v1.tar.gz"), "saved");
+    expect(await manager.snapshots.exists(FRESH, "latest")).toBe(true);
+    expect(await driver.hasWorkspace(FRESH)).toBe(true);
+
+    const res = await call("DELETE", `/v1/sandboxes/${FRESH}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ destroyed: true });
+    expect(manager.status(FRESH).running).toBe(false);
+    expect(await manager.snapshots.exists(FRESH, "latest")).toBe(false);
+    expect(await manager.snapshots.exists(FRESH, "v1")).toBe(false);
+    expect(await driver.hasWorkspace(FRESH)).toBe(false);
+
+    expect((await call("DELETE", `/v1/sandboxes/${FRESH}`)).status).toBe(200);
+    expect((await call("DELETE", "/v1/sandboxes/not-a-game")).status).toBe(400);
+    expect((await call("DELETE", `/v1/sandboxes/${FRESH}`, undefined, "x".repeat(40))).status).toBe(401);
+  });
+
+  it("destroys a running sandbox without snapshotting it first", async () => {
+    const { previewPath } = (await (await call("POST", `/v1/sandboxes/${FRESH}/start`, {})).json()) as { previewPath: string };
+    expect((await call("DELETE", `/v1/sandboxes/${FRESH}`)).status).toBe(200);
+    expect(manager.status(FRESH).running).toBe(false);
+    expect((await fetch(`${previewUrl}${previewPath}`)).status).toBe(404);
+    expect(await manager.snapshots.exists(FRESH, "latest")).toBe(false);
+    expect(await driver.hasWorkspace(FRESH)).toBe(false);
   });
 
   it("file operations need a running sandbox", async () => {
