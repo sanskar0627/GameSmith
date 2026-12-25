@@ -158,4 +158,44 @@ describe("counterexamples from the formal models", () => {
     expect(sandbox.snapshots).toEqual([]);
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
+
+  it("GameEdits HistoryIntact: a run whose heartbeat looks stale can't number or snapshot a version while a restore holds the game", async () => {
+    const game = await setup();
+    const bus = new MemoryBus();
+    const { model } = scriptedModel(
+      [
+        [call("c1", "write_file", { path: "src/main.ts", content: "a" }), finish("tool-calls", 1000, 100)],
+        [call("c2", "checkpoint", { label: "First playable" }), finish("tool-calls", 1000, 50)],
+        [...text("t2", "Done."), finish("stop", 1000, 40)],
+      ],
+      { delayMs: 100 },
+    );
+    const running: Promise<unknown>[] = [];
+    setAgentRuntimeForTests({
+      bus,
+      inline: (runId) => {
+        const p = executeRun(runId, { bus, modelFor: () => model, sandbox: () => sandbox.client, heartbeatMs: 60_000, playtest: null });
+        running.push(p);
+        return p;
+      },
+    });
+    const { runId } = await createRun("user_a", game.id, { kind: "prompt", text: "A tiny platformer" });
+    await db().update(agentRuns).set({ heartbeatAt: new Date(Date.now() - STALE_MS - 60_000) }).where(eq(agentRuns.id, runId));
+
+    const release = gate();
+    let lockHeld = false;
+    const locked = withGameLock("user_a", game.id, async () => {
+      lockHeld = true;
+      await release.opened;
+    });
+    await expect.poll(() => lockHeld).toBe(true);
+    await pause(1200);
+    expect(sandbox.snapshots).toEqual([]);
+    release.open();
+    await locked;
+    await Promise.all(running);
+    expect(sandbox.snapshots).toEqual(["v1"]);
+    const versions = await db().select().from(gameVersions).where(eq(gameVersions.gameId, game.id));
+    expect(versions.map((v) => v.number)).toEqual([1]);
+  });
 });
