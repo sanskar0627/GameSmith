@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { clip, pageMetadata } from "@/lib/seo/metadata";
 import { policyBySlug, policySections } from "@/lib/server/ship/privacy";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -8,8 +9,20 @@ type Props = { params: Promise<{ slug: string }> };
 const load = cache((slug: string) => policyBySlug(slug));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const policy = await load((await params).slug);
-  return { title: policy ? `${policy.appName} · Privacy and support` : "Not found", robots: { index: false, follow: false } };
+  const { slug } = await params;
+  const policy = await load(slug);
+  if (!policy) return { title: "Not found", robots: { index: false, follow: false } };
+  return {
+    ...pageMetadata({
+      title: `${policy.appName} · Privacy and support`,
+      description: clip(
+        `Privacy policy and support contact for ${policy.appName}: what data the app collects, how it is used, and how to reach the developer for help.`,
+        160,
+      ),
+      path: `/legal/${encodeURIComponent(slug)}`,
+    }),
+    robots: { index: false, follow: false },
+  };
 }
 
 export default async function LegalPage({ params }: Props) {

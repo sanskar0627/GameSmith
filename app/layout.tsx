@@ -6,6 +6,8 @@ import { Geist, Geist_Mono, Geist_Pixel, Instrument_Serif } from "next/font/goog
 import "./globals.css";
 import { ThemeScript } from "@/components/theme/theme-script";
 import { SITE } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TAGLINE } from "@/lib/seo/metadata";
+import { SITE_URL } from "@/lib/seo/site-url";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,6 +17,7 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
 });
 
 const instrumentSerif = Instrument_Serif({
@@ -31,17 +34,34 @@ const geistPixel = Geist_Pixel({
   fallback: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
 });
 
-const DESCRIPTION = "Describe a game in a sentence. GameSmith's agent designs it, builds it in real code, and hands you something to play.";
+const verification: Metadata["verification"] = {
+  ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
+  other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION ?? "6AF50858F3D157E627AC5FAEE7C9E89E" },
+};
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
-  title: { default: "GameSmith: describe a world, we'll forge it", template: "%s · GameSmith" },
-  description: DESCRIPTION,
-  applicationName: "GameSmith",
-  openGraph: { type: "website", siteName: "GameSmith", title: "GameSmith", description: DESCRIPTION },
-  twitter: { card: "summary_large_image", title: "GameSmith", description: DESCRIPTION, creator: SITE.creator.xHandle },
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_TAGLINE, template: "%s · GameSmith" },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: SITE_KEYWORDS,
+  category: "games",
+  robots: {
+    googleBot: { "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 },
+  },
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", title: SITE_TAGLINE, description: SITE_DESCRIPTION },
+  twitter: {
+    card: "summary_large_image",
+    site: SITE.creator.xHandle,
+    title: SITE_TAGLINE,
+    description: SITE_DESCRIPTION,
+    creator: SITE.creator.xHandle,
+  },
   authors: [{ name: SITE.creator.name, url: SITE.links[0].href }],
   creator: SITE.creator.name,
+  publisher: SITE_NAME,
+  formatDetection: { telephone: false, email: false, address: false },
+  verification,
 };
 
 export const viewport: Viewport = {
