@@ -1,15 +1,15 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import type { RunKind } from "@/lib/ai/cost";
 import type { ProviderErrorCode } from "@/lib/ai/errors";
 import type { ModelSpec } from "@/lib/ai/models";
 import { costMicroUsd, MIN_RUN_SPARKS, runBudgetSparks, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
-import { db, type Executor } from "@/lib/db";
-import { agentRuns, type AgentRun } from "@/lib/db/schema";
+import { db, type Executor, type Transaction } from "@/lib/db";
+import { agentRuns, games, type AgentRun } from "@/lib/db/schema";
 import { resolveRunCredentials } from "@/lib/server/ai/access";
-import { requireGameAccessFor } from "@/lib/server/games/access";
+import { GameNotFoundError, requireGameAccessFor } from "@/lib/server/games/access";
 import { markKeyRejected } from "@/lib/server/keys";
 
 import { recordRunUsage } from "./usage";
@@ -20,6 +20,11 @@ export class ModelUnavailableError extends Error {
     super("Model unavailable");
     this.name = "ModelUnavailableError";
   }
+}
+
+async function holdLiveGame(tx: Transaction, gameId: string) {
+  const [game] = await tx.select({ id: games.id }).from(games).where(and(eq(games.id, gameId), isNull(games.deletedAt))).for("share");
+  if (!game) throw new GameNotFoundError();
 }
 
 export type StartedRun = { run: AgentRun; apiKey: string; spec: ModelSpec };
@@ -35,20 +40,25 @@ export async function startRun(
   const { spec } = creds;
 
   if (creds.mode === "byok") {
-    const [run] = await database
-      .insert(agentRuns)
-      .values({
-        gameId: input.gameId,
-        userId: input.userId,
-        modelId: spec.id,
-        provider: spec.provider,
-        billingMode: "byok",
-      })
-      .returning();
+    const run = await runInTransaction(database, async (tx) => {
+      await holdLiveGame(tx, input.gameId);
+      const [created] = await tx
+        .insert(agentRuns)
+        .values({
+          gameId: input.gameId,
+          userId: input.userId,
+          modelId: spec.id,
+          provider: spec.provider,
+          billingMode: "byok",
+        })
+        .returning();
+      return created!;
+    });
     return { run, apiKey: creds.apiKey, spec };
   }
 
   const run = await runInTransaction(database, async (tx) => {
+    await holdLiveGame(tx, input.gameId);
     const wallet = await lockWallet(tx, input.userId, input.now);
     const available = wallet.granted + wallet.purchased;
     const budget = input.budgetSparks ?? runBudgetSparks(spec);

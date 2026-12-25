@@ -7,7 +7,8 @@ import { isModelId } from "@/lib/ai/models";
 import { ORIENTATIONS, TARGETS, type Orientation, type Target } from "@/lib/games/targets";
 import type { GameCard, GameVisibility } from "@/lib/games/types";
 import { runBus } from "@/lib/server/agent/queue";
-import { activeRun } from "@/lib/server/agent/service";
+import { activeRun, latestRunningRun } from "@/lib/server/agent/service";
+import { db } from "@/lib/db";
 import { RateLimiter } from "@/lib/server/rate-limit";
 import { copyGameFiles } from "@/lib/server/sandbox/service";
 import { ensureUser } from "@/lib/server/users";
@@ -96,7 +97,10 @@ export async function deleteGameAction(id: string): Promise<ActionResult> {
     const game = gameId.parse(id);
     const running = await activeRun(userId, game).catch(() => null);
     await softDeleteGame(userId, game);
-    if (running) await runBus().cancel(running).catch((error) => console.error("[games] couldn't stop the run", (error as Error)?.message));
+    const startedMeanwhile = (await latestRunningRun(db(), game))?.id ?? null;
+    for (const runId of new Set([running, startedMeanwhile])) {
+      if (runId) await runBus().cancel(runId).catch((error) => console.error("[games] couldn't stop the run", (error as Error)?.message));
+    }
     refresh();
     return undefined;
   });
