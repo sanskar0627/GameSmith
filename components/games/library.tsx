@@ -139,15 +139,15 @@ export function Library({ query, counts, page }: { query: LibraryQuery; counts: 
           )}
         </div>
         <div
-          role="tablist"
+          role="group"
           aria-label="Filter by status"
           className="order-last -mx-1 flex w-full gap-1 overflow-x-auto px-1 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] max-sm:pr-6 xl:order-none xl:w-auto"
         >
           {LIBRARY_FILTERS.map((f) => (
             <button
               key={f}
-              role="tab"
-              aria-selected={shown.status === f}
+              type="button"
+              aria-pressed={shown.status === f}
               onClick={() => navigate({ ...query, q: text.replace(/\s+/g, " ").trim(), status: f })}
               className={cn(
                 "flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-ui transition-colors",

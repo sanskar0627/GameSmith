@@ -17,7 +17,7 @@ const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en
 export function PlaysChart({ byDay, metric }: { byDay: AnalyticsReport["byDay"]; metric: AnalyticsMetric }) {
   return (
     <ChartContainer config={ANALYTICS_SERIES} className="mt-4 aspect-auto h-52 w-full">
-      <BarChart data={byDay} margin={{ left: 0, right: 0, top: 4, bottom: 0 }} accessibilityLayer>
+      <BarChart data={byDay} margin={{ left: 0, right: 0, top: 4, bottom: 0 }} accessibilityLayer title={metric === "plays" ? "Plays by day" : "Players by day"}>
         <CartesianGrid vertical={false} strokeDasharray="2 4" />
         <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} tickFormatter={day} />
         <YAxis width={36} tickLine={false} axisLine={false} allowDecimals={false} tickFormatter={(v: number) => compact(v)} />

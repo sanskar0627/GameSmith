@@ -3,6 +3,7 @@ import { Vector2 } from "three";
 export type TouchLayout = {
   stick?: boolean;
   buttons?: string[];
+  labels?: Record<string, string>;
   force?: boolean;
 };
 
@@ -157,7 +158,7 @@ export class Input {
     const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
     if (!coarse && !layout.force) return null;
     const root = document.createElement("div");
-    root.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:20;user-select:none;-webkit-user-select:none";
+    root.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:9;user-select:none;-webkit-user-select:none";
     document.body.appendChild(root);
 
     if (layout.stick) {
@@ -195,7 +196,7 @@ export class Input {
 
     (layout.buttons ?? []).forEach((action, i) => {
       const button = document.createElement("div");
-      button.textContent = action.slice(0, 5).toUpperCase();
+      button.textContent = (layout.labels?.[action] ?? action).slice(0, 8).toUpperCase();
       button.style.cssText = `position:absolute;right:${28 + (i % 2) * 92}px;bottom:${28 + Math.floor(i / 2) * 92 + (i % 2) * 40}px;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.4);color:#fff;font:600 12px system-ui;display:grid;place-items:center;pointer-events:auto;touch-action:none`;
       button.addEventListener("pointerdown", (e) => {
         e.preventDefault();

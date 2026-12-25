@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { formatUsd } from "@/lib/ai/cost";
 import type { UsageRange, UsageReport } from "@/lib/server/billing/usage";
 import { cn } from "@/lib/utils";
+import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio-keys";
 import { SettingsSection } from "./settings-nav";
 
 import { compact, fmt, type Metric } from "./usage-format";
@@ -75,13 +76,14 @@ export function UsageSettings({ report, hasKeys }: { report: UsageReport; hasKey
         <div className="mt-6 rounded-xl border border-border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="label-meta text-muted-foreground">By day</span>
-            <div role="radiogroup" aria-label="Chart metric" className="flex gap-3 text-ui">
+            <div role="radiogroup" aria-label="Chart metric" onKeyDown={onRadioGroupKeyDown} className="flex gap-3 text-ui">
               {(["byok", "sparks"] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   role="radio"
                   aria-checked={metric === m}
+                  tabIndex={radioTabIndex(metric === m, 0, true)}
                   onClick={() => setMetric(m)}
                   className={cn(
                     "flex items-center gap-1.5 transition-colors",
@@ -111,7 +113,7 @@ export function UsageSettings({ report, hasKeys }: { report: UsageReport; hasKey
         {report.byModel.length === 0 ? (
           <p className="text-ui text-muted-foreground">Nothing yet.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <div tabIndex={0} role="region" aria-label="Usage by model" className="overflow-x-auto rounded-xl border border-border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
             <table className="w-full min-w-[34rem] text-ui">
               <thead>
                 <tr className="border-b border-hairline text-left text-muted-foreground">

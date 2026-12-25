@@ -17,7 +17,7 @@ export function DailyChart({ report, metric }: { report: UsageReport; metric: Me
     new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   return (
     <ChartContainer config={CONFIG} className="mt-4 aspect-auto h-52 w-full">
-      <BarChart data={data} margin={{ left: 0, right: 0, top: 4, bottom: 0 }} accessibilityLayer>
+      <BarChart data={data} margin={{ left: 0, right: 0, top: 4, bottom: 0 }} accessibilityLayer title={metric === "byok" ? "Cost on your keys by day" : "Sparks by day"}>
         <CartesianGrid vertical={false} strokeDasharray="2 4" />
         <XAxis
           dataKey="date"

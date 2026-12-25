@@ -21,6 +21,7 @@ import { toast } from "@/components/ui/toast";
 import { type ThemeChoice, useTheme } from "@/components/theme/theme";
 import { deleteAccountAction } from "@/lib/server/account-actions";
 import { cn } from "@/lib/utils";
+import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio-keys";
 import { SettingsSection } from "./settings-nav";
 
 export function GeneralSettings() {
@@ -69,8 +70,8 @@ const THEMES: { value: ThemeChoice; label: string; hint: string }[] = [
 function ThemePicker() {
   const [theme, setTheme] = useTheme();
   return (
-    <div role="radiogroup" aria-label="Theme" className="grid gap-3 sm:grid-cols-3">
-      {THEMES.map((t) => {
+    <div role="radiogroup" aria-label="Theme" onKeyDown={onRadioGroupKeyDown} className="grid gap-3 sm:grid-cols-3">
+      {THEMES.map((t, i) => {
         const selected = theme === t.value;
         return (
           <button
@@ -78,6 +79,7 @@ function ThemePicker() {
             type="button"
             role="radio"
             aria-checked={selected}
+            tabIndex={radioTabIndex(selected, i, THEMES.some((x) => x.value === theme))}
             onClick={() => setTheme(t.value)}
             className={cn(
               "group overflow-hidden rounded-xl border bg-card text-left transition-colors",
