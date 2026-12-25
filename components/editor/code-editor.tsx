@@ -175,12 +175,16 @@ export function CodeEditor({
   }, [value]);
 
   useEffect(() => {
-    view.current?.dispatch({
+    const v = view.current;
+    if (!v) return;
+    v.dispatch({
       effects: readOnlyCompartment.current.reconfigure([
         EditorState.readOnly.of(readOnly),
         EditorView.editable.of(!readOnly),
       ]),
     });
+    if (readOnly) v.scrollDOM.tabIndex = 0;
+    else v.scrollDOM.removeAttribute("tabindex");
   }, [readOnly]);
 
   return <div ref={host} className={cn("h-full min-h-0 overflow-hidden", className)} />;

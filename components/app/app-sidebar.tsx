@@ -52,7 +52,7 @@ export function AppSidebar({ games, sparks }: { games: GameSummary[]; sparks: { 
                 tooltip="New game"
                 isActive={pathname === "/new"}
                 render={<Link href="/new" />}
-                className="h-9 border border-sidebar-border bg-background/70 font-medium hover:bg-sidebar-accent data-active:border-ember/40 data-active:bg-sidebar-accent group-data-[collapsible=icon]:size-8!"
+                className="h-9 border border-sidebar-border bg-background/70 font-medium hover:bg-sidebar-accent data-active:border-foreground/20 data-active:bg-sidebar-accent group-data-[collapsible=icon]:size-8!"
               >
                 <Plus className="text-ember-text" />
                 <span className="group-data-[collapsible=icon]:hidden">New game</span>

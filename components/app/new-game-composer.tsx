@@ -101,7 +101,7 @@ export function NewGameComposer({
         />
         <div className="@container flex items-center justify-between gap-2 px-1 pt-1">
           <ModelPicker options={models} value={model} onChange={setModel} disabled={pending} side="bottom" />
-          <span className="ml-auto hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
+          <span className="ml-auto hidden items-center gap-1 text-caption text-muted-foreground sm:flex">
             <Kbd>{modKey}</Kbd>
             <Kbd>Enter</Kbd>
             <span className="ml-1">to forge</span>
@@ -123,14 +123,14 @@ export function NewGameComposer({
         </p>
       )}
 
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
+      <div className="mt-3 flex flex-wrap justify-center gap-1">
         {mobile &&
           TOUCH_IDEAS.map((idea) => (
             <button
               key={idea.label}
               type="button"
               onClick={() => pick(idea.prompt)}
-              className="inline-flex items-center gap-1.5 rounded-sm border border-ember/50 bg-ember-soft/40 px-2.5 py-1 text-ui text-foreground transition-colors hover:border-ember"
+              className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2.5 py-1 text-ui text-foreground transition-colors hover:bg-accent"
             >
               <Hand className="size-3.5 text-ember-text" aria-hidden />
               {idea.label}
@@ -142,14 +142,14 @@ export function NewGameComposer({
             key={idea}
             type="button"
             onClick={() => pick(IDEA_PROMPTS[idea])}
-            className="rounded-sm border border-border bg-transparent px-2.5 py-1 text-ui text-muted-foreground transition-colors hover:border-ember/50 hover:text-foreground"
+            className="rounded-md px-2.5 py-1 text-ui text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             {idea}
           </button>
         ))}
       </div>
 
-      <div className="mt-8 border-t border-hairline pt-6">
+      <div className="mt-10">
         <PlatformPicker targets={where.targets} orientation={where.orientation} onChange={setWhere} disabled={pending} compact />
         {mobile && (
           <p className="mx-auto mt-4 flex max-w-md items-start justify-center gap-1.5 text-center text-ui text-muted-foreground">

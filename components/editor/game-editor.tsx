@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSandboxPreview, type SandboxPreview } from "@/components/workspace/use-sandbox-preview";
@@ -485,9 +486,23 @@ export function GameEditor({ gameId }: { gameId: string }) {
   }
   if (!files) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-        <PixelLoader label="Waking the sandbox" />
-        Waking the sandbox…
+      <div role="status" aria-label="Waking the sandbox" className="grid min-h-0 flex-1 md:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="hidden flex-col gap-2.5 border-r border-hairline bg-surface p-3 md:flex">
+          <Skeleton className="h-3 w-12" />
+          {[70, 55, 80, 60, 45, 65].map((w, i) => (
+            <Skeleton key={i} className="h-3.5" style={{ width: `${w}%` }} />
+          ))}
+        </div>
+        <div className="flex min-h-0 flex-col">
+          <div className="flex h-10 items-center gap-2 border-b border-hairline px-3 text-caption text-muted-foreground">
+            <PixelLoader size="sm" label="Waking the sandbox" /> Waking the sandbox
+          </div>
+          <div className="flex flex-col gap-2.5 p-4">
+            {[40, 65, 52, 30, 72, 58, 44, 66].map((w, i) => (
+              <Skeleton key={i} className="h-3" style={{ width: `${w}%` }} />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
