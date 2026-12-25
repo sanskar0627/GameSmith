@@ -35,6 +35,7 @@ export const CONFIG = {
     springRadius: 0.9,
     hazardRadius: 0.65,
     platformDepth: 0.6,
+    sideFill: 0.6,
   },
 
   camera: {

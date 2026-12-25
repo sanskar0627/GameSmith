@@ -109,7 +109,12 @@ export class LevelWorld {
     const noise = makeNoiseTexture("#ffffff", 0.18, 1, 7);
     const capMesh = named(new Mesh(mergeGeometries(caps, false)!, new MeshStandardMaterial({ vertexColors: true, map: noise, roughness: 0.9 })), "platform-tops");
     const sideNoise = makeNoiseTexture("#ffffff", 0.28, 1, 9);
-    const sideMesh = named(new Mesh(mergeGeometries(sides, false)!, new MeshStandardMaterial({ vertexColors: true, map: sideNoise, roughness: 1 })), "platform-sides");
+    const sideMaterial = new MeshStandardMaterial({ vertexColors: true, map: sideNoise, roughness: 1 });
+    sideMaterial.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${CONFIG.world.sideFill.toFixed(2)};`);
+    };
+    sideMaterial.customProgramCacheKey = () => "pf-side-fill";
+    const sideMesh = named(new Mesh(mergeGeometries(sides, false)!, sideMaterial), "platform-sides");
     capMesh.receiveShadow = sideMesh.receiveShadow = true;
     capMesh.castShadow = sideMesh.castShadow = true;
     this.root.add(capMesh, sideMesh);

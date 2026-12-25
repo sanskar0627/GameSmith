@@ -323,6 +323,14 @@ function glowMaterial(base: MeshStandardMaterial, glow: string): MeshStandardMat
   return base;
 }
 
+function selfLit(base: MeshStandardMaterial, amount: number): MeshStandardMaterial {
+  base.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${amount.toFixed(2)};`);
+  };
+  base.customProgramCacheKey = () => `gs-biome-lit-${amount.toFixed(2)}`;
+  return base;
+}
+
 function swayMaterial(color: string, time: { value: number }): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ color, roughness: 0.75, side: DoubleSide });
   material.onBeforeCompile = (shader) => {
@@ -411,7 +419,7 @@ const CACHED = new Set<BufferGeometry>();
 
 function variantsFor(kind: BiomeKind, colors: BiomeColors, time: { value: number }, seed: number): Variant[] {
   if (kind === "underwater") {
-    const coral = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+    const coral = selfLit(new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), 0.28);
     const glowCoral = glowMaterial(new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), colors.glow);
     glowCoral.emissiveIntensity = 0.7;
     const tube = makeCoral(seed + 3, "tube", "#ffffff");
