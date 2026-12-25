@@ -5,6 +5,7 @@ import Link from "next/link";
 import { DitherField } from "@/components/dither/dither-field";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { markWelcomedAction } from "@/lib/server/account-actions";
 
 const KEY = "gs-welcomed";
 
@@ -14,18 +15,26 @@ const STEPS = [
   { title: "Play and iterate", body: "Every change is a new version. Roll back anytime." },
 ];
 
-export function WelcomeDialog() {
+function rememberWelcomed() {
+  void markWelcomedAction().catch(() => {});
+}
+
+export function WelcomeDialog({ welcomed = false }: { welcomed?: boolean }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
+    if (welcomed) return;
     const t = setTimeout(() => {
+      let seenHere = false;
       try {
-        if (!localStorage.getItem(KEY)) setOpen(true);
+        seenHere = Boolean(localStorage.getItem(KEY));
       } catch {
       }
+      if (seenHere) rememberWelcomed();
+      else setOpen(true);
     }, 600);
     return () => clearTimeout(t);
-  }, []);
+  }, [welcomed]);
 
   const close = () => {
     try {
@@ -33,6 +42,7 @@ export function WelcomeDialog() {
     } catch {
     }
     setOpen(false);
+    rememberWelcomed();
   };
 
   return (

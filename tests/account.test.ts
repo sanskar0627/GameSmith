@@ -28,7 +28,7 @@ import path from "node:path";
 
 import { db } from "@/lib/db";
 import { customModels, games, providerKeys, runUsage, subscriptions, users } from "@/lib/db/schema";
-import { deleteAccountAction } from "@/lib/server/account-actions";
+import { deleteAccountAction, markWelcomedAction } from "@/lib/server/account-actions";
 import { setRevokeSubscriptionForTests } from "@/lib/server/account-cleanup";
 import { LocalDiskStorage, setBuildStorageForTests } from "@/lib/server/games/storage";
 import { SandboxClient } from "@/lib/server/sandbox/client";
@@ -211,5 +211,23 @@ describe("deleteAccountAction", () => {
     });
     expect(await deleteAccountAction("delete my account")).toEqual({ ok: true });
     await expectOffline("user_c");
+  });
+});
+
+describe("markWelcomedAction", () => {
+  it("remembers the first-run welcome on the account, once", async () => {
+    clerk.userId = null;
+    await expect(markWelcomedAction()).rejects.toThrow("REDIRECT_TO_SIGN_IN");
+    clerk.userId = "user_w";
+    await createUser("user_w");
+    await createUser("user_x");
+    expect(await markWelcomedAction()).toEqual({ ok: true });
+    const [first] = await db().select().from(users).where(eq(users.id, "user_w"));
+    expect(first.welcomedAt).toBeInstanceOf(Date);
+    await markWelcomedAction();
+    const [again] = await db().select().from(users).where(eq(users.id, "user_w"));
+    expect(again.welcomedAt?.getTime()).toBe(first.welcomedAt?.getTime());
+    const [other] = await db().select().from(users).where(eq(users.id, "user_x"));
+    expect(other.welcomedAt).toBeNull();
   });
 });
