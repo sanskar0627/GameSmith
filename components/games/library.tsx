@@ -181,7 +181,7 @@ export function Library({ query, counts, page }: { query: LibraryQuery; counts: 
               onValueChange={(v) => navigate({ ...query, q: text.replace(/\s+/g, " ").trim(), sort: v as LibrarySort })}
             >
               {(Object.keys(SORT_LABEL) as LibrarySort[]).map((s) => (
-                <DropdownMenuRadioItem key={s} value={s}>
+                <DropdownMenuRadioItem key={s} value={s} closeOnClick>
                   {SORT_LABEL[s]}
                 </DropdownMenuRadioItem>
               ))}
