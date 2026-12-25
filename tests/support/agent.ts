@@ -41,7 +41,7 @@ export function fakeSandbox(seed: Record<string, string> = { "package.json": "{}
     }
     return Response.json({ error: "Not found" }, { status: 404 });
   };
-  return { files, snapshots, calls, client: new SandboxClient("http://manager:4100", "token", fetchImpl), isRunning: () => running };
+  return { files, snapshots, calls, fetchImpl, client: new SandboxClient("http://manager:4100", "token", fetchImpl), isRunning: () => running };
 }
 
 type Chunk = LanguageModelV4StreamPart;

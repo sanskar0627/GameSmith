@@ -19,6 +19,7 @@ import { executeRun } from "@/lib/server/agent/runner";
 import { createRun } from "@/lib/server/agent/service";
 import { db } from "@/lib/db";
 import { gameVersions, messages, runUsage } from "@/lib/db/schema";
+import { SandboxClient } from "@/lib/server/sandbox/client";
 import { setSandboxClientForTests } from "@/lib/server/sandbox/service";
 import { getWallet } from "@/lib/server/billing/wallet";
 
@@ -79,11 +80,11 @@ let bus: MemoryBus;
 let sandbox: ReturnType<typeof fakeSandbox>;
 let running: Promise<unknown>[];
 
-function useModel(model: ReturnType<typeof scriptedModel>["model"]) {
+function useModel(model: ReturnType<typeof scriptedModel>["model"], client?: SandboxClient) {
   setAgentRuntimeForTests({
     bus,
     inline: (runId) => {
-      const p = executeRun(runId, { bus, modelFor: () => model, sandbox: () => sandbox.client, heartbeatMs: 50, playtest: null });
+      const p = executeRun(runId, { bus, modelFor: () => model, sandbox: () => client ?? sandbox.client, heartbeatMs: 50, playtest: null, templateRetryMs: 5 });
       running.push(p);
       return p;
     },
@@ -180,5 +181,31 @@ describe("runner template end to end (scripted model)", () => {
     const rows = await db().select().from(runUsage).where(eq(runUsage.gameId, game.id));
     expect(rows.find((r) => r.runId === build.runId)?.runMode).toBe("template");
     expect(rows.find((r) => r.runId === briefRun.runId)?.runMode ?? null).toBeNull();
+  });
+
+  it("retries a failed template copy once, then stops with a clear message and a keep going button", async () => {
+    await createUser("user_a");
+    const game = await createGame("user_a");
+    await getWallet("user_a");
+    useModel(scriptedModel([[call("b1", "propose_brief", { brief }), finish("tool-calls")]]).model);
+    await createRun("user_a", game.id, { kind: "prompt", text: "neon cyberpunk rooftop runner with a robot cat" });
+    await Promise.all(running);
+    running = [];
+    let themeWrites = 0;
+    const flaky = new SandboxClient("http://manager:4100", "token", async (input, init) => {
+      if ((init?.method ?? "GET") === "PUT" && String(input).includes("src/game/theme.ts")) {
+        themeWrites++;
+        return Response.json({ error: "Internal error" }, { status: 500 });
+      }
+      return sandbox.fetchImpl(input, init);
+    });
+    const build = scriptedModel([[...text("t", "never"), finish("stop")]]);
+    useModel(build.model, flaky);
+    await createRun("user_a", game.id, { kind: "approve" });
+    await Promise.all(running);
+    expect(themeWrites).toBe(2);
+    expect(build.calls()).toBe(0);
+    const parts = (await db().select().from(messages).where(eq(messages.gameId, game.id))).flatMap((m) => m.parts);
+    expect(parts).toContainEqual({ type: "error", message: "Smith couldn't copy the starter template into your game. Your files are safe. Try again.", retry: "Keep going" });
   });
 });

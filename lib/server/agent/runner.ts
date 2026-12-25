@@ -16,7 +16,7 @@ import { resolveRunCredentials } from "@/lib/server/ai/access";
 import { extendRun, finishRun, runAllowance, SETTLE_FAILED_MESSAGE, settleRun } from "@/lib/server/billing/runs";
 import { recordRunUsage } from "@/lib/server/billing/usage";
 import { listMessages, toChatMessage } from "@/lib/server/games/queries";
-import type { SandboxClient } from "@/lib/server/sandbox/client";
+import { SandboxError, type SandboxClient } from "@/lib/server/sandbox/client";
 import { assetAvailability } from "@/lib/server/assets/service";
 import { runSandbox } from "@/lib/server/sandbox/service";
 import { playerInsights } from "@/lib/server/play/analytics";
@@ -59,6 +59,7 @@ export type RunnerDeps = {
   hardMaxSteps?: number;
   settleDelaysMs?: readonly number[];
   timeoutMs?: number;
+  templateRetryMs?: number;
   heartbeatMs?: number;
   cancelPollMs?: number;
   syncKit?: boolean;
@@ -319,8 +320,14 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       const template = deps.templates === false ? null : selectTemplate(brief, memory.plan);
       if (template && !(listing ?? []).some((f) => f.path === "TEMPLATE.md")) {
         activity({ state: "working", detail: `Starting from the ${template.name.toLowerCase()} template` });
-        try {
-          const written = await applyTemplate(sandbox, game.id, template);
+        {
+          const written = await applyTemplate(sandbox, game.id, template).catch(async (error) => {
+            console.error("[agent] template copy failed, retrying", (error as Error)?.message);
+            await new Promise((resolve) => setTimeout(resolve, deps.templateRetryMs ?? 1000));
+            return applyTemplate(sandbox, game.id, template).catch((retryError) => {
+              throw new TemplateCopyError((retryError as Error)?.message ?? "copy failed");
+            });
+          });
           templateWritten = written;
           for (const path of written) {
             const file = template.files.find((f) => f.path === path);
@@ -329,8 +336,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
           memory.plan = planForTemplate(memory.plan, template);
           memory.notes = addNotes(memory.notes, "decisions", [`Built from the ${template.name} template (TEMPLATE.md): customize it, don't rewrite it`]);
           freshTemplate = template;
-        } catch (error) {
-          console.error("[agent] template copy failed", (error as Error)?.message);
         }
       }
       pushPart({ type: "plan", plan: memory.plan, source: result.source });
@@ -358,7 +363,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     clearInterval(heartbeat);
     clearTimeout(timeout);
     console.error("[agent] could not prepare the run", run.id, (error as Error)?.message ?? error);
-    await failEarly(run, deps, database, "The agent couldn't load this game's project. Try again.", messageId);
+    await failEarly(run, deps, database, prepareFailure(error), messageId, "Keep going");
     return;
   }
 
@@ -1090,10 +1095,20 @@ async function currentVersion(database: Database, gameId: string): Promise<numbe
   return row?.v ?? 0;
 }
 
-async function failEarly(run: AgentRun, deps: RunnerDeps, database: Database, message: string, messageId = randomUUID()) {
+class TemplateCopyError extends Error {}
+
+export function prepareFailure(error: unknown): string {
+  if (error instanceof TemplateCopyError) return "Smith couldn't copy the starter template into your game. Your files are safe. Try again.";
+  if (error instanceof SandboxError || (error instanceof TypeError && /fetch/i.test(error.message))) {
+    return "The game's sandbox didn't answer, so Smith couldn't start. Try again in a moment.";
+  }
+  return "The agent couldn't load this game's project. Try again.";
+}
+
+async function failEarly(run: AgentRun, deps: RunnerDeps, database: Database, message: string, messageId = randomUUID(), retry?: string) {
   const spec = getModel(run.modelId) ?? modelOrDefault(null);
   await deps.bus.publish(run.id, { type: "start", runId: run.id, messageId, createdAt: new Date().toISOString() });
-  const part: MessagePart = { type: "error", message };
+  const part: MessagePart = { type: "error", message, ...(retry ? { retry } : {}) };
   await deps.bus.publish(run.id, { type: "part", index: 0, part });
   await database.insert(messages).values({ id: messageId, gameId: run.gameId, runId: run.id, role: "assistant", parts: [part] });
   await finishRun({ runId: run.id, spec, usage: { inputTokens: 0, outputTokens: 0 }, outcome: "failed", error: message }, database);
