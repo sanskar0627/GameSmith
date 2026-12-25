@@ -1,15 +1,15 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
 import type { RunKind } from "@/lib/ai/cost";
 import type { ProviderErrorCode } from "@/lib/ai/errors";
 import type { ModelSpec } from "@/lib/ai/models";
 import { costMicroUsd, MIN_RUN_SPARKS, runBudgetSparks, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
 import { db, type Executor, type Transaction } from "@/lib/db";
-import { agentRuns, sparkLedger, type AgentRun } from "@/lib/db/schema";
+import { agentRuns, games, sparkLedger, type AgentRun } from "@/lib/db/schema";
 import { resolveRunCredentials } from "@/lib/server/ai/access";
-import { requireGameAccessFor } from "@/lib/server/games/access";
+import { GameNotFoundError, requireGameAccessFor } from "@/lib/server/games/access";
 import { markKeyRejected } from "@/lib/server/keys";
 
 import { recordRunUsage } from "./usage";
@@ -35,20 +35,25 @@ export async function startRun(
   const { spec } = creds;
 
   if (creds.mode === "byok") {
-    const [run] = await database
-      .insert(agentRuns)
-      .values({
-        gameId: input.gameId,
-        userId: input.userId,
-        modelId: spec.id,
-        provider: spec.provider,
-        billingMode: "byok",
-      })
-      .returning();
+    const run = await runInTransaction(database, async (tx) => {
+      await lockLiveGame(tx, input.gameId, input.userId);
+      const [created] = await tx
+        .insert(agentRuns)
+        .values({
+          gameId: input.gameId,
+          userId: input.userId,
+          modelId: spec.id,
+          provider: spec.provider,
+          billingMode: "byok",
+        })
+        .returning();
+      return created;
+    });
     return { run, apiKey: creds.apiKey, spec };
   }
 
   const run = await runInTransaction(database, async (tx) => {
+    await lockLiveGame(tx, input.gameId, input.userId);
     const wallet = await lockWallet(tx, input.userId, input.now);
     const available = wallet.granted + wallet.purchased;
     const budget = input.budgetSparks ?? runBudgetSparks(spec);
@@ -81,6 +86,15 @@ export async function startRun(
     return created;
   });
   return { run, apiKey: creds.apiKey, spec };
+}
+
+async function lockLiveGame(tx: Transaction, gameId: string, userId: string) {
+  const [game] = await tx
+    .select({ id: games.id })
+    .from(games)
+    .where(and(eq(games.id, gameId), eq(games.ownerId, userId), isNull(games.deletedAt)))
+    .for("update");
+  if (!game) throw new GameNotFoundError();
 }
 
 export async function extendRun(
