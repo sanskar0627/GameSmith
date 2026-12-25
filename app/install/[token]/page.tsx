@@ -25,7 +25,7 @@ export default async function InstallPage({ params }: Props) {
         </Link>
       </header>
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-10">
-        <p className="label-pixel text-muted-foreground">Test build · Android</p>
+        <p className="label-meta text-muted-foreground">Test build · Android</p>
         <h1 className="mt-2 font-display text-display-md">{appName}</h1>
         <p className="mt-2 text-body text-muted-foreground">
           Version {build.versionName} (build {build.versionCode}){build.apkBytes ? ` · ${formatBytes(build.apkBytes)}` : ""}
@@ -35,15 +35,15 @@ export default async function InstallPage({ params }: Props) {
         </a>
         <ol className="mt-8 space-y-4 text-body">
           <li className="flex gap-3">
-            <span className="label-pixel mt-0.5 text-ember-text">1</span>
+            <span className="w-4 shrink-0 text-muted-foreground tabular-nums">1</span>
             <span>Open the downloaded file. Android asks to allow installs from your browser: allow it for this install.</span>
           </li>
           <li className="flex gap-3">
-            <span className="label-pixel mt-0.5 text-ember-text">2</span>
+            <span className="w-4 shrink-0 text-muted-foreground tabular-nums">2</span>
             <span>Tap Install, then Open. Play it start to finish, with the sound on.</span>
           </li>
           <li className="flex gap-3">
-            <span className="label-pixel mt-0.5 text-ember-text">3</span>
+            <span className="w-4 shrink-0 text-muted-foreground tabular-nums">3</span>
             <span>Updating later? Install the new build over this one. Your progress stays.</span>
           </li>
         </ol>

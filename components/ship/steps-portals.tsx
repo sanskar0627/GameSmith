@@ -189,7 +189,7 @@ function PortalGrid({ state, selected, onSelect }: { state: PortalsState; select
             </span>
             <span className="mt-1 text-ui text-muted-foreground">{meta.tagline}</span>
             <span className="mt-auto flex flex-wrap gap-x-3 pt-3 text-caption text-muted-foreground">
-              {card.blocking > 0 && <span className="text-destructive">{card.blocking} to fix</span>}
+              {card.blocking > 0 && <span>{card.blocking} to fix</span>}
               {warn > 0 && <span>{warn} worth a look</span>}
               {card.packageBytes !== null && <span>{formatBytes(card.packageBytes)} package</span>}
             </span>

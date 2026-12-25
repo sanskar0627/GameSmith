@@ -27,7 +27,7 @@ function PlannedChip() {
 export function StepNotes({ step, number, total }: { step: StoryStep; number: number; total: number }) {
   return (
     <article>
-      <p className="label-pixel flex items-center gap-2 text-muted-foreground">
+      <p className="label-meta flex items-center gap-2 text-muted-foreground">
         Step {number} of {total}
         {step.planned ? <PlannedChip /> : null}
       </p>
@@ -50,7 +50,7 @@ export function StepNotes({ step, number, total }: { step: StoryStep; number: nu
       ) : null}
       {step.why ? (
         <div className="mt-5 border-l-2 border-ember pl-3">
-          <p className="label-pixel text-ember-text">Why</p>
+          <p className="label-meta text-muted-foreground">Why</p>
           <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{step.why}</p>
         </div>
       ) : null}
@@ -77,7 +77,7 @@ export function NodeNotes({ node, onClose }: { node: BoardNode; onClose: () => v
         <ArrowLeft aria-hidden="true" />
         Back to the story
       </Button>
-      <p className="label-pixel mt-4 flex items-center gap-2 text-muted-foreground">
+      <p className="label-meta mt-4 flex items-center gap-2 text-muted-foreground">
         {KIND[node.kind]}
         {node.planned ? <PlannedChip /> : null}
       </p>
@@ -99,10 +99,10 @@ export function NodeNotes({ node, onClose }: { node: BoardNode; onClose: () => v
             <caption className="sr-only">Columns of {node.title}</caption>
             <thead className="bg-muted/60">
               <tr>
-                <th scope="col" className="label-pixel px-3 py-2 font-normal text-muted-foreground">
+                <th scope="col" className="label-meta px-3 py-2 text-muted-foreground">
                   Column
                 </th>
-                <th scope="col" className="label-pixel px-3 py-2 font-normal text-muted-foreground">
+                <th scope="col" className="label-meta px-3 py-2 text-muted-foreground">
                   Type
                 </th>
               </tr>

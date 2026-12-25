@@ -20,7 +20,7 @@ export default async function LegalPage({ params }: Props) {
   return (
     <main id="main" className="spanned-right min-h-dvh bg-background text-foreground">
       <article className="mx-auto max-w-2xl px-5 py-14 sm:py-20">
-        <p className="label-pixel text-muted-foreground">Privacy policy</p>
+        <p className="label-meta text-muted-foreground">Privacy policy</p>
         <h1 className="mt-2 font-display text-display-md sm:text-display-lg">{policy.appName}</h1>
         {updated && (
           <p className="mt-2 text-sm text-muted-foreground">
@@ -46,7 +46,7 @@ export default async function LegalPage({ params }: Props) {
           )}
         </div>
         <section id="support" className="mt-14 border-t border-hairline pt-10">
-          <p className="label-pixel text-muted-foreground">Support</p>
+          <p className="label-meta text-muted-foreground">Support</p>
           <h2 className="mt-2 font-display text-display-sm">Need help with {policy.appName}?</h2>
           <p className="mt-3 text-body leading-relaxed">
             Email <a className="text-ember-text underline underline-offset-4" href={`mailto:${policy.contactEmail}`}>{policy.contactEmail}</a> with your device model and what happened. Most answers arrive within a few days.

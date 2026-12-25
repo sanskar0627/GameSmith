@@ -299,7 +299,7 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
 
         <aside className="flex min-h-0 flex-col border-hairline lg:w-[26rem] lg:shrink-0 lg:border-l">
           <div className="border-b border-hairline px-5 pt-4 pb-3">
-            <p className="label-pixel text-ember-text">Stories on this board</p>
+            <p className="label-meta text-muted-foreground">Stories on this board</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {boardStories.map((s) => (
                 <button

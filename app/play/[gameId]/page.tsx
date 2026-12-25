@@ -66,7 +66,7 @@ export default async function PlayPage({ params }: Props) {
         <span className="h-4 w-px bg-border" aria-hidden />
         <h1 className="min-w-0 truncate text-sm font-medium">{game.title}</h1>
         {game.build?.version != null && game.build.publishedAt && (
-          <span className="label-pixel hidden shrink-0 items-center gap-1.5 rounded-sm border border-border px-1.5 py-1 text-muted-foreground md:flex">
+          <span className="hidden shrink-0 items-center gap-1.5 text-caption text-muted-foreground md:flex">
             <span className="size-1.5 rounded-[1px] bg-ember" aria-hidden />
             {game.build.version > 0 ? `v${game.build.version}` : "Build"} ·{" "}
             <time dateTime={game.build.publishedAt} suppressHydrationWarning>

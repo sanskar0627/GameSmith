@@ -47,7 +47,7 @@ export default async function Home() {
 
       <section id="how" className="scroll-mt-16 border-b border-hairline">
         <div className="mx-auto w-full max-w-6xl px-4 py-24 sm:px-8">
-          <p className="label-pixel text-ember-text">How it works</p>
+          <p className="label-pixel text-muted-foreground">How it works</p>
           <h2 className="mt-3 max-w-xl font-display text-display-md sm:text-display-lg">From one sentence to something you can play.</h2>
           <ol className="mt-12 grid gap-6 lg:grid-cols-3">
             <Step n={1} title="Describe" body="The world, the goal, what makes it hard. One sentence is enough to start.">
@@ -67,17 +67,17 @@ export default async function Home() {
             </Step>
             <Step n={2} title="Shape" body="Smith asks what matters, then shows you a plan before writing a line of code.">
               <div className="rounded-lg border border-border bg-card p-3 shadow-float">
-                <span className="label-pixel flex items-center gap-1.5 text-ember-text">
-                  <Spark size={7} /> Game brief
+                <span className="label-meta flex items-center gap-1.5 text-muted-foreground">
+                  <Spark size={7} className="text-ember" /> Game brief
                 </span>
                 <p className="mt-1.5 font-display text-xl">Floating Islands</p>
                 <dl className="mt-2 grid grid-cols-2 gap-2 text-caption">
                   <div>
-                    <dt className="label-pixel text-muted-foreground">Goal</dt>
+                    <dt className="label-meta text-muted-foreground">Goal</dt>
                     <dd className="mt-0.5">Reach the castle by sunset</dd>
                   </div>
                   <div>
-                    <dt className="label-pixel text-muted-foreground">Feel</dt>
+                    <dt className="label-meta text-muted-foreground">Feel</dt>
                     <dd className="mt-0.5">Calm, tense jumps</dd>
                   </div>
                 </dl>
@@ -99,7 +99,7 @@ export default async function Home() {
       <section className="border-b border-hairline bg-surface">
         <div className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-24 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center">
           <div>
-            <p className="label-pixel text-ember-text">Not a demo reel</p>
+            <p className="label-pixel text-muted-foreground">Not a demo reel</p>
             <h2 className="mt-3 font-display text-display-md sm:text-display-lg">Real code you own.</h2>
             <p className="mt-4 max-w-md text-body leading-relaxed text-muted-foreground">
               Every game is a real three.js project built on a shared runtime. Smith edits the files you can read, so changes
@@ -113,7 +113,7 @@ export default async function Home() {
               ].map(({ icon: Icon, title, body }) => (
                 <li key={title} className="flex gap-3">
                   <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-card">
-                    <Icon className="size-4 text-ember-text" />
+                    <Icon className="size-4 text-muted-foreground" />
                   </span>
                   <span>
                     <span className="block font-medium">{title}</span>
@@ -126,7 +126,7 @@ export default async function Home() {
           <figure className="overflow-hidden rounded-xl border border-border bg-card shadow-float">
             <figcaption className="flex items-center gap-2 border-b border-hairline px-4 py-2.5">
               <span className="font-mono text-ui">src/main.ts</span>
-              <span className="label-pixel ml-auto text-muted-foreground">Written by Smith</span>
+              <span className="ml-auto text-caption text-muted-foreground">Written by Smith</span>
             </figcaption>
             <pre
               tabIndex={0}
@@ -145,7 +145,7 @@ export default async function Home() {
           <div className="mx-auto w-full max-w-6xl px-4 py-24 sm:px-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="label-pixel text-ember-text">Forged with GameSmith</p>
+                <p className="label-pixel text-muted-foreground">Forged with GameSmith</p>
                 <h2 className="mt-3 font-display text-display-md sm:text-display-lg">Play a few.</h2>
               </div>
               <p className="max-w-xs text-sm text-muted-foreground">Each one started as a single sentence.</p>
@@ -201,7 +201,7 @@ export default async function Home() {
             <Link href="/architecture" className="text-sm text-bone-400 underline-offset-4 transition-colors hover:text-foreground hover:underline">
               How GameSmith works inside
             </Link>
-            <span className="label-pixel text-muted-foreground">&copy; {new Date().getFullYear()} GameSmith</span>
+            <span className="text-caption text-muted-foreground">&copy; {new Date().getFullYear()} GameSmith</span>
           </div>
         </footer>
       </section>
@@ -213,7 +213,7 @@ function Step({ n, title, body, children }: { n: number; title: string; body: st
   return (
     <li className="flex flex-col gap-5 rounded-xl border border-border bg-background p-5">
       <div className="flex items-start gap-3">
-        <span className="grid size-7 shrink-0 place-items-center rounded-sm border border-border font-pixel text-caption text-ember-text">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-caption font-medium text-foreground tabular-nums">
           {n}
         </span>
         <div>

@@ -24,13 +24,13 @@ export function SiteHeader() {
               </Button>
             </SignInButton>
             <SignUpButton>
-              <Button variant="ember" size="sm">
+              <Button variant="default" size="sm">
                 Start forging
               </Button>
             </SignUpButton>
           </Show>
           <Show when="signed-in">
-            <Link href="/games" className={buttonVariants({ variant: "ember", size: "sm" })}>
+            <Link href="/games" className={buttonVariants({ variant: "default", size: "sm" })}>
               Open GameSmith
             </Link>
             <UserButton />
