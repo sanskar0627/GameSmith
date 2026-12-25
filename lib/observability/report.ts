@@ -97,15 +97,19 @@ export async function reportError(error: unknown, context: ErrorContext, env: No
     }),
   );
 
+  await sendToSentry(event, env);
+}
+
+async function sendToSentry(event: { event_id: string }, env: NodeJS.ProcessEnv): Promise<boolean> {
   const dsn = parseDsn(sentryDsn(env));
-  if (!dsn) return;
+  if (!dsn) return false;
   const body = [
     JSON.stringify({ event_id: event.event_id, sent_at: new Date().toISOString(), dsn: dsn.raw }),
     JSON.stringify({ type: "event" }),
     JSON.stringify(event),
   ].join("\n");
   try {
-    await fetch(dsn.endpoint, {
+    const response = await fetch(dsn.endpoint, {
       method: "POST",
       headers: {
         "content-type": "application/x-sentry-envelope",
@@ -114,7 +118,42 @@ export async function reportError(error: unknown, context: ErrorContext, env: No
       body,
       signal: AbortSignal.timeout(3_000),
     });
+    return response.ok;
   } catch (sendError) {
     console.error(`[report] could not send to Sentry: ${sendError instanceof Error ? sendError.message : sendError}`);
+    return false;
   }
+}
+
+export type SentryMessage = {
+  message: string;
+  level?: "info" | "warning" | "error" | "fatal";
+  logger: string;
+  fingerprint: string[];
+  tags?: Record<string, string | undefined>;
+  extra?: Record<string, unknown>;
+};
+
+export function sentryConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(parseDsn(sentryDsn(env)));
+}
+
+export async function reportMessage(input: SentryMessage, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+  const tags = Object.fromEntries(
+    Object.entries(input.tags ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1] !== "").map(([k, v]) => [k, v.slice(0, 200)]),
+  );
+  const event = {
+    event_id: randomUUID().replace(/-/g, ""),
+    timestamp: Date.now() / 1000,
+    platform: "node",
+    level: input.level ?? "info",
+    logger: input.logger,
+    environment: env.SENTRY_ENVIRONMENT || env.NODE_ENV || "development",
+    release: env.APP_VERSION || undefined,
+    message: { formatted: input.message.slice(0, 8000) },
+    fingerprint: input.fingerprint,
+    tags,
+    extra: input.extra,
+  };
+  return sendToSentry(event, env);
 }

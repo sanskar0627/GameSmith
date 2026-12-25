@@ -6,7 +6,7 @@ import { and, count, eq, isNull } from "drizzle-orm";
 
 import { db, type Executor } from "@/lib/db";
 import { users, webhookEvents } from "@/lib/db/schema";
-import { reportError } from "@/lib/observability/report";
+import { reportError, reportMessage, sentryConfigured } from "@/lib/observability/report";
 
 import { escapeHtml, ownerEmailConfigured, sendOwnerEmail, type OwnerEmail } from "./mailer";
 
@@ -159,7 +159,8 @@ export async function notifyNewUser(
   options: { database?: Executor; env?: NodeJS.ProcessEnv; now?: Date } = {},
 ): Promise<NotifyResult> {
   const env = options.env ?? process.env;
-  if (!ownerEmailConfigured(env)) return "disabled";
+  const byEmail = ownerEmailConfigured(env);
+  if (!byEmail && !sentryConfigured(env)) return "disabled";
   const claimId = `notify:new-user:${notice.userId}`;
   let database: Executor | undefined;
   try {
@@ -172,7 +173,8 @@ export async function notifyNewUser(
     if (claimed.length === 0) return "duplicate";
     const ip = normalizeIp(notice.ip);
     const [geo, total] = await Promise.all([ip ? lookupGeo(ip) : undefined, activeUserCount(database)]);
-    const sent = await sendOwnerEmail(newUserEmail({ ...notice, ip }, geo, total, options.now ?? new Date()), env);
+    const mail = newUserEmail({ ...notice, ip }, geo, total, options.now ?? new Date());
+    const sent = byEmail ? await sendOwnerEmail(mail, env) : await sendNewUserToSentry(notice, mail, geo, env);
     if (sent) return "sent";
   } catch (error) {
     await reportError(error, { source: "notify", tags: { kind: "new-user", userId: notice.userId } }, env);
@@ -182,4 +184,30 @@ export async function notifyNewUser(
     .where(and(eq(webhookEvents.id, claimId), eq(webhookEvents.source, "notify")))
     .catch(() => undefined);
   return "failed";
+}
+
+async function sendNewUserToSentry(
+  notice: NewUserNotice,
+  mail: OwnerEmail,
+  geo: GeoLocation | undefined,
+  env: NodeJS.ProcessEnv,
+): Promise<boolean> {
+  return reportMessage(
+    {
+      message: `${mail.subject}\n\n${mail.text}`,
+      level: "info",
+      logger: "new-user",
+      fingerprint: ["new-user", notice.userId],
+      tags: {
+        site_event: "new-user",
+        user_email: text(notice.email),
+        user_name: text(notice.name),
+        sign_in: text(notice.provider),
+        city: geo?.city ?? text(notice.city),
+        country: geo?.country ?? text(notice.country),
+        coordinates: geo?.latitude !== undefined && geo?.longitude !== undefined ? `${geo.latitude},${geo.longitude}` : undefined,
+      },
+    },
+    env,
+  );
 }
