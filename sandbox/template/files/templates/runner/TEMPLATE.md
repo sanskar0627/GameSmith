@@ -9,13 +9,17 @@ rewrite it from scratch, and do not ship it unchanged.
 ## Files
 | File | What it is | Edit? |
 |---|---|---|
-| src/game/theme.ts | Names, UI colors and fonts, sky, fog, light, grading, track look, every model id, skins, music | YES: most of the work is here |
+| src/game/theme.ts | Names, UI colors and fonts, sky (with stars), fog, light, grading, weather, ground, track look, every model id with tints, skins, music | YES: most of the work is here |
+| src/game/theme-types.ts, theme-models.ts | The Theme type every theme.ts must satisfy, and the model preload list | No: template-owned |
 | src/game/config.ts | Tuning: speeds, jump, spawn chances, coin layout, power-up durations, camera | YES: to change the feel |
 | src/game/hook.ts | The game's signature idea. main.ts already calls start/update/coin/powerup/crash/end/home | YES: write the hook here (write_file the whole file) |
 | src/game/ui.ts | All DOM screens (title, HUD, pause, game over, shop, missions) | Copy and small layout tweaks only |
 | src/game/powerups.ts | Power-up icons built from primitives (magnet, jetpack, 2x) | Restyle `powerupIcon` to fit the world |
 | src/game/missions.ts | Mission list (texts, goals, rewards) | Rename to fit the world |
 | src/main.ts, track.ts, obstacles.ts, player.ts, animator.ts, chaser.ts, models.ts, world.ts, fx.ts, coins.ts, sound.ts, save.ts | The template's systems (wiring, track, obstacles, runner, camera, post, audio) | No: template-owned. Use their public API from hook.ts (outlines are in your instructions) |
+
+## When GameSmith already themed it
+On a first build GameSmith compiles a theme spec from the brief and writes theme.ts before you start (the spec is in src/game/.theme.json and in your instructions). Then the world, palette, weather, ground, models, HUD colors and music already match the brief, and a theme check compares the playtest screenshots against that spec. Don't rewrite theme.ts: change single values with edit_file, and keep `weather`, `sky`, `fog` and the ground looks. Put your effort into the signature idea (`THEME.hook.idea`) and the feel.
 
 ## Fast path (a first build takes about 6 tool calls)
 The current contents of theme.ts, config.ts and hook.ts are already in your instructions: do not read them, and do not read the template-owned modules.
@@ -29,8 +33,9 @@ The look: world.ts already runs its own sky dome, bloom and grading driven by TH
 
 ## Customizing (what to change)
 1. `THEME.id`, `title`, `tagline`, `words` (what coins, the chaser and the board are called in this world).
-2. Palette: `ui`, `sky`, `fog`, `light`, `grade` (night/neon worlds: dark sky, colored fog, bloom 0.8+, `onPhones: true` only if the look depends on it). Keep the runner, obstacles and coins readable: even at night keep `light.hemi` >= 1.2 with a light `hemiSky`, `sunIntensity` >= 1.8 and `exposure` >= 1; darken the sky and fog, not the light.
-3. Models: use `search_assets` to find ids, then set `player.model`, `skins`, `chaser.model`, `obstacles.*`, `scenery.*`, `coin.model`. Characters must be rigged with run/jump clips (Quaternius characters have Run, Jump, Roll, Death; Kenney cube pets and mini characters have run/sprint and jump; a missing roll clip falls back to a tuck-and-spin). Use `skins[].tint` and `chaser.tint` to recolor. Scale with `scenery.buildingScale`, `propScale`, `skylineScale`, `obstacles.trainWidth`, `lowHeight`.
+2. Palette: `ui`, `sky` (`stars` 0 to 1 for night and space, `cloudColor`), `fog`, `light`, `grade` (night/neon worlds: dark sky, colored fog, bloom 0.8+, `onPhones: true` only if the look depends on it).
+   Weather: `weather` = { kind: none | snow | rain | embers | ash | leaves | petals | sparks | bubbles | dust | fireflies, density 0 to 1, colors }. Ground beside the track: `ground` = { pattern: plain | grass | snow | sand | dunes | rock | cracks | lava | grid | seabed | moon | leaves | tiles | jungle | water, color, detail, glow, glowIntensity } (a glowing pattern such as lava cracks or a neon grid also paves the walkways). Keep the runner, obstacles and coins readable: even at night keep `light.hemi` >= 1.2 with a light `hemiSky`, `sunIntensity` >= 1.8 and `exposure` >= 1; darken the sky and fog, not the light.
+3. Models: use `search_assets` to find ids, then set `player.model`, `skins`, `chaser.model`, `obstacles.*`, `scenery.*`, `coin.model`. Characters must be rigged with run/jump clips (Quaternius characters have Run, Jump, Roll, Death; Kenney cube pets and mini characters have run/sprint and jump; a missing roll clip falls back to a tuck-and-spin). Use `skins[].tint`, `chaser.tint`, `obstacles.trainTint`/`lowTint` and `scenery.buildingTint`/`propTint`/`skylineTint` to recolor. Scale with `scenery.buildingScale`, `propScale`, `skylineScale` (or set `buildingHeight`/`propHeight`/`skylineHeight` in meters to normalize mixed packs), `obstacles.trainWidth`, `lowHeight`.
 4. `track.style` ("rails" or "road") and its colors.
 5. `music`: bpm and 2 to 3 sections that match the mood.
 6. Then config.ts for feel (start/max speed, spawn chances, power-up durations).
