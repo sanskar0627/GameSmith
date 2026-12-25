@@ -80,13 +80,16 @@ export type Theme = {
   scenery: {
     buildings: string[];
     buildingScale: number;
+    buildingHeight?: number;
     buildingTint?: string;
     setback: number;
     props: string[];
     propScale: number;
+    propHeight?: number;
     propTint?: string;
     skyline: string[];
     skylineScale: number;
+    skylineHeight?: number;
     skylineTint?: string;
   };
   coin: { model: string; size: number; emissive: string; emissiveIntensity: number };
