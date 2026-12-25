@@ -80,6 +80,19 @@ const CSS = `
 #kt .pad.b{right:calc(28px + clamp(96px,28vmin,132px) + env(safe-area-inset-right));width:clamp(60px,16vmin,78px);height:clamp(60px,16vmin,78px);border-radius:50%}
 #kt.touch .speed{bottom:calc(36px + clamp(96px,28vmin,132px) + env(safe-area-inset-bottom))}
 @media (min-aspect-ratio:11/10){#kt .title{align-items:flex-start;padding-left:calc(5vw + env(safe-area-inset-left))}#kt .title .tag,#kt .title .hint{text-align:left}#kt .title .chips,#kt .title .row{justify-content:flex-start}}
+#kt .scr.on .panel{animation:kt-rise .42s cubic-bezier(.2,.9,.3,1.25) both}
+#kt .scr.on .panel .row>*{animation:kt-rise .38s cubic-bezier(.2,.9,.3,1.25) both}
+#kt .scr.on .panel .row>*:nth-child(2){animation-delay:.06s}
+#kt .scr.on .panel tr{animation:kt-rise .35s ease both}
+#kt .scr.on .panel tr:nth-child(2){animation-delay:.05s}
+#kt .scr.on .panel tr:nth-child(3){animation-delay:.1s}
+#kt .scr.on .panel tr:nth-child(4){animation-delay:.15s}
+#kt .scr.on .panel tr:nth-child(5){animation-delay:.2s}
+#kt .hud.on .pos:not(.bump),#kt .hud.on .tr,#kt .hud.on .pause{animation:kt-slide .4s cubic-bezier(.2,.9,.3,1.2) both}
+#kt .hud.on .speed{animation:kt-rise .4s cubic-bezier(.2,.9,.3,1.2) .1s both}
+@keyframes kt-rise{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes kt-slide{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#kt *{animation:none!important;transition:none!important}}
 @keyframes kt-pop{0%{transform:scale(2.2);opacity:0}25%{transform:scale(.9);opacity:1}45%{transform:scale(1.05)}100%{transform:scale(1);opacity:.0}}
 @keyframes kt-bump{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
 @keyframes kt-blink{0%{opacity:1}100%{opacity:.35}}

@@ -1,6 +1,6 @@
 import { Color, Mesh, Object3D, Vector3 } from "three";
 
-import { CameraDirector, createGame, FollowCamera, Input, isTouchDevice, preloadModels, setupMobile, telemetry, type Model } from "./kit";
+import { CameraDirector, Combo, createGame, FloatingText, FollowCamera, HitStop, Input, isTouchDevice, preloadModels, setupMobile, Shockwaves, stopwatch, telemetry, type Model } from "./kit";
 import { Driver } from "./game/ai";
 import { CONFIG, KART_COUNT } from "./game/config";
 import { Fx } from "./game/fx";
@@ -32,6 +32,14 @@ const track = new Track(game.scene);
 const layout = track.layout;
 const scenery = new Scenery(game.scene, layout, track.wallLateral);
 const fx = new Fx(game.scene);
+const hitStop = new HitStop();
+const pops = new FloatingText(game.camera, { size: 28, color: THEME.particles.spark });
+const rings = new Shockwaves(game.scene, game.camera, THEME.particles.boost, 8);
+const driftChain = new Combo(CONFIG.feel.chainWindow, 1, 9);
+let restartClock: (() => number) | null = null;
+let restartFrame = 0;
+let lastPosition = 0;
+const BOOST_WORDS = ["", "Boost!", "Super boost!", "Ultra boost!"];
 
 const roster: Racer[] = [THEME.player, ...THEME.rivals];
 let karts: Kart[] = [];
@@ -132,6 +140,8 @@ function wireEvents(kart: Kart) {
       if (k.isPlayer) {
         sound.wall(impact);
         director.shake(Math.min(0.55, impact * 0.025));
+        if (impact > CONFIG.feel.hitStopImpact) hitStop.trigger(Math.min(0.09, impact * 0.004), 0.08);
+        driftChain.reset();
       }
     },
     driftLevel: (k, level) => {
@@ -142,7 +152,11 @@ function wireEvents(kart: Kart) {
       if (k.isPlayer) {
         sound.miniTurbo(level);
         director.kick(CONFIG.camera.boostKick * (0.5 + level * 0.25));
-        if (level >= 2) ui.toast(level === 3 ? "Ultra boost!" : "Super boost!");
+        rings.emit({ x: k.position.x, y: k.position.y + 0.3, z: k.position.z }, { radius: 2 + level, seconds: 0.45, flat: true, color: THEME.particles.drift[Math.min(2, level - 1)] });
+        const chain = driftChain.hit();
+        const label = chain > 1 ? `${BOOST_WORDS[level]} x${chain}` : BOOST_WORDS[level]!;
+        pops.pop(label, { x: k.position.x, y: k.position.y + 1.4, z: k.position.z }, { crit: level >= 3 || chain >= 3 });
+        if (chain > 1) sound.combo(chain);
       }
     },
     pad: (k) => {
@@ -151,6 +165,7 @@ function wireEvents(kart: Kart) {
         sound.pad();
         director.kick(CONFIG.camera.boostKick);
         world.flash(0.12);
+        rings.emit({ x: k.position.x, y: k.position.y + 0.2, z: k.position.z }, { radius: 3, seconds: 0.4, flat: true, color: THEME.track.padGlow });
       }
     },
     lap: (k) => onLap(k),
@@ -205,7 +220,14 @@ function setupTitle() {
 
 function startRace() {
   if (state === "loading") return;
+  restartClock = state === "title" ? null : stopwatch();
+  restartFrame = stats.frames;
   sound.click();
+  hitStop.clear();
+  game.timeScale = 1;
+  pops.clear();
+  driftChain.reset();
+  lastPosition = 0;
   game.paused = false;
   gridUp();
   ui.resetHud();
@@ -214,6 +236,7 @@ function startRace() {
   director.follow(1.6);
   rig.offset.copy(cameraOffset());
   state = "countdown";
+  if (restartClock) stats.data.restartWorkMs = restartClock();
   countdown = CONFIG.countdown + 0.6;
   lastCount = 0;
   throttleAt = -1;
@@ -358,6 +381,7 @@ function race(dt: number, racing: boolean) {
     if (karts[i]!.push(karts[j]!) && (karts[i]!.isPlayer || karts[j]!.isPlayer)) {
       sound.bump();
       director.shake(0.12);
+      hitStop.trigger(0.035, 0.2);
     }
   }
   for (const k of karts) {
@@ -367,7 +391,10 @@ function race(dt: number, racing: boolean) {
 }
 
 game.onUpdate((dt) => {
+  game.timeScale = hitStop.update(game.rawDelta);
   mobile.frame(game.rawDelta);
+  pops.update(game.rawDelta);
+  rings.update(game.rawDelta);
   world.update(dt);
   controls();
   input.endFrame();
@@ -375,6 +402,11 @@ game.onUpdate((dt) => {
   if (state === "title" || state === "loading") {
     for (const k of karts) k.sync(dt);
   } else if (state === "countdown") {
+    if (restartClock) {
+      stats.data.restartMs = restartClock();
+      stats.data.restartFrames = stats.frames - restartFrame;
+      restartClock = null;
+    }
     countdown -= dt;
     const n = Math.ceil(countdown - 0.6);
     if (n !== lastCount && n >= 1 && n <= CONFIG.countdown) {
@@ -408,6 +440,12 @@ game.onUpdate((dt) => {
     if (state === "racing") {
       const order = standings();
       const position = order.findIndex((r) => r.kart === player) + 1;
+      driftChain.update(dt);
+      if (lastPosition && position < lastPosition && raceTime > 3) {
+        pops.pop(`Overtake! ${position}${position === 1 ? "st" : position === 2 ? "nd" : position === 3 ? "rd" : "th"}`, { x: player.position.x, y: player.position.y + 1.8, z: player.position.z }, { crit: position === 1 });
+        sound.combo(6 - position);
+      }
+      lastPosition = position;
       ui.updateHud(position, KART_COUNT, player.laps + 1, raceTime, Math.abs(player.speed) * 3.6, player.drifting ? player.driftCharge / CONFIG.drift.charge[2] : 0);
       ui.wrongWay(player.wrongWay > 1.2);
       stats.data.position = position;
