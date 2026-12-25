@@ -1,6 +1,7 @@
 import { webhooks } from "@polar-sh/sdk/2026-10";
 
 import { serverEnv } from "@/lib/env";
+import { reportError } from "@/lib/observability/report";
 import { handlePolarEvent } from "@/lib/server/webhooks/polar";
 
 export async function POST(request: Request) {
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
     return Response.json({ ok: true, result }, { status: 202 });
   } catch (error) {
     console.error("[polar-webhook] failed to process", event.type, headers["webhook-id"], error);
+    await reportError(error, { source: "webhook", tags: { provider: "polar", eventType: event.type, deliveryId: headers["webhook-id"] } });
     return Response.json({ error: "Processing failed" }, { status: 500 });
   }
 }

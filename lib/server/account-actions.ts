@@ -5,6 +5,7 @@ import { and, eq, isNull } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { agentRuns, games, users } from "@/lib/db/schema";
+import { reportError } from "@/lib/observability/report";
 import { AccountDeletionError, cancelSubscriptions, purgeGames } from "@/lib/server/account-cleanup";
 import { cancelRun } from "@/lib/server/agent/service";
 import { ensureUser, softDeleteUser } from "@/lib/server/users";
@@ -30,6 +31,7 @@ export async function deleteAccountAction(confirmation: string): Promise<Account
   } catch (error) {
     if (error instanceof AccountDeletionError) return { ok: false, error: error.message };
     console.error(`[account] canceling subscriptions failed: ${error instanceof Error ? error.name : "unknown"}`);
+    void reportError(error, { source: "account", tags: { kind: "cancel-subscriptions", userId: user.id } });
     return { ok: false, error: "We couldn't cancel your subscription. Nothing was deleted. Try again in a minute." };
   }
 
@@ -50,6 +52,7 @@ export async function deleteAccountAction(confirmation: string): Promise<Account
     const status = (error as { status?: number })?.status;
     if (status !== 404) {
       console.error(`[account] Clerk delete failed: ${error instanceof Error ? error.name : "unknown"}`);
+      void reportError(error, { source: "account", tags: { kind: "clerk-delete", userId: user.id } });
       return {
         ok: false,
         error: canceled
@@ -68,6 +71,7 @@ export async function deleteAccountAction(confirmation: string): Promise<Account
     );
   } catch (error) {
     console.error(`[account] removing games after delete failed, housekeeping will retry: ${error instanceof Error ? error.name : "unknown"}`);
+    void reportError(error, { source: "account", tags: { kind: "purge-games", userId: user.id } });
   }
   return { ok: true };
 }

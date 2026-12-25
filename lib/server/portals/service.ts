@@ -8,6 +8,7 @@ import { and, desc, eq, lt } from "drizzle-orm";
 
 import { db, type Executor } from "@/lib/db";
 import { appProjects, portalReleases, portalSettings, type GameBuild, type PortalRelease } from "@/lib/db/schema";
+import { reportError } from "@/lib/observability/report";
 import { blockingChecks, evaluatePortal, ITCH_CHANNEL, ITCH_TARGET, packageBlockers, type BuildFacts, type MobileStatus } from "@/lib/portals/rules";
 import { setupSteps } from "@/lib/portals/steps";
 import { PORTALS, type PortalCard, type PortalId, type PortalReleaseInfo, type PortalSettings, type PortalsState } from "@/lib/portals/types";
@@ -249,6 +250,7 @@ export async function uploadToItch(userId: string, gameId: string, deps: UploadD
         .where(eq(portalReleases.id, release.id));
     } catch (error) {
       console.error("[portals] itch upload failed", error);
+      void reportError(error, { source: "portals", tags: { kind: "itch-upload", releaseId: release.id } });
       await database
         .update(portalReleases)
         .set({ status: "failed", error: "The upload failed.", finishedAt: new Date() })

@@ -9,6 +9,16 @@ export type ErrorContext = {
 
 type Dsn = { endpoint: string; publicKey: string; raw: string };
 
+export const DEFAULT_SENTRY_DSN = "https://16ea67914e0b223794a8cf5df1f9a37f@o4511943031062528.ingest.us.sentry.io/4512661584216064";
+
+const DISABLED_DSN_VALUES = new Set(["off", "none", "false", "0", "disabled"]);
+
+export function sentryDsn(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const configured = env.SENTRY_DSN?.trim();
+  if (configured) return DISABLED_DSN_VALUES.has(configured.toLowerCase()) ? undefined : configured;
+  return env.NODE_ENV === "production" ? DEFAULT_SENTRY_DSN : undefined;
+}
+
 export function parseDsn(dsn: string | undefined): Dsn | undefined {
   if (!dsn?.trim()) return undefined;
   try {
@@ -87,7 +97,7 @@ export async function reportError(error: unknown, context: ErrorContext, env: No
     }),
   );
 
-  const dsn = parseDsn(env.SENTRY_DSN);
+  const dsn = parseDsn(sentryDsn(env));
   if (!dsn) return;
   const body = [
     JSON.stringify({ event_id: event.event_id, sent_at: new Date().toISOString(), dsn: dsn.raw }),

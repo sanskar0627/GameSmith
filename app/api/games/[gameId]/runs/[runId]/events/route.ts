@@ -1,4 +1,5 @@
 import { requireApiUser } from "@/lib/auth";
+import { reportError } from "@/lib/observability/report";
 import { runErrorResponse } from "@/lib/server/agent/http";
 import { runBus } from "@/lib/server/agent/queue";
 import { requireRun, sweepStaleRuns } from "@/lib/server/agent/service";
@@ -64,7 +65,10 @@ export async function GET(request: Request, { params }: Ctx) {
         }
         if (finished && !sawDone) send(`data: ${JSON.stringify({ type: "done", status: run.status })}\n\n`);
       } catch (error) {
-        if (!abort.signal.aborted) console.error("[agent] event stream failed", error);
+        if (!abort.signal.aborted) {
+          console.error("[agent] event stream failed", error);
+          void reportError(error, { source: "agent", tags: { kind: "event-stream", runId: run.id } });
+        }
       } finally {
         release();
         clearInterval(keepalive);

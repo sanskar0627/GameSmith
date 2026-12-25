@@ -4,6 +4,8 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { validateEnvironmentAtBoot } = await import("./lib/observability/boot");
     validateEnvironmentAtBoot();
+    const { installProcessReporters } = await import("./lib/observability/process");
+    installProcessReporters();
   }
 }
 

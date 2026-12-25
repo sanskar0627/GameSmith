@@ -3,6 +3,7 @@ import "server-only";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 
+import { reportError } from "@/lib/observability/report";
 import { agentMode, redisOptions } from "@/lib/server/queue-config";
 
 import { MemoryBus, RedisBus, type RunBus } from "./bus";
@@ -53,7 +54,10 @@ export async function dispatchRun(runId: string): Promise<void> {
       const { executeRun } = await import("./runner");
       await executeRun(id, { bus: runBus() });
     });
-  void execute(runId).catch((error) => console.error("[agent] inline run crashed", error));
+  void execute(runId).catch((error) => {
+    console.error("[agent] inline run crashed", error);
+    void reportError(error, { source: "agent", tags: { kind: "inline-run", runId } });
+  });
 }
 
 export async function closeAgentConnections() {
