@@ -49,12 +49,12 @@ export type TokenUsage = UsageTokens & {
 };
 
 export function costMicroUsd(spec: ModelSpec, usage: TokenUsage): number {
-  if (usage.costMicroUsd !== undefined) return Math.max(0, Math.ceil(usage.costMicroUsd));
+  if (usage.costMicroUsd !== undefined) return Number.isFinite(usage.costMicroUsd) ? Math.max(0, Math.ceil(usage.costMicroUsd)) : 0;
   return requestCostMicroUsd(spec, usage);
 }
 
 export function sparksForCost(costMicro: number): number {
-  return costMicro <= 0 ? 0 : Math.ceil(costMicro / SPARK_COST_MICRO_USD);
+  return !(costMicro > 0) || !Number.isFinite(costMicro) ? 0 : Math.ceil(costMicro / SPARK_COST_MICRO_USD);
 }
 
 export const RUN_BUDGET_TOKENS: TokenUsage = { inputTokens: 400_000, outputTokens: 40_000 };

@@ -7,7 +7,7 @@ export type UsageTokens = {
   cacheWriteTokens?: number;
 };
 
-const whole = (n: number | undefined) => Math.max(0, Math.floor(n ?? 0));
+const whole = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
 
 export function pricesFor(spec: Pick<ModelSpec, "price" | "longContext">, promptTokens: number): TokenPrices {
   return spec.longContext && promptTokens > spec.longContext.above ? spec.longContext : spec.price;
