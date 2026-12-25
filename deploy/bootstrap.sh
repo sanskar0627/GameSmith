@@ -126,7 +126,7 @@ install -d -m 700 "$dir" "$dir/backups" "$dir/logs"
 edge="${EDGE_NETWORK:-}"
 if [ -z "$edge" ]; then
   networks="$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$caddy_container" 2>/dev/null || true)"
-  edge="$(awk 'NF {print; exit}' <<< "$networks")"
+  edge="$(grep -x pokerllm_default <<< "$networks" || awk 'NF {print; exit}' <<< "$networks")"
 fi
 [ -n "$edge" ] || die "could not find the Caddy container '$caddy_container' or its network. Set EDGE_NETWORK and CADDY_CONTAINER."
 docker network inspect "$edge" >/dev/null 2>&1 || die "the network $edge does not exist."
