@@ -21,8 +21,11 @@ export const authAppearance: Appearance = {
     header: "items-start gap-2 text-left",
     headerTitle: "font-display text-display-md font-normal tracking-normal text-foreground",
     headerSubtitle: "text-sm text-muted-foreground",
+    socialButtons: "grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3 p-px",
     socialButtonsBlockButton:
-      "h-10 rounded-md border border-border bg-card shadow-none transition-colors hover:bg-muted",
+      "h-11 w-full rounded-md border border-hairline bg-surface !shadow-none transition-colors duration-150 hover:border-border hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+    socialButtonsBlockButtonText: "text-ui font-medium text-foreground",
+    socialButtonsProviderIcon: "size-[18px]",
     dividerLine: "bg-border",
     dividerText: "font-pixel text-micro uppercase tracking-[0.08em] text-muted-foreground",
     formFieldLabel: "text-ui font-medium text-foreground",
