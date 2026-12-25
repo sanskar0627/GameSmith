@@ -6,6 +6,7 @@ import { getModel, modelOrDefault } from "@/lib/ai/models";
 import { db, type Database } from "@/lib/db";
 import { agentRuns, messages, type MessageRow } from "@/lib/db/schema";
 import { finishRun, startRun } from "@/lib/server/billing/runs";
+import { InsufficientSparksError } from "@/lib/server/billing/wallet";
 import { isUniqueViolation } from "@/lib/db/errors";
 import { isUuid, requireGameAccessFor } from "@/lib/server/games/access";
 import { RUN_STALE_MS } from "@/lib/server/games/lock";
@@ -167,6 +168,10 @@ export async function createRun(
     if (isUniqueViolation(error, "agent_runs_one_running_uq")) {
       const now = await latestRunningRun(database, game.id);
       throw new RunInProgressError(now?.id ?? "");
+    }
+    if (error instanceof InsufficientSparksError) {
+      const now = await latestRunningRun(database, game.id);
+      if (now) throw new RunInProgressError(now.id);
     }
     throw error;
   }
