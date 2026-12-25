@@ -43,49 +43,7 @@ export function Stepper({ view, activeStep }: { view: View; activeStep: number }
     <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-16 sm:px-6">
       <p className="text-body text-muted-foreground text-pretty">{view.summary}</p>
 
-      <section aria-labelledby={`${view.id}-parts`} className="mt-8">
-        <h2 id={`${view.id}-parts`} className="font-display text-display-sm">
-          The parts
-        </h2>
-        <ul className="mt-4 space-y-2">
-          {items.map((item) => {
-            const Icon = ICONS[item.icon];
-            return (
-              <li key={item.id}>
-                <details className="group rounded-[10px] border border-border bg-card">
-                  <summary className="flex cursor-pointer list-none items-center gap-3 rounded-[10px] px-4 py-3 [&::-webkit-details-marker]:hidden">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted">
-                      <Icon className="size-4 text-foreground/80" aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className={cn("block truncate text-sm font-medium", item.mono && "font-mono")}>{item.title}</span>
-                      <span className="block truncate text-ui text-muted-foreground">{item.role}</span>
-                    </span>
-                    {item.inside.length ? <span className="shrink-0 text-caption text-muted-foreground">{item.inside.length} parts</span> : null}
-                    <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180" aria-hidden="true" />
-                  </summary>
-                  <div className="border-t border-hairline px-4 pt-3 pb-4">
-                    <p className="text-body text-pretty">{item.detail.what}</p>
-                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground text-pretty">{item.detail.why}</p>
-                    {item.inside.length ? (
-                      <ul className="mt-3 space-y-1.5">
-                        {item.inside.map((part) => (
-                          <li key={part.title} className="flex items-baseline justify-between gap-3 text-ui">
-                            <span className={cn("font-medium", part.mono && "font-mono")}>{part.title}</span>
-                            <span className="text-right text-muted-foreground">{part.role}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                </details>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section aria-labelledby={`${view.id}-tour`} className="mt-10">
+      <section aria-labelledby={`${view.id}-tour`} className="mt-8">
         <h2 id={`${view.id}-tour`} className="font-display text-display-sm">
           {view.tour}
         </h2>
@@ -132,6 +90,48 @@ export function Stepper({ view, activeStep }: { view: View; activeStep: number }
           ))}
         </ol>
       </section>
+      <section aria-labelledby={`${view.id}-parts`} className="mt-12">
+        <h2 id={`${view.id}-parts`} className="font-display text-display-sm">
+          The parts
+        </h2>
+        <ul className="mt-4 space-y-2">
+          {items.map((item) => {
+            const Icon = ICONS[item.icon];
+            return (
+              <li key={item.id}>
+                <details className="group rounded-[10px] border border-border bg-card">
+                  <summary className="flex cursor-pointer list-none items-center gap-3 rounded-[10px] px-4 py-3 [&::-webkit-details-marker]:hidden">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted">
+                      <Icon className="size-4 text-foreground/80" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={cn("block truncate text-sm font-medium", item.mono && "font-mono")}>{item.title}</span>
+                      <span className="block truncate text-ui text-muted-foreground">{item.role}</span>
+                    </span>
+                    {item.inside.length ? <span className="shrink-0 text-caption text-muted-foreground">{item.inside.length} parts</span> : null}
+                    <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180" aria-hidden="true" />
+                  </summary>
+                  <div className="border-t border-hairline px-4 pt-3 pb-4">
+                    <p className="text-body text-pretty">{item.detail.what}</p>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground text-pretty">{item.detail.why}</p>
+                    {item.inside.length ? (
+                      <ul className="mt-3 space-y-1.5">
+                        {item.inside.map((part) => (
+                          <li key={part.title} className="flex items-baseline justify-between gap-3 text-ui">
+                            <span className={cn("font-medium", part.mono && "font-mono")}>{part.title}</span>
+                            <span className="text-right text-muted-foreground">{part.role}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
     </div>
   );
 }

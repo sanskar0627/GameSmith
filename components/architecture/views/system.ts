@@ -438,14 +438,14 @@ const overview: Scene = {
     { x: 20, y: 512, text: "Stored state" },
   ],
   parts: [
-    at("auth", 876, 64, 144, 88),
-    at("ai", 876, 176, 144, 88),
     at("browser", 20, 300, 128, 88),
     at("caddy", 188, 300, 104, 88),
     at("app", 332, 300, 128, 88),
     at("worker", 508, 300, 128, 88),
     at("sandboxes", 684, 300, 128, 88, "night"),
     at("data", 332, 468, 304, 80),
+    at("ai", 876, 176, 144, 88),
+    at("auth", 876, 64, 144, 88),
   ],
   wires: [
     { a: "browser", b: "caddy" },

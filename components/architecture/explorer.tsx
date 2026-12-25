@@ -259,7 +259,7 @@ export function Explorer({ title, views }: { title: string; views: View[] }) {
   const trail = flow && scene ? [scene, ...(scene.parent ? [sceneOf(flow, scene.parent)] : [])].reverse() : [];
 
   return (
-    <div data-architecture className="flex flex-1 flex-col xl:h-[calc(100svh-3.5rem)] xl:min-h-[700px] xl:flex-none">
+    <div data-architecture className="flex flex-1 flex-col xl:h-[calc(100svh-3.5rem)] xl:min-h-[780px] xl:flex-none">
       <div className="border-b border-hairline">
         <div className="flex items-center gap-2 px-4 sm:px-6 xl:px-5">
           <h1 className="sr-only shrink-0 font-display text-display-sm leading-none xl:not-sr-only xl:mr-3 xl:border-r xl:border-hairline xl:pr-5">{title}</h1>
@@ -447,10 +447,10 @@ export function Explorer({ title, views }: { title: string; views: View[] }) {
               </Button>
             </div>
             <p className="mt-2.5 flex items-center gap-1.5 text-caption text-muted-foreground">
-              <Kbd>←</Kbd>
-              <Kbd>→</Kbd> step
-              <Kbd className="ml-2">Space</Kbd> play
-              <Kbd className="ml-2">Esc</Kbd> back
+              <Kbd className="text-caption">←</Kbd>
+              <Kbd className="text-caption">→</Kbd> step
+              <Kbd className="ml-2 text-caption">Space</Kbd> play
+              <Kbd className="ml-2 text-caption">Esc</Kbd> back
             </p>
           </div>
         </aside>
