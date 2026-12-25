@@ -56,7 +56,7 @@ export class Chaser {
     this.target = this.caught ? 1.6 : this.alert > 0 ? 2.4 : 18;
     this.gap += (this.target - this.gap) * Math.min(1, dt * (this.target > this.gap ? 0.8 : 2.5));
     const r = this.root.position;
-    const side = this.caught ? 0 : px <= 0 ? 0.9 : -0.9;
+    const side = this.caught ? 0 : px <= 0 ? 1.5 : -1.5;
     r.x += (px + side - r.x) * Math.min(1, dt * 5);
     r.y += (Math.max(ground, py * 0.6) - r.y) * Math.min(1, dt * 6);
     r.z = pz + this.gap;

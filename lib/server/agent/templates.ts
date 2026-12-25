@@ -31,6 +31,7 @@ export type GameTemplate = {
   touch?: boolean;
   exclude?: string[];
   purposes?: Record<string, string>;
+  themeDefaults?: Record<string, unknown>;
   version: string;
   doc: string;
   files: TemplateFile[];

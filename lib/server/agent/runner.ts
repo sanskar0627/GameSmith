@@ -43,6 +43,10 @@ import { canRun, routeModel, type AgentTask } from "./router";
 import { agentTools, FILE_TOOLS, WRITE_TOOLS, type CheckpointResult } from "./tools";
 import { emptyRunUsage, estimateTokens, recordUsage, type RunUsage, type SdkUsage } from "./usage";
 import { briefAdditions, targetInstructions } from "./prompt-targets";
+import assetManifest from "./assets-manifest.json";
+import { themeCheck } from "./theme/check";
+import { compileThemeSpec, specSummary, themeFileFor } from "./theme/compile";
+import { THEME_SPEC_PATH, type ThemeSpec } from "./theme/spec";
 
 export type RunnerDeps = {
   bus: RunBus;
@@ -64,6 +68,7 @@ export type RunnerDeps = {
   cancelPollMs?: number;
   syncKit?: boolean;
   templates?: boolean;
+  themeCompiler?: boolean;
   onUsage?: (runId: string, usage: RunUsage) => Promise<void> | void;
 };
 
@@ -85,6 +90,9 @@ const OUT_OF_SPARKS_LINKS = [
   { label: "Add your own key", href: "/settings/keys" },
 ];
 const MODEL_SUMMARY_MIN_TOKENS = 1_500;
+const MAX_THEME_ROUNDS = 1;
+let knownAssets: Set<string> | null = null;
+const assetIds = () => (knownAssets ??= new Set((assetManifest as { assets: { id: string }[] }).assets.map((a) => a.id)));
 
 const VERB: Record<FileTool, string> = {
   list_files: "Looking around",
@@ -282,6 +290,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let freshTemplate: GameTemplate | null = null;
   let templateWritten: string[] = [];
   let activeTemplate: GameTemplate | null = null;
+  let themeSpec: ThemeSpec | null = null;
+  const baseline = new Map<string, string>();
   const currentFiles = new Map<string, string>();
   try {
     memory = await loadMemory(game.id, database);
@@ -336,6 +346,31 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
           memory.plan = planForTemplate(memory.plan, template);
           memory.notes = addNotes(memory.notes, "decisions", [`Built from the ${template.name} template (TEMPLATE.md): customize it, don't rewrite it`]);
           freshTemplate = template;
+          if (template.themeDefaults && deps.themeCompiler !== false) {
+            activity({ state: "working", detail: "Theming the world from the brief" });
+            try {
+              const themer = helper("plan");
+              const compiled = await compileThemeSpec({
+                brief,
+                templateId: template.id,
+                model: themer?.model ?? null,
+                structured: themer ? themer.spec.provider !== "openrouter" : undefined,
+                abortSignal: abort.signal,
+              });
+              if (compiled.usage && themer) recordHelper(themer.spec, "plan", compiled.usage);
+              const file = themeFileFor(template.id, compiled.spec, template.themeDefaults, templateOriginal(template, "src/game/theme.ts") ?? "", assetIds());
+              const encoder = new TextEncoder();
+              await sandbox.writeFile(game.id, file.path, encoder.encode(file.content));
+              await sandbox.writeFile(game.id, THEME_SPEC_PATH, encoder.encode(`${JSON.stringify({ ...compiled.spec, source: compiled.source }, null, 2)}\n`));
+              baseline.set(file.path, file.content);
+              memory.fileMap = noteWrite(memory.fileMap, file.path, file.content);
+              templateWritten.push(THEME_SPEC_PATH);
+              themeSpec = compiled.spec;
+              memory.notes = addNotes(memory.notes, "decisions", [`Theme: ${specSummary(compiled.spec)}`.slice(0, 300)]);
+            } catch (error) {
+              console.error("[agent] theme compile failed", (error as Error)?.message);
+            }
+          }
         }
       }
       pushPart({ type: "plan", plan: memory.plan, source: result.source });
@@ -350,7 +385,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       const wanted = new Set([...(activeTemplate.context ?? []), ...(activeTemplate.checklist ?? []).map((c) => c.file)]);
       for (const path of wanted) {
         const text = freshTemplate
-          ? templateOriginal(activeTemplate, path)
+          ? (baseline.get(path) ?? templateOriginal(activeTemplate, path))
           : await sandbox
               .readFile(game.id, path)
               .then((b) => new TextDecoder().decode(b))
@@ -460,6 +495,16 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     return { result, part, partIndex };
   };
   const verifying = () => !!(config?.enabled || deps.verify);
+  let themeRounds = 0;
+  const checkTheme = (result: VerifyResult, part: PlaytestPart, partIndex: number): string[] => {
+    if (!themeSpec || result.report.verdict === "fail") return [];
+    const outcome = themeCheck({ spec: themeSpec, screenshot: result.screenshots.input ?? result.screenshots.started, telemetry: result.telemetry, templateId: activeTemplate?.id });
+    if (outcome.state === "skip") return [];
+    part.checks = [...part.checks, { id: "theme", label: "Matches the theme", state: outcome.state, detail: outcome.issues[0]?.slice(0, 240) }];
+    if (outcome.issues.length && part.state === "passed") part.state = "warned";
+    setPart(partIndex, part);
+    return outcome.issues;
+  };
   const recordPlaytestIssues = (problems: string[]) => {
     const issues = problems.map((p) => `Playtest: ${p.split("\n")[0]}`);
     memory.notes = issues.length
@@ -509,6 +554,19 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         };
       }
       warnings = report.problems;
+
+      const themeIssues = checkTheme(result, part, partIndex);
+      if (themeIssues.length && themeRounds < MAX_THEME_ROUNDS && !abort.signal.aborted) {
+        themeRounds++;
+        activity({ state: "thinking" });
+        return {
+          saved: false,
+          attempt: attempts,
+          problems: ["Theme check: the game drifted from the theme spec. Fix these as tasks:", ...themeIssues],
+          note: "Not saved yet: fix the theme issues listed, then call checkpoint again.",
+        };
+      }
+      if (themeIssues.length) warnings = [...warnings, ...themeIssues.map((i) => `Theme: ${i}`)];
 
       const shots = [result.screenshots.started, result.screenshots.input].filter((b): b is Buffer => !!b);
       const reviewer = deps.visualReview === false || report.verdict === "fail" || reviews >= maxReviewRounds + 1 ? null : helper("review");
@@ -583,7 +641,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       lastSavedVerdict = "pass";
       return `GameSmith saved v${savedVersion()} automatically. Keep going; call checkpoint only for a meaningfully better version.`;
     }
-    const { result } = await verifyOnce(label);
+    const { result, part, partIndex } = await verifyOnce(label);
+    checkTheme(result, part, partIndex);
     if (result.report.verdict === "fail") {
       writesSinceFailedAutosave = 0;
       activity({ state: "thinking" });
@@ -604,10 +663,11 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     return required.length > 0 && required.filter((t) => t.done).length / required.length >= 0.75;
   };
 
+  const originalOf = (template: GameTemplate | null, path: string) => baseline.get(path) ?? (template ? templateOriginal(template, path) : undefined);
   const restore = async (paths: Iterable<string>) => {
     const done: string[] = [];
     for (const path of paths) {
-      const original = activeTemplate ? templateOriginal(activeTemplate, path) : undefined;
+      const original = originalOf(activeTemplate, path);
       if (original === undefined) {
         await sandbox.deleteFile(game.id, path).catch(() => null);
         currentFiles.delete(path);
@@ -648,11 +708,11 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     const steps: { how: string; paths: () => string[] }[] = [
       { how: "restored template modules", paths: () => [...changed].filter((p) => isTemplateOwned(template, p)) },
       { how: "restored broken files", paths: () => [...errorFiles(first.errors)].filter((p) => !p.startsWith("src/kit/")) },
-      { how: "restored the template", paths: () => [...new Set([...template.files.map((f) => f.path).filter((p) => p.startsWith("src/")), ...[...touched].filter((p) => p.startsWith("src/") && !templateOriginal(template, p))])] },
+      { how: "restored the template", paths: () => [...new Set([...template.files.map((f) => f.path).filter((p) => p.startsWith("src/")), ...[...touched].filter((p) => p.startsWith("src/") && !originalOf(template, p))])] },
     ];
     for (let i = 0; i < steps.length; i++) {
       const paths = steps[i]!.paths().filter((p) => {
-        const original = templateOriginal(template, p);
+        const original = originalOf(template, p);
         return original === undefined ? touched.has(p) : currentFiles.get(p) !== original || changed.has(p);
       });
       if (!paths.length) continue;
@@ -663,7 +723,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         pushPart({
           type: "notice",
           text: last
-            ? "The changes in this turn didn't run, so GameSmith saved the working template instead. Ask again to re-theme it."
+            ? themeSpec
+              ? "The changes in this turn didn't run, so GameSmith saved the re-themed template without them. Ask again to add the rest."
+              : "The changes in this turn didn't run, so GameSmith saved the working template instead. Ask again to re-theme it."
             : `Some edits broke the game, so GameSmith put back ${restored.length === 1 ? restored[0] : `${restored.length} files`} from the template and saved the rest.`,
         });
         return;
@@ -830,7 +892,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
           targetInstructions(game.targets, game.orientation) +
             briefAdditions(game.targets, game.orientation) +
             `\n\n${ASSETS_DOCS}` +
-            (activeTemplate ? `\n\n${templateContext(activeTemplate, currentFiles, activeTemplate === freshTemplate)}` : ""),
+            (activeTemplate ? `\n\n${templateContext(activeTemplate, currentFiles, activeTemplate === freshTemplate, themeSpec)}` : ""),
         ),
         messages: conversation,
         tools,

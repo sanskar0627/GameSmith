@@ -16,7 +16,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { makeNoiseTexture, named, rng, type Physics, type PhysicsBody } from "../kit";
+import { groundMaterial, makeNoiseTexture, named, rng, type Physics, type PhysicsBody } from "../kit";
 import { CONFIG } from "./config";
 import type { Level, Mover, Platform, V3 } from "./levels";
 import { Props, safeModel, tintModel } from "./models";
@@ -112,7 +112,12 @@ export class LevelWorld {
     capMesh.castShadow = sideMesh.castShadow = true;
     this.root.add(capMesh, sideMesh);
 
-    const water = named(new Mesh(new PlaneGeometry(900, 900), new MeshStandardMaterial({ color: look.water, roughness: 0.55, metalness: 0, transparent: true, opacity: 0.95 })), "water");
+    const waterMaterial = groundMaterial({ pattern: look.waterPattern, color: look.water, detail: look.waterDetail, glow: look.waterGlowColor, glowIntensity: look.waterGlow }, 900 / 20, 13);
+    if (look.waterGlow > 0 && !waterMaterial.emissiveMap) {
+      waterMaterial.emissive.set(look.waterGlowColor);
+      waterMaterial.emissiveIntensity = look.waterGlow * 0.6;
+    }
+    const water = named(new Mesh(new PlaneGeometry(900, 900), waterMaterial), "water");
     water.rotation.x = -Math.PI / 2;
     water.position.set(L.goal[0] / 2, WATER_Y, 0);
     this.root.add(water);
@@ -132,7 +137,7 @@ export class LevelWorld {
       this.movers.push({ def, mesh, body, position: start.clone(), delta: new Vector3(), half: new Vector3(w / 2, h / 2, d / 2) });
     }
 
-    await Promise.all([this.buildPickups(), this.buildProps(), this.decorate()]);
+    await Promise.all([this.buildPickups(), this.buildProps(), this.decorate(), this.backdrop()]);
   }
 
   private async buildPickups() {
@@ -223,6 +228,59 @@ export class LevelWorld {
         const model = await safeModel(id, tall ? { height: 3.2 } : { fit: 1.1 });
         const props = new Props(this.root, model, list.length, { tint: look.decorTint });
         for (const [x, y, z] of list) props.place(props.take(), x, y, z, rand() * Math.PI * 2, 0.8 + rand() * 0.45);
+        props.commit();
+      }),
+    );
+  }
+
+  private async backdrop() {
+    const look = this.look;
+    if (!look.backdrop.length) return;
+    const L = this.level;
+    const rand = rng(L.id.length * 31 + 5);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const p of L.platforms) {
+      minX = Math.min(minX, p.at[0] - p.size[0] / 2);
+      maxX = Math.max(maxX, p.at[0] + p.size[0] / 2);
+      minZ = Math.min(minZ, p.at[2] - p.size[1] / 2);
+      maxZ = Math.max(maxZ, p.at[2] + p.size[1] / 2);
+    }
+    const spots: Map<string, V3[]> = new Map(look.backdrop.map((id) => [id, []]));
+    const clearance = 18 + look.backdropHeight * 0.55;
+    const far = (x: number, z: number) =>
+      L.platforms.every((p) => {
+        const dx = Math.max(0, Math.abs(x - p.at[0]) - p.size[0] / 2);
+        const dz = Math.max(0, Math.abs(z - p.at[2]) - p.size[1] / 2);
+        return Math.hypot(dx, dz) >= clearance;
+      });
+    const width = maxX - minX + clearance * 2 + 40;
+    const depth = maxZ - minZ + clearance * 2 + 40;
+    let placed = 0;
+    for (let tries = 0; tries < 400 && placed < 36; tries++) {
+      const t = rand();
+      const edge = rand();
+      let x: number;
+      let z: number;
+      if (edge < 0.7) {
+        x = minX - clearance - 20 + t * width;
+        z = rand() < 0.75 ? minZ - clearance - rand() * 30 : maxZ + clearance + rand() * 30;
+      } else {
+        z = minZ - clearance - 20 + t * depth;
+        x = rand() < 0.5 ? minX - clearance - rand() * 30 : maxX + clearance + rand() * 30;
+      }
+      if (!far(x, z)) continue;
+      const id = look.backdrop[Math.floor(rand() * look.backdrop.length)]!;
+      spots.get(id)!.push([x, WATER_Y, z]);
+      placed++;
+    }
+    await Promise.all(
+      [...spots.entries()].filter(([, list]) => list.length).map(async ([id, list]) => {
+        const model = await safeModel(id, { height: look.backdropHeight });
+        const props = new Props(this.root, model, list.length, { tint: look.backdropTint });
+        for (const [x, y, z] of list) props.place(props.take(), x, y, z, rand() * Math.PI * 2, 0.7 + rand() * 0.6);
         props.commit();
       }),
     );

@@ -1,56 +1,12 @@
-import {
-  BackSide,
-  Color,
-  DirectionalLight,
-  Fog,
-  HemisphereLight,
-  Mesh,
-  ShaderMaterial,
-  SphereGeometry,
-  Vector2,
-  Vector3,
-} from "three";
+import { Color, DirectionalLight, Fog, HemisphereLight, Vector2, Vector3, type Mesh } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
-import { isTouchDevice, type Game } from "../kit";
+import { addGradientSky, createWeather, isTouchDevice, type Game, type Weather } from "../kit";
 import { THEME } from "./theme";
-
-const SKY_VERTEX =  `
-varying vec3 vDir;
-void main() {
-  vDir = normalize(position);
-  vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  gl_Position = p.xyww;
-}`;
-
-const SKY_FRAGMENT =  `
-uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uBottom; uniform vec3 uSun; uniform vec3 uSunDir;
-uniform float uSunSize; uniform float uClouds; uniform float uTime;
-varying vec3 vDir;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }
-void main() {
-  vec3 d = normalize(vDir);
-  float h = d.y;
-  vec3 col = h > 0.0 ? mix(uHorizon, uTop, pow(clamp(h, 0.0, 1.0), 0.55)) : mix(uHorizon, uBottom, clamp(-h * 4.0, 0.0, 1.0));
-  float s = max(dot(d, normalize(uSunDir)), 0.0);
-  col += uSun * (smoothstep(1.0 - uSunSize, 1.0 - uSunSize * 0.6, s) * 1.6 + pow(s, 48.0) * 0.5 + pow(s, 6.0) * 0.12);
-  if (uClouds > 0.0 && h > 0.0) {
-    vec2 uv = d.xz / (h + 0.12) * 1.4 + vec2(uTime * 0.004, 0.0);
-    float c = smoothstep(0.52, 0.85, fbm(uv * 1.6)) * uClouds * smoothstep(0.0, 0.18, h);
-    col = mix(col, mix(vec3(1.0), uSun, 0.25), c * 0.85);
-  }
-  gl_FragColor = vec4(col, 1.0);
-  #include <colorspace_fragment>
-}`;
 
 const GRADE = {
   uniforms: {
@@ -86,6 +42,7 @@ export type World = {
   sun: DirectionalLight;
   hemi: HemisphereLight;
   sky: Mesh;
+  weather: Weather;
   follow(position: Vector3, elapsed: number): void;
   flash(amount: number, color?: string): void;
   update(dt: number): void;
@@ -96,34 +53,14 @@ export function createWorld(game: Game): World {
   const { scene, renderer, camera } = game;
   renderer.toneMappingExposure = THEME.light.exposure;
   scene.fog = new Fog(THEME.fog.color, THEME.fog.near, THEME.fog.far);
-  scene.background = new Color(THEME.fog.color);
   camera.far = THEME.fog.far + 400;
   camera.updateProjectionMatrix();
 
-  const sunDir = new Vector3(...THEME.sky.sunDirection).normalize();
-  const sky = new Mesh(
-    new SphereGeometry(THEME.fog.far + 150, 32, 16),
-    new ShaderMaterial({
-      vertexShader: SKY_VERTEX,
-      fragmentShader: SKY_FRAGMENT,
-      side: BackSide,
-      depthWrite: false,
-      fog: false,
-      uniforms: {
-        uTop: { value: new Color(THEME.sky.top) },
-        uHorizon: { value: new Color(THEME.sky.horizon) },
-        uBottom: { value: new Color(THEME.sky.bottom) },
-        uSun: { value: new Color(THEME.sky.sun) },
-        uSunDir: { value: sunDir },
-        uSunSize: { value: THEME.sky.sunSize },
-        uClouds: { value: THEME.sky.clouds },
-        uTime: { value: 0 },
-      },
-    }),
-  );
-  sky.renderOrder = -1;
-  sky.frustumCulled = false;
-  scene.add(sky);
+  const skyDome = addGradientSky(game, { ...THEME.sky, radius: THEME.fog.far + 150, environment: false });
+  const sky = skyDome.mesh;
+  scene.background = new Color(THEME.fog.color);
+  const sunDir = skyDome.sunDirection.clone();
+  const weather = createWeather(scene, camera, { ...THEME.weather, area: 44, height: 26 }, game.quality);
 
   const hemi = new HemisphereLight(THEME.light.hemiSky, THEME.light.hemiGround, THEME.light.hemi);
   scene.add(hemi);
@@ -166,9 +103,9 @@ export function createWorld(game: Game): World {
     sun,
     hemi,
     sky,
+    weather,
     follow(position, elapsed) {
-      sky.position.copy(position);
-      (sky.material as ShaderMaterial).uniforms.uTime!.value = elapsed;
+      skyDome.follow(position, elapsed);
       sun.position.copy(position).addScaledVector(sunDir, 40);
       sun.target.position.copy(position);
     },
@@ -177,6 +114,7 @@ export function createWorld(game: Game): World {
       u.uFlashColor.value.set(color);
     },
     update(dt) {
+      weather.update(dt, camera.position);
       flash = Math.max(0, flash - dt * 2.4);
       u.uFlash.value = flash;
     },

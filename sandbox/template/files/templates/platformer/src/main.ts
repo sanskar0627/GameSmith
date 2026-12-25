@@ -10,7 +10,8 @@ import { safeModel, tintModel } from "./game/models";
 import { Player } from "./game/player";
 import { blankRecord, loadSave, totalStars, writeSave } from "./game/save";
 import { Sound } from "./game/sound";
-import { THEME, themeModels } from "./game/theme";
+import { THEME } from "./game/theme";
+import { themeModels } from "./game/theme-models";
 import { Ui } from "./game/ui";
 import { createWorld } from "./game/world";
 

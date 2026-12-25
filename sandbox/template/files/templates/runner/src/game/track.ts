@@ -14,7 +14,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { named, rng } from "../kit";
+import { groundMaterial, named, rng } from "../kit";
 import { CONFIG, LANE_X } from "./config";
 import { Props, safeModel } from "./models";
 import { THEME } from "./theme";
@@ -87,13 +87,20 @@ export class Track {
     const sideW = THEME.scenery.setback - (CONFIG.lanes * CONFIG.laneWidth + 1.4) / 2 + 0.6;
     const sideGeo = new BoxGeometry(sideW, 0.4, LENGTH).translate(0, 0.2, 0);
     {
-      const sideTexture = canvasTexture((g, s) => {
-        speckle(g, s, t.side, t.sideEdge, 500, 3);
-        g.fillStyle = "rgba(0,0,0,0.18)";
-        g.fillRect(0, 0, s, 3);
-      });
-      sideTexture.repeat.set(1, LENGTH / 2.4);
-      const sideMat = new MeshStandardMaterial({ map: sideTexture, roughness: 0.9 });
+      let sideMat: MeshStandardMaterial;
+      if (THEME.ground.glowIntensity > 0) {
+        sideMat = groundMaterial(THEME.ground, 1, 9);
+        sideMat.map!.repeat.set(sideW / 6, LENGTH / 6);
+        sideMat.emissiveMap?.repeat.set(sideW / 6, LENGTH / 6);
+      } else {
+        const sideTexture = canvasTexture((g, s) => {
+          speckle(g, s, t.side, t.sideEdge, 500, 3);
+          g.fillStyle = "rgba(0,0,0,0.18)";
+          g.fillRect(0, 0, s, 3);
+        });
+        sideTexture.repeat.set(1, LENGTH / 2.4);
+        sideMat = new MeshStandardMaterial({ map: sideTexture, roughness: 0.9 });
+      }
       for (const sign of [-1, 1]) {
         const side = named(new Mesh(sideGeo, sideMat), "sidewalk");
         side.position.x = sign * (width / 2 + sideW / 2);
@@ -106,7 +113,10 @@ export class Track {
         this.addBed(curb, false);
       }
     }
-    const field = named(new Mesh(new PlaneGeometry(400, LENGTH), new MeshStandardMaterial({ color: new Color(t.side).multiplyScalar(0.78), roughness: 1 })), "ground");
+    const fieldMaterial = groundMaterial(THEME.ground, 1, 3);
+    fieldMaterial.map!.repeat.set(400 / 16, LENGTH / 16);
+    if (fieldMaterial.emissiveMap) fieldMaterial.emissiveMap.repeat.set(400 / 16, LENGTH / 16);
+    const field = named(new Mesh(new PlaneGeometry(400, LENGTH), fieldMaterial), "ground");
     field.rotation.x = -Math.PI / 2;
     field.position.y = -0.02;
     this.addBed(field, false);
@@ -115,7 +125,7 @@ export class Track {
       const rails: BufferGeometry[] = [];
       for (const x of LANE_X) for (const s of [-0.62, 0.62]) rails.push(new BoxGeometry(0.11, 0.16, LENGTH).translate(x + s, 0.2, 0));
       const railGeo = mergeGeometries(rails);
-      if (railGeo) this.addBed(named(new Mesh(railGeo, new MeshStandardMaterial({ color: t.rail, metalness: 0.85, roughness: 0.3 })), "rails"));
+      if (railGeo) this.addBed(named(new Mesh(railGeo, new MeshStandardMaterial({ color: t.rail, metalness: 0.7, roughness: 0.5 })), "rails"));
       const perLane = LENGTH / SLEEPER;
       const sleepers = named(
         new InstancedMesh(new BoxGeometry(1.9, 0.12, 0.32), new MeshStandardMaterial({ color: t.sleeper, roughness: 0.85 }), perLane * LANE_X.length),
@@ -130,12 +140,12 @@ export class Track {
     }
 
     const s = THEME.scenery;
-    const models = await Promise.all(s.buildings.map((id) => safeModel(id)));
-    this.buildings = models.map((m) => new Props(this.scene, m, 12, { name: `building-${m.scene.userData.gsName ?? "block"}` }));
-    const props = await Promise.all(s.props.map((id) => safeModel(id)));
-    this.streetProps = props.map((m) => new Props(this.scene, m, 14));
-    const sky = await Promise.all(s.skyline.map((id) => safeModel(id)));
-    this.skyline = sky.map((m) => new Props(this.scene, m, 18));
+    const models = await Promise.all(s.buildings.map((id) => safeModel(id, s.buildingHeight ? { height: s.buildingHeight } : {})));
+    this.buildings = models.map((m) => new Props(this.scene, m, 12, { name: `building-${m.scene.userData.gsName ?? "block"}`, tint: s.buildingTint }));
+    const props = await Promise.all(s.props.map((id) => safeModel(id, s.propHeight ? { height: s.propHeight } : {})));
+    this.streetProps = props.map((m) => new Props(this.scene, m, 14, { tint: s.propTint }));
+    const sky = await Promise.all(s.skyline.map((id) => safeModel(id, s.skylineHeight ? { height: s.skylineHeight } : {})));
+    this.skyline = sky.map((m) => new Props(this.scene, m, 18, { tint: s.skylineTint }));
   }
 
   private addBed(mesh: Mesh, receive = true) {
