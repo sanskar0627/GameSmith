@@ -1,12 +1,12 @@
 "use server";
 
 import { clerkClient } from "@clerk/nextjs/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { agentRuns, games, sandboxes } from "@/lib/db/schema";
+import { agentRuns, games } from "@/lib/db/schema";
+import { AccountDeletionError, cancelSubscriptions, purgeGames } from "@/lib/server/account-cleanup";
 import { cancelRun } from "@/lib/server/agent/service";
-import { stopSandbox } from "@/lib/server/sandbox/service";
 import { ensureUser, softDeleteUser } from "@/lib/server/users";
 
 import { RateLimiter } from "./rate-limit";
@@ -24,20 +24,23 @@ export async function deleteAccountAction(confirmation: string): Promise<Account
   if (!(await attempts.take(user.id))) return { ok: false, error: "Too many attempts. Try again later." };
 
   const database = db();
+  let canceled = 0;
+  try {
+    canceled = await cancelSubscriptions(user.id, database);
+  } catch (error) {
+    if (error instanceof AccountDeletionError) return { ok: false, error: error.message };
+    console.error(`[account] canceling subscriptions failed: ${error instanceof Error ? error.name : "unknown"}`);
+    return { ok: false, error: "We couldn't cancel your subscription. Nothing was deleted. Try again in a minute." };
+  }
+
   try {
     const running = await database
       .select({ id: agentRuns.id, gameId: agentRuns.gameId })
       .from(agentRuns)
       .where(and(eq(agentRuns.userId, user.id), eq(agentRuns.status, "running")));
     await Promise.allSettled(running.map((r) => cancelRun(user.id, r.gameId, r.id)));
-    const owned = database.select({ id: games.id }).from(games).where(eq(games.ownerId, user.id));
-    const live = await database
-      .select({ gameId: sandboxes.gameId })
-      .from(sandboxes)
-      .where(and(inArray(sandboxes.gameId, owned), eq(sandboxes.status, "running")));
-    await Promise.allSettled(live.map((s) => stopSandbox(user.id, s.gameId)));
   } catch (error) {
-    console.error(`[account] cleanup before delete failed: ${error instanceof Error ? error.name : "unknown"}`);
+    console.error(`[account] stopping runs before delete failed: ${error instanceof Error ? error.name : "unknown"}`);
   }
 
   try {
@@ -47,10 +50,24 @@ export async function deleteAccountAction(confirmation: string): Promise<Account
     const status = (error as { status?: number })?.status;
     if (status !== 404) {
       console.error(`[account] Clerk delete failed: ${error instanceof Error ? error.name : "unknown"}`);
-      return { ok: false, error: "We couldn't delete your account just now. Nothing was removed. Try again." };
+      return {
+        ok: false,
+        error: canceled
+          ? "We couldn't delete your account just now. Your subscription is canceled, nothing else was removed. Try again."
+          : "We couldn't delete your account just now. Nothing was removed. Try again.",
+      };
     }
   }
 
   await database.transaction((tx) => softDeleteUser(user.id, tx));
+  try {
+    const owned = await database.select({ id: games.id }).from(games).where(eq(games.ownerId, user.id));
+    await purgeGames(
+      owned.map((g) => g.id),
+      database,
+    );
+  } catch (error) {
+    console.error(`[account] removing games after delete failed, housekeeping will retry: ${error instanceof Error ? error.name : "unknown"}`);
+  }
   return { ok: true };
 }

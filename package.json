@@ -8,6 +8,7 @@
     "start": "next start",
     "worker": "node --conditions=react-server --import tsx worker/main.mts",
     "build:worker": "node scripts/build-worker.mjs",
+    "housekeeping": "node --conditions=react-server --import tsx scripts/housekeeping.mts",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

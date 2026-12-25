@@ -13,6 +13,7 @@ const { reportError } = await import("@/lib/observability/report");
 const { SHIP_QUEUE, executeShipJob, sweepStaleBuilds, closeShipQueue } = await import("@/lib/server/ship/jobs");
 const { ASSET_QUEUE, BLENDER_QUEUE, executeBlenderJob, closeAssetQueues } = await import("@/lib/server/assets/jobs");
 const { runAssetJob, sweepStaleAssets } = await import("@/lib/server/assets/service");
+const { runHousekeeping } = await import("@/lib/server/housekeeping");
 
 process.on("unhandledRejection", (reason) => void reportError(reason, { source: "worker", tags: { kind: "unhandledRejection" } }));
 
@@ -74,6 +75,14 @@ const sweep = () =>
 await sweep();
 const sweeper = setInterval(sweep, 60_000);
 
+const housekeeping = () =>
+  runHousekeeping().then(
+    (report) => (report.purgedGames || report.canceledSubscriptions) && console.log(`[worker] housekeeping ${JSON.stringify(report)}`),
+    (error) => console.error("[worker] housekeeping failed", error),
+  );
+void housekeeping();
+const housekeeper = setInterval(housekeeping, 10 * 60_000);
+
 const heartbeatFile = process.env.WORKER_HEARTBEAT_FILE;
 const beat = () => heartbeatFile && writeFile(heartbeatFile, String(Date.now())).catch(() => {});
 void beat();
@@ -84,6 +93,7 @@ async function shutdown(signal: string) {
   if (closing) return;
   closing = true;
   clearInterval(sweeper);
+  clearInterval(housekeeper);
   const drainMs = drainSeconds() * 1000;
   console.log(`[worker] ${signal}: ${active.size} run(s) active, draining for up to ${drainMs / 1000}s`);
   const closed = worker.close();
