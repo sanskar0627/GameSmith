@@ -42,6 +42,10 @@ const INIT = `(() => {
   }
 })();`;
 
+const PHASES = ["launch", "load", "canvas", "frames", "input", "finish"] as const;
+
+class PlaytestTimeout extends Error {}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function frameStats(frames: number[]): { median: number; p95: number } | null {
@@ -92,6 +96,16 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
   const screenshots: BrowserPlaytestResult["screenshots"] = { started: null, input: null };
   let thumbnail: string | null = null;
 
+  const phases: Record<string, number> = {};
+  obs.phases = phases;
+  let mark = Date.now();
+  let current: string = PHASES[0];
+  const phase = (name: (typeof PHASES)[number]) => {
+    const now = Date.now();
+    phases[name] = now - mark;
+    mark = now;
+    current = PHASES[PHASES.indexOf(name) + 1] ?? name;
+  };
   let browser: Browser | null = null;
   const work = (async () => {
     browser = await launchLockedChrome({
@@ -119,6 +133,7 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     });
     await context.addInitScript(INIT);
     const page = await context.newPage();
+    phase("launch");
     page.on("pageerror", (e) => obs.pageErrors.push(`${e.message}${e.stack ? `\n${e.stack.split("\n").slice(1, 4).join("\n")}` : ""}`));
     page.on("console", (m) => {
       if (m.type() === "error") obs.consoleErrors.push(m.text().slice(0, 1000));
@@ -135,6 +150,7 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     try {
       await page.goto(options.url, { waitUntil: "load", timeout: 45_000 });
       obs.loaded = true;
+      phase("load");
     } catch (error) {
       obs.loadError = (error as Error).message.split("\n")[0];
       return;
@@ -151,6 +167,7 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
       await sleep(1500);
     }
     obs.hasCanvas = (await page.$("canvas")) !== null;
+    phase("canvas");
     obs.softwareGL = await page
       .evaluate(() => {
         const gl = document.createElement("canvas").getContext("webgl");
@@ -167,6 +184,7 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
       .catch(() => [] as number[]);
     obs.rafFrames = frames.length;
     obs.frameMs = frameStats(frames);
+    phase("frames");
 
     const visibleText = () =>
       page
@@ -217,6 +235,7 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     }
     const held = await shot(page);
     screenshots.input = held;
+    phase("input");
     for (const k of keys) await page.keyboard.up(k).catch(() => null);
     if (pointer) await page.mouse.up().catch(() => null);
     obs.hudChars = await visibleText();
@@ -251,6 +270,7 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
       .evaluate(() => (window as unknown as { __gsPlaytest: { errors: string[] } }).__gsPlaytest.errors)
       .catch(() => [] as string[]);
     obs.runtimeErrors.push(...runtime);
+    phase("finish");
   })();
 
   work.catch(() => null);
@@ -260,12 +280,15 @@ export async function playInBrowser(options: BrowserPlaytestOptions): Promise<Br
     await Promise.race([
       work,
       new Promise<void>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`Playtest timed out after ${Math.round(timeoutMs / 1000)} s`)), timeoutMs);
+        timer = setTimeout(() => reject(new PlaytestTimeout(`Playtest timed out after ${Math.round(timeoutMs / 1000)} s`)), timeoutMs);
       }),
     ]);
   } catch (error) {
-    if (!obs.loaded) obs.loadError = (error as Error).message;
-    else obs.pageErrors.push((error as Error).message);
+    const message = (error as Error).message;
+    const ranFrames = error instanceof PlaytestTimeout && phases.frames !== undefined && obs.rafFrames > 0;
+    if (error instanceof PlaytestTimeout) obs.timedOutDuring = current;
+    if (!obs.loaded) obs.loadError = message;
+    else if (!ranFrames) obs.pageErrors.push(error instanceof PlaytestTimeout ? `${message}: the game never got through its first frames (a freeze or a very heavy start)` : message);
   } finally {
     clearTimeout(timer);
     await (browser as Browser | null)?.close().catch(() => null);

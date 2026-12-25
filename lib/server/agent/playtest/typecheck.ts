@@ -2,8 +2,8 @@ import "server-only";
 
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { copyFile, mkdir, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { setPriority, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 import { safeEntryPath } from "@/lib/server/sandbox/archive";
@@ -25,6 +25,29 @@ const TSCONFIG = {
   },
   include: ["src"],
 };
+
+const CACHE_IDLE_MS = 2 * 60 * 60_000;
+const BUILD_INFO = ".tsbuildinfo";
+const SEED = "seed.tsbuildinfo";
+const TSC_NICENESS = 10;
+
+export function typecheckCacheRoot(): string {
+  return join(tmpdir(), "gs-tsc");
+}
+
+function cacheKey(gameId: string): string {
+  return gameId.replace(/[^a-zA-Z0-9-]/g, "").slice(0, 64) || "game";
+}
+
+async function pruneCache(root: string, keep: string): Promise<void> {
+  const names = await readdir(root).catch(() => [] as string[]);
+  const now = Date.now();
+  for (const name of names) {
+    if (name === keep || name === SEED) continue;
+    const info = await stat(join(root, name)).catch(() => null);
+    if (info?.isDirectory() && now - info.mtimeMs > CACHE_IDLE_MS) await rm(join(root, name), { recursive: true, force: true }).catch(() => null);
+  }
+}
 
 export function templateDir(): string {
   return resolve(process.env.PLAYTEST_TEMPLATE_DIR || join(process.cwd(), "sandbox/template/files"));
@@ -53,8 +76,15 @@ export async function typecheckGame(sandbox: SandboxClient, gameId: string, opti
     return { ok: true, errors: [], skipped: `Could not read the game's files (${(error as Error).message})`, durationMs: Date.now() - started };
   }
 
-  const work = await mkdtemp(join(tmpdir(), "gs-tsc-"));
+  const root = typecheckCacheRoot();
+  const key = cacheKey(gameId);
+  const work = join(root, key);
+  const buildInfo = join(work, BUILD_INFO);
   try {
+    await mkdir(root, { recursive: true });
+    await pruneCache(root, key);
+    await rm(join(work, "src"), { recursive: true, force: true });
+    await mkdir(work, { recursive: true });
     let files = 0;
     for (const entry of entries) {
       if (entry.dir) continue;
@@ -66,23 +96,30 @@ export async function typecheckGame(sandbox: SandboxClient, gameId: string, opti
     }
     if (files === 0) return { ok: true, errors: [], skipped: "No source files", durationMs: Date.now() - started };
     await writeFile(join(work, "tsconfig.json"), JSON.stringify(TSCONFIG));
+    await rm(join(work, "node_modules"), { force: true });
     await symlink(join(dir, "node_modules"), join(work, "node_modules"), "dir");
+    if (!existsSync(buildInfo) && existsSync(join(root, SEED))) await copyFile(join(root, SEED), buildInfo).catch(() => null);
 
     const output = await new Promise<string>((resolveOut) => {
-      execFile(
+      const child = execFile(
         process.execPath,
-        [tsc, "-p", work, "--pretty", "false"],
+        [tsc, "-p", work, "--pretty", "false", "--incremental", "--tsBuildInfoFile", buildInfo],
         { cwd: work, timeout: options.timeoutMs ?? 90_000, maxBuffer: 4 * 1024 * 1024, env: { PATH: process.env.PATH ?? "", NODE_ENV: "production" } as NodeJS.ProcessEnv },
         (error, stdout, stderr) => {
           if (error && (error as { killed?: boolean }).killed) resolveOut("__timeout__");
           else resolveOut(`${stdout}\n${stderr}`);
         },
       );
+      try {
+        if (child.pid) setPriority(child.pid, TSC_NICENESS);
+      } catch {}
     });
     if (output === "__timeout__") return { ok: true, errors: [], skipped: "Type check timed out", durationMs: Date.now() - started };
     const errors = parseTscOutput(output);
+    if (existsSync(buildInfo)) await copyFile(buildInfo, join(root, SEED)).catch(() => null);
     return { ok: errors.length === 0, errors, durationMs: Date.now() - started };
-  } finally {
+  } catch (error) {
     await rm(work, { recursive: true, force: true }).catch(() => null);
+    throw error;
   }
 }

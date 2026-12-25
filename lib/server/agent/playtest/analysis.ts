@@ -22,6 +22,8 @@ export type Observation = {
   hudChars?: number | null;
   audioContexts?: number | null;
   softwareGL: boolean;
+  phases?: Record<string, number>;
+  timedOutDuring?: string | null;
 };
 
 export type CheckState = "pass" | "warn" | "fail" | "skip";
@@ -68,6 +70,9 @@ export function analyze(o: Observation): PlaytestReport {
   if (!o.loaded) {
     add("load", "Game loads", "fail", o.loadError, `The game page did not load: ${o.loadError ?? "unknown error"}`);
     return finish(checks, problems);
+  }
+  if (o.timedOutDuring) {
+    add("time", "Playtest finished", "skip", `Out of time during the ${o.timedOutDuring} step, so the later checks were skipped`);
   }
   const crashes = unique([...o.runtimeErrors, ...o.pageErrors]);
   const consoleErrors = unique(o.consoleErrors).filter((e) => !NOISE.some((re) => re.test(e)) && !crashes.some((c) => e.includes(c)));
