@@ -36,6 +36,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund --prefix sandbox/template/files
       - name: Route types (LayoutProps, PageProps)
         run: npx next typegen
       - run: npm run typecheck
@@ -101,6 +102,7 @@ jobs:
           cache: npm
           cache-dependency-path: sandbox/manager/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund --prefix ../template/files
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
@@ -116,6 +118,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund --prefix sandbox/template/files
       - run: npm run build
         env:
           NEXT_PUBLIC_APP_URL: http://localhost:3000
