@@ -1,7 +1,8 @@
 import { z } from "zod";
 
+import { requireApiUser, UnauthorizedError } from "@/lib/auth";
 import { reportError } from "@/lib/observability/report";
-import { clientIp, RateLimiter } from "@/lib/server/rate-limit";
+import { RateLimiter } from "@/lib/server/rate-limit";
 
 const MAX_BODY_BYTES = 8_000;
 const reports = new RateLimiter({ name: "client-errors", limit: 20, windowMs: 60_000 });
@@ -18,7 +19,14 @@ const clientError = z.object({
 const noContent = (status: number) => new Response(null, { status, headers: { "cache-control": "no-store" } });
 
 export async function POST(request: Request) {
-  if (!(await reports.take(clientIp(request.headers)))) return noContent(429);
+  let userId: string;
+  try {
+    ({ userId } = await requireApiUser());
+  } catch (error) {
+    if (error instanceof UnauthorizedError) return noContent(401);
+    throw error;
+  }
+  if (!(await reports.take(userId))) return noContent(429);
   const raw = await request.text();
   if (raw.length > MAX_BODY_BYTES) return noContent(413);
   let parsed: z.infer<typeof clientError>;
