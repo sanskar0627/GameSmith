@@ -7,6 +7,7 @@ import { isModelId } from "@/lib/ai/models";
 import { cleanLine, cleanText } from "@/lib/text";
 import { db } from "@/lib/db";
 import { ORIENTATIONS, TARGETS, type Orientation, type Target } from "@/lib/games/targets";
+import { LIBRARY_FILTERS, LIBRARY_QUERY_MAX, LIBRARY_SORTS, type LibraryPage } from "@/lib/games/library";
 import type { GameCard, GameVisibility } from "@/lib/games/types";
 import { runBus } from "@/lib/server/agent/queue";
 import { latestRunningRun } from "@/lib/server/agent/service";
@@ -15,6 +16,7 @@ import { copyGameFiles } from "@/lib/server/sandbox/service";
 import { ensureUser } from "@/lib/server/users";
 
 import { GameNotFoundError } from "./access";
+import { BadCursorError, listLibraryPage } from "./library";
 import {
   createGame,
   duplicateGame,
@@ -53,6 +55,7 @@ async function run<T>(label: string, fn: (userId: string) => Promise<T>): Promis
     if (error instanceof GameNotFoundError) return { ok: false, error: "That game no longer exists." };
     if (error instanceof TooMany) return { ok: false, error: "That's a lot in a short time. Give it a few minutes." };
     if (error instanceof z.ZodError) return { ok: false, error: error.issues[0]?.message ?? "Invalid input" };
+    if (error instanceof BadCursorError) return { ok: false, error: "Couldn't load more games. Reload the page." };
     console.error(`[games] ${label} failed`, error);
     return { ok: false, error: "Something went wrong. Try again." };
   }
@@ -120,6 +123,20 @@ export async function duplicateGameAction(id: string): Promise<ActionResult<Game
     await copyGameFiles(source, game.id, versions.flatMap((v) => (v.snapshotKey ? [v.snapshotKey] : [])));
     refresh();
     return toGameCard(game);
+  });
+}
+
+const libraryQuery = z.object({
+  q: z.string().max(LIBRARY_QUERY_MAX),
+  status: z.enum(LIBRARY_FILTERS as [string, ...string[]]),
+  sort: z.enum(LIBRARY_SORTS as [string, ...string[]]),
+});
+
+export async function loadLibraryPageAction(query: unknown, cursor: string): Promise<ActionResult<LibraryPage>> {
+  return run("library", async (userId) => {
+    const parsed = libraryQuery.parse(query) as Parameters<typeof listLibraryPage>[1];
+    const page = await listLibraryPage(userId, parsed, { cursor: z.string().min(1).max(600).parse(cursor) });
+    return { games: page.games.map(toGameCard), nextCursor: page.nextCursor };
   });
 }
 
