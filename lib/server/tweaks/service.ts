@@ -149,5 +149,5 @@ export async function saveTweaks(userId: string, gameId: string, save: TweakSave
     writes.push({ path: OVERRIDES_FILE, text: `${JSON.stringify(mergeOverrides(current, save.objects), null, 2)}\n` });
   }
   for (const write of writes) await writeGameFile(userId, gameId, write.path, encoder.encode(write.text), database);
-  return saveVersion(userId, gameId, tweakLabel(save), database);
+  return saveVersion(userId, gameId, tweakLabel(save), database, "Saved from the tweak panel");
 }

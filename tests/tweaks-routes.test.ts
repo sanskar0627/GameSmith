@@ -77,7 +77,7 @@ describe("tweaks routes", () => {
     );
     expect(res.status).toBe(201);
     const { version } = (await res.json()) as { version: { version: number; label: string } };
-    expect(version).toMatchObject({ version: 1, label: "Tweaked 3 values and 1 object" });
+    expect(version).toMatchObject({ version: 1, label: "Tweaked 3 values and 1 object", prompt: "Saved from the tweak panel" });
     expect(manager.state.files.get("src/game/tunables.ts")).toContain("topSpeed: { value: 40, min: 10, max: 70, step: 1 },");
     expect(manager.state.files.get("src/game/tunables.ts")).toContain('paint: "#ff0000",');
     expect(manager.state.files.get("src/game/config.ts")).toContain("    max: 30,");

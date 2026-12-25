@@ -210,6 +210,7 @@ export async function saveVersion(
   gameId: string,
   label: string,
   database: Database = db(),
+  prompt = "Saved from the editor",
 ): Promise<GameVersion> {
   const clean = label.trim().replace(/\s+/g, " ").slice(0, LABEL_MAX) || "Saved by hand";
   return withGameLock(
@@ -229,7 +230,7 @@ export async function saveVersion(
       const row = await insertVersion(tx, game, {
         number,
         label: clean,
-        prompt: "Saved from the editor",
+        prompt,
         filesChanged: diff ? diff.files.length : live.size,
       });
       return toGameVersion(row);
