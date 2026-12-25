@@ -75,6 +75,8 @@ export const THEME: Theme = {
 
   particles: { drift: ["#7fd6ff", "#ff9a2e", "#d77bff"], dust: "#cdbb8f", boost: "#ffb347", spark: "#ffe07a", confetti: "#ffd23f" },
 
+  biome: { kind: "none", density: 1, colors: {} },
+
   music: {
     bpm: 136,
     volume: 0.36,

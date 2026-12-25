@@ -117,7 +117,7 @@ async function loadLevel(index: number) {
   const def = LEVELS[index]!;
   const look = THEME.looks[def.look % THEME.looks.length]!;
   level?.dispose();
-  level = new LevelWorld(game.scene, physics, def, look);
+  level = new LevelWorld(game.scene, physics, def, look, game.quality);
   world.apply(look);
   await level.build();
   enemies.spawn(def.enemies);

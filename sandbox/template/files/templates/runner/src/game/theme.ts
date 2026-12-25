@@ -136,6 +136,8 @@ export const THEME: Theme = {
 
   particles: { coin: "#ffe07a", dust: "#d8cbb5", spark: "#ffd23f", jet: "#ffb347" },
 
+  biome: { kind: "none", density: 1, colors: {} },
+
   music: {
     bpm: 128,
     volume: 0.42,

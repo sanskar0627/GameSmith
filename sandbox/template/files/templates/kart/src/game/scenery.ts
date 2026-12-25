@@ -1,6 +1,6 @@
 import type { Scene } from "three";
 
-import { rng } from "../kit";
+import { createBiome, rng, type Biome, type QualityTier } from "../kit";
 import { indexAt, project, type TrackLayout } from "./layout";
 import { Props, safeModel } from "./models";
 import { THEME, type ScenerySet } from "./theme";
@@ -9,6 +9,7 @@ type Spot = { x: number; z: number; yaw: number };
 
 export class Scenery {
   private sets: Props[] = [];
+  biome: Biome | null = null;
 
   constructor(
     private readonly scene: Scene,
@@ -58,7 +59,43 @@ export class Scenery {
     props.commit();
   }
 
-  async build() {
+  update(dt: number) {
+    this.biome?.update(dt);
+  }
+
+  private buildBiome(quality: QualityTier) {
+    const b = THEME.biome;
+    if (b.kind === "none") return;
+    const L = this.layout;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (let i = 0; i < L.count; i++) {
+      minX = Math.min(minX, L.px[i]!);
+      maxX = Math.max(maxX, L.px[i]!);
+      minZ = Math.min(minZ, L.pz[i]!);
+      maxZ = Math.max(maxZ, L.pz[i]!);
+    }
+    const band = 70;
+    this.biome = createBiome(this.scene, {
+      kind: b.kind,
+      density: b.density * 1.6,
+      colors: b.colors,
+      seed: 9,
+      quality,
+      scale: 1.5,
+      area: { minX: minX - band, maxX: maxX + band, minZ: minZ - band, maxZ: maxZ + band },
+      avoid: (x, z, r) => {
+        const hit = project(L, x, z);
+        const off = Math.hypot(hit.x - x, hit.z - z);
+        return !this.clear(x, z, r + 2.5) || off > band;
+      },
+    });
+  }
+
+  async build(quality: QualityTier = "high") {
+    this.buildBiome(quality);
     const s = THEME.scenery;
     const L = this.layout.length;
     const stands: Spot[] = [];

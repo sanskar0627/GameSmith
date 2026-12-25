@@ -185,7 +185,7 @@ async function cycleRacer(dir: number) {
 async function boot() {
   await preloadModels(themeModels()).catch(() => undefined);
   track.build();
-  await scenery.build();
+  await scenery.build(game.quality);
   await buildField();
   ui.setRacer(selectedRacer());
   setupTitle();
@@ -421,6 +421,7 @@ game.onUpdate((dt) => {
   }
 
   track.update(dt);
+  scenery.update(dt);
   fx.update(dt);
   world.follow(player?.position ?? new Vector3());
   director.update();

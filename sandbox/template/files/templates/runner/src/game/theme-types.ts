@@ -1,4 +1,4 @@
-import type { GroundPattern, Pattern, WeatherKind } from "../kit";
+import type { BiomeColors, BiomeKind, GroundPattern, Pattern, WeatherKind } from "../kit";
 
 export type Skin = {
   id: string;
@@ -100,6 +100,7 @@ export type Theme = {
   };
   board: { color: string; glow: string };
   particles: { coin: string; dust: string; spark: string; jet: string };
+  biome: { kind: "none" | BiomeKind; density: number; colors: Partial<BiomeColors> };
   music: { bpm: number; volume: number; sections: MusicSection[] };
   hook: Record<string, string | number | boolean | string[] | number[]>;
 };

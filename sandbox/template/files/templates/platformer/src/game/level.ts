@@ -16,7 +16,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { groundMaterial, makeNoiseTexture, named, rng, type Physics, type PhysicsBody } from "../kit";
+import { createBiome, groundMaterial, makeNoiseTexture, named, rng, type Biome, type Physics, type PhysicsBody, type QualityTier } from "../kit";
 import { CONFIG } from "./config";
 import type { Level, Mover, Platform, V3 } from "./levels";
 import { Props, safeModel, tintModel } from "./models";
@@ -75,12 +75,14 @@ export class LevelWorld {
   private beacon: Mesh | null = null;
   private time = 0;
   private extras: Object3D[] = [];
+  biome: Biome | null = null;
 
   constructor(
     private readonly scene: Scene,
     private readonly physics: Physics,
     readonly level: Level,
     readonly look: LevelLook,
+    private readonly quality: QualityTier = "high",
   ) {
     scene.add(this.root);
   }
@@ -137,6 +139,7 @@ export class LevelWorld {
       this.movers.push({ def, mesh, body, position: start.clone(), delta: new Vector3(), half: new Vector3(w / 2, h / 2, d / 2) });
     }
 
+    this.buildBiome();
     await Promise.all([this.buildPickups(), this.buildProps(), this.decorate(), this.backdrop()]);
   }
 
@@ -233,6 +236,37 @@ export class LevelWorld {
     );
   }
 
+  private buildBiome() {
+    const b = THEME.biome;
+    if (b.kind === "none") return;
+    const L = this.level;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const p of L.platforms) {
+      minX = Math.min(minX, p.at[0] - p.size[0] / 2);
+      maxX = Math.max(maxX, p.at[0] + p.size[0] / 2);
+      minZ = Math.min(minZ, p.at[2] - p.size[1] / 2);
+      maxZ = Math.max(maxZ, p.at[2] + p.size[1] / 2);
+    }
+    const margin = 26;
+    this.biome = createBiome(this.root, {
+      kind: b.kind,
+      density: b.density * 2.2,
+      colors: b.colors,
+      seed: L.id.length * 17 + 3,
+      quality: this.quality,
+      scale: 1.3,
+      pools: false,
+      area: { minX: minX - margin, maxX: maxX + margin, minZ: minZ - margin, maxZ: maxZ + margin },
+      ground: () => WATER_Y,
+      avoid: (x, z, r) =>
+        L.platforms.some((p) => Math.abs(x - p.at[0]) < p.size[0] / 2 + r + 0.6 && Math.abs(z - p.at[2]) < p.size[1] / 2 + r + 0.6) ||
+        L.movers.some((m) => Math.hypot(x - (m.from[0] + m.to[0]) / 2, z - (m.from[2] + m.to[2]) / 2) < r + 2 + Math.hypot(m.to[0] - m.from[0], m.to[2] - m.from[2]) / 2),
+    });
+  }
+
   private async backdrop() {
     const look = this.look;
     if (!look.backdrop.length) return;
@@ -293,6 +327,7 @@ export class LevelWorld {
 
   update(dt: number) {
     this.time += dt;
+    this.biome?.update(dt);
     const next = new Vector3();
     for (const m of this.movers) {
       this.moverPosition(m.def, this.time, next);

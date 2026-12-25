@@ -258,6 +258,22 @@ function runnerSun(elevation: number): [number, number, number] {
   return [round(0.4 * Math.cos(e)), round(Math.sin(e)), round(-0.92 * Math.cos(e))];
 }
 
+export function biomeTheme(spec: Pick<ThemeSpec, "environment" | "time" | "palette">): Json {
+  const kit = KITS[spec.environment];
+  const b = kit.biome;
+  if (!b) return { kind: "none", density: 1, colors: {} };
+  const look = resolveLook(spec);
+  const glow = look.ground.glow ?? look.water.glowColor ?? (b.kind === "lava" ? "#ff5a1f" : "#7ff6ff");
+  const colors: Json = { glow };
+  if (b.coral) colors.coral = [...b.coral.slice(0, 4), mix(spec.palette.accent, "#ffffff", 0.2)];
+  if (b.kelp) colors.kelp = b.kelp;
+  if (b.rock) colors.rock = b.rock;
+  if (b.obsidian) colors.obsidian = b.obsidian;
+  if (b.kind === "lava") colors.magma = look.alt.glow ?? glow;
+  if (b.kind === "underwater") colors.bubbles = mix(look.sky.horizon, "#ffffff", 0.75);
+  return { kind: b.kind, density: b.density, colors };
+}
+
 function words<T extends Json>(defaults: T, extra: Partial<Record<keyof T, string | undefined>>): T {
   const out = { ...defaults } as Json;
   for (const [k, v] of Object.entries(extra)) if (typeof v === "string" && v.trim()) out[k] = v.trim();
@@ -370,6 +386,7 @@ export function runnerTheme(spec: ThemeSpec, defaults: Json, known?: Set<string>
     },
     board: { color: primary, glow: accent },
     particles: { coin: mix(accent, "#ffe07a", 0.5), dust: look.alt.color, spark: accent, jet: mix(accent, "#ffb347", 0.5) },
+    biome: biomeTheme(spec),
     music: MUSIC[spec.music],
     hook: { idea: spec.hook },
   };
@@ -465,6 +482,7 @@ export function kartTheme(spec: ThemeSpec, defaults: Json, extras: string[] = []
       gantry: k.gantry,
     },
     particles: { drift: [mix(accent, "#7fd6ff", 0.4), mix(accent, "#ff9a2e", 0.5), mix(primary, "#d77bff", 0.5)], dust: look.alt.color, boost: mix(accent, "#ffb347", 0.5), spark: mix(accent, "#ffe07a", 0.5), confetti: accent },
+    biome: biomeTheme(spec),
     music: MUSIC[spec.music],
     hook: { idea: spec.hook },
   };
@@ -565,6 +583,7 @@ export function platformerTheme(spec: ThemeSpec, defaults: Json, extras: string[
     mover: { top: accent, side: scale(accent, 0.62), stripe: mix(primary, "#000000", 0.7) },
     looks: times.map((time, i) => platformerLook(spec, time, i, extras)),
     particles: { ...(d.particles as Json), dust: KITS[spec.environment].look.alt.color, star: mix(accent, "#fff3a0", 0.5), poof: kit.platformer.enemy.tint, checkpoint: accent },
+    biome: biomeTheme(spec),
     music: MUSIC[spec.music],
     hook: { idea: spec.hook },
   };
@@ -600,6 +619,7 @@ function castFor(path: string[], value: unknown): string | null {
   if (key === "kind" && parent === "weather") return WEATHER_UNION;
   if ((key === "pattern" && (parent === "ground" || parent === "runoff")) || key === "waterPattern") return PATTERN_UNION;
   if (key === "mode" && parent === "sky" && (value === "physical" || value === "gradient")) return '"physical" | "gradient"';
+  if (key === "kind" && parent === "biome") return '"none" | "underwater" | "lava"';
   return null;
 }
 
