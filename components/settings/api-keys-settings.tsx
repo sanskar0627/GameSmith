@@ -50,7 +50,7 @@ export function ApiKeysSettings({ rows, customModels }: { rows: ProviderRow[]; c
           Keys are checked with the provider, then encrypted before they are stored. They are only used on our servers
           and never shown again, only their last 4 characters.
         </p>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {chat.map((row) => (
             <ProviderKeyCard
               key={row.provider}
@@ -61,7 +61,7 @@ export function ApiKeysSettings({ rows, customModels }: { rows: ProviderRow[]; c
         </div>
       </SettingsSection>
       <SettingsSection title="Game assets" description="Textures, sprites and sounds the agent generates for your games.">
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {assets.map((row) => (
             <ProviderKeyCard key={row.provider} row={row} />
           ))}
@@ -142,9 +142,9 @@ function ProviderKeyCard({ row, extra }: { row: ProviderRow; extra?: ReactNode }
   const status = key ? statusText(key) : null;
 
   return (
-    <section aria-labelledby={titleId} className="rounded-xl border border-border bg-card">
+    <section aria-labelledby={titleId}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground" aria-hidden>
+        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground" aria-hidden>
           <KeyRound className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
@@ -358,7 +358,7 @@ function CustomModels({ initial }: { initial: CustomModelSummary[] }) {
   };
 
   return (
-    <div className="border-t border-hairline px-4 py-3">
+    <div className="px-4 pb-4 sm:pl-16">
       <p className="text-ui font-medium">Custom models</p>
       <p className="mt-0.5 text-ui text-muted-foreground">
         Add any model from openrouter.ai/models by its id. It runs on your OpenRouter key at OpenRouter&rsquo;s price.

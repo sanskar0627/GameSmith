@@ -65,7 +65,7 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
                 aria-current={report.days === days ? "page" : undefined}
                 scroll={false}
                 className={cn(
-                  "rounded-sm px-2 py-0.5 font-pixel text-micro tracking-[0.08em] uppercase transition-colors",
+                  "rounded-md px-2 py-0.5 text-caption font-medium transition-colors",
                   report.days === days ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -82,7 +82,7 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
         )}
 
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Tile label="Plays" value={compact(t.plays)} hint={`${fmt(t.newPlayers)} first-time ${t.newPlayers === 1 ? "player" : "players"}`} accent />
+          <Tile label="Plays" value={compact(t.plays)} hint={`${fmt(t.newPlayers)} first-time ${t.newPlayers === 1 ? "player" : "players"}`} />
           <Tile label="Players" value={compact(t.players)} hint="unique devices" />
           <Tile label="Avg session" value={duration(t.avgSessionMs)} hint="from start to closing the game" />
           <Tile
@@ -94,7 +94,7 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
 
         <section className="mt-6 rounded-xl border border-border bg-card p-4" aria-labelledby="by-day">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 id="by-day" className="label-pixel text-muted-foreground">By day</h3>
+            <h3 id="by-day" className="label-meta text-muted-foreground">By day</h3>
             <div role="radiogroup" aria-label="Chart metric" className="flex gap-3 text-ui">
               {(["plays", "players"] as const).map((m) => (
                 <button
@@ -130,11 +130,11 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
   );
 }
 
-function Tile({ label, value, hint, accent }: { label: string; value: string; hint: string; accent?: boolean }) {
+function Tile({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4">
-      <dt className="label-pixel text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-2 font-pixel text-2xl tabular-nums sm:text-3xl", accent && "text-ember-text")}>{value}</dd>
+      <dt className="label-meta text-muted-foreground">{label}</dt>
+      <dd className={cn("mt-2 font-pixel text-2xl tabular-nums sm:text-3xl")}>{value}</dd>
       <dd className="mt-1 text-caption text-muted-foreground">{hint}</dd>
     </div>
   );
@@ -145,7 +145,7 @@ function Levels({ levels }: { levels: AnalyticsReport["levels"] }) {
   const worst = levels.filter((l) => l.starts >= 5).sort((a, b) => b.quits / b.starts - a.quits / a.starts)[0];
   return (
     <section className="min-w-0 rounded-xl border border-border bg-card p-4" aria-labelledby="levels">
-      <h3 id="levels" className="label-pixel text-muted-foreground">Levels</h3>
+      <h3 id="levels" className="label-meta text-muted-foreground">Levels</h3>
       {levels.length === 0 ? (
         <p className="py-8 text-center text-ui text-muted-foreground">No level data yet. Smith adds level tracking when it builds levels.</p>
       ) : (
@@ -177,7 +177,7 @@ function Levels({ levels }: { levels: AnalyticsReport["levels"] }) {
                           <span className="h-1.5 flex-1 overflow-hidden rounded-[1px] bg-muted">
                             <span className="block h-full bg-foreground/70" style={{ width: `${(l.starts / max) * 100}%` }} />
                           </span>
-                          <span className="w-10 text-right font-pixel text-caption">{compact(l.starts)}</span>
+                          <span className="w-10 text-right text-caption">{compact(l.starts)}</span>
                         </span>
                       </td>
                       <td className="px-2 py-2 text-right">{pct(l.starts ? l.completes / l.starts : null)}</td>
@@ -198,7 +198,7 @@ function Levels({ levels }: { levels: AnalyticsReport["levels"] }) {
 function Boards({ boards }: { boards: AnalyticsReport["boards"] }) {
   return (
     <section className="rounded-xl border border-border bg-card p-4" aria-labelledby="boards">
-      <h3 id="boards" className="label-pixel text-muted-foreground">Leaderboards</h3>
+      <h3 id="boards" className="label-meta text-muted-foreground">Leaderboards</h3>
       {boards.every((b) => b.top.length === 0) ? (
         <p className="py-6 text-center text-ui text-muted-foreground">No scores yet.</p>
       ) : (
@@ -210,9 +210,9 @@ function Boards({ boards }: { boards: AnalyticsReport["boards"] }) {
             <ol className="mt-1.5 flex flex-col">
               {b.top.map((e) => (
                 <li key={e.playerId} className="flex items-center gap-3 border-b border-hairline py-1.5 text-ui last:border-0">
-                  <span className="w-5 font-pixel text-caption text-muted-foreground tabular-nums">{e.rank}</span>
+                  <span className="w-5 text-caption text-muted-foreground tabular-nums">{e.rank}</span>
                   <span className="min-w-0 flex-1 truncate">{e.name}</span>
-                  <span className="font-pixel text-caption tabular-nums">{scoreText(e.score, b.unit)}</span>
+                  <span className="text-caption tabular-nums">{scoreText(e.score, b.unit)}</span>
                 </li>
               ))}
             </ol>
@@ -228,7 +228,7 @@ function Events({ events }: { events: AnalyticsReport["events"] }) {
   const max = Math.max(1, ...events.map((e) => e.count));
   return (
     <section className="rounded-xl border border-border bg-card p-4" aria-labelledby="events">
-      <h3 id="events" className="label-pixel text-muted-foreground">Moments</h3>
+      <h3 id="events" className="label-meta text-muted-foreground">Moments</h3>
       <ul className="mt-3 flex flex-col gap-2">
         {events.map((e) => (
           <li key={e.name} className="grid grid-cols-[minmax(0,7rem)_1fr_auto] items-center gap-3 text-ui">
@@ -236,7 +236,7 @@ function Events({ events }: { events: AnalyticsReport["events"] }) {
             <span className="h-1.5 overflow-hidden rounded-[1px] bg-muted">
               <span className="block h-full bg-ember/80" style={{ width: `${(e.count / max) * 100}%` }} />
             </span>
-            <span className="font-pixel text-caption text-muted-foreground tabular-nums">
+            <span className="text-caption text-muted-foreground tabular-nums">
               {compact(e.count)}
               {e.average !== null ? ` · avg ${Math.round(e.average * 10) / 10}` : ""}
             </span>

@@ -63,7 +63,7 @@ export function BillingSettings({
         <div className="rounded-xl border border-border bg-card p-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <span className="label-pixel text-muted-foreground">Allowance used</span>
+              <span className="label-meta text-muted-foreground">Allowance used</span>
               <p className="mt-2 flex items-baseline gap-2">
                 <span className="font-pixel text-4xl tabular-nums">{fmt(usage.used)}</span>
                 <span className="text-sm text-muted-foreground">of {fmt(usage.allowance)}</span>
@@ -74,13 +74,13 @@ export function BillingSettings({
             </p>
           </div>
           <DitherProgress value={pct} className="mt-4 h-2" label="Allowance used this period" />
-          <dl className="mt-5 grid gap-3 text-ui sm:grid-cols-3">
+          <dl className="mt-5 grid gap-x-6 gap-y-4 border-t border-hairline pt-4 text-ui sm:grid-cols-3">
             <Stat label="Allowance left" value={fmt(usage.granted)} />
             <Stat label="Pack sparks" value={fmt(usage.purchased)} hint="Never expire" />
             <Stat label="Held by builds" value={fmt(usage.reserved)} hint="Unused sparks come back" />
           </dl>
-          <div className="mt-6">
-            <span className="label-pixel text-muted-foreground">By game</span>
+          <div className="mt-5 border-t border-hairline pt-4">
+            <span className="label-meta text-muted-foreground">By game</span>
             {usage.byGame.length === 0 ? (
               <p className="mt-3 text-ui text-muted-foreground">No sparks spent this period.</p>
             ) : (
@@ -91,7 +91,7 @@ export function BillingSettings({
                     <span className="h-1.5 overflow-hidden rounded-[1px] bg-muted">
                       <span className="block h-full bg-ember/80" style={{ width: `${(g.sparks / max) * 100}%` }} />
                     </span>
-                    <span className="font-pixel text-caption tabular-nums text-muted-foreground">{fmt(g.sparks)}</span>
+                    <span className="text-caption tabular-nums text-muted-foreground">{fmt(g.sparks)}</span>
                   </li>
                 ))}
               </ul>
@@ -110,14 +110,18 @@ export function BillingSettings({
                 key={plan.id}
                 className={cn(
                   "flex flex-col rounded-xl border bg-card p-5",
-                  featured ? "border-ember/50 ring-1 ring-ember/30" : "border-border",
+                  featured ? "border-ember/50" : "border-border",
                 )}
               >
                 <div className="flex items-center justify-between">
-                  <span className="label-pixel flex items-center gap-1.5 text-ember-text">
+                  <span className="flex items-center gap-1.5 text-sm font-medium">
                     {featured && <Spark size={7} />} {plan.name}
                   </span>
-                  {isCurrent && <Badge variant="pixel">Current</Badge>}
+                  {isCurrent && (
+                    <span className="flex items-center gap-1.5 text-caption text-muted-foreground">
+                      <span className="size-1.5 rounded-[1px] bg-ember" /> Current
+                    </span>
+                  )}
                 </div>
                 <p className="mt-3 flex items-baseline gap-1">
                   <span className="font-display text-display-md">${plan.priceMonthly}</span>
@@ -175,7 +179,7 @@ export function BillingSettings({
 
       <SettingsSection title="Payments">
         {payments.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+          <p className="rounded-xl border border-border px-4 py-6 text-center text-sm text-muted-foreground">
             No payments yet. They&rsquo;ll appear here after your first purchase.
           </p>
         ) : (
@@ -190,7 +194,7 @@ export function BillingSettings({
                     </span>
                   </span>
                   <span className="flex items-center gap-2 tabular-nums">
-                    {p.status === "refunded" && <Badge variant="pixel">Refunded</Badge>}
+                    {p.status === "refunded" && <Badge variant="secondary">Refunded</Badge>}
                     {money(p.amount, p.currency)}
                   </span>
                 </li>
@@ -208,9 +212,9 @@ export function BillingSettings({
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-lg bg-muted/60 px-3 py-2.5">
+    <div>
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 font-pixel text-lg tabular-nums">{value}</dd>
+      <dd className="mt-1 text-lg font-medium tabular-nums">{value}</dd>
       {hint && <dd className="text-caption text-muted-foreground">{hint}</dd>}
     </div>
   );

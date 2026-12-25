@@ -136,7 +136,7 @@ const CONFIRM = "delete my account";
 function DangerZone() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/25 p-4">
       <div className="max-w-md">
         <p className="text-sm font-medium">Delete account</p>
         <p className="mt-0.5 text-ui text-muted-foreground">
