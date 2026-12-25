@@ -10,6 +10,7 @@ import {
   type Target,
 } from "@/lib/games/targets";
 import { cn } from "@/lib/utils";
+import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio-keys";
 
 const TARGET_ICONS: Record<Target, typeof Globe> = { web: Globe, android: Smartphone, ios: Tablet };
 
@@ -67,13 +68,14 @@ export function PlatformPicker({
       {mobile && (
         <fieldset className={cn("flex flex-col gap-2", compact && "items-center")} disabled={disabled}>
           <legend className={cn("mb-2 text-ui text-muted-foreground", compact && "mx-auto text-center")}>How is the phone held?</legend>
-          <div role="radiogroup" aria-label="Orientation" className="inline-flex rounded-md border border-border p-0.5">
-            {ORIENTATIONS.map((o) => (
+          <div role="radiogroup" aria-label="Orientation" onKeyDown={onRadioGroupKeyDown} className="inline-flex rounded-md border border-border p-0.5">
+            {ORIENTATIONS.map((o, i) => (
               <button
                 key={o}
                 type="button"
                 role="radio"
                 aria-checked={orientation === o}
+                tabIndex={radioTabIndex(orientation === o, i, ORIENTATIONS.includes(orientation))}
                 onClick={() => onChange({ targets, orientation: o })}
                 className={cn(
                   "inline-flex min-h-8 items-center gap-1.5 rounded-[5px] px-3 text-ui transition-colors",

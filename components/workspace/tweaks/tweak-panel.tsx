@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { snapToStep } from "@/lib/tweaks/bridge";
 import type { Tunable, TunableValue } from "@/lib/tweaks/types";
 import { cn } from "@/lib/utils";
+import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio-keys";
 
 import { sameTunableValue, type Tweaks } from "./use-tweaks";
 
@@ -287,33 +288,16 @@ export function EnumField({ label, options, value, onChange }: { label: string; 
       </NativeSelect>
     );
   }
-  const move = (button: HTMLButtonElement, from: number, delta: number) => {
-    const to = (from + delta + options.length) % options.length;
-    const next = options[to];
-    if (next === undefined) return;
-    onChange(next);
-    const sibling = button.parentElement?.children[to];
-    if (sibling instanceof HTMLElement) sibling.focus();
-  };
   return (
-    <div role="radiogroup" aria-label={label} className="flex w-full rounded-md border border-border bg-background/40 p-0.5">
+    <div role="radiogroup" aria-label={label} onKeyDown={onRadioGroupKeyDown} className="flex w-full rounded-md border border-border bg-background/40 p-0.5">
       {options.map((option, index) => (
         <button
           key={option}
           type="button"
           role="radio"
           aria-checked={value === option}
-          tabIndex={value === option || (!options.includes(value) && index === 0) ? 0 : -1}
+          tabIndex={radioTabIndex(value === option, index, options.includes(value))}
           onClick={() => onChange(option)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-              e.preventDefault();
-              move(e.currentTarget, index, 1);
-            } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-              e.preventDefault();
-              move(e.currentTarget, index, -1);
-            }
-          }}
           className={cn(
             "h-7 flex-1 truncate rounded-[5px] px-2 text-caption font-medium transition-colors",
             value === option ? "bg-ember text-ink" : "text-muted-foreground hover:text-foreground",

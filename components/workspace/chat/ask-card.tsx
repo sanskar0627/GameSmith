@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { AskPart } from "@/lib/workspace/types";
 import { cn } from "@/lib/utils";
+import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio-keys";
 
 export function AskCard({ part, onAnswer, disabled }: { part: AskPart; onAnswer: (value: string) => void; disabled?: boolean }) {
   const [choice, setChoice] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export function AskCard({ part, onAnswer, disabled }: { part: AskPart; onAnswer:
         </p>
         {part.hint && <p className="mt-1 text-ui text-muted-foreground">{part.hint}</p>}
       </div>
-      <div role="radiogroup" aria-labelledby={groupId} className="flex flex-col gap-1.5 px-3 pb-3">
+      <div role="radiogroup" aria-labelledby={groupId} onKeyDown={onRadioGroupKeyDown} className="flex flex-col gap-1.5 px-3 pb-3">
         {part.options.map((o, i) => {
           const selected = choice === o.id && !custom.trim();
           return (
@@ -48,6 +49,7 @@ export function AskCard({ part, onAnswer, disabled }: { part: AskPart; onAnswer:
               type="button"
               role="radio"
               aria-checked={selected}
+              tabIndex={radioTabIndex(selected, i, part.options.some((x) => x.id === choice) && !custom.trim())}
               disabled={disabled}
               onClick={() => {
                 setChoice(o.id);

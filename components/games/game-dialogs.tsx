@@ -27,6 +27,7 @@ import { timeAgo } from "@/lib/format";
 import { FilesApiError, publish, publishInfo, unpublish, type PublishInfo } from "@/lib/games/files-api";
 import type { GameVisibility } from "@/lib/games/types";
 import { cn } from "@/lib/utils";
+import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio-keys";
 
 type Base = { open: boolean; onOpenChange: (open: boolean) => void };
 
@@ -235,14 +236,16 @@ export function ShareDialog({
         <div
           role="radiogroup"
           aria-label="Who can play"
+          onKeyDown={onRadioGroupKeyDown}
           className="flex flex-col gap-1.5"
         >
-          {options.map(({ value, icon: Icon, label, hint }) => (
+          {options.map(({ value, icon: Icon, label, hint }, index) => (
             <button
               key={value}
               type="button"
               role="radio"
               aria-checked={visibility === value}
+              tabIndex={radioTabIndex(visibility === value, index, options.some((o) => o.value === visibility))}
               onClick={() => onVisibilityChange(value)}
               className={cn(
                 "flex items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",

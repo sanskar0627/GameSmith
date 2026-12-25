@@ -9,6 +9,7 @@ import { compact, fmt } from "@/components/settings/usage-format";
 import { buttonVariants } from "@/components/ui/button";
 import type { AnalyticsRange, AnalyticsReport } from "@/lib/server/play/analytics";
 import { cn } from "@/lib/utils";
+import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio-keys";
 import type { AnalyticsMetric } from "./analytics-chart";
 
 const PlaysChart = dynamic(() => import("./analytics-chart").then((m) => m.PlaysChart), {
@@ -95,13 +96,14 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
         <section className="mt-6 rounded-xl border border-border bg-card p-4" aria-labelledby="by-day">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 id="by-day" className="label-meta text-muted-foreground">By day</h3>
-            <div role="radiogroup" aria-label="Chart metric" className="flex gap-3 text-ui">
+            <div role="radiogroup" aria-label="Chart metric" onKeyDown={onRadioGroupKeyDown} className="flex gap-3 text-ui">
               {(["plays", "players"] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   role="radio"
                   aria-checked={metric === m}
+                  tabIndex={radioTabIndex(metric === m, 0, true)}
                   onClick={() => setMetric(m)}
                   className={cn("flex items-center gap-1.5 transition-colors", metric === m ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
                 >
@@ -155,7 +157,7 @@ function Levels({ levels }: { levels: AnalyticsReport["levels"] }) {
               Most players who quit leave on level {worst.level}: {Math.round((worst.quits / worst.starts) * 100)}% of those who start it.
             </p>
           )}
-          <div className="mt-3 overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Levels" className="mt-3 overflow-x-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
             <table className="w-full min-w-[30rem] text-ui">
               <thead>
                 <tr className="border-b border-hairline text-left text-muted-foreground">

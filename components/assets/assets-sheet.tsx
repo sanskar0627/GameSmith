@@ -13,6 +13,7 @@ import { ASSET_KINDS, ASSET_SPECS, type AssetKind } from "@/lib/assets/catalog";
 import type { AssetPanelState } from "@/lib/server/assets/http";
 import type { AssetView } from "@/lib/server/assets/service";
 import { cn } from "@/lib/utils";
+import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio-keys";
 
 const ICONS: Record<AssetKind, typeof Box> = {
   model: Box,
@@ -207,8 +208,8 @@ export function AssetsSheet({
           {state && (
             <>
               <form onSubmit={generate} className="flex flex-col gap-3 border-b border-hairline px-5 py-4">
-                <div role="radiogroup" aria-label="Kind of asset" className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-                  {ASSET_KINDS.map((k) => {
+                <div role="radiogroup" aria-label="Kind of asset" onKeyDown={onRadioGroupKeyDown} className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                  {ASSET_KINDS.map((k, i) => {
                     const Icon = ICONS[k];
                     const selected = k === kind;
                     return (
@@ -217,6 +218,7 @@ export function AssetsSheet({
                         type="button"
                         role="radio"
                         aria-checked={selected}
+                        tabIndex={radioTabIndex(selected, i, ASSET_KINDS.includes(kind))}
                         disabled={!!replacing && replacing.kind !== k}
                         onClick={() => setKind(k)}
                         className={cn(
