@@ -12,7 +12,7 @@ import {
   type Scene,
 } from "three";
 
-import { makeNoiseTexture, named } from "../kit";
+import { groundMaterial, named } from "../kit";
 import { CONFIG } from "./config";
 import { buildLayout, indexAt, type TrackLayout } from "./layout";
 import { THEME } from "./theme";
@@ -208,21 +208,19 @@ export class Track {
       minZ = Math.min(minZ, L.pz[i]!);
       maxZ = Math.max(maxZ, L.pz[i]!);
     }
-    const size = Math.max(maxX - minX, maxZ - minZ) + 700;
-    const grassTex = makeNoiseTexture(C.grass, 0.16, size / 18, 3);
-    const ground = named(new Mesh(new PlaneGeometry(size, size), new MeshStandardMaterial({ map: grassTex, roughness: 1, color: "#ffffff" })), "ground");
+    const size = Math.max(maxX - minX, maxZ - minZ) + 4000;
+    const ground = named(new Mesh(new PlaneGeometry(size, size), groundMaterial(THEME.ground, size / 22, 3)), "ground");
     ground.rotation.x = -Math.PI / 2;
     ground.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    const sandTex = makeNoiseTexture(C.sand, 0.12, 1, 5);
-    sandTex.repeat.set(1, 1);
+    const runoffMaterial = groundMaterial(THEME.runoff, 1, 5);
     const shoulders = merge([
       ribbon(L, [{ lateral: -this.wallLateral, y: 0.015 }, { lateral: -half - t.curb, y: 0.015 }], 1 / 10),
       ribbon(L, [{ lateral: half + t.curb, y: 0.015 }, { lateral: this.wallLateral, y: 0.015 }], 1 / 10),
     ]);
-    const shoulderMesh = named(new Mesh(shoulders, new MeshStandardMaterial({ map: sandTex, roughness: 1 })), "runoff");
+    const shoulderMesh = named(new Mesh(shoulders, runoffMaterial), "runoff");
     shoulderMesh.receiveShadow = true;
     this.scene.add(shoulderMesh);
 

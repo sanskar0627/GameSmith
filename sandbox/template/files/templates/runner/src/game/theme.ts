@@ -1,16 +1,8 @@
-import type { Pattern } from "../kit";
+import type { Theme } from "./theme-types";
 
-export type Skin = {
-  id: string;
-  name: string;
-  model: string;
-  price: number;
-  tint?: string;
-};
+export type { MusicSection, Skin, Theme } from "./theme-types";
 
-export type MusicSection = { bars: number; pattern: Pattern };
-
-export const THEME = {
+export const THEME: Theme = {
   id: "rail-rush",
   title: "Rail Rush",
   tagline: "Dodge the trains. Grab the coins. Don't get caught.",
@@ -27,7 +19,7 @@ export const THEME = {
     coin: "#ffd23f",
     danger: "#ff4d5e",
     good: "#4dff9a",
-    logo: ["#fff6c9", "#ffcf33", "#ff8a1f"] as [string, string, string],
+    logo: ["#fff6c9", "#ffcf33", "#ff8a1f"],
     logoStroke: "#3a1d00",
   },
 
@@ -36,9 +28,11 @@ export const THEME = {
     horizon: "#bfe3ff",
     bottom: "#e9d6b8",
     sun: "#fff1c4",
-    sunDirection: [0.45, 0.6, -0.65] as [number, number, number],
+    sunDirection: [0.45, 0.6, -0.65],
     sunSize: 0.035,
     clouds: 0.55,
+    cloudColor: "#ffffff",
+    stars: 0,
   },
   fog: { color: "#c9e4f7", near: 45, far: 165 },
   light: {
@@ -57,8 +51,11 @@ export const THEME = {
     bloom: { strength: 0.35, radius: 0.5, threshold: 0.82, onPhones: false },
   },
 
+  weather: { kind: "none", density: 0, colors: ["#ffffff"] },
+  ground: { pattern: "plain", color: "#908b81", detail: "#7d776e", glow: "#000000", glowIntensity: 0 },
+
   track: {
-    style: "rails" as "rails" | "road",
+    style: "rails",
     ground: "#8f8271",
     groundDetail: "#6f6353",
     rail: "#c9ced6",
@@ -82,7 +79,7 @@ export const THEME = {
     { id: "sir-dash", name: "Sir Dash", model: "quaternius-characters/knight-male", price: 1500 },
     { id: "zara", name: "Zara", model: "quaternius-characters/pirate-female", price: 2200 },
     { id: "merlin", name: "Merlin", model: "quaternius-characters/wizard", price: 3000 },
-  ] satisfies Skin[] as Skin[],
+  ],
 
   chaser: {
     model: "quaternius-characters/worker-male",
@@ -171,27 +168,7 @@ export const THEME = {
           lead: [79, 0, 77, 0, 75, 0, 72, 0, 75, 0, 77, 0, 79, 0, 84, 0],
         },
       },
-    ] satisfies MusicSection[] as MusicSection[],
+    ],
   },
+  hook: {},
 };
-
-export function themeModels(): string[] {
-  const o = THEME.obstacles;
-  const s = THEME.scenery;
-  return [
-    ...new Set([
-      THEME.player.model,
-      ...THEME.skins.map((k) => k.model),
-      THEME.chaser.model,
-      o.trainFront,
-      ...o.trainMiddle,
-      o.trainTail,
-      o.movingFront,
-      o.low,
-      ...s.buildings,
-      ...s.props,
-      ...s.skyline,
-      THEME.coin.model,
-    ]),
-  ];
-}

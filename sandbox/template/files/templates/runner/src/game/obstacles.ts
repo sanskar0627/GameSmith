@@ -97,14 +97,15 @@ export class Obstacles {
     this.carLength = front!.size.z * this.trainScale;
     this.trainTop = front!.size.y * this.trainScale;
     this.rampLength = this.trainTop * 2.3;
-    this.front = new Props(this.scene, front!, 14, { dynamic: true, name: "train-front" });
-    this.tail = new Props(this.scene, tail!, 14, { name: "train-tail" });
-    this.moving = new Props(this.scene, moving!, 6, { dynamic: true, name: "moving-train" });
-    this.middles = middles.map((m) => new Props(this.scene, m, 24, { name: "train-car" }));
+    const tint = o.trainTint;
+    this.front = new Props(this.scene, front!, 14, { dynamic: true, name: "train-front", tint });
+    this.tail = new Props(this.scene, tail!, 14, { name: "train-tail", tint });
+    this.moving = new Props(this.scene, moving!, 6, { dynamic: true, name: "moving-train", tint });
+    this.middles = middles.map((m) => new Props(this.scene, m, 24, { name: "train-car", tint }));
     const lowModel = low!;
     this.lowScale = o.lowHeight / Math.max(lowModel.size.y, 0.01);
     this.lowDepth = lowModel.size.x * this.lowScale;
-    this.low = new Props(this.scene, lowModel, 16, { name: "low-barrier" });
+    this.low = new Props(this.scene, lowModel, 16, { name: "low-barrier", tint: o.lowTint });
 
     const t = THEME.track;
     const stripes = stripeTexture(t.stripeA, t.stripeB);

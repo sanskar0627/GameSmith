@@ -33,7 +33,7 @@ export class Scenery {
     const perModel = Math.ceil(set.count / set.models.length);
     for (const id of set.models) {
       const model = await safeModel(id, { height: set.height });
-      const props = new Props(this.scene, model, perModel, { tint: id.startsWith("kenney-nature/") ? set.tint : undefined });
+      const props = new Props(this.scene, model, perModel, { tint: set.tint });
       this.sets.push(props);
       let placed = 0;
       for (let tries = 0; tries < perModel * 6 && placed < perModel; tries++) {
@@ -78,6 +78,7 @@ export class Scenery {
     await Promise.all([
       this.scatter(s.trees, 11),
       this.scatter(s.bushes, 23),
+      this.scatter(s.rocks, 37),
       this.row(s.stands, s.standScale, stands),
       ...ids(s.tents).map(({ id, n }) => this.row(id, s.tentScale, tents.filter((_, k) => k % s.tents.length === n))),
       ...ids(s.flags).map(({ id, n }) => this.row(id, s.flagScale, flags.filter((_, k) => k % s.flags.length === n))),

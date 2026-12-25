@@ -43,4 +43,5 @@ export { FloatingText, ui, UI_THEMES, type IconName, type MenuItem, type UiTheme
 export { portal, type Haptic, type PortalEvent, type PortalName } from "./portal";
 export { defineTunables, onTune, type TunableSpec, type TunableValues } from "./tunables";
 export { named } from "./objects";
+export { addGradientSky, createGround, createWeather, groundMaterial, makeGroundTextures, type GradientSky, type GradientSkyOptions, type Ground, type GroundLook, type GroundPattern, type GroundTextures, type Weather, type WeatherKind, type WeatherOptions } from "./environment";
 export { createServices, services, type Achievement, type DailyChallenge, type LeaderboardWindow, type SaveResult, type ScoreEntry, type ScoreResult, type Services, type ServicesMode, type ServicesPlayer } from "./services";

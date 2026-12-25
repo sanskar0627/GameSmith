@@ -14,7 +14,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { named, rng } from "../kit";
+import { groundMaterial, named, rng } from "../kit";
 import { CONFIG, LANE_X } from "./config";
 import { Props, safeModel } from "./models";
 import { THEME } from "./theme";
@@ -106,7 +106,10 @@ export class Track {
         this.addBed(curb, false);
       }
     }
-    const field = named(new Mesh(new PlaneGeometry(400, LENGTH), new MeshStandardMaterial({ color: new Color(t.side).multiplyScalar(0.78), roughness: 1 })), "ground");
+    const fieldMaterial = groundMaterial(THEME.ground, 1, 3);
+    fieldMaterial.map!.repeat.set(400 / 16, LENGTH / 16);
+    if (fieldMaterial.emissiveMap) fieldMaterial.emissiveMap.repeat.set(400 / 16, LENGTH / 16);
+    const field = named(new Mesh(new PlaneGeometry(400, LENGTH), fieldMaterial), "ground");
     field.rotation.x = -Math.PI / 2;
     field.position.y = -0.02;
     this.addBed(field, false);
@@ -131,11 +134,11 @@ export class Track {
 
     const s = THEME.scenery;
     const models = await Promise.all(s.buildings.map((id) => safeModel(id)));
-    this.buildings = models.map((m) => new Props(this.scene, m, 12, { name: `building-${m.scene.userData.gsName ?? "block"}` }));
+    this.buildings = models.map((m) => new Props(this.scene, m, 12, { name: `building-${m.scene.userData.gsName ?? "block"}`, tint: s.buildingTint }));
     const props = await Promise.all(s.props.map((id) => safeModel(id)));
-    this.streetProps = props.map((m) => new Props(this.scene, m, 14));
+    this.streetProps = props.map((m) => new Props(this.scene, m, 14, { tint: s.propTint }));
     const sky = await Promise.all(s.skyline.map((id) => safeModel(id)));
-    this.skyline = sky.map((m) => new Props(this.scene, m, 18));
+    this.skyline = sky.map((m) => new Props(this.scene, m, 18, { tint: s.skylineTint }));
   }
 
   private addBed(mesh: Mesh, receive = true) {
