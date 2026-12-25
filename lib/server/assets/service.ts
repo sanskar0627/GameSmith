@@ -14,6 +14,7 @@ import {
 } from "@/lib/assets/catalog";
 import { db, type Executor } from "@/lib/db";
 import { gameAssets, type GameAsset } from "@/lib/db/schema";
+import { reportError } from "@/lib/observability/report";
 import { requireGameAccessFor } from "@/lib/server/games/access";
 import { buildStorage, type BuildStorage } from "@/lib/server/games/storage";
 import { InsufficientSparksError } from "@/lib/server/billing/wallet";
@@ -498,7 +499,10 @@ export async function runGeneration(assetId: string, deps: PipelineDeps = {}): P
     return asset;
   } catch (error) {
     const { message, code } = describeAssetError(error);
-    if (code === "internal") console.error("[assets] generation failed", asset.id, error);
+    if (code === "internal") {
+      console.error("[assets] generation failed", asset.id, error);
+      void reportError(error, { source: "assets", tags: { kind: "generation", assetId: asset.id } });
+    }
     let charged = 0;
     try {
       charged = await settleAssetSparks({ userId: asset.ownerId, assetId: asset.id, hold, chargeSparks: falDone ? hold.sparks : 0 }, database);
@@ -510,6 +514,7 @@ export async function runGeneration(assetId: string, deps: PipelineDeps = {}): P
       }
     } catch (settleError) {
       console.error("[assets] settling a failed asset failed", asset.id, settleError);
+      void reportError(settleError, { source: "assets", tags: { kind: "settle", assetId: asset.id } });
     }
     asset = await update(database, asset.id, {
       status: "failed",
@@ -617,7 +622,10 @@ export async function runUpload(assetId: string, deps: PipelineDeps = {}): Promi
     return asset;
   } catch (error) {
     const { message, code } = describeAssetError(error);
-    if (code === "internal") console.error("[assets] upload failed", asset.id, error);
+    if (code === "internal") {
+      console.error("[assets] upload failed", asset.id, error);
+      void reportError(error, { source: "assets", tags: { kind: "upload", assetId: asset.id } });
+    }
     return update(database, asset.id, { status: "failed", error: message, meta: { ...asset.meta, errorCode: code } });
   }
 }

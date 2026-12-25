@@ -5,6 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { db, type Executor } from "@/lib/db";
 import { sandboxes } from "@/lib/db/schema";
 import { serverEnv } from "@/lib/env";
+import { reportError } from "@/lib/observability/report";
 import { requireGameAccessFor } from "@/lib/server/games/access";
 import { withGameEditLock } from "@/lib/server/games/lock";
 import { RateLimiter } from "@/lib/server/rate-limit";
@@ -244,6 +245,7 @@ export async function copyGameFiles(fromGameId: string, toGameId: string, versio
     return result.names ? result.names.includes("latest") : result.copied;
   } catch (error) {
     console.error("[sandbox] copying files for a duplicate failed", error);
+    void reportError(error, { source: "sandbox", tags: { kind: "duplicate-copy", gameId: fromGameId } });
     return false;
   }
 }

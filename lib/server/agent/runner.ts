@@ -12,6 +12,7 @@ import { accumulateUsage } from "@/lib/ai/usage";
 import { costMicroUsd, runBudgetSparks, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
 import { db, type Database } from "@/lib/db";
 import { agentRuns, gameVersions, games, messages, type AgentRun } from "@/lib/db/schema";
+import { reportError } from "@/lib/observability/report";
 import { resolveRunCredentials } from "@/lib/server/ai/access";
 import { extendRun, finishRun, runAllowance, SETTLE_FAILED_MESSAGE, settleRun } from "@/lib/server/billing/runs";
 import { recordRunUsage } from "@/lib/server/billing/usage";
@@ -1041,6 +1042,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     if (!abort.signal.aborted) {
       errorMessage = friendlyError(error, spec, creds.mode);
       console.error("[agent] run failed", run.id, (error as Error)?.message ?? error);
+      void reportError(error, { source: "agent", tags: { kind: "run", runId: run.id } });
     }
   } finally {
     clearInterval(cancelPoll);
@@ -1050,7 +1052,10 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   }
 
   if (cancelReason !== "canceled") {
-    await finalizeVersion().catch((error) => console.error("[agent] final save failed", (error as Error)?.message ?? error));
+    await finalizeVersion().catch((error) => {
+      console.error("[agent] final save failed", (error as Error)?.message ?? error);
+      void reportError(error, { source: "agent", tags: { kind: "final-save", runId: run.id } });
+    });
   }
 
   if (cancelReason === "canceled") outcome = "canceled";

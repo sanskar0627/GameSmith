@@ -9,6 +9,7 @@ import { db, type Executor } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db/errors";
 import { appProjects, games, nativeBuilds, type AppProject, type NativeBuild } from "@/lib/db/schema";
 import { serverEnv } from "@/lib/env";
+import { reportError } from "@/lib/observability/report";
 import { runMobilePlaytest } from "@/lib/server/agent/playtest-mobile";
 import { agentMode, redisOptions } from "@/lib/server/queue-config";
 import { findChrome, launchLockedChrome } from "@/lib/server/chrome";
@@ -70,7 +71,10 @@ export async function dispatchShipJob(job: ShipJob): Promise<void> {
     return;
   }
   const run = globalForShip.__gsShipInline ?? executeShipJob;
-  void run(job).catch((error) => console.error("[ship] inline job crashed", error));
+  void run(job).catch((error) => {
+    console.error("[ship] inline job crashed", error);
+    void reportError(error, { source: "ship", tags: { kind: "inline-job", job: job.kind } });
+  });
 }
 
 export async function executeShipJob(job: ShipJob): Promise<void> {
@@ -406,7 +410,10 @@ export async function executeScreenshots(ownerId: string, gameId: string, databa
       await ensureIcon({ ...fresh, iconKey: null }, database);
     }
   } catch (error) {
-    if (!(error instanceof ShipError)) console.error("[ship] screenshots failed", error);
+    if (!(error instanceof ShipError)) {
+      console.error("[ship] screenshots failed", error);
+      void reportError(error, { source: "ship", tags: { kind: "screenshots", gameId } });
+    }
     await setActivity(ownerId, gameId, { kind: "screenshots", status: "failed", at: at(), error: error instanceof ShipError ? error.message : "Screenshots couldn't be taken. Try again." }, database);
   }
 }

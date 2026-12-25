@@ -4,6 +4,7 @@ import { and, eq, inArray, isNotNull, lt, or } from "drizzle-orm";
 
 import { db, type Database } from "@/lib/db";
 import { games, subscriptions, users } from "@/lib/db/schema";
+import { reportError } from "@/lib/observability/report";
 import { cancelSubscriptions, LIVE_SUBSCRIPTION_STATUSES, purgeGames } from "@/lib/server/account-cleanup";
 
 export const GAME_RETENTION_DAYS = 30;
@@ -41,6 +42,7 @@ export async function cancelDeletedUsersSubscriptions(database: Database = db())
       canceled += await cancelSubscriptions(userId, database);
     } catch (error) {
       console.error(`[housekeeping] canceling a deleted account's subscriptions failed: ${error instanceof Error ? error.message : "unknown"}`);
+      void reportError(error, { source: "housekeeping", tags: { step: "subscriptions", userId } });
     }
   }
   return canceled;
@@ -52,6 +54,7 @@ export async function runHousekeeping(database: Database = db(), now = new Date(
       return await fn();
     } catch (error) {
       console.error(`[housekeeping] ${name} failed: ${error instanceof Error ? error.message : "unknown"}`);
+      void reportError(error, { source: "housekeeping", tags: { step: name } });
       return 0;
     }
   };

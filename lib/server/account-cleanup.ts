@@ -4,6 +4,7 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { db, type Executor } from "@/lib/db";
 import { games, subscriptions } from "@/lib/db/schema";
+import { reportError } from "@/lib/observability/report";
 import { PaymentsNotConfiguredError, polar } from "@/lib/server/billing/polar";
 import { buildStorage } from "@/lib/server/games/storage";
 import { runSandbox, sandboxesConfigured } from "@/lib/server/sandbox/service";
@@ -64,6 +65,7 @@ export async function cancelSubscriptions(userId: string, database: Executor = d
       await revoke(sub.id);
     } catch (error) {
       console.error(`[account] revoking a subscription failed: ${error instanceof Error ? error.name : "unknown"}`);
+      void reportError(error, { source: "account", tags: { kind: "revoke-subscription", subscriptionId: sub.id } });
       throw new AccountDeletionError("We couldn't cancel your subscription. Nothing was deleted. Try again in a minute.");
     }
     await database
