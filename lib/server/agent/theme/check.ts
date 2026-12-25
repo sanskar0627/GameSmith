@@ -1,3 +1,5 @@
+import { clipWords } from "@/lib/text";
+
 import { decodePng, type Image } from "../playtest/png";
 import { colorDistance, mix, parseHex, toHex, type Rgb } from "./color";
 import { resolveLook } from "./render";
@@ -133,7 +135,7 @@ export function themeCheck(input: { spec: ThemeSpec; screenshot: Buffer | Uint8A
   const { spec } = input;
   const issues: string[] = [];
   const data = input.telemetry?.data ?? null;
-  const weather = typeof data?.weather === "string" ? data.weather : null;
+  const weather = typeof data?.weather === "string" ? clipWords(data.weather, 24) : null;
   const weatherCount = typeof data?.weatherCount === "number" ? data.weatherCount : null;
   if (spec.weather !== "none" && input.telemetry) {
     if (weather !== spec.weather || !weatherCount) {
