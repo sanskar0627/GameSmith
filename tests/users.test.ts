@@ -106,4 +106,31 @@ describe("ensureUser", () => {
     const row = await ensureUser();
     expect(row).toMatchObject({ id: "user_new", email: "new@example.com", name: "New" });
   });
+
+  it("emails the owner once when the row is created on first visit", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    const sent: string[] = [];
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      sent.push(JSON.parse(String(init?.body)).subject);
+      return Response.json({ id: String(input) });
+    });
+    try {
+      clerk.userId = "user_first";
+      clerk.currentUser.mockResolvedValue({
+        id: "user_first",
+        firstName: "First",
+        lastName: null,
+        username: null,
+        imageUrl: "",
+        primaryEmailAddress: { emailAddress: "first@example.com" },
+        emailAddresses: [{ emailAddress: "first@example.com" }],
+        externalAccounts: [{ provider: "oauth_github" }],
+      });
+      await ensureUser();
+      await vi.waitFor(() => expect(sent).toEqual(["New GameSmith user: First"]));
+    } finally {
+      fetchSpy.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
 });
