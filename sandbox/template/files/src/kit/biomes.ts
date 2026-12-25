@@ -406,6 +406,8 @@ export function makeBubbleColumn(columns: { x: number; y: number; z: number }[],
 type Variant = { geometry: BufferGeometry; material: Material; weight: number; scale: [number, number]; radius: number; sink?: number; tint?: string[] };
 
 const DENSITY: Record<QualityTier, number> = { low: 0.55, med: 0.8, high: 1 };
+const VARIANTS = new Map<string, { variants: Variant[]; time: { value: number } }>();
+const CACHED = new Set<BufferGeometry>();
 
 function variantsFor(kind: BiomeKind, colors: BiomeColors, time: { value: number }, seed: number): Variant[] {
   if (kind === "underwater") {
@@ -440,7 +442,15 @@ export function createBiome(parent: Object3D, options: BiomeOptions): Biome {
   const colors: BiomeColors = { ...BIOME_COLORS[options.kind], ...options.colors };
   const seed = options.seed ?? 7;
   const rand = rng(seed);
-  const time = { value: 0 };
+  const key = `${options.kind}|${seed}|${JSON.stringify(colors)}`;
+  let shared = VARIANTS.get(key);
+  if (!shared) {
+    const sharedTime = { value: 0 };
+    shared = { variants: variantsFor(options.kind, colors, sharedTime, seed), time: sharedTime };
+    for (const v of shared.variants) CACHED.add(v.geometry);
+    VARIANTS.set(key, shared);
+  }
+  const time = shared.time;
   const group = named(new Group(), `biome-${options.kind}`);
   const a = options.area;
   const size = Math.max(1, (a.maxX - a.minX) * (a.maxZ - a.minZ));
@@ -451,7 +461,7 @@ export function createBiome(parent: Object3D, options: BiomeOptions): Biome {
   const repeat = options.repeatZ && options.repeatZ > 0 ? options.repeatZ : 0;
   const copies = repeat ? Math.max(1, Math.ceil((a.maxZ - a.minZ) / repeat)) : 1;
   const span = repeat ? repeat : a.maxZ - a.minZ;
-  const variants = variantsFor(options.kind, colors, time, seed);
+  const variants = shared.variants;
   const weights = variants.reduce((s, v) => s + v.weight, 0);
   const placed: { v: number; x: number; z: number; s: number; yaw: number; tint: Color | null }[] = [];
   const perCopy = Math.round(total / copies);
@@ -579,7 +589,7 @@ export function createBiome(parent: Object3D, options: BiomeOptions): Biome {
       parent.remove(group);
       group.traverse((o) => {
         const mesh = o as Mesh;
-        if (mesh.geometry) mesh.geometry.dispose();
+        if (mesh.geometry && !CACHED.has(mesh.geometry)) mesh.geometry.dispose();
       });
     },
   };
