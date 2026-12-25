@@ -11,16 +11,16 @@ export function SparksMeter({ used, allowance, extra = 0 }: { used: number; allo
       className="group/sparks mx-1 mb-1 block rounded-md px-1.5 py-1.5 transition-colors hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden"
     >
       <span className="flex items-center justify-between">
-        <span className="label-pixel text-muted-foreground">Sparks</span>
-        <span className={cn("font-pixel text-[11px] tabular-nums", low ? "text-ember-text" : "text-muted-foreground")}>
+        <span className="label-meta text-muted-foreground">Sparks</span>
+        <span className={cn("text-caption tabular-nums", low ? "text-ember-text" : "text-muted-foreground")}>
           {left.toLocaleString("en-US")} left
         </span>
         <span className="sr-only">
           {" "}of {allowance.toLocaleString("en-US")} this period. View usage and billing.
         </span>
       </span>
-      <span className="mt-1.5 block h-1 overflow-hidden rounded-[1px] bg-sidebar-accent">
-        <span className="block h-full bg-ember" style={{ width: `${100 - pct}%` }} />
+      <span className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-sidebar-accent">
+        <span className="block h-full rounded-full bg-ember" style={{ width: `${100 - pct}%` }} />
       </span>
       {extra > 0 && (
         <span className="mt-1 block text-caption text-muted-foreground">+{extra.toLocaleString("en-US")} pack sparks</span>

@@ -42,7 +42,7 @@ export function EmptyLibrary() {
           </Link>
 
           <div className="@container mt-14 w-full">
-            <p className="label-pixel mb-3 text-left text-muted-foreground">
+            <p className="label-meta mb-3 text-left text-muted-foreground">
               Or start from an idea
             </p>
             <ul className="grid gap-3 @2xl:grid-cols-3">
@@ -50,13 +50,13 @@ export function EmptyLibrary() {
                 <li key={s.prompt}>
                   <Link
                     href={{ pathname: "/new", query: { prompt: s.prompt } }}
-                    className="group flex h-full flex-col justify-between gap-6 rounded-lg border border-border bg-card p-4 text-left transition-colors hover:border-ember/50"
+                    className="group flex h-full flex-col justify-between gap-6 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-foreground/25"
                   >
                     <span className="flex items-center justify-between">
-                      <span className="label-pixel text-ember-text">
+                      <span className="label-meta text-muted-foreground">
                         {s.tag}
                       </span>
-                      <ArrowUpRight className="size-4 text-muted-foreground transition-colors group-hover:text-ember-text" />
+                      <ArrowUpRight className="size-4 text-muted-foreground transition-colors group-hover:text-foreground" />
                     </span>
                     <span className="font-display text-xl leading-snug italic">
                       &ldquo;{s.prompt}&rdquo;

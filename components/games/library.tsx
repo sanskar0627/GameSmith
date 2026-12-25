@@ -155,7 +155,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
         </Link>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-hairline pb-4">
+      <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-3">
         <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -163,7 +163,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search games"
             aria-label="Search games"
-            className="h-9 bg-card pl-8"
+            className="h-8 pl-8"
           />
           {query && (
             <button
@@ -195,7 +195,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
               )}
             >
               {f === "all" ? "All" : STATUS_LABEL[f]}
-              <span className="font-pixel text-[11px] text-muted-foreground">
+              <span className="text-caption text-muted-foreground tabular-nums">
                 {counts[f]}
               </span>
             </button>
@@ -229,7 +229,7 @@ export function Library({ games: saved }: { games: GameCardData[] }) {
       </div>
 
       {visible.length > 0 ? (
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5">
+        <ul className="mt-6 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5">
           {visible.map((g) => (
             <li key={g.id}>
               <GameCard game={g} onAction={onAction} />

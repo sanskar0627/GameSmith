@@ -83,7 +83,7 @@ export function AppSidebar({ games, sparks }: { games: GameSummary[]; sparks: { 
           </SidebarGroup>
 
           <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-            <SidebarGroupLabel className="label-pixel text-muted-foreground">Recent</SidebarGroupLabel>
+            <SidebarGroupLabel className="label-meta text-muted-foreground">Recent</SidebarGroupLabel>
             <SidebarGroupContent>
               {games.length > 0 ? (
                 <SidebarMenu>

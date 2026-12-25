@@ -59,7 +59,7 @@ export function AccountMenu() {
             className="min-w-60"
           >
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="label-pixel text-muted-foreground">Signed in as</DropdownMenuLabel>
+              <DropdownMenuLabel className="label-meta text-muted-foreground">Signed in as</DropdownMenuLabel>
               <div className="truncate px-2 pb-2 text-ui">{email || name}</div>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
@@ -68,7 +68,7 @@ export function AccountMenu() {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="label-pixel text-muted-foreground">Theme</DropdownMenuLabel>
+              <DropdownMenuLabel className="label-meta text-muted-foreground">Theme</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as ThemeChoice)}>
                 <DropdownMenuRadioItem value="paper">
                   <Sun /> Paper
@@ -83,7 +83,7 @@ export function AccountMenu() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="label-pixel text-muted-foreground">About GameSmith</DropdownMenuLabel>
+              <DropdownMenuLabel className="label-meta text-muted-foreground">About GameSmith</DropdownMenuLabel>
               {SITE.links.map((link) => (
                 <DropdownMenuLinkItem
                   key={link.id}
