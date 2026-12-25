@@ -187,7 +187,10 @@ export function createGame(options: GameOptions = {}): Game {
   let windowTime = 0;
   let windowFrames = 0;
   let slowWindows = 0;
+  const intervals: number[] = [];
+  const costs: number[] = [];
   const frame = (time: number) => {
+    const began = performance.now();
     timer.update(time);
     const raw = timer.getDelta();
     game.rawDelta = Math.min(raw, maxDelta);
@@ -195,9 +198,11 @@ export function createGame(options: GameOptions = {}): Game {
     stats.frames++;
     windowTime += raw;
     windowFrames++;
+    if (raw > 0 && raw < 1) intervals.push(raw * 1000);
     if (windowTime >= 2) {
       const avg = windowTime / windowFrames;
       stats.fps = Math.round(1 / avg);
+      publishFrameStats(stats, intervals, costs);
       if (options.autoQuality !== false) {
         slowWindows = avg > 1 / 40 ? slowWindows + 1 : 0;
         if (slowWindows >= 1 && ratio > 0.75) {
@@ -213,6 +218,7 @@ export function createGame(options: GameOptions = {}): Game {
     }
     if (!game.paused) for (const fn of updates) fn(dt, timer.getElapsed());
     draw(dt);
+    costs.push(performance.now() - began);
   };
 
   let pausedByPortal = false;
@@ -228,6 +234,23 @@ export function createGame(options: GameOptions = {}): Game {
   });
 
   return game;
+}
+
+function percentile(sorted: number[], p: number): number {
+  if (!sorted.length) return 0;
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))]!;
+}
+
+function publishFrameStats(stats: Telemetry, intervals: number[], costs: number[]) {
+  const frames = [...intervals].sort((a, b) => a - b);
+  const cpu = [...costs].sort((a, b) => a - b);
+  const round = (v: number) => Math.round(v * 10) / 10;
+  stats.data.frameMs = round(percentile(frames, 0.5));
+  stats.data.frameP95 = round(percentile(frames, 0.95));
+  stats.data.cpuMs = round(percentile(cpu, 0.5));
+  stats.data.cpuP95 = round(percentile(cpu, 0.95));
+  intervals.length = 0;
+  costs.length = 0;
 }
 
 export function fixedStep(step: (h: number) => void, hz = 60, maxSteps = 5) {
