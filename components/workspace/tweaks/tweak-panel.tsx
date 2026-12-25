@@ -123,7 +123,7 @@ export function TweakPanel({
         )}
         {filtered.map((file) => (
           <section key={file.path} className="border-b border-hairline last:border-b-0">
-            <p className="px-3 pt-3 pb-1 font-mono text-[11px] text-muted-foreground/80">{fileLabel(file.path)}</p>
+            <p className="px-3 pt-3 pb-1 font-mono text-[11px] text-muted-foreground">{fileLabel(file.path)}</p>
             {file.groups.map(([group, items]) => {
               const key = `${file.path}:${group}`;
               const open = !closed.has(key) || query.trim().length > 0;
@@ -139,7 +139,7 @@ export function TweakPanel({
                     <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform", !open && "-rotate-90")} />
                     {group}
                     {changedHere > 0 && <span role="img" className="size-1.5 rounded-[1px] bg-ember" aria-label={`${changedHere} changed`} />}
-                    <span className="ml-auto text-caption font-normal text-muted-foreground/70">{items.length}</span>
+                    <span className="ml-auto text-caption font-normal text-muted-foreground">{items.length}</span>
                   </button>
                   {open && (
                     <div className="flex flex-col gap-3 px-1.5 pt-1 pb-3">
@@ -178,7 +178,7 @@ export function TweakPanel({
             {tweaks.saving ? <PixelLoader size="sm" /> : null} Save
           </Button>
         </div>
-        <p className="text-caption text-muted-foreground/80">
+        <p className="text-caption text-muted-foreground">
           {busy ? "Smith is working. Save when it’s done." : "Saving writes the code and makes a version. No sparks used."}
         </p>
       </div>

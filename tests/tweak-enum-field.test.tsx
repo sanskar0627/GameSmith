@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { Slider } from "@/components/ui/slider";
 import { EnumField, SEGMENTED_ENUM_LIMIT, tunableName } from "@/components/workspace/tweaks/tweak-panel";
 
 const noop = () => {};
@@ -33,5 +34,12 @@ describe("tweak setting names", () => {
     expect(tunableName({ group: "Light", label: "Hemi ground" })).toBe("Light hemi ground");
     expect(tunableName({ group: "Sky", label: "Sky top" })).toBe("Sky top");
     expect(tunableName({ group: "", label: "Laps" })).toBe("Laps");
+  });
+});
+
+describe("slider", () => {
+  it("puts its label on the thumb so the range input is named", () => {
+    const html = renderToStaticMarkup(<Slider aria-label="Player speed" value={[3]} min={0} max={10} step={1} />);
+    expect(html).toMatch(/data-slot="slider-thumb"[^>]*aria-label="Player speed"|aria-label="Player speed"[^>]*data-slot="slider-thumb"|<input[^>]*aria-label="Player speed"/);
   });
 });
