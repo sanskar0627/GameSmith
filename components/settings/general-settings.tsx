@@ -81,7 +81,7 @@ function ThemePicker() {
             onClick={() => setTheme(t.value)}
             className={cn(
               "group overflow-hidden rounded-xl border bg-card text-left transition-colors",
-              selected ? "border-ember/60 ring-1 ring-ember/40" : "border-border hover:border-foreground/25",
+              selected ? "border-foreground/50 ring-1 ring-foreground/20" : "border-border hover:border-foreground/25",
             )}
           >
             <ThemePreview kind={t.value} />
@@ -93,7 +93,7 @@ function ThemePicker() {
               <span
                 className={cn(
                   "grid size-5 place-items-center rounded-sm border",
-                  selected ? "border-ember bg-ember text-ember-foreground" : "border-border",
+                  selected ? "border-foreground bg-foreground text-background" : "border-border",
                 )}
               >
                 {selected && <Check className="size-3" />}

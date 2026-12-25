@@ -247,8 +247,8 @@ export function ShareDialog({
               className={cn(
                 "flex items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
                 visibility === value
-                  ? "border-ember/60 bg-ember-soft/50"
-                  : "border-border hover:bg-muted/50",
+                  ? "border-foreground/40 bg-muted/60"
+                  : "border-border hover:border-foreground/25 hover:bg-muted/40",
               )}
             >
               <Icon className="mt-0.5 size-4 text-muted-foreground" />

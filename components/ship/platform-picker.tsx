@@ -53,7 +53,7 @@ export function PlatformPicker({
                   "inline-flex min-h-9 items-center gap-1.5 rounded-sm border px-3 py-1.5 text-ui transition-colors disabled:opacity-50",
                   on
                     ? "border-foreground/70 bg-foreground/[0.04] text-foreground"
-                    : "border-border text-muted-foreground hover:border-ember/50 hover:text-foreground",
+                    : "border-border text-muted-foreground hover:border-foreground/25 hover:text-foreground",
                 )}
               >
                 <Icon className="size-3.5" aria-hidden />

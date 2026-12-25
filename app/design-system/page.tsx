@@ -531,15 +531,28 @@ function TypeSection() {
       </Panel>
       <div className="grid gap-4 md:grid-cols-3">
         <Panel label="UI · Geist Sans">
-          <p className="text-xl font-semibold tracking-tight">
-            Make the enemies faster
-          </p>
-          <p className="mt-2 text-body leading-relaxed">
-            Body 15/1.55. Used for chat, settings and every working surface.
-          </p>
-          <p className="mt-2 text-ui text-muted-foreground">
-            Small 13. Metadata, helper text, timestamps.
-          </p>
+          <div className="flex flex-col gap-2">
+            <p className="text-body">
+              <span className="mr-2 font-mono text-[11px] text-muted-foreground">body 15</span>
+              Chat and reading text
+            </p>
+            <p className="text-sm">
+              <span className="mr-2 font-mono text-[11px] text-muted-foreground">sm 14</span>
+              Buttons, inputs, menus
+            </p>
+            <p className="text-ui">
+              <span className="mr-2 font-mono text-[11px] text-muted-foreground">ui 13</span>
+              Rows, toolbars, card text
+            </p>
+            <p className="text-caption text-muted-foreground">
+              <span className="mr-2 font-mono text-[11px]">caption 12</span>
+              Metadata, hints, timestamps
+            </p>
+            <p className="label-meta text-muted-foreground">
+              <span className="mr-2 font-mono text-[11px] font-normal">label-meta</span>
+              Section label
+            </p>
+          </div>
         </Panel>
         <Panel label="Machine · Geist Mono">
           <pre className="font-mono text-ui leading-relaxed text-muted-foreground">
@@ -562,7 +575,7 @@ function TypeSection() {
             <span className="font-pixel text-3xl tabular-nums">1,280</span>
           </div>
           <p className="mt-3 text-ui text-muted-foreground">
-            Eyebrows, chips, keys, counters. Never sentences.
+            Brand marks only: hero eyebrows, keys, counters. Never a section label.
           </p>
         </Panel>
       </div>

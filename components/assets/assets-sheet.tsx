@@ -221,7 +221,7 @@ export function AssetsSheet({
                         onClick={() => setKind(k)}
                         className={cn(
                           "flex flex-col items-center gap-1 rounded-md border px-1.5 py-2 text-caption leading-tight transition-colors disabled:opacity-40",
-                          selected ? "border-ember/50 bg-ember-soft text-foreground" : "border-border text-muted-foreground hover:bg-muted",
+                          selected ? "border-foreground/40 bg-muted/60 text-foreground" : "border-border text-muted-foreground hover:bg-muted",
                         )}
                       >
                         <Icon className="size-4" aria-hidden />
