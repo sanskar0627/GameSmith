@@ -27,7 +27,7 @@ import type { AgentActivity, BuildState, BuildStep, ChatMessage, FileTool, Messa
 import type { RunBus } from "./bus";
 import { compactSteps, extractiveSummary, mergeSummary, selectHistory, withCacheBreakpoint } from "./compaction";
 import { buildContext } from "./context";
-import { ASK_TOOL, BRIEF_TOOL, toModelMessages } from "./history";
+import { ASK_TOOL, BRIEF_TOOL, stripLeakedToolMarkup, toModelMessages } from "./history";
 import { addNotes, loadMemory, noteDelete, noteWrite, refreshFileMap, removeNotes, saveMemory, type ProjectMemory } from "./memory";
 import { expandBrief } from "./planner";
 import { verifyGame, playtestConfig, type PlaytestConfig, type VerifyResult } from "./playtest";
@@ -840,7 +840,10 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
           case "text-end": {
             const index = textIndex.get(part.id);
             const current = index === undefined ? undefined : parts[index];
-            if (index !== undefined && current?.type === "text") setPart(index, { type: "text", text: current.text.trim() ? current.text : "" });
+            if (index !== undefined && current?.type === "text") {
+              const text = stripLeakedToolMarkup(current.text);
+              setPart(index, { type: "text", text: text.trim() ? text : "" });
+            }
             break;
           }
           case "reasoning-start":

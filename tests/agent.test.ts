@@ -15,7 +15,7 @@ import { costMicroUsd, sparksForCost } from "@/lib/billing/pricing";
 import { db } from "@/lib/db";
 import { agentRuns, gameVersions, games, messages, runUsage, sparkLedger, wallets } from "@/lib/db/schema";
 import { MemoryBus } from "@/lib/server/agent/bus";
-import { toModelMessages } from "@/lib/server/agent/history";
+import { stripLeakedToolMarkup, toModelMessages } from "@/lib/server/agent/history";
 import { setAgentRuntimeForTests } from "@/lib/server/agent/queue";
 import { executeRun, type RunnerDeps } from "@/lib/server/agent/runner";
 import { createRun, RunInProgressError, RunInputError, sweepStaleRuns } from "@/lib/server/agent/service";
@@ -398,6 +398,15 @@ describe("agent runs", () => {
 });
 
 describe("history", () => {
+  it("drops tool-call markup a model leaked into its text", () => {
+    const leaked = 'Fixing the hook.\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name="edit_file">\n<｜DSML｜ parameter name="path" string="true">src/game/hook.ts</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>';
+    expect(stripLeakedToolMarkup(leaked)).toBe("Fixing the hook.");
+    expect(stripLeakedToolMarkup("<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>x<｜tool▁calls▁end｜>Done")).toBe("Done");
+    expect(stripLeakedToolMarkup("Plain text stays, even with a | bar.")).toBe("Plain text stays, even with a | bar.");
+    const thread: ChatMessage[] = [{ id: "a", role: "assistant", createdAt: new Date().toISOString(), parts: [{ type: "text", text: leaked }] }];
+    expect(JSON.stringify(toModelMessages(thread))).not.toContain("DSML");
+  });
+
   const at = new Date(0).toISOString();
   it("replays questions and briefs as tool calls with the player's response", () => {
     const thread: ChatMessage[] = [
