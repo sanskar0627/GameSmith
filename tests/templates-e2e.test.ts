@@ -18,7 +18,7 @@ import { setAgentRuntimeForTests } from "@/lib/server/agent/queue";
 import { executeRun } from "@/lib/server/agent/runner";
 import { createRun } from "@/lib/server/agent/service";
 import { db } from "@/lib/db";
-import { messages } from "@/lib/db/schema";
+import { gameVersions, messages } from "@/lib/db/schema";
 import { setSandboxClientForTests } from "@/lib/server/sandbox/service";
 import { getWallet } from "@/lib/server/billing/wallet";
 
@@ -133,6 +133,8 @@ describe("runner template end to end (scripted model)", () => {
     expect(theme).toContain('title: "Neon Rooftop Run"');
     expect(theme).toContain('"kenney-cube-pets/animal-cat"');
     expect(sandbox.snapshots).toEqual(["v1", "v2"]);
+    const versions = await db().select().from(gameVersions).where(eq(gameVersions.gameId, game.id));
+    expect(versions.find((v) => v.number === 1)!.filesChanged).toBeGreaterThan(10);
     const shown = (await db().select().from(messages).where(eq(messages.gameId, game.id))).flatMap((m) => m.parts).find((p) => p.type === "plan");
     expect(shown?.type === "plan" && shown.plan.files.map((f) => f.path)).toEqual(expect.arrayContaining(["src/game/theme.ts", "src/game/obstacles.ts"]));
     const afterFirstEdit = JSON.stringify(second.model.doStreamCalls[2]!.prompt);

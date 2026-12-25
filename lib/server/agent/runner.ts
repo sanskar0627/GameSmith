@@ -261,6 +261,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let history: ModelMessage[];
   let context: string;
   let freshTemplate: GameTemplate | null = null;
+  let templateWritten: string[] = [];
   let activeTemplate: GameTemplate | null = null;
   const currentFiles = new Map<string, string>();
   try {
@@ -302,6 +303,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         activity({ state: "working", detail: `Starting from the ${template.name.toLowerCase()} template` });
         try {
           const written = await applyTemplate(sandbox, game.id, template);
+          templateWritten = written;
           for (const path of written) {
             const file = template.files.find((f) => f.path === path);
             if (file) memory.fileMap = noteWrite(memory.fileMap, path, file.content);
@@ -370,13 +372,14 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         label: label.trim().slice(0, 60) || `Version ${version}`,
         prompt: run.prompt.slice(0, 2000),
         status: "ready",
-        filesChanged: changed.size,
+        filesChanged: new Set([...templateWritten, ...changed]).size,
         snapshotKey,
       });
       await tx.update(games).set({ currentVersion: version, status: "ready" }).where(eq(games.id, game.id));
     });
     saved = { version, label };
     changed.clear();
+    templateWritten = [];
     tracker.onSaved(auto);
     pushPart({ type: "checkpoint", version, label });
     setBuild({ status: "ready", version });
