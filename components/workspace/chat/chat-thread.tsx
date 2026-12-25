@@ -129,7 +129,7 @@ function AgentMessage({
         <Spark size={14} twinkle={working} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <span className="label-pixel pt-1.5 text-muted-foreground">Smith</span>
+        <span className="pt-0.5 text-ui font-medium text-foreground">Smith</span>
         {working && (
           <ReasoningBlock
             part={{ type: "reasoning", text: "", streaming: true }}

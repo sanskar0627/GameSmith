@@ -31,11 +31,10 @@ export function AskCard({ part, onAnswer, disabled }: { part: AskPart; onAnswer:
         e.preventDefault();
         if (value) onAnswer(value);
       }}
-      className="rounded-xl border border-border bg-card shadow-float"
+      className="rounded-xl border border-border bg-card"
     >
       <div className="px-4 pt-4 pb-3">
-        <span className="label-pixel text-ember-text">Smith asks</span>
-        <p id={groupId} className="mt-2 font-display text-[1.375rem] leading-snug">
+        <p id={groupId} className="font-display text-display-sm">
           {part.question}
         </p>
         {part.hint && <p className="mt-1 text-ui text-muted-foreground">{part.hint}</p>}
@@ -56,13 +55,13 @@ export function AskCard({ part, onAnswer, disabled }: { part: AskPart; onAnswer:
               }}
               className={cn(
                 "flex items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
-                selected ? "border-ember/60 bg-ember-soft/50" : "border-border hover:border-foreground/25 hover:bg-muted/50",
+                selected ? "border-foreground/40 bg-muted/60" : "border-border hover:border-foreground/25 hover:bg-muted/40",
               )}
             >
               <span
                 className={cn(
-                  "mt-0.5 grid size-5 shrink-0 place-items-center rounded-sm border font-pixel text-[10px]",
-                  selected ? "border-ember bg-ember text-ember-foreground" : "border-border text-muted-foreground",
+                  "mt-px grid size-5 shrink-0 place-items-center rounded-full text-caption tabular-nums",
+                  selected ? "bg-foreground text-background" : "text-muted-foreground",
                 )}
               >
                 {selected ? <Check className="size-3" /> : i + 1}

@@ -68,8 +68,8 @@ export function TweakPanel({
   return (
     <aside aria-label="Tweak panel" className={cn("flex min-h-0 flex-col bg-night text-foreground", className)}>
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline pr-1.5 pl-3">
-        <SlidersHorizontal className="size-3.5 text-ember-text" />
-        <span className="label-pixel">Tweak</span>
+        <SlidersHorizontal className="size-3.5 text-muted-foreground" />
+        <span className="text-ui font-medium">Tweak</span>
         {tweaks.dirty > 0 && (
           <span className="rounded-sm bg-ember/15 px-1.5 py-0.5 text-caption font-medium text-ember-text">{tweaks.dirty} unsaved</span>
         )}

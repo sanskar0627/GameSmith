@@ -85,7 +85,7 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
           {groups.map(([dir, items]) => (
             <div key={dir || "root"} className="mb-2">
               {dir && (
-                <p className="label-pixel px-2 pt-2 pb-1 text-muted-foreground">
+                <p className="label-meta px-2 pt-2 pb-1 text-muted-foreground">
                   {dir}/
                 </p>
               )}
@@ -127,7 +127,7 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
       >
         <div className="flex h-10 shrink-0 items-center gap-2 border-b border-hairline px-3">
           <span className="truncate font-mono text-ui">{file?.path}</span>
-          <span className="label-pixel rounded-sm border border-border px-1 py-0.5 text-muted-foreground">
+          <span className="text-caption text-muted-foreground">
             {file?.language}
           </span>
           <span className="ml-auto hidden items-center gap-1.5 text-caption text-muted-foreground sm:flex">

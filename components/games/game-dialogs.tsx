@@ -338,7 +338,7 @@ function PublishPanel({ gameId }: { gameId: string }) {
   return (
     <div className="flex flex-col gap-2.5 rounded-lg border border-border px-3 py-3">
       <div className="flex items-center gap-2">
-        <span className="label-pixel flex items-center gap-1.5 text-muted-foreground">
+        <span className="flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
           {published ? (
             <>
               <span aria-hidden className="size-1.5 rounded-[1px] bg-ember" />

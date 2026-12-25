@@ -230,12 +230,12 @@ function WorkspaceView({
                 <TooltipTrigger
                   render={
                     <Badge
-                      variant="pixel"
-                      className="hidden cursor-default sm:inline-flex"
+                      variant="secondary"
+                      className="hidden h-6 cursor-default gap-1.5 px-2 text-caption font-normal text-muted-foreground sm:inline-flex"
                     />
                   }
                 >
-                  <Spark size={7} /> Demo agent
+                  <Spark size={7} /> Demo
                 </TooltipTrigger>
                 <TooltipContent>
                   This review page uses scripted responses.

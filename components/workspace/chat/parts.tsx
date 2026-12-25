@@ -112,7 +112,7 @@ export function ToolLog({ parts }: { parts: ToolPart[] }) {
                 )}
               >
                 <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="label-pixel w-10 shrink-0 text-muted-foreground">{label}</span>
+                <span className="w-10 shrink-0 text-caption text-muted-foreground">{label}</span>
                 <span className="min-w-0 flex-1 truncate font-mono text-foreground">{p.path}</span>
                 {p.state === "done" && (p.added || p.removed) ? (
                   <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
@@ -135,13 +135,13 @@ export function ToolLog({ parts }: { parts: ToolPart[] }) {
 export function Checkpoint({ part }: { part: CheckpointPart }) {
   return (
     <div className="flex items-center gap-3 py-1" role="note">
-      <span className="h-px flex-1 bg-border" />
-      <span className="flex items-center gap-2 rounded-sm border border-border bg-background px-2 py-1">
+      <span className="h-px flex-1 bg-hairline" />
+      <span className="flex items-center gap-2 px-1">
         <Spark size={7} />
-        <span className="label-pixel text-ember-text">v{part.version}</span>
+        <span className="text-caption font-medium text-foreground">Version {part.version}</span>
         <span className="text-caption text-muted-foreground">{part.label}</span>
       </span>
-      <span className="h-px flex-1 bg-border" />
+      <span className="h-px flex-1 bg-hairline" />
     </div>
   );
 }
@@ -200,7 +200,7 @@ export function PlanBlock({ part }: { part: PlanPart }) {
         <div className="space-y-2.5 border-t border-hairline px-3 py-2.5 text-ui leading-relaxed">
           <p>{plan.coreLoop}</p>
           <div>
-            <p className="label-pixel mb-1 text-muted-foreground">Checks before saving</p>
+            <p className="label-meta mb-1 text-muted-foreground">Checks before saving</p>
             <ul className="space-y-0.5">
               {plan.acceptance.map((a) => (
                 <li key={a} className="flex gap-2">
@@ -211,7 +211,7 @@ export function PlanBlock({ part }: { part: PlanPart }) {
             </ul>
           </div>
           <div>
-            <p className="label-pixel mb-1 text-muted-foreground">Files</p>
+            <p className="label-meta mb-1 text-muted-foreground">Files</p>
             <ul className="space-y-0.5 font-mono text-caption text-muted-foreground">
               {plan.files.map((f) => (
                 <li key={f.path} className="truncate">

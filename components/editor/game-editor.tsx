@@ -649,7 +649,7 @@ function FileTree({
   return (
     <nav aria-label="Files" className="flex min-h-0 flex-col border-r border-hairline bg-surface">
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-hairline pr-1.5 pl-3">
-        <span className="label-pixel text-muted-foreground">Files</span>
+        <span className="label-meta text-muted-foreground">Files</span>
         <Tooltip>
           <TooltipTrigger
             render={
@@ -665,7 +665,7 @@ function FileTree({
         {files.length === 0 && <p className="px-2 py-3 text-ui text-muted-foreground">No files yet.</p>}
         {groups.map(([dir, items]) => (
           <div key={dir || "root"} className="mb-2">
-            {dir && <p className="label-pixel truncate px-2 pt-2 pb-1 text-muted-foreground">{dir}/</p>}
+            {dir && <p className="label-meta truncate px-2 pt-2 pb-1 text-muted-foreground">{dir}/</p>}
             <ul>
               {items.map((f) => {
                 const Icon = iconFor(f.path);
@@ -774,7 +774,7 @@ function EditorPane({
           <span
             role="status"
             className={cn(
-              "label-pixel ml-auto flex shrink-0 items-center gap-1.5",
+              "ml-auto flex shrink-0 items-center gap-1.5 text-caption",
               (failed && dirty) || conflict ? "text-destructive" : "text-muted-foreground",
             )}
           >
@@ -841,7 +841,7 @@ function PreviewPane({ preview, reloadKey, onReload }: { preview: SandboxPreview
   return (
     <section aria-label="Live preview" className="dark flex h-full min-h-0 flex-col bg-background text-foreground">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-hairline px-3">
-        <span className="label-pixel flex items-center gap-1.5 text-muted-foreground">
+        <span className="flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
           {url ? (
             <>
               <span className="size-1.5 rounded-[1px] bg-ember" /> Live preview

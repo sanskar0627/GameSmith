@@ -179,7 +179,7 @@ export function AssetsSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-lg">
         <SheetHeader className="border-b border-hairline px-5 pt-5 pb-4">
-          <span className="label-pixel text-ember-text">Assets</span>
+          <span className="label-meta text-muted-foreground">Assets</span>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>
             Models, art and sound made for this game. They live in <code className="font-mono text-caption">public/assets/gen</code>.
@@ -355,7 +355,7 @@ function AssetCard({
         ) : (
           <Icon className="size-8 text-muted-foreground" aria-hidden />
         )}
-        <span className="label-pixel absolute top-1.5 left-1.5 rounded-sm bg-background/85 px-1 py-0.5 text-muted-foreground">
+        <span className="absolute top-1.5 left-1.5 rounded-sm bg-background/85 px-1.5 py-0.5 text-caption text-muted-foreground">
           {ASSET_SPECS[a.kind].label}
         </span>
       </div>

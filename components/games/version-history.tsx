@@ -104,7 +104,7 @@ export function VersionHistory({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
         <SheetHeader className="border-b border-hairline px-5 pt-5 pb-4">
-          <span className="label-pixel text-ember-text">Version history</span>
+          <span className="label-meta text-muted-foreground">Version history</span>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>
             Every build is saved. Restoring creates a new version, so nothing is
@@ -148,11 +148,11 @@ export function VersionHistory({
                     </span>
                     <div className="min-w-0 flex-1 pt-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="label-pixel text-ember-text">v{v.version}</span>
+                        <span className="font-mono text-caption text-muted-foreground">v{v.version}</span>
                         <span className="truncate text-sm font-medium">{v.label}</span>
                         {isCurrent && (
-                          <span className="label-pixel ml-auto rounded-sm border border-border px-1 py-0.5 text-muted-foreground">
-                            Current
+                          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
+                            <span className="size-1.5 rounded-[1px] bg-ember" /> Current
                           </span>
                         )}
                       </div>
@@ -306,11 +306,11 @@ function VersionChanges({ gameId, version, onView }: { gameId: string; version: 
   return (
     <div className="mt-2 rounded-md border border-border bg-muted/30 p-2.5">
       {detail.diff ? (
-        <p className="label-pixel text-muted-foreground">
+        <p className="label-meta text-muted-foreground">
           Since v{detail.comparedTo}: {detail.diff.changed} changed · {detail.diff.added} added · {detail.diff.removed} removed
         </p>
       ) : (
-        <p className="label-pixel text-muted-foreground">First saved version</p>
+        <p className="label-meta text-muted-foreground">First saved version</p>
       )}
       {changes.length > 0 && (
         <ul className="mt-1.5 flex flex-col">
@@ -381,9 +381,9 @@ function FileViewer({ gameId, version, path, onBack }: { gameId: string; version
         <Button variant="ghost" size="icon-sm" aria-label="Back to versions" onClick={onBack} className="text-muted-foreground">
           <ArrowLeft />
         </Button>
-        <span className="label-pixel text-ember-text">v{version}</span>
+        <span className="font-mono text-caption text-muted-foreground">v{version}</span>
         <span className="truncate font-mono text-ui">{path}</span>
-        <span className="label-pixel ml-auto text-muted-foreground">Read only</span>
+        <span className="ml-auto text-caption text-muted-foreground">Read only</span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto bg-card">
         {!state && (

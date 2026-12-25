@@ -241,10 +241,10 @@ export function PreviewPanel({
       </div>
 
       <div className="relative flex min-h-0 flex-1">
-      <div className="min-h-0 min-w-0 flex-1 p-2 sm:p-3">
+      <div className="min-h-0 min-w-0 flex-1 p-2">
         <div
           ref={stageRef}
-          className={cn("relative isolate size-full overflow-hidden rounded-xl bg-night ring-1 ring-border", inspecting && "ring-2 ring-ember/70")}
+          className={cn("relative isolate size-full overflow-hidden rounded-xl bg-night ring-1 ring-hairline", inspecting && "ring-2 ring-ember/70")}
         >
           {playableVersion !== undefined && !frameSrc && <StartingStage problem={problem} asleep={asleep} onWake={onWake} />}
           {playableVersion !== undefined && frameSrc && (
@@ -332,26 +332,29 @@ function ToolbarButton({
 }
 
 function StatusChip({ build }: { build: BuildState }) {
-  const base = "label-pixel flex items-center gap-1.5 rounded-sm border px-1.5 py-1";
+  const base = "flex items-center gap-1.5 px-1 text-caption font-medium";
   switch (build.status) {
     case "empty":
-      return <span className={cn(base, "border-border text-muted-foreground")}>No build yet</span>;
+      return <span className={cn(base, "text-muted-foreground")}>No build yet</span>;
     case "building":
       return (
-        <span className={cn(base, "border-ember/40 text-ember-text")}>
-          <PixelLoader size="sm" /> Building v{build.version}
+        <span className={cn(base, "text-foreground")}>
+          <PixelLoader size="sm" /> Building
+          <span className="font-normal text-muted-foreground">v{build.version}</span>
         </span>
       );
     case "ready":
       return (
-        <span className={cn(base, "border-border text-foreground")}>
-          <span className="size-1.5 rounded-[1px] bg-ember" /> v{build.version} · Live
+        <span className={cn(base, "text-foreground")}>
+          <span className="size-1.5 rounded-[1px] bg-ember" /> Live
+          <span className="font-normal text-muted-foreground">v{build.version}</span>
         </span>
       );
     case "crashed":
       return (
-        <span className={cn(base, "border-destructive/40 text-destructive")}>
-          <TriangleAlert className="size-3" /> v{build.version} · Crashed
+        <span className={cn(base, "text-destructive")}>
+          <TriangleAlert className="size-3.5" /> Crashed
+          <span className="font-normal text-muted-foreground">v{build.version}</span>
         </span>
       );
   }
@@ -360,10 +363,10 @@ function StatusChip({ build }: { build: BuildState }) {
 function EmptyStage({ editHref }: { editHref?: string }) {
   return (
     <div className="absolute inset-0 grid place-items-center">
-      <div className="absolute inset-0 opacity-80">
+      <div className="absolute inset-0 opacity-45">
         <DitherField scene="glow" pixel={4} palette={["--color-night", "--color-ember-900", "--ember"]} bias={-0.3} />
       </div>
-      <div className="relative mx-6 max-w-xs rounded-lg bg-night/90 px-6 py-5 text-center backdrop-blur-sm">
+      <div className="relative mx-6 max-w-xs rounded-xl bg-night/75 px-6 py-5 text-center backdrop-blur-sm">
         <p className="font-display text-display-sm">Your game appears here.</p>
         <p className="mt-2 text-sm text-muted-foreground">Describe it in the chat. Smith will ask what matters, then build.</p>
         {editHref && (
@@ -443,8 +446,8 @@ function Rebuild({ steps, version }: { steps: BuildStep[]; version: number }) {
 function CrashOverlay({ error, onFix, onReload }: { error: { message: string; stack?: string }; onFix: () => void; onReload: () => void }) {
   return (
     <div className="absolute inset-0 grid place-items-center bg-night/70 p-4 backdrop-blur-[2px]">
-      <div role="alert" className="w-full max-w-md rounded-xl border border-destructive/40 bg-night/95 p-5 shadow-float">
-        <p className="label-pixel flex items-center gap-2 text-destructive">
+      <div role="alert" className="w-full max-w-md rounded-xl border border-destructive/30 bg-night/95 p-5 shadow-overlay">
+        <p className="label-meta flex items-center gap-2 text-destructive">
           <TriangleAlert className="size-3.5" /> Runtime error
         </p>
         <p className="mt-3 font-display text-display-sm">The game crashed.</p>
