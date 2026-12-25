@@ -68,6 +68,8 @@ export async function assertNoLiveRun(gameId: string, database: Executor = db())
   }
 }
 
+const globalForLocks = globalThis as unknown as { __gsGameLocks?: number; __gsEditLocks?: number };
+
 export async function withGameEditLock<T>(
   userId: string,
   gameId: string,
@@ -75,7 +77,26 @@ export async function withGameEditLock<T>(
   database: Executor = db(),
 ): Promise<T> {
   if (!isUuid(gameId)) throw new GameNotFoundError();
-  return (database as Database).transaction(async (tx) => {
+  const deadline = Date.now() + gameLockWaitMs();
+  while ((globalForLocks.__gsEditLocks ?? 0) >= gameEditSlots()) {
+    if (Date.now() >= deadline) throw new GameBusyError("Lots of edits are being saved right now. Try again in a moment.", "locked");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  globalForLocks.__gsEditLocks = (globalForLocks.__gsEditLocks ?? 0) + 1;
+  try {
+    return await editLocked(userId, gameId, fn, database as Database);
+  } finally {
+    globalForLocks.__gsEditLocks = Math.max(0, (globalForLocks.__gsEditLocks ?? 1) - 1);
+  }
+}
+
+export function gameEditSlots(): number {
+  const n = Number(process.env.GAME_EDIT_SLOTS);
+  return Number.isInteger(n) && n > 0 ? n : 5;
+}
+
+function editLocked<T>(userId: string, gameId: string, fn: (tx: Executor, game: Game) => Promise<T>, database: Database): Promise<T> {
+  return database.transaction(async (tx) => {
     const [game] = await lockGameRowBriefly(tx, () =>
       tx
         .select()
@@ -89,7 +110,6 @@ export async function withGameEditLock<T>(
   });
 }
 
-const globalForLocks = globalThis as unknown as { __gsGameLocks?: number };
 
 export async function withGameLock<T>(
   userId: string,

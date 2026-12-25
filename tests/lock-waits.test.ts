@@ -10,6 +10,8 @@ vi.mock("@clerk/nextjs/server", () => ({
   currentUser: async () => null,
 }));
 
+import { db } from "@/lib/db";
+import { games as games_ } from "@/lib/db/schema";
 import { runErrorResponse } from "@/lib/server/agent/http";
 import { startRun } from "@/lib/server/billing/runs";
 import { getWallet } from "@/lib/server/billing/wallet";
@@ -75,5 +77,40 @@ describe("waiting on a game another operation holds", () => {
       return rows[0]!.lock_timeout;
     });
     expect(setting).toBe("0");
+  });
+});
+
+describe("editor write slots", () => {
+  it("cap how many editor writes hold a database connection at once, so a hung sandbox manager can't drain the pool", async () => {
+    await createUser("user_a");
+    const games = await Promise.all([1, 2, 3, 4, 5, 6].map(() => createGame("user_a")));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let entered = 0;
+    const held = games.slice(0, 5).map((g) =>
+      withGameEditLock("user_a", g.id, async () => {
+        entered++;
+        await gate;
+      }),
+    );
+    await expect.poll(() => entered).toBe(5);
+    const error = await withGameEditLock("user_a", games[5]!.id, async () => "x").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(GameBusyError);
+    expect((error as GameBusyError).code).toBe("locked");
+    expect(await db().select({ id: games_.id }).from(games_).limit(1)).toHaveLength(1);
+    const waiting = withGameEditLock("user_a", games[5]!.id, async () => "waited");
+    await new Promise((r) => setTimeout(r, 50));
+    release();
+    await Promise.all(held);
+    expect(await waiting).toBe("waited");
+  });
+
+  it("free their slot when the write throws", async () => {
+    await createUser("user_a");
+    const game = await createGame("user_a");
+    for (let i = 0; i < 6; i++) {
+      await expect(withGameEditLock("user_a", game.id, async () => Promise.reject(new Error("manager gone")))).rejects.toThrow("manager gone");
+    }
+    expect(await withGameEditLock("user_a", game.id, async () => "ok")).toBe("ok");
   });
 });
