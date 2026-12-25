@@ -36,7 +36,7 @@ const obstacles = new Obstacles(game.scene);
 const coins = new Coins(game.scene);
 const powerups = new Powerups(game.scene);
 const player = new Player(game.scene);
-const chaser = new Chaser(game.scene);
+const chaser = new Chaser(game.scene, game.camera);
 const fx = new Fx(game.scene, game.camera);
 
 let state: State = "loading";
@@ -195,7 +195,7 @@ function setupTitle() {
   coins.reset();
   powerups.reset();
   track.reset(0);
-  chaser.root.visible = false;
+  chaser.hide();
   ui.clearPowers();
   ui.showTitle();
   sound.stopMusic();
@@ -219,7 +219,7 @@ function startRun() {
   coins.reset();
   powerups.reset();
   track.reset(0);
-  chaser.start();
+  chaser.start(player.position.x);
   ui.clearPowers();
   ui.showHud();
   missions.startRun();
@@ -486,6 +486,7 @@ game.onUpdate((rawDt, elapsed) => {
   stats.data.speed = Math.round(speed * 10) / 10;
   stats.data.drawCalls = world.drawCalls();
   stats.data.obstacles = obstacles.active.length;
+  stats.data.chaserScreen = Math.round(chaser.screen * 100) / 100;
 });
 
 game.start();

@@ -23,6 +23,21 @@ export const CONFIG = {
 
   stumble: { chaserTime: 5.5 },
 
+  chaser: {
+    startGap: 1.3,
+    alertGap: 1.5,
+    caughtGap: 1.3,
+    awayGap: 18,
+    introTime: 2.2,
+    sideOffset: 1.45,
+    entranceDelay: 0.35,
+    entranceTime: 0.45,
+    entranceFrom: 3.8,
+    maxWidth: 1.05,
+    maxHeightRatio: 1.12,
+    maxScreen: 0.3,
+  },
+
   spawn: {
     firstRowAt: 55,
     gapStart: 26,
