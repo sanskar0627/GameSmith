@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { currentUser } from "@clerk/nextjs/server";
@@ -11,6 +12,35 @@ import { GameStatusChip } from "@/components/games/game-status";
 import { AuthCta } from "@/components/landing/auth-cta";
 import { Kbd } from "@/components/ui/kbd";
 import { DEMO_FILES, SHOWCASE_GAMES } from "@/lib/games/mock";
+import { JsonLd } from "@/lib/seo/json-ld";
+import { OPEN_GRAPH_IMAGE, pageMetadata } from "@/lib/seo/metadata";
+import { applicationNode, creatorNode, graph, organizationNode, SCHEMA_IDS, websiteNode } from "@/lib/seo/schema";
+import { absoluteUrl } from "@/lib/seo/site-url";
+
+const HOME_TITLE = "GameSmith: AI 3D Game Generator, From Text to Playable";
+const HOME_DESCRIPTION =
+  "Describe a game in one sentence and GameSmith's AI agent builds a playable 3D browser game in real three.js code. Keep shaping it in chat, then own the source.";
+
+export const metadata: Metadata = pageMetadata({ title: HOME_TITLE, description: HOME_DESCRIPTION, path: "/", absoluteTitle: true });
+
+const HOME_STRUCTURED_DATA = graph(
+  websiteNode(),
+  organizationNode(),
+  creatorNode(),
+  applicationNode(),
+  {
+    "@type": "WebPage",
+    "@id": `${absoluteUrl("/")}#webpage`,
+    url: absoluteUrl("/"),
+    name: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    inLanguage: "en",
+    isPartOf: { "@id": SCHEMA_IDS.website },
+    about: { "@id": SCHEMA_IDS.application },
+    mainEntity: { "@id": SCHEMA_IDS.application },
+    primaryImageOfPage: { "@type": "ImageObject", url: absoluteUrl(OPEN_GRAPH_IMAGE.url), width: OPEN_GRAPH_IMAGE.width, height: OPEN_GRAPH_IMAGE.height },
+  },
+);
 
 const NIGHT_PALETTE = ["--dither-ink", "--color-ember-900", "--ember", "--color-ember-200"];
 
@@ -21,6 +51,7 @@ export default async function Home() {
 
   return (
     <main id="main" className="flex flex-1 flex-col">
+      <JsonLd data={HOME_STRUCTURED_DATA} />
       <section className="dark relative isolate overflow-hidden bg-background text-foreground">
         <div className="absolute inset-0 -z-10">
           <DitherField scene="dawn" seed={4} pixel={3} palette={NIGHT_PALETTE} />

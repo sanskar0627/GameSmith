@@ -8,6 +8,7 @@ import type { ModelSpec } from "@/lib/ai/models";
 import { costMicroUsd, MIN_RUN_SPARKS, runBudgetSparks, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
 import { db, type Executor, type Transaction } from "@/lib/db";
 import { agentRuns, games, sparkLedger, type AgentRun } from "@/lib/db/schema";
+import { reportError } from "@/lib/observability/report";
 import { resolveRunCredentials } from "@/lib/server/ai/access";
 import { GameNotFoundError, requireGameAccessFor } from "@/lib/server/games/access";
 import { lockGameRowBriefly } from "@/lib/server/games/lock";
@@ -268,6 +269,7 @@ export async function settleRun(
     return { run, how: "fallback" };
   } catch (error) {
     console.error(`[billing] run ${input.runId} left for the stale-run sweep`, error instanceof Error ? error.message : error);
+    void reportError(error, { source: "billing", tags: { kind: "settle", runId: input.runId } });
     return { run: null, how: "unsettled" };
   }
 }

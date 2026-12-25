@@ -107,7 +107,7 @@ export class LocalDriver implements Driver {
   }
 
   async exportWorkspace(gameId: string) {
-    const res = spawnSync("tar", ["-c", "-C", path.join(this.root, gameId), "workspace"], { maxBuffer: 1 << 28 });
+    const res = spawnSync("tar", ["-c", "--exclude=workspace/.vite", "--exclude=workspace/node_modules", "--exclude=workspace/dist", "-C", path.join(this.root, gameId), "workspace"], { maxBuffer: 1 << 28 });
     if (res.status !== 0) throw new Error(res.stderr.toString());
     return Readable.from([res.stdout]);
   }

@@ -84,7 +84,12 @@ export function securityHeaders(options: SecurityHeaderOptions): HeaderRule[] {
       headers: [
         { key: "Content-Security-Policy", value: contentSecurityPolicy(options, "'self'") },
         { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        { key: "X-Robots-Tag", value: "noindex, indexifembedded" },
       ],
+    },
+    {
+      source: "/api/:path*",
+      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     },
   ];
 }

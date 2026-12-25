@@ -18,4 +18,4 @@ jobs:
       - run: scripts/check-site.sh "$SITE"
         env:
           SITE: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://gamesmith.sanskarshukla.com' }}
-          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN || 'https://16ea67914e0b223794a8cf5df1f9a37f@o4511943031062528.ingest.us.sentry.io/4512661584216064' }}

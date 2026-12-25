@@ -3,7 +3,9 @@ import type { AddressInfo } from "node:net";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { buildEvent, parseDsn, reportError, stackFrames } from "@/lib/observability/report";
+import { optionalServiceWarnings } from "@/lib/observability/boot";
+import { isFrameworkSignal } from "@/lib/observability/process";
+import { buildEvent, DEFAULT_SENTRY_DSN, parseDsn, reportError, sentryDsn, stackFrames } from "@/lib/observability/report";
 
 describe("error reporting", () => {
   it("parses a Sentry DSN into its envelope endpoint", () => {
@@ -69,5 +71,33 @@ describe("error reporting", () => {
     expect(header.event_id).toBe(event.event_id);
     expect(item).toEqual({ type: "event" });
     expect(event).toMatchObject({ environment: "production", exception: { values: [{ type: "Error", value: "kaboom" }] } });
+  });
+
+  it("uses the built-in DSN only in production, and none when turned off", () => {
+    const env = (vars: Record<string, string>) => vars as NodeJS.ProcessEnv;
+    expect(sentryDsn(env({ NODE_ENV: "production" }))).toBe(DEFAULT_SENTRY_DSN);
+    expect(sentryDsn(env({ NODE_ENV: "production", SENTRY_DSN: "  " }))).toBe(DEFAULT_SENTRY_DSN);
+    expect(sentryDsn(env({ NODE_ENV: "production", SENTRY_DSN: "https://k@o1.ingest.sentry.io/9" }))).toBe("https://k@o1.ingest.sentry.io/9");
+    expect(sentryDsn(env({ NODE_ENV: "production", SENTRY_DSN: "off" }))).toBeUndefined();
+    expect(sentryDsn(env({ NODE_ENV: "production", SENTRY_DSN: "None" }))).toBeUndefined();
+    expect(sentryDsn(env({ NODE_ENV: "development" }))).toBeUndefined();
+    expect(sentryDsn(env({ NODE_ENV: "test" }))).toBeUndefined();
+    expect(parseDsn(DEFAULT_SENTRY_DSN)?.endpoint).toBe("https://o4511943031062528.ingest.us.sentry.io/api/4512661584216064/envelope/");
+  });
+
+  it("warns about missing optional services only when they are off", () => {
+    const env = (vars: Record<string, string>) => vars as NodeJS.ProcessEnv;
+    expect(optionalServiceWarnings(env({ NODE_ENV: "production", RESEND_API_KEY: "re_x" }))).toEqual([]);
+    const warnings = optionalServiceWarnings(env({ NODE_ENV: "production", SENTRY_DSN: "off" }));
+    expect(warnings).toHaveLength(2);
+    expect(warnings.join(" ")).toContain("SENTRY_DSN");
+    expect(warnings.join(" ")).toContain("RESEND_API_KEY");
+  });
+
+  it("ignores framework control flow in process-level reports", () => {
+    expect(isFrameworkSignal(Object.assign(new Error("x"), { digest: "NEXT_REDIRECT;replace;/;307;" }))).toBe(true);
+    expect(isFrameworkSignal(Object.assign(new Error("x"), { digest: "DYNAMIC_SERVER_USAGE" }))).toBe(true);
+    expect(isFrameworkSignal(new Error("real"))).toBe(false);
+    expect(isFrameworkSignal("text")).toBe(false);
   });
 });

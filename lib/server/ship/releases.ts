@@ -4,6 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 
 import { db, type Executor } from "@/lib/db";
 import { nativeBuilds, storeReleases } from "@/lib/db/schema";
+import { reportError } from "@/lib/observability/report";
 import { requireGameAccessFor } from "@/lib/server/games/access";
 import { buildStorage } from "@/lib/server/games/storage";
 
@@ -64,7 +65,10 @@ export async function uploadLatestToPlay(
     return row;
   } catch (error) {
     const message = error instanceof PlayError ? error.message : "The upload failed. Try again.";
-    if (!(error instanceof PlayError)) console.error("[ship] play upload failed", error);
+    if (!(error instanceof PlayError)) {
+      console.error("[ship] play upload failed", error);
+      void reportError(error, { source: "ship", tags: { kind: "play-upload", releaseId: release.id } });
+    }
     await database.update(storeReleases).set({ status: "failed", error: message, finishedAt: new Date() }).where(eq(storeReleases.id, release.id));
     throw new ShipError(422, message);
   }

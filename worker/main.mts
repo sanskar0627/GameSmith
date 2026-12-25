@@ -16,6 +16,7 @@ const { runAssetJob, sweepStaleAssets } = await import("@/lib/server/assets/serv
 const { runHousekeeping } = await import("@/lib/server/housekeeping");
 
 process.on("unhandledRejection", (reason) => void reportError(reason, { source: "worker", tags: { kind: "unhandledRejection" } }));
+process.on("uncaughtExceptionMonitor", (error, origin) => void reportError(error, { source: "worker", tags: { kind: origin } }));
 
 const env = serverEnv();
 if (env.AGENT_QUEUE !== "redis") {
@@ -70,7 +71,10 @@ worker.on("ready", () => console.log(`[worker] waiting for runs (concurrency ${e
 const sweep = () =>
   Promise.all([sweepStaleRuns(), sweepStaleBuilds().catch(() => 0), sweepStaleAssets().catch(() => 0)]).then(([n]) => n).then(
     (n) => n && console.log(`[worker] failed ${n} stale run(s)`),
-    (error) => console.error("[worker] sweep failed", error),
+    (error) => {
+      console.error("[worker] sweep failed", error);
+      void reportError(error, { source: "worker", tags: { kind: "sweep" } });
+    },
   );
 await sweep();
 const sweeper = setInterval(sweep, 60_000);
@@ -78,7 +82,10 @@ const sweeper = setInterval(sweep, 60_000);
 const housekeeping = () =>
   runHousekeeping().then(
     (report) => (report.purgedGames || report.canceledSubscriptions) && console.log(`[worker] housekeeping ${JSON.stringify(report)}`),
-    (error) => console.error("[worker] housekeeping failed", error),
+    (error) => {
+      console.error("[worker] housekeeping failed", error);
+      void reportError(error, { source: "worker", tags: { kind: "housekeeping" } });
+    },
   );
 void housekeeping();
 const housekeeper = setInterval(housekeeping, 10 * 60_000);

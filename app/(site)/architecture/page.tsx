@@ -5,39 +5,62 @@ import { readSchema } from "@/components/architecture/schema";
 import { buildDataView } from "@/components/architecture/views/data";
 import { DRAWN_VIEWS } from "@/components/architecture/views";
 import { SITE } from "@/lib/site";
+import { JsonLd } from "@/lib/seo/json-ld";
+import { OPEN_GRAPH_IMAGE, pageMetadata } from "@/lib/seo/metadata";
+import { breadcrumbNode, creatorNode, graph, organizationNode, SCHEMA_IDS } from "@/lib/seo/schema";
+import { absoluteUrl } from "@/lib/seo/site-url";
 
 const TITLE = "How GameSmith works inside";
 const SOCIAL_TITLE = `${TITLE}: an interactive architecture map`;
+const PAGE_TITLE = "How GameSmith Works: AI Agent, Sandboxes and Data Flows";
 const DESCRIPTION =
-  "An interactive map of GameSmith's real architecture: the Next.js app behind Caddy, the agent worker, Redis, per-game gVisor sandboxes, key encryption and the database, with guided tours you can step through.";
+  "Inside GameSmith: how the AI agent worker, Redis streams, gVisor game sandboxes, key encryption and the database fit together, with animated data flows.";
+const PATH = "/architecture";
 
-export const metadata: Metadata = {
-  title: { absolute: `${SOCIAL_TITLE} · GameSmith` },
+export const metadata: Metadata = pageMetadata({
+  title: PAGE_TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: "/architecture" },
-  openGraph: { type: "article", title: SOCIAL_TITLE, description: DESCRIPTION, url: "/architecture" },
-  twitter: { card: "summary_large_image", title: SOCIAL_TITLE, description: DESCRIPTION },
-};
+  path: PATH,
+  socialTitle: SOCIAL_TITLE,
+  type: "article",
+  absoluteTitle: true,
+});
 
 const VIEWS = [...DRAWN_VIEWS, buildDataView(readSchema())];
 
-const STRUCTURED_DATA = {
-  "@context": "https://schema.org",
-  "@type": "TechArticle",
-  headline: SOCIAL_TITLE,
-  description: DESCRIPTION,
-  author: { "@type": "Person", name: SITE.creator.name, url: SITE.links[0].href },
-  about: VIEWS.map((view) => ({ "@type": "Thing", name: view.title, description: view.summary })),
-};
+const STRUCTURED_DATA = graph(
+  {
+    "@type": "TechArticle",
+    "@id": `${absoluteUrl(PATH)}#article`,
+    headline: SOCIAL_TITLE,
+    description: DESCRIPTION,
+    url: absoluteUrl(PATH),
+    mainEntityOfPage: absoluteUrl(PATH),
+    inLanguage: "en",
+    image: absoluteUrl(OPEN_GRAPH_IMAGE.url),
+    proficiencyLevel: "Expert",
+    author: creatorNode(),
+    publisher: organizationNode(),
+    isPartOf: { "@id": SCHEMA_IDS.website },
+    about: [
+      { "@id": SCHEMA_IDS.application, "@type": "WebApplication", name: SITE.name },
+      ...VIEWS.map((view) => ({ "@type": "Thing", name: view.title, description: view.summary })),
+    ],
+  },
+  breadcrumbNode(
+    [
+      { name: SITE.name, path: "/" },
+      { name: "Architecture", path: PATH },
+    ],
+    `${absoluteUrl(PATH)}#breadcrumb`,
+  ),
+);
 
 export default function ArchitecturePage() {
   return (
     <main id="main" className="flex flex-1 flex-col">
       <Explorer title={TITLE} views={VIEWS} />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c") }}
-      />
+      <JsonLd data={STRUCTURED_DATA} />
     </main>
   );
 }

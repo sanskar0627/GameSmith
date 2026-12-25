@@ -2,12 +2,16 @@ import "server-only";
 
 import { currentUser, type UserJSON } from "@clerk/nextjs/server";
 import { and, eq, isNull } from "drizzle-orm";
+import { headers } from "next/headers";
 import { cache } from "react";
 
 import { requireUser } from "@/lib/auth";
 import { db, type Executor } from "@/lib/db";
 import { explainDbError } from "@/lib/db/errors";
 import { customModels, games, providerKeys, users, type User } from "@/lib/db/schema";
+import { reportError } from "@/lib/observability/report";
+import { runAfterResponse } from "@/lib/server/notify/defer";
+import { clientIpFromHeaders, notifyNewUser } from "@/lib/server/notify/new-user";
 
 export type UserProfile = {
   id: string;
@@ -93,11 +97,39 @@ export const ensureUser = cache(async (): Promise<User> => {
   if (!clerkUser || clerkUser.id !== userId) {
     throw new Error("Signed-in user could not be loaded from Clerk");
   }
-  await upsertUser(profileFromClerkUser(clerkUser));
+  const profile = profileFromClerkUser(clerkUser);
+  await upsertUser(profile);
   const created = await getUserById(userId);
   if (!created) throw new Error("User row was not created");
+  await scheduleFirstVisitNotice(profile, clerkUser.externalAccounts?.[0]?.provider ?? null);
   return created;
 });
+
+async function requestIp(): Promise<string | null> {
+  try {
+    return clientIpFromHeaders(await headers());
+  } catch {
+    return null;
+  }
+}
+
+async function scheduleFirstVisitNotice(profile: UserProfile, provider: string | null): Promise<void> {
+  try {
+    const ip = await requestIp();
+    runAfterResponse("new-user-first-visit", () =>
+      notifyNewUser({
+        userId: profile.id,
+        name: profile.name,
+        email: profile.email,
+        provider: provider ?? (profile.email ? "email" : null),
+        ip,
+        source: "first-visit",
+      }),
+    );
+  } catch (error) {
+    void reportError(error, { source: "notify", tags: { kind: "new-user", userId: profile.id } });
+  }
+}
 
 async function requireUserAfterDeletion(): Promise<never> {
   const { redirect } = await import("next/navigation");

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { reportError } from "@/lib/observability/report";
 import { agentMode } from "@/lib/server/queue-config";
 
 import { assetQueue, inlineAssetRunner, type AssetJob } from "./jobs";
@@ -11,5 +12,8 @@ export async function dispatchAssetJob(job: AssetJob): Promise<void> {
     return;
   }
   const run = inlineAssetRunner() ?? ((j: AssetJob) => runAssetJob(j.assetId));
-  void run(job).catch((error) => console.error("[assets] inline job crashed", error));
+  void run(job).catch((error) => {
+    console.error("[assets] inline job crashed", error);
+    void reportError(error, { source: "assets", tags: { kind: "inline-job", assetId: job.assetId } });
+  });
 }

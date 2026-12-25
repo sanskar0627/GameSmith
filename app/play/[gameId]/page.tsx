@@ -12,7 +12,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { timeAgo } from "@/lib/format";
 import { getShowcaseGame } from "@/lib/games/mock";
 import type { GameVisibility } from "@/lib/games/types";
+import { JsonLd } from "@/lib/seo/json-ld";
+import { clip, OPEN_GRAPH_IMAGE, pageMetadata, SITE_NAME } from "@/lib/seo/metadata";
+import { breadcrumbNode, graph, SCHEMA_IDS } from "@/lib/seo/schema";
+import { absoluteUrl } from "@/lib/seo/site-url";
 import { playableGame } from "@/lib/server/games/publish";
+import { SHOWCASE_PLAY_IDS } from "@/lib/seo/indexing";
 
 type Props = { params: Promise<{ gameId: string }> };
 
@@ -25,6 +30,8 @@ type View = {
   build: { src: string; version: number | null; publishedAt: string | null } | null;
 };
 
+const INDEXED_SHOWCASE = new Set(SHOWCASE_PLAY_IDS);
+
 const loadView = cache(async (gameId: string): Promise<View | null> => {
   const showcase = getShowcaseGame(gameId);
   if (showcase) {
@@ -32,7 +39,7 @@ const loadView = cache(async (gameId: string): Promise<View | null> => {
       id: gameId,
       title: showcase.title,
       pitch: showcase.pitch,
-      visibility: "public",
+      visibility: INDEXED_SHOWCASE.has(gameId) ? "public" : "link",
       isOwner: false,
       build: { src: "/preview-demo.html", version: null, publishedAt: null },
     };
@@ -41,14 +48,66 @@ const loadView = cache(async (gameId: string): Promise<View | null> => {
   return playableGame(gameId, userId ?? null);
 });
 
+const isIndexable = (game: View) => game.visibility === "public" && game.build !== null;
+
+const gamePath = (game: View) => `/play/${encodeURIComponent(game.id)}`;
+
+function gameDescription(game: View): string {
+  const pitch = game.pitch.replace(/\s+/g, " ").trim();
+  const lead = pitch ? `Play ${game.title}: ${/[.!?…]$/.test(pitch) ? pitch : `${pitch}.`}` : `Play ${game.title}.`;
+  return clip(`${lead} A 3D browser game built with GameSmith's AI from a one-line prompt. No download.`, 160);
+}
+
+function gameTitle(game: View): string {
+  const full = `${game.title}: Play Free in Your Browser`;
+  return `${full} · ${SITE_NAME}`.length <= 60 ? full : game.title;
+}
+
+function gameStructuredData(game: View) {
+  const url = absoluteUrl(gamePath(game));
+  const genre = getShowcaseGame(game.id)?.genre;
+  return graph(
+    {
+      "@type": "VideoGame",
+      "@id": `${url}#game`,
+      name: game.title,
+      description: game.pitch || gameDescription(game),
+      url,
+      ...(genre ? { genre } : {}),
+      gamePlatform: "Web browser",
+      applicationCategory: "Game",
+      operatingSystem: "Web browser",
+      inLanguage: "en",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD", availability: "https://schema.org/InStock" },
+      image: absoluteUrl(OPEN_GRAPH_IMAGE.url),
+      ...(game.build?.publishedAt ? { datePublished: game.build.publishedAt } : {}),
+      publisher: { "@type": "Organization", "@id": SCHEMA_IDS.organization, name: SITE_NAME, url: absoluteUrl("/") },
+      isPartOf: { "@id": SCHEMA_IDS.website },
+    },
+    breadcrumbNode(
+      [
+        { name: SITE_NAME, path: "/" },
+        { name: game.title, path: gamePath(game) },
+      ],
+      `${url}#breadcrumb`,
+    ),
+  );
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const game = await loadView((await params).gameId);
   if (!game) return { title: "Game not found", robots: { index: false } };
+  const indexable = isIndexable(game);
+  const shared = pageMetadata({
+    title: gameTitle(game),
+    description: gameDescription(game),
+    path: gamePath(game),
+  });
   return {
-    title: `${game.title} · Play`,
-    description: game.pitch,
-    openGraph: { title: game.title, description: game.pitch },
-    robots: game.visibility === "public" && game.build ? undefined : { index: false, follow: false },
+    ...shared,
+    alternates: indexable ? shared.alternates : undefined,
+    robots: indexable ? undefined : { index: false, follow: false },
   };
 }
 
@@ -59,6 +118,7 @@ export default async function PlayPage({ params }: Props) {
 
   return (
     <main id="main" className="dark flex h-dvh flex-col bg-background text-foreground">
+      {isIndexable(game) && <JsonLd data={gameStructuredData(game)} />}
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-hairline px-3 sm:px-4">
         <Link href="/" aria-label="GameSmith home" className="shrink-0 rounded-sm">
           <Wordmark height={15} />
