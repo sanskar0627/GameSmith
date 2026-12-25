@@ -602,7 +602,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
             <ResizablePanel defaultSize="55%" minSize={320}>
               {editor}
             </ResizablePanel>
-            <ResizableHandle withHandle className="bg-hairline" />
+            <ResizableHandle withHandle aria-label="Resize editor and preview" className="bg-hairline" />
             <ResizablePanel minSize={280}>{stage}</ResizablePanel>
           </ResizablePanelGroup>
         </div>

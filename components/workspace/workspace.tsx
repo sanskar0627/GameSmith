@@ -408,7 +408,7 @@ function WorkspaceView({
           <ResizablePanel defaultSize="42%" minSize={360} maxSize="62%">
             {chat}
           </ResizablePanel>
-          <ResizableHandle withHandle className="bg-hairline" />
+          <ResizableHandle withHandle aria-label="Resize chat and preview" className="bg-hairline" />
           <ResizablePanel minSize={320}>{preview}</ResizablePanel>
         </ResizablePanelGroup>
       )}
