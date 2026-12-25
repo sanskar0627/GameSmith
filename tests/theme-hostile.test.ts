@@ -45,9 +45,9 @@ function wellFormed(value: string) {
 function evaluate(source: string): Record<string, unknown> {
   const out = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }, reportDiagnostics: true });
   expect(out.diagnostics ?? []).toEqual([]);
-  const module = { exports: {} as Record<string, unknown> };
-  new Function("module", "exports", "require", out.outputText)(module, module.exports, () => ({}));
-  return module.exports;
+  const loaded = { exports: {} as Record<string, unknown> };
+  new Function("module", "exports", "require", out.outputText)(loaded, loaded.exports, () => ({}));
+  return loaded.exports;
 }
 
 function strings(value: unknown, into: string[] = []): string[] {
