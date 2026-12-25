@@ -36,13 +36,27 @@ function MessageScroller({
 
 function MessageScrollerViewport({
   className,
+  ref,
   ...props
 }: React.ComponentProps<typeof MessageScrollerPrimitive.Viewport>) {
+  const node = React.useRef<HTMLDivElement | null>(null)
+  const setNode = React.useCallback(
+    (element: HTMLDivElement | null) => {
+      node.current = element
+      if (typeof ref === "function") ref(element)
+      else if (ref) ref.current = element
+    },
+    [ref]
+  )
+  React.useLayoutEffect(() => {
+    node.current?.setAttribute("data-hydrated", "")
+  }, [])
   return (
     <MessageScrollerPrimitive.Viewport
+      ref={setNode}
       data-slot="message-scroller-viewport"
       className={cn(
-        "size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:invisible",
+        "size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:not-data-hydrated:flex data-pending-scroll:not-data-hydrated:flex-col data-pending-scroll:not-data-hydrated:justify-end data-pending-scroll:not-data-hydrated:overflow-hidden data-pending-scroll:not-data-hydrated:*:shrink-0",
         className
       )}
       {...props}
