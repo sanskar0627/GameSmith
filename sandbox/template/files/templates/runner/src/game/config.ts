@@ -19,6 +19,8 @@ export const CONFIG = {
     rollTime: 0.62,
     rollHeight: 0.8,
     runCycle: 0.62,
+    coyoteTime: 0.1,
+    bufferTime: 0.16,
   },
 
   stumble: { chaserTime: 5.5 },
@@ -92,6 +94,14 @@ export const CONFIG = {
     fovJetpack: 10,
     portraitPullback: 1.2,
     portraitFov: 18,
+  },
+
+  feel: {
+    hitStopStumble: 0.07,
+    hitStopCrash: 0.16,
+    comboWindow: 0.7,
+    comboStep: 10,
+    resumeCountdown: 0.9,
   },
 
   quality: {

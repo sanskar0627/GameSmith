@@ -95,6 +95,30 @@ const CSS = `
   #rr .title .chips, #rr .title .row { justify-content: flex-start; }
 }
 #rr .top { position: absolute; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); display: flex; justify-content: center; }
+#rr .screen.on .panel { animation: rr-rise .42s cubic-bezier(.2,.9,.3,1.25) both; }
+#rr .screen.on .panel .row > * { animation: rr-rise .38s cubic-bezier(.2,.9,.3,1.25) both; }
+#rr .screen.on .panel .row > *:nth-child(2) { animation-delay: .05s; }
+#rr .screen.on .panel .row > *:nth-child(3) { animation-delay: .1s; }
+#rr .screen.on .big { animation: rr-pop .5s cubic-bezier(.2,.9,.3,1.4) .12s both; }
+#rr .title.on .logo { animation: rr-drop .7s cubic-bezier(.2,.9,.3,1.3) both; }
+#rr .title.on .tagline { animation: rr-rise .5s ease .2s both; }
+#rr .title.on .cta { animation: rr-rise .45s cubic-bezier(.2,.9,.3,1.25) .3s both, rr-pulse 1.3s ease-in-out .9s infinite; }
+#rr .hud.on .score, #rr .hud.on .pause { animation: rr-slide .35s cubic-bezier(.2,.9,.3,1.2) both; }
+#rr .score b.bump, #rr .score .coins.bump { animation: rr-bump .3s ease-out; }
+#rr .combo { position: absolute; right: calc(12px + env(safe-area-inset-right)); top: calc(104px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; opacity: 0; transform: translateX(16px); transition: opacity .18s ease, transform .18s ease; }
+#rr .combo.on { opacity: 1; transform: none; }
+#rr .combo b { font-family: ${u.font}; font-size: clamp(18px, 3.4vmin, 28px); color: ${u.coin}; -webkit-text-stroke: 3px rgba(0,0,0,.5); paint-order: stroke fill; }
+#rr .combo i { display: block; width: 84px; height: 5px; border-radius: 3px; background: rgba(0,0,0,.35); overflow: hidden; }
+#rr .combo i::after { content: ""; display: block; height: 100%; width: var(--live, 100%); background: ${u.coin}; }
+#rr .count { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-family: ${u.font}; font-size: clamp(80px, 22vmin, 180px); color: ${u.logo[1]}; -webkit-text-stroke: 6px ${u.logoStroke}; paint-order: stroke fill; text-shadow: 0 8px 0 rgba(0,0,0,.3); }
+#rr .count span { animation: rr-count .3s cubic-bezier(.2,.9,.3,1.4) both; }
+@keyframes rr-rise { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes rr-drop { 0% { opacity: 0; transform: translateY(-40px) rotate(-3deg) scale(.9); } 100% { opacity: 1; transform: rotate(-3deg); } }
+@keyframes rr-pop { 0% { opacity: 0; transform: scale(.4); } 100% { opacity: 1; transform: none; } }
+@keyframes rr-slide { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+@keyframes rr-bump { 0% { transform: scale(1); } 35% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes rr-count { 0% { opacity: 0; transform: scale(1.8); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #rr *, #rr *::after { animation: none !important; transition: none !important; } }
 `;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", html = ""): HTMLElementTagNameMap[K] => {
@@ -120,6 +144,11 @@ export class Ui {
   private coinEl = el("span");
   private multEl = el("span", "mult");
   private powers = el("div", "powers");
+  private comboEl = el("div", "combo", "<b></b><i></i>");
+  private countEl = el("div", "count");
+  private coinsWrap: HTMLElement | null = null;
+  private comboShown = 0;
+  private countShown: number | null = null;
   private powerEls = new Map<PowerupKind | "board", HTMLElement>();
   private cta = el("button", "cta");
   private titleChips = el("div", "chips");
@@ -172,8 +201,9 @@ export class Ui {
     const score = el("div", "score");
     const coins = el("span", "coins", COIN);
     coins.append(this.coinEl);
+    this.coinsWrap = coins;
     score.append(this.multEl, this.scoreEl, coins);
-    this.hud.append(pause, this.powers, score, this.toasts);
+    this.hud.append(pause, this.powers, score, this.comboEl, this.toasts, this.countEl);
 
     this.root.append(this.title, this.hud, this.paused, this.over, this.modal);
     this.refreshTitle();
@@ -336,6 +366,33 @@ export class Ui {
     }
     const m = `x${multiplier}`;
     if (this.multEl.textContent !== m) this.multEl.textContent = m;
+  }
+
+  private bump(node: HTMLElement | null) {
+    if (!node) return;
+    node.classList.remove("bump");
+    void node.offsetWidth;
+    node.classList.add("bump");
+  }
+
+  bumpCoins() {
+    this.bump(this.coinsWrap);
+    this.bump(this.scoreEl);
+  }
+
+  setCombo(count: number, live: number) {
+    if (count !== this.comboShown) {
+      this.comboShown = count;
+      this.comboEl.classList.toggle("on", count > 0);
+      if (count > 0) (this.comboEl.firstElementChild as HTMLElement).textContent = `${count} streak`;
+    }
+    if (count > 0) this.comboEl.style.setProperty("--live", `${Math.round(live * 100)}%`);
+  }
+
+  countdown(n: number | null) {
+    if (n === this.countShown) return;
+    this.countShown = n;
+    this.countEl.innerHTML = n === null ? "" : `<span>${n}</span>`;
   }
 
   setPower(kind: PowerupKind | "board", remaining: number, total: number) {

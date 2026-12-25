@@ -83,7 +83,7 @@ export class Chaser {
     let bottom = Infinity;
     for (let i = 0; i < 8; i++) {
       corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(this.camera);
-      if (corner.z > 1) return 1;
+      if (corner.z > 1) return 0;
       top = Math.max(top, corner.y);
       bottom = Math.min(bottom, corner.y);
     }
@@ -105,7 +105,7 @@ export class Chaser {
     r.z = pz + this.gap;
     const pop = this.entrance < 1 ? Math.max(0.001, ease.outBack(shown)) : 1;
     this.body.scale.setScalar(this.fit * pop);
-    this.root.visible = this.gap < 12 && this.entrance > 0;
+    this.root.visible = this.gap < CONFIG.camera.offset.z - 0.4 && this.entrance > 0;
     if (this.root.visible) {
       this.root.updateMatrixWorld(true);
       this.screen = this.measure();
