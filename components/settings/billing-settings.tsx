@@ -74,7 +74,7 @@ export function BillingSettings({
             </p>
           </div>
           <DitherProgress value={pct} className="mt-4 h-2" label="Allowance used this period" />
-          <dl className="mt-5 grid gap-x-6 gap-y-4 border-t border-hairline pt-4 text-ui sm:grid-cols-3">
+          <dl className="mt-5 grid grid-cols-3 gap-x-4 gap-y-4 border-t border-hairline pt-4 text-ui sm:gap-x-6">
             <Stat label="Allowance left" value={fmt(usage.granted)} />
             <Stat label="Pack sparks" value={fmt(usage.purchased)} hint="Never expire" />
             <Stat label="Held by builds" value={fmt(usage.reserved)} hint="Unused sparks come back" />

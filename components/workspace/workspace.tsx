@@ -316,7 +316,7 @@ function WorkspaceView({
               size="sm"
               onClick={() => setShareOpen(true)}
             >
-              <Share2 data-icon="inline-start" /> Share
+              <Share2 data-icon="inline-start" /> <span className="max-sm:sr-only">Share</span>
             </Button>
             {!game.isDemo && (
               <Tooltip>
