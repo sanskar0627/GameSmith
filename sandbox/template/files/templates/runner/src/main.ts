@@ -44,6 +44,7 @@ const pops = new FloatingText(game.camera, { size: 30, color: THEME.ui.coin });
 const rings = new Shockwaves(game.scene, game.camera, THEME.particles.coin, 10);
 let resumeLeft = 0;
 let restartClock: (() => number) | null = null;
+let restartFrame = 0;
 
 let state: State = "loading";
 let speed: number = CONFIG.speed.start;
@@ -221,6 +222,7 @@ function setupTitle() {
 function startRun() {
   if (state === "loading") return;
   restartClock = state === "title" ? null : stopwatch();
+  restartFrame = stats.frames;
   sound.click();
   const fromTitle = state === "title";
   startZ = 0;
@@ -248,6 +250,7 @@ function startRun() {
   if (fromTitle) toPlay = 1;
   else fx.snap(player.position, game.camera.aspect);
   state = "playing";
+  if (restartClock) stats.data.restartWorkMs = restartClock();
   sound.startMusic();
   hook.start?.();
 }
@@ -498,6 +501,7 @@ game.onUpdate((rawDt, elapsed) => {
     ui.setCombo(combo.count >= 3 ? combo.count : 0, combo.live);
     if (restartClock) {
       stats.data.restartMs = restartClock();
+      stats.data.restartFrames = stats.frames - restartFrame;
       restartClock = null;
     }
     hook.update?.(dt);
