@@ -156,6 +156,15 @@ describe("object overrides", () => {
     expect(parseOverrides("[1]")).toEqual({});
   });
 
+  it("keeps objects named like Object.prototype members as plain entries", () => {
+    const changes = JSON.parse('{"__proto__": {"hidden": true}, "constructor": {"scale": 2}, "toString": {"color": "#ff0000"}}');
+    const merged = mergeOverrides({}, changes);
+    expect(JSON.parse(JSON.stringify(merged))).toEqual(changes);
+    expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
+    const again = mergeOverrides(parseOverrides(JSON.stringify(merged)), JSON.parse('{"constructor": {"scale": 2}}'));
+    expect(JSON.parse(JSON.stringify(again)).constructor).toEqual({ scale: 4 });
+  });
+
   it("labels versions plainly", () => {
     expect(tweakLabel({ edits: [{ file: "a", path: ["A", "b"], value: 1 }], objects: {} })).toBe("Tweaked 1 value");
     expect(tweakLabel({ edits: [], objects: { a: {}, b: {} } })).toBe("Tweaked 2 objects");

@@ -14,7 +14,7 @@ export function sandboxErrorResponse(error: unknown): Response {
   if (error instanceof UnauthorizedError) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (error instanceof GameNotFoundError) return Response.json({ error: "Not found" }, { status: 404 });
   if (error instanceof SandboxNotConfiguredError) return Response.json({ error: error.message }, { status: 503 });
-  if (error instanceof GameBusyError) return Response.json({ error: error.message, code: "busy" }, { status: 409 });
+  if (error instanceof GameBusyError) return Response.json({ error: error.message, code: error.code }, { status: 409 });
   if (error instanceof VersionError || error instanceof PublishError) {
     return Response.json({ error: error.message }, { status: error.status });
   }

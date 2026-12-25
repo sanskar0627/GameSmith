@@ -1,5 +1,6 @@
 import { generateText, Output, type LanguageModel } from "ai";
 
+import { clipWords } from "@/lib/text";
 import type { GameBrief } from "@/lib/workspace/types";
 
 import { searchAssets } from "../assets-tool";
@@ -44,12 +45,7 @@ function pick<T extends string>(value: unknown, allowed: readonly T[], fallback:
 
 function text(value: unknown, max: number, fallback: string): string {
   if (typeof value !== "string") return fallback;
-  const v = value.replace(/\s+/g, " ").trim();
-  if (!v) return fallback;
-  if (v.length <= max) return v;
-  const cut = v.slice(0, max);
-  const space = cut.lastIndexOf(" ");
-  return (space > max * 0.5 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, "");
+  return clipWords(value, max) || fallback;
 }
 
 function color(value: unknown, fallback: string): string {
@@ -64,9 +60,10 @@ export function mergeSpec(raw: LooseThemeSpec | null | undefined, fallback: Them
   const limits: Record<keyof ThemeSpec["words"], number> = { coin: 18, chaser: 24, board: 18, boost: 18, star: 18, goal: 18, level: 18 };
   for (const key of Object.keys(limits) as (keyof ThemeSpec["words"])[]) {
     const value = raw.words?.[key];
-    if (typeof value === "string" && value.trim()) words[key] = text(value, limits[key], value);
+    const word = text(value, limits[key], "");
+    if (word) words[key] = word;
   }
-  const props = (Array.isArray(raw.props) ? raw.props : []).filter((p) => typeof p === "string" && !!p.trim()).map((p) => text(p, 30, p)).slice(0, 6);
+  const props = (Array.isArray(raw.props) ? raw.props : []).map((p) => text(p, 30, "")).filter(Boolean).slice(0, 6);
   const merged: ThemeSpec = {
     environment: pick(raw.environment, ENVIRONMENTS, fallback.environment),
     time: pick(raw.time, TIMES, fallback.time),
@@ -76,7 +73,7 @@ export function mergeSpec(raw: LooseThemeSpec | null | undefined, fallback: Them
     tagline: text(raw.tagline, 90, fallback.tagline),
     palette: { primary: color(raw.palette?.primary, fallback.palette.primary), accent: color(raw.palette?.accent, fallback.palette.accent) },
     hero: text(raw.hero, 40, fallback.hero),
-    heroModel: typeof raw.heroModel === "string" && raw.heroModel.trim() ? raw.heroModel.trim().slice(0, 80) : undefined,
+    heroModel: text(raw.heroModel, 80, "") || undefined,
     rival: text(raw.rival, 40, fallback.rival),
     words,
     props,

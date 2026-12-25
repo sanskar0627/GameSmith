@@ -1,3 +1,4 @@
+import { clipWords } from "@/lib/text";
 import type { GameBrief } from "@/lib/workspace/types";
 
 import type { Environment, HudSkin, Mood, ThemeSpec, TimeOfDay, WeatherKind } from "./spec";
@@ -112,13 +113,7 @@ function titleCase(text: string): string {
   return text.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function clip(text: string, max: number): string {
-  const value = text.replace(/\s+/g, " ").trim();
-  if (value.length <= max) return value;
-  const cut = value.slice(0, max);
-  const space = cut.lastIndexOf(" ");
-  return (space > max * 0.5 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, "");
-}
+const clip = clipWords;
 
 const TITLE_WORDS: Record<Environment, string> = {
   meadow: "Meadow Dash",

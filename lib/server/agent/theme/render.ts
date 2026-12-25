@@ -1,3 +1,5 @@
+import { clipAt } from "@/lib/text";
+
 import { luminance, mix, rgba, scale } from "./color";
 import { KITS, type EnvironmentKit, type EnvLook, type GroundLook } from "./kits";
 import { MUSIC } from "./music";
@@ -226,7 +228,7 @@ export function runnerHeroModel(spec: Pick<ThemeSpec, "hero" | "heroModel" | "en
 }
 
 function skinName(model: string, index: number, hero?: string): string {
-  if (index === 0 && hero && !GENERIC_HEROES.has(cleanHero(hero))) return titleCase(cleanHero(hero)).slice(0, 18);
+  if (index === 0 && hero && !GENERIC_HEROES.has(cleanHero(hero))) return clipAt(titleCase(cleanHero(hero)), 18);
   const animal = /animal-([a-z-]+)$/.exec(model);
   if (animal) return titleCase(animal[1]!.replace("polar", "polar bear").replace("mallard", "duck").replace(/-/g, " "));
   return NAMES[index % NAMES.length]!;

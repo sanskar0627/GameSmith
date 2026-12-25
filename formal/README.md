@@ -34,7 +34,9 @@ Runs, games and one deleter per game. A run goes `idle -> checked -> running -> 
 | `SaveVersion` (the `checkpoint` save) | `runner.ts:372-403` |
 | `Finish` (`settleRun`: retries, fallback, or left for the sweep) | `runner.ts:1011`, `lib/server/billing/runs.ts:245-269` |
 | `FinishRun` (row locked `FOR UPDATE`, no-op unless still running) | `runs.ts:162-169` |
-| `Fence` (heartbeat finds the row no longer running and aborts) | `runner.ts:247-270` |
+| `Fence` (heartbeat finds the row no longer running, or its game soft-deleted, and aborts) | `runner.ts` `beat` (the update is `WHERE status = 'running' AND EXISTS (game not deleted)`) |
+| `Work` / `HeartbeatOk` (one model step between two heartbeats; only with `LostCancel`) | `runner.ts` step loop and `beat` |
+| `DeleteCancelLost` (the Redis cancel after a delete fails, or never happens: account deletion soft-deletes games without cancelling) | `actions.ts` `deleteGameAction` (`.catch`), `lib/server/users.ts` `softDeleteUser` |
 | `Crash` (worker dies; `maxStalledCount: 0` so BullMQ never redelivers) | `worker/main.mts:36-41` |
 | `GoStale` / `Beat` (30 s heartbeat, 3 min staleness) | `runner.ts:247-270`, `lib/server/games/lock.ts:10` |
 | `Sweep` | `service.ts:56-85`, `worker/main.mts:69-75` |
@@ -43,13 +45,16 @@ Runs, games and one deleter per game. A run goes `idle -> checked -> running -> 
 
 Invariants: `OneRunningPerGame`, `SettledExactlyOnce` (settle counter stays at most 1 and is 1 exactly for terminal runs), `NoSaveByStoppedRun`, `DeleteCancelsRuns` (after a delete finishes, every running run of that game has its cancel flag). Liveness under weak fairness of the system steps (not of user actions): `EveryRunEnds`, `ExecutorsStop`, `CanceledRunEnds`.
 
-Bounds: `AgentRuns_fixed.cfg` 3 runs on 2 games (two on one game), all safety invariants: 1,063,375 distinct states, about 1 to 3 minutes. `AgentRuns_live.cfg` 2 runs on 1 game with the liveness properties: 5,875 distinct states, 8 s.
+Two more constants: `FenceOnDelete` (TRUE: the heartbeat also aborts a run whose game is deleted, added in audit3) and `LostCancel` (TRUE: a delete's cancel signal can be lost, and model steps are counted between heartbeats). With `LostCancel` the invariant `BoundedWorkAfterDelete` says a run does at most one heartbeat interval of work after its game is deleted, and `DeletedRunsEnd` that its executor stops.
+
+Bounds: `AgentRuns_fixed.cfg` 3 runs on 2 games (two on one game), all safety invariants: 1,063,375 distinct states, about 1 to 3 minutes. `AgentRuns_live.cfg` 2 runs on 1 game with the liveness properties: 5,875 distinct states, 8 s. `AgentRuns_lostcancel.cfg` 2 runs on 1 game, lost cancels, all safety and liveness properties except `DeleteCancelsRuns` (which a lost cancel breaks by definition): 30,165 distinct states, about 1 minute.
 
 Counterexamples (pre-fix mode) and what they mapped to:
 
 - `NoSaveByStoppedRun` (8 steps): run starts, heartbeat goes stale while the executor is alive, the sweep fails the run, the executor then saves a version. Real: the runner never looked at its own row again, so a swept run kept writing versions (and could race a new run on the same game). Fix: the save transaction locks the game and run rows and refuses unless the run is still `running` and the game not deleted (`runner.ts:372-381`), and the heartbeat update is `WHERE status = 'running'`; zero rows aborts the run (`runner.ts:260-266`). Regression: `tests/formal-regressions.test.ts` "AgentRuns NoSaveByStoppedRun".
 - `DeleteCancelsRuns` (6 steps): delete reads "no running run", a create inserts its run, delete marks the game deleted and cancels nothing. Real: `deleteGameAction` read the active run before the soft delete, and `startRun` inserted without rechecking `deleted_at` (the soft delete is an ordinary `UPDATE`, whose row lock does not conflict with the foreign key check of the insert). Fix: `startRun` locks the game row `FOR UPDATE` filtered on `deleted_at IS NULL` in the insert's transaction (`runs.ts:91-98`), and the delete looks for running runs after the soft delete (`actions.ts:97-99`). Regression: "AgentRuns DeleteCancelsRuns".
 - `AtMostOneExecutorPerGame` is violated even with `Fixed = TRUE` (11 steps): a swept zombie executor is still running when the next run starts. This is a documented limitation, not a bug that can be closed in the database: the zombie stops at its next heartbeat (at most 30 s) and can no longer save a version or settle, but file writes it makes in that window are not fenced because the sandbox manager has no notion of run ownership. `run.sh` keeps checking that this trace exists so the README stays honest.
+- `BoundedWorkAfterDelete` (9 steps, `AgentRuns_lostcancel_prefix.cfg`, `FenceOnDelete = FALSE`): a run executes, its game is deleted, the cancel is lost (Redis down, or the owner deleted their account), and the heartbeat keeps succeeding because it only looked at the run row, so the run keeps calling the model and spending sparks until it ends on its own. Real. Fix: the heartbeat update also requires the game to be not deleted; zero rows aborts the run, which settles as canceled. Regression: `tests/chaos-runner.test.ts` "a game deleted while the cancel signal is lost stops its run at the next heartbeat".
 - `SettledExactlyOnce` and `OneRunningPerGame` hold in both modes: the row lock plus the `status = 'running'` guard in `finishRun` and the partial unique index already gave exactly-once settlement across worker crash, BullMQ stall, settle retries and the sweep.
 
 ## 2. Sparks billing: `tla/Sparks.tla`
@@ -103,6 +108,8 @@ Counterexamples (pre-fix mode):
 - An earlier draft of this model let a run start while a restore held the game. The regression test written for it passed on the old code: Postgres makes the `agent_runs` insert's foreign key check wait for the `FOR UPDATE` lock. The model was corrected (`AgentInsert` waits in both modes) and the test kept as a guard.
 - With stale heartbeats, `LockedOperationsIsolated` and `NoManualWriteDuringRun` can still fail in the fixed code: a live executor whose heartbeat is three minutes behind looks dead to `withGameLock` and the editor. That window closes when the sweep fails the run (its next heartbeat then aborts it). Documented, not checked.
 
+- Since audit3 the share lock in `withGameEditLock` and the update lock in `startRun` wait at most `GAME_LOCK_WAIT_MS` (5 s) and then refuse with 409 `locked`, and editor writes take one of `GAME_EDIT_SLOTS` (5) per-process slots. A refused write or insert is the action not being taken, so `ManualWriteShared` and `AgentInsert` (atomic, disabled while the game is held) still describe the code; no model change was needed.
+
 ## 4. Authorization: `alloy/access.als`, `alloy/checks.als`, `alloy/gen-routes.mjs`
 
 `gen-routes.mjs` walks `app/api/**/route.ts` and writes `alloy/generated/routes.als` (40 routes today) with, per route:
@@ -137,3 +144,11 @@ No counterexample in the current code. Design notes surfaced while modeling (no 
 - The per-game allowed origins are a browser-side control. `Origin: null` (sandboxed iframes) and non-browser clients are always accepted, so the origin list keeps honest sites from embedding a game's services but is not an authentication boundary; play data is scoped by the public key and the signed session token.
 - Install links (`/install/<token>`) are capability URLs shown only to the owner, and they keep working while the game is private (until it is deleted).
 - Server actions (rename, visibility, delete, allowed origins, portal connections) are not in `app/api` and are not covered by the generated route list; they rely on Next.js's built-in Origin check for actions and do their own `requireGameAccessFor(..., "write")` / owner-filtered SQL.
+
+## 5. First-version salvage with a compiled theme: `tla/Salvage.tla`
+
+The runner's last resort when a build turn leaves the game broken (`runner.ts` `finalizeVersion`): try the agent's edits, then put back the compiled (themed) baseline, then the untouched template. `editOk` and `compiledOk` are chosen freely in the initial state (any of them may fail to build); the pristine template always builds (templates are type-checked in CI by `tests/theme-compiler.test.ts` and `tests/templates-real.test.ts`).
+
+Invariants: `SavedVersionBuilds` (the version saved by the ladder builds), `KeepsWorkingEdits` (edits that build are never thrown away), `KeepsWorkingTheme` (a compiled theme that builds is never thrown away for the raw template). Liveness: `AlwaysSaves`.
+
+Counterexample (pre-fix, `Salvage_prefix.cfg`): `SavedVersionBuilds` (3 steps): the edits fail, the compiled theme fails too, and the ladder ended at the compiled baseline and saved it with `force`, so the first version did not build. Real if a theme spec ever renders a `theme.ts` that fails the template's types (the class of bug cdd8c64 fixed for enum casts). Fix: when a compiled baseline exists, the ladder adds a last step that restores the untouched template files and only that step is forced. Regression: `tests/theme-runner.test.ts` "falls back to the untouched template when the compiled theme itself does not build".

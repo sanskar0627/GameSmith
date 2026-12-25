@@ -135,6 +135,26 @@ describe("theme compiler in the runner", () => {
     expect(sandbox.snapshots.length).toBe(1);
   });
 
+  it("falls back to the untouched template when the compiled theme itself does not build", async () => {
+    const verify = vi.fn(async () => {
+      const theme = sandbox.files.get("src/game/theme.ts") ?? "";
+      return theme.includes("Frostfall Dash")
+        ? verifyResult({
+            report: { verdict: "fail", checks: [{ id: "typecheck", label: "Types", state: "fail" }], problems: ["src/game/theme.ts(3,1): error TS2322"] },
+            typecheck: { ok: false, errors: ["src/game/theme.ts(3,1): error TS2322: Type 'string' is not assignable."], durationMs: 1 },
+          })
+        : verifyResult({ telemetry: null });
+    });
+    const second = await approveWith([[...text("t1", "Done."), finish("stop")]], { verify });
+    const theme = sandbox.files.get("src/game/theme.ts")!;
+    expect(theme).not.toContain("Frostfall Dash");
+    expect(theme).toContain('"Rail Rush"');
+    expect(sandbox.snapshots).toEqual(["v1"]);
+    const verdicts = await Promise.all(verify.mock.results.map((r) => r.value as Promise<VerifyResult>));
+    expect(verdicts.at(-1)!.report.verdict).toBe("pass");
+    expect(second.model.doStreamCalls.length).toBeGreaterThan(0);
+  });
+
   it("can be turned off, leaving the template's own theme", async () => {
     await approveWith([[...text("t1", "Ok."), finish("stop")]], { themeCompiler: false });
     expect(sandbox.files.get("src/game/.theme.json")).toBeUndefined();
