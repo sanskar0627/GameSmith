@@ -84,6 +84,12 @@ export function tuneMessage(tunable: Tunable, value: TunableValue): OutboundMess
 
 const fmt = (v: [number, number, number]) => v.map((n) => Number(n.toFixed(2))).join(", ");
 
+export function snapToStep(value: number, step: number | undefined): number {
+  if (!step || !Number.isFinite(step) || step <= 0) return value;
+  const places = step >= 1 ? 0 : Math.min(6, Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
+  return Number((Math.round(value / step) * step).toFixed(places));
+}
+
 export function objectEditsSaveable(object: Pick<SelectedObject, "named" | "name" | "type">): boolean {
   return object.named ?? object.name !== object.type;
 }

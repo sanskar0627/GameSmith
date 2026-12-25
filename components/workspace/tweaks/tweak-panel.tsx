@@ -7,6 +7,7 @@ import { PixelLoader } from "@/components/brand/pixel-loader";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { snapToStep } from "@/lib/tweaks/bridge";
 import type { Tunable, TunableValue } from "@/lib/tweaks/types";
 import { cn } from "@/lib/utils";
 
@@ -290,7 +291,7 @@ function NumberControl({ tunable, value, changed, onChange, onReset }: { tunable
   const commit = () => {
     if (draft === null) return;
     const n = Number(draft);
-    if (draft.trim() !== "" && Number.isFinite(n)) onChange(n);
+    if (draft.trim() !== "" && Number.isFinite(n)) onChange(snapToStep(n, step));
     setDraft(null);
   };
   return (
