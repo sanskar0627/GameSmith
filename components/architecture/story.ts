@@ -94,10 +94,9 @@ export function cameraTarget(board: Board, step: number, width = 0, height = 0):
     }),
     ...s.adds.map((id) => pick([id])),
   ].filter((parts) => parts.length > 0);
-  const room = height - 56;
   for (const parts of candidates) {
     const box = focusBox(parts);
-    if (fitScale(box, width, room, 20) >= READABLE_SCALE) return box;
+    if (frameView(box, width, height).k >= READABLE_SCALE) return box;
   }
   return focusBox(candidates.at(-1) ?? board.nodes);
 }

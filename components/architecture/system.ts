@@ -6,7 +6,7 @@ const nodes: BoardNode[] = [
     shape: "person",
     tone: "grey",
     x: 50,
-    y: 30,
+    y: 120,
     w: 160,
     h: 140,
     title: "You",

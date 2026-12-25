@@ -52,7 +52,7 @@
   --t-blue-tint: #15202a;
   --t-green-hatch: #2f6b3a;
   --t-green-tint: #142219;
-  --t-yellow-hatch: #7a6418;
+  --t-yellow-hatch: #9a7d1c;
   --t-yellow-tint: #24200f;
   --t-violet-hatch: #5a4a99;
   --t-violet-tint: #1d1828;
@@ -142,7 +142,7 @@
 }
 
 .arch-node.is-back {
-  opacity: 0.5;
+  opacity: 0.55;
 }
 
 .arch-node:hover,
@@ -385,6 +385,7 @@
   background: var(--panel);
   border: 1px solid var(--line);
   box-shadow: 0 2px 10px rgb(30 30 30 / 0.08);
+  z-index: 2;
 }
 
 .arch-tabs {
@@ -836,7 +837,6 @@
     border-top: 1px solid var(--line);
     border-radius: 18px 18px 0 0;
     box-shadow: 0 -8px 24px rgb(30 30 30 / 0.08);
-    margin-top: -14px;
     position: relative;
     z-index: 2;
   }

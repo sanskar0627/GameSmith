@@ -116,24 +116,6 @@ export function Architecture({ boards, sketches }: Props) {
     <div ref={root} className={`arch ${full ? "is-full" : ""}`}>
       <h1 className="sr-only">{boards[0].title}</h1>
       <div className="arch-stage">
-        <div ref={box} className="arch-canvas" {...handlers}>
-          <svg className="arch-svg" role="group" aria-label={`${board.tab}: ${whole ? "the whole map" : board.steps[step].title}`}>
-            <Canvas
-              board={board}
-              sketch={sketches[board.id]}
-              visible={visible}
-              added={added}
-              path={path}
-              focus={focus}
-              open={openId}
-              whole={whole}
-              world={world}
-              stepKey={`${board.id}-${step}`}
-              onOpen={open}
-            />
-          </svg>
-        </div>
-
         <div className="arch-tabs" role="tablist" aria-label="Maps">
           {boards.map((b) => (
             <button
@@ -177,6 +159,24 @@ export function Architecture({ boards, sketches }: Props) {
             <span>{full ? "Exit full screen" : "Full screen"}</span>
           </button>
         </div>
+        <div ref={box} className="arch-canvas" {...handlers}>
+          <svg className="arch-svg" role="group" aria-label={`${board.tab}: ${whole ? "the whole map" : board.steps[step].title}`}>
+            <Canvas
+              board={board}
+              sketch={sketches[board.id]}
+              visible={visible}
+              added={added}
+              path={path}
+              focus={focus}
+              open={openId}
+              whole={whole}
+              world={world}
+              stepKey={`${board.id}-${step}`}
+              onOpen={open}
+            />
+          </svg>
+        </div>
+
       </div>
 
       <Panel board={board} step={step} node={node} auto={auto} onGo={(s) => go(s)} onAuto={() => setAuto((a) => !a)} onCloseNode={() => setOpenId(null)} />
