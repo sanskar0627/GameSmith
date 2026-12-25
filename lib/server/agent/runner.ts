@@ -655,10 +655,10 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   };
 
   const originalOf = (template: GameTemplate | null, path: string) => baseline.get(path) ?? (template ? templateOriginal(template, path) : undefined);
-  const restore = async (paths: Iterable<string>) => {
+  const restore = async (paths: Iterable<string>, untouched = false) => {
     const done: string[] = [];
     for (const path of paths) {
-      const original = originalOf(activeTemplate, path);
+      const original = untouched ? (activeTemplate ? templateOriginal(activeTemplate, path) : undefined) : originalOf(activeTemplate, path);
       if (original === undefined) {
         await sandbox.deleteFile(game.id, path).catch(() => null);
         currentFiles.delete(path);
@@ -696,25 +696,28 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
 
     const template = activeTemplate;
     const errorFiles = (errors: string[]) => new Set(errors.map((e) => e.split(":")[0]!).filter((p) => p.startsWith("src/")));
-    const steps: { how: string; paths: () => string[] }[] = [
+    const templatePaths = () => [...new Set([...template.files.map((f) => f.path).filter((p) => p.startsWith("src/")), ...[...touched].filter((p) => p.startsWith("src/") && !templateOriginal(template, p))])];
+    const steps: { how: string; untouched?: boolean; base?: boolean; paths: () => string[] }[] = [
       { how: "restored template modules", paths: () => [...changed].filter((p) => isTemplateOwned(template, p)) },
       { how: "restored broken files", paths: () => [...errorFiles(first.errors)].filter((p) => !p.startsWith("src/kit/")) },
-      { how: "restored the template", paths: () => [...new Set([...template.files.map((f) => f.path).filter((p) => p.startsWith("src/")), ...[...touched].filter((p) => p.startsWith("src/") && !originalOf(template, p))])] },
+      { how: "restored the template", base: true, paths: templatePaths },
+      ...(baseline.size ? [{ how: "restored the untouched template", base: true, untouched: true, paths: () => [...new Set([...templatePaths(), ...baseline.keys()])] }] : []),
     ];
     for (let i = 0; i < steps.length; i++) {
-      const paths = steps[i]!.paths().filter((p) => {
-        const original = originalOf(template, p);
+      const step = steps[i]!;
+      const paths = step.paths().filter((p) => {
+        const original = step.untouched ? templateOriginal(template, p) : originalOf(template, p);
         return original === undefined ? touched.has(p) : currentFiles.get(p) !== original || changed.has(p);
       });
       if (!paths.length) continue;
-      const restored = await restore(paths);
+      const restored = await restore(paths, step.untouched);
       const last = i === steps.length - 1;
-      const attempt = await trySave(last ? "Template base" : "First playable", steps[i]!.how, last);
+      const attempt = await trySave(step.base ? "Template base" : "First playable", step.how, last);
       if (attempt.saved) {
         pushPart({
           type: "notice",
-          text: last
-            ? themeSpec
+          text: step.base
+            ? themeSpec && !step.untouched
               ? "The changes in this turn didn't run, so GameSmith saved the re-themed template without them. Ask again to add the rest."
               : "The changes in this turn didn't run, so GameSmith saved the working template instead. Ask again to re-theme it."
             : `Some edits broke the game, so GameSmith put back ${restored.length === 1 ? restored[0] : `${restored.length} files`} from the template and saved the rest.`,
