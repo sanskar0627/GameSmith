@@ -313,7 +313,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
           console.error("[agent] template copy failed", (error as Error)?.message);
         }
       }
-      pushPart({ type: "plan", plan: result.plan, source: result.source });
+      pushPart({ type: "plan", plan: memory.plan, source: result.source });
       activity({ state: "thinking" });
     }
     const players = await playerInsights(game.id, database).catch(() => null);
