@@ -1,6 +1,6 @@
 import "server-only";
 
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 
 import type { Browser } from "playwright-core";
 
@@ -11,7 +11,36 @@ export function findChrome(configured?: string | null): string | null {
   return null;
 }
 
-const SOFTWARE_GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
+export type ChromeGl = "vulkan" | "swiftshader";
+
+const VULKAN_DRIVER_DIRS = ["/usr/share/vulkan/icd.d", "/etc/vulkan/icd.d"];
+
+function hasLavapipe(): boolean {
+  for (const dir of VULKAN_DRIVER_DIRS) {
+    try {
+      if (readdirSync(dir).some((name) => name.startsWith("lvp_icd"))) return true;
+    } catch {}
+  }
+  return false;
+}
+
+export function chromeGlFromEnv(env: NodeJS.ProcessEnv = process.env, lavapipe: () => boolean = hasLavapipe): ChromeGl {
+  if (env.PLAYTEST_GL === "vulkan" || env.PLAYTEST_GL === "swiftshader") return env.PLAYTEST_GL;
+  return process.platform === "linux" && lavapipe() ? "vulkan" : "swiftshader";
+}
+
+const GL_ARGS: Record<ChromeGl, string[]> = {
+  swiftshader: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+  vulkan: [
+    "--use-angle=vulkan",
+    "--enable-unsafe-swiftshader",
+    "--ignore-gpu-blocklist",
+    "--disable-gpu-compositing",
+    "--disable-gpu-rasterization",
+    "--disable-accelerated-2d-canvas",
+    "--disable-gpu-watchdog",
+  ],
+};
 
 export function chromeSandboxFromEnv(env: NodeJS.ProcessEnv = process.env): ChromeSandbox {
   return env.PLAYTEST_CHROME_SANDBOX === "off" ? "off" : "unless-root";
@@ -21,9 +50,9 @@ export type ChromeSandbox =
   | "unless-root"
   | "off";
 
-export function lockedChromeArgs(allowedHost: string, options: { extra?: string[]; sandbox?: ChromeSandbox; isRoot?: boolean } = {}): string[] {
+export function lockedChromeArgs(allowedHost: string, options: { extra?: string[]; sandbox?: ChromeSandbox; isRoot?: boolean; gl?: ChromeGl } = {}): string[] {
   const args = [
-    ...SOFTWARE_GL,
+    ...GL_ARGS[options.gl ?? chromeGlFromEnv()],
     "--disable-background-networking",
     "--disable-dev-shm-usage",
     "--disable-features=Translate,OptimizationHints,MediaRouter",

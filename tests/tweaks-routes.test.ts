@@ -60,6 +60,8 @@ describe("tweaks routes", () => {
     const topSpeed = body.files[0]!.tunables.find((t) => t.path.join(".") === "T.car.topSpeed.value");
     expect(topSpeed).toMatchObject({ kind: "number", value: 32, min: 10, max: 70, livePath: ["T", "car", "topSpeed"] });
     expect(body.overrides).toEqual({});
+    const statusChecks = manager.calls.filter((c) => c === `GET /v1/sandboxes/${game.id}`);
+    expect(statusChecks.length).toBeLessThanOrEqual(2);
   });
 
   it("saves values into the source and object changes into the overrides file as one version, no agent run", async () => {

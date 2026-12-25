@@ -167,7 +167,22 @@ describe("agent runs", () => {
     await createRun("user_a", game.id, { kind: "prompt", text: "Again" });
     await settled();
     expect(second.calls()).toBe(1);
-    expect(await assistantParts(game.id)).toContainEqual(expect.objectContaining({ type: "notice", text: expect.stringContaining("used up its sparks") }));
+    const paused = (await assistantParts(game.id)).find((p) => p.type === "notice" && p.text.includes("out of sparks"));
+    expect(paused).toMatchObject({
+      retry: "Keep going",
+      links: [
+        { label: "Get sparks", href: "/settings/billing" },
+        { label: "Add your own key", href: "/settings/keys" },
+      ],
+    });
+    expect(paused?.type === "notice" && paused.text).toContain("v1 is saved");
+
+    await db().update(wallets).set({ purchased: 5000 }).where(eq(wallets.userId, "user_a"));
+    const resumed = scriptedModel([[...text("t", "Picked up where I left off."), finish("stop", 100, 10)]]);
+    useModel(resumed.model);
+    await createRun("user_a", game.id, { kind: "prompt", text: "Keep going" });
+    await settled();
+    expect(resumed.calls()).toBe(1);
   });
 
   it("says so when a run hits the step limit without saving", async () => {
@@ -181,7 +196,8 @@ describe("agent runs", () => {
     await createRun("user_a", game.id, { kind: "prompt", text: "Build it" });
     await settled();
     const notices = (await assistantParts(game.id)).filter((p) => p.type === "notice").map((p) => (p.type === "notice" ? p.text : ""));
-    expect(notices).toContain('Paused after 2 steps without a saved version. Say "keep going" and Smith picks up where it left off.');
+    expect(notices).toContain("Paused after 2 steps without a saved version. Keep going and Smith picks up where it left off.");
+    expect((await assistantParts(game.id)).find((p) => p.type === "notice" && p.text.startsWith("Paused"))).toMatchObject({ retry: "Keep going" });
   });
 
   it("keeps building past the step budget on a first build, then saves", async () => {
@@ -215,7 +231,7 @@ describe("agent runs", () => {
     await settled();
     expect(calls()).toBe(3);
     const notices = (await assistantParts(game.id)).filter((p) => p.type === "notice").map((p) => (p.type === "notice" ? p.text : ""));
-    expect(notices).toContain('Paused after 3 steps without a saved version. Say "keep going" and Smith picks up where it left off.');
+    expect(notices).toContain("Paused after 3 steps without a saved version. Keep going and Smith picks up where it left off.");
   });
 
   it("fails the run with a clear, retryable message when the settle write keeps failing", async () => {

@@ -14,7 +14,7 @@ import { addNotes, emptyMemory, noteWrite, refreshFileMap, removeNotes } from "@
 import { analyze, inputsFromControls, keysForControl, type Observation } from "@/lib/server/agent/playtest/analysis";
 import { decodePng, imageDiff, imageStats } from "@/lib/server/agent/playtest/png";
 import { parseTscOutput } from "@/lib/server/agent/playtest/typecheck";
-import { detectGenre, planFromBrief } from "@/lib/server/agent/planner";
+import { detectGenre, normalizeBrief, planFromBrief } from "@/lib/server/agent/planner";
 import { reviewPasses } from "@/lib/server/agent/review";
 import { blendedPrice, canRun, routeModel } from "@/lib/server/agent/router";
 import { effectiveInputTokens, emptyRunUsage, recordUsage } from "@/lib/server/agent/usage";
@@ -465,6 +465,24 @@ describe("planning", () => {
     expect(plan.controls[0]!.action.endsWith("…")).toBe(true);
     expect(plan.mechanics.every((m) => m.length <= 200)).toBe(true);
     expect(planFromBrief({ ...brief, title: "", pitch: "", loop: "", challenge: "", feel: "", controls: [] }).controls).toEqual([{ keys: ["WASD"], action: "Move" }]);
+  });
+
+  it("clips a model's brief to the card's limits before it is shown or stored", () => {
+    const shown = normalizeBrief({
+      ...brief,
+      title: "  ",
+      pitch: "P ".repeat(400),
+      style: 42,
+      controls: [{ keys: ["ArrowLeft", "ArrowRight", "A", "D", "Q", "E"], action: "Steer ".repeat(30) }, { keys: [], action: "Nothing" }, null],
+    });
+    expect(shown.title).toBe("Untitled game");
+    expect(shown.pitch.length).toBeLessThanOrEqual(280);
+    expect(shown.pitch.endsWith("…")).toBe(true);
+    expect(shown.style).toBe("");
+    expect(shown.controls).toHaveLength(1);
+    expect(shown.controls[0]!.keys).toHaveLength(4);
+    expect(shown.controls[0]!.action.length).toBeLessThanOrEqual(60);
+    expect(normalizeBrief(brief)).toEqual(brief);
   });
 
   it("injects only the chosen playbook and style into the context", () => {

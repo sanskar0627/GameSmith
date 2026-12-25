@@ -127,6 +127,27 @@ export async function readGameFile(userId: string, gameId: string, path: string,
   return (await awake(userId, gameId, database)).readFile(gameId, target);
 }
 
+export async function readGameFiles(
+  userId: string,
+  gameId: string,
+  paths: string[],
+  options: { concurrency?: number } = {},
+  database: Executor = db(),
+): Promise<Uint8Array[]> {
+  const targets = paths.map(normalizeFilePath);
+  const c = await awake(userId, gameId, database);
+  const out: Uint8Array[] = new Array(targets.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < targets.length) {
+      const index = next++;
+      out[index] = await c.readFile(gameId, targets[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, options.concurrency ?? 6), targets.length) }, worker));
+  return out;
+}
+
 export async function writeGameFile(
   userId: string,
   gameId: string,

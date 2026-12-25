@@ -16,7 +16,7 @@ import { resolveRunCredentials } from "@/lib/server/ai/access";
 import { extendRun, finishRun, runAllowance, SETTLE_FAILED_MESSAGE, settleRun } from "@/lib/server/billing/runs";
 import { recordRunUsage } from "@/lib/server/billing/usage";
 import { listMessages, toChatMessage } from "@/lib/server/games/queries";
-import type { SandboxClient } from "@/lib/server/sandbox/client";
+import { SandboxError, type SandboxClient } from "@/lib/server/sandbox/client";
 import { assetAvailability } from "@/lib/server/assets/service";
 import { runSandbox } from "@/lib/server/sandbox/service";
 import { playerInsights } from "@/lib/server/play/analytics";
@@ -29,7 +29,7 @@ import { compactSteps, extractiveSummary, mergeSummary, selectHistory, withCache
 import { buildContext } from "./context";
 import { ASK_TOOL, BRIEF_TOOL, stripLeakedToolMarkup, toModelMessages } from "./history";
 import { addNotes, loadMemory, noteDelete, noteWrite, refreshFileMap, removeNotes, saveMemory, type ProjectMemory } from "./memory";
-import { expandBrief } from "./planner";
+import { expandBrief, normalizeBrief } from "./planner";
 import { verifyGame, playtestConfig, type PlaytestConfig, type VerifyResult } from "./playtest";
 import { localKit, syncKit } from "./kit-sync";
 import { ASSETS_DOCS } from "./assets-tool";
@@ -63,6 +63,7 @@ export type RunnerDeps = {
   hardMaxSteps?: number;
   settleDelaysMs?: readonly number[];
   timeoutMs?: number;
+  templateRetryMs?: number;
   heartbeatMs?: number;
   cancelPollMs?: number;
   syncKit?: boolean;
@@ -84,6 +85,10 @@ const MAX_IDLE_STEPS = 18;
 const MAX_AUTOSAVES = 2;
 const AUTOSAVE_RETRY_AFTER_WRITES = 3;
 const VERDICT_RANK = { fail: 0, warn: 1, pass: 2 } as const;
+const OUT_OF_SPARKS_LINKS = [
+  { label: "Get sparks", href: "/settings/billing" },
+  { label: "Add your own key", href: "/settings/keys" },
+];
 const MODEL_SUMMARY_MIN_TOKENS = 1_500;
 const MAX_THEME_ROUNDS = 1;
 let knownAssets: Set<string> | null = null;
@@ -325,8 +330,14 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
       const template = deps.templates === false ? null : selectTemplate(brief, memory.plan);
       if (template && !(listing ?? []).some((f) => f.path === "TEMPLATE.md")) {
         activity({ state: "working", detail: `Starting from the ${template.name.toLowerCase()} template` });
-        try {
-          const written = await applyTemplate(sandbox, game.id, template);
+        {
+          const written = await applyTemplate(sandbox, game.id, template).catch(async (error) => {
+            console.error("[agent] template copy failed, retrying", (error as Error)?.message);
+            await new Promise((resolve) => setTimeout(resolve, deps.templateRetryMs ?? 1000));
+            return applyTemplate(sandbox, game.id, template).catch((retryError) => {
+              throw new TemplateCopyError((retryError as Error)?.message ?? "copy failed");
+            });
+          });
           templateWritten = written;
           for (const path of written) {
             const file = template.files.find((f) => f.path === path);
@@ -360,8 +371,6 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
               console.error("[agent] theme compile failed", (error as Error)?.message);
             }
           }
-        } catch (error) {
-          console.error("[agent] template copy failed", (error as Error)?.message);
         }
       }
       pushPart({ type: "plan", plan: memory.plan, source: result.source });
@@ -389,7 +398,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     clearInterval(heartbeat);
     clearTimeout(timeout);
     console.error("[agent] could not prepare the run", run.id, (error as Error)?.message ?? error);
-    await failEarly(run, deps, database, "The agent couldn't load this game's project. Try again.", messageId);
+    await failEarly(run, deps, database, prepareFailure(error), messageId, "Keep going");
     return;
   }
 
@@ -960,7 +969,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
               activity({ state: "waiting" });
             } else if (part.toolName === BRIEF_TOOL) {
               const brief = (input as { brief?: unknown }).brief;
-              if (brief) pushPart({ type: "brief", brief: brief as Extract<MessagePart, { type: "brief" }>["brief"], status: "proposed" });
+              if (brief) pushPart({ type: "brief", brief: normalizeBrief(brief), status: "proposed" });
               activity({ state: "waiting" });
             }
             break;
@@ -1053,11 +1062,16 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   } else if (errorMessage) {
     pushPart({ type: "error", message: errorMessage.message, action: errorMessage.action });
   } else if (outOfSparks) {
-    pushPart({ type: "notice", text: "Paused: this run used up its sparks. Top up or switch to your own API key to continue." });
+    pushPart({
+      type: "notice",
+      text: `Paused: you're out of sparks for now. ${live ? `v${live} is saved and your` : "Your"} work so far is kept. Get more sparks, add your own API key, or pick a cheaper model, then keep going.`,
+      links: OUT_OF_SPARKS_LINKS,
+      retry: "Keep going",
+    });
   } else if (stuck) {
     pushPart({ type: "notice", text: "Stopped: Smith was going in circles (failed edits or re-reading without changes). Ask again and it will take a fresh look." });
   } else if (stepCount >= tracker.budget.maxSteps && savedVersion() === null) {
-    pushPart({ type: "notice", text: `Paused after ${tracker.budget.maxSteps} steps without a saved version. Say "keep going" and Smith picks up where it left off.` });
+    pushPart({ type: "notice", text: `Paused after ${tracker.budget.maxSteps} steps without a saved version. Keep going and Smith picks up where it left off.`, retry: "Keep going" });
   }
   if (changed.size > 0) {
     pushPart({ type: "notice", text: "Some changes are live in the preview but not saved as a version yet." });
@@ -1084,7 +1098,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         outcome,
         error: errorMessage?.message,
         errorCode: errorMessage?.code,
-        runMode: tracker.metrics.writes > 0 ? runMode : null,
+        runMode: tracker.metrics.writes > 0 || savedVersion() !== null ? runMode : null,
       },
       database,
       deps.settleDelaysMs ? { delaysMs: deps.settleDelaysMs } : {},
@@ -1143,10 +1157,20 @@ async function currentVersion(database: Database, gameId: string): Promise<numbe
   return row?.v ?? 0;
 }
 
-async function failEarly(run: AgentRun, deps: RunnerDeps, database: Database, message: string, messageId = randomUUID()) {
+class TemplateCopyError extends Error {}
+
+export function prepareFailure(error: unknown): string {
+  if (error instanceof TemplateCopyError) return "Smith couldn't copy the starter template into your game. Your files are safe. Try again.";
+  if (error instanceof SandboxError || (error instanceof TypeError && /fetch/i.test(error.message))) {
+    return "The game's sandbox didn't answer, so Smith couldn't start. Try again in a moment.";
+  }
+  return "The agent couldn't load this game's project. Try again.";
+}
+
+async function failEarly(run: AgentRun, deps: RunnerDeps, database: Database, message: string, messageId = randomUUID(), retry?: string) {
   const spec = getModel(run.modelId) ?? modelOrDefault(null);
   await deps.bus.publish(run.id, { type: "start", runId: run.id, messageId, createdAt: new Date().toISOString() });
-  const part: MessagePart = { type: "error", message };
+  const part: MessagePart = { type: "error", message, ...(retry ? { retry } : {}) };
   await deps.bus.publish(run.id, { type: "part", index: 0, part });
   await database.insert(messages).values({ id: messageId, gameId: run.gameId, runId: run.id, role: "assistant", parts: [part] });
   await finishRun({ runId: run.id, spec, usage: { inputTokens: 0, outputTokens: 0 }, outcome: "failed", error: message }, database);

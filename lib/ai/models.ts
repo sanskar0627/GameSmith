@@ -225,6 +225,12 @@ export const MODELS: readonly ModelSpec[] = [
 
 export const DEFAULT_MODEL_ID = "anthropic/claude-sonnet-5-6";
 
+export const LOW_BALANCE_MODEL_IDS: readonly string[] = [
+  "anthropic/claude-haiku-5-5",
+  "openrouter/deepseek/deepseek-v4.1-flash",
+  "openai/gpt-6-luna",
+];
+
 export const MODEL_ALIASES: Readonly<Record<string, string>> = {
   "anthropic/claude-sonnet-5-5": "anthropic/claude-sonnet-5-6",
   "anthropic/claude-opus-5-5": "anthropic/claude-opus-5-6",
@@ -295,15 +301,28 @@ export type RunEstimate = {
   basis: "history" | "default";
 };
 
-export function pickInitialModel(options: ModelOption[], preferred?: string | null): string {
+export function exceedsBalance(option: ModelOption, balance: number | null | undefined, kind: keyof RunEstimates = "firstBuild"): boolean {
+  return option.access.kind === "credits" && typeof balance === "number" && option.estimate[kind].highSparks > balance;
+}
+
+export function cheaperFit(options: ModelOption[], balance: number, kind: keyof RunEstimates = "firstBuild"): ModelOption | null {
+  const usable = options.filter((o) => o.access.kind !== "locked" && !exceedsBalance(o, balance, kind));
+  const preferred = LOW_BALANCE_MODEL_IDS.map((id) => usable.find((o) => o.id === id)).find(Boolean);
+  if (preferred) return preferred;
+  return usable.filter((o) => o.access.kind === "credits").sort((a, b) => a.estimate[kind].highSparks - b.estimate[kind].highSparks)[0] ?? null;
+}
+
+export function pickInitialModel(options: ModelOption[], preferred?: string | null, balance?: number | null): string {
   const canonical = (id: string | null | undefined) => (id ? (getModel(id)?.id ?? id) : id);
   const usable = (id: string | null | undefined) =>
     options.find((o) => o.id === canonical(id) && o.access.kind !== "locked")?.id;
-  return (
-    usable(preferred) ??
-    usable(DEFAULT_MODEL_ID) ??
-    options.find((o) => o.access.kind !== "locked")?.id ??
-    getModel(preferred)?.id ??
-    DEFAULT_MODEL_ID
-  );
+  const chosen = usable(preferred);
+  if (chosen) return chosen;
+  const base = usable(DEFAULT_MODEL_ID) ?? options.find((o) => o.access.kind !== "locked")?.id;
+  const baseOption = options.find((o) => o.id === base);
+  if (typeof balance === "number" && baseOption && exceedsBalance(baseOption, balance)) {
+    const cheaper = cheaperFit(options, balance)?.id ?? LOW_BALANCE_MODEL_IDS.map((id) => usable(id)).find(Boolean);
+    if (cheaper) return cheaper;
+  }
+  return base ?? getModel(preferred)?.id ?? DEFAULT_MODEL_ID;
 }

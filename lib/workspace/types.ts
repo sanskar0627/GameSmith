@@ -68,7 +68,7 @@ export type ErrorPart = {
   retry?: string;
 };
 
-export type NoticePart = { type: "notice"; text: string };
+export type NoticePart = { type: "notice"; text: string; links?: { label: string; href: string }[]; retry?: string };
 
 export type AssetPart = {
   type: "asset";

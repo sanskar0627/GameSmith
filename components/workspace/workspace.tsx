@@ -48,6 +48,7 @@ export type WorkspaceGame = {
 type WorkspaceProps = {
   game: WorkspaceGame;
   models: ModelOption[];
+  balance?: number | null;
   versions: GameVersion[];
   initial: WorkspaceSnapshot;
   autoPrompt?: string;
@@ -85,6 +86,7 @@ function WorkspaceView({
   versions,
   initialPanel,
   models,
+  balance = null,
   agent,
 }: WorkspaceProps & { agent: AgentHandle }) {
   const { messages, build, activity, send, answer, approveBrief, stop } = agent;
@@ -188,7 +190,17 @@ function WorkspaceView({
         crash={crash}
         onSend={send}
         onStop={stop}
-        tools={<ModelPicker options={models} value={modelId} onChange={changeModel} disabled={busy} className="min-w-20 shrink" />}
+        tools={
+          <ModelPicker
+            options={models}
+            value={modelId}
+            onChange={changeModel}
+            disabled={busy}
+            className="min-w-20 shrink"
+            kind={versions.length > 0 || build.status === "ready" ? "edit" : "firstBuild"}
+            balance={balance}
+          />
+        }
       />
     </div>
   );

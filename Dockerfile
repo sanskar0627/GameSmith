@@ -65,6 +65,7 @@ ENV NODE_ENV=production \
     PLAYWRIGHT_BROWSERS_PATH=/opt/playwright \
     PLAYTEST_CHROME_PATH=/opt/chrome/chrome-headless-shell \
     PLAYTEST_CHROME_SANDBOX=off \
+    PLAYTEST_GL=vulkan \
     PLAYTEST_TEMPLATE_DIR=/app/template \
     XDG_CONFIG_HOME=/tmp/.config \
     XDG_CACHE_HOME=/tmp/.cache
@@ -73,6 +74,8 @@ RUN --mount=type=bind,source=package.json,target=/tmp/package.json \
       "sharp@$(node -p "require('/tmp/package.json').dependencies.sharp")" \
       "playwright-core@$(node -p "require('/tmp/package.json').dependencies['playwright-core']")" \
   && node node_modules/playwright-core/cli.js install --with-deps --only-shell chromium \
+  && apt-get update \
+  && apt-get install -y --no-install-recommends mesa-vulkan-drivers \
   && rm -rf /opt/playwright/ffmpeg-* /var/lib/apt/lists/* /var/cache/apt/* \
   && ln -s "$(dirname "$(find /opt/playwright -type f -name chrome-headless-shell)")" /opt/chrome \
   && npm cache clean --force \

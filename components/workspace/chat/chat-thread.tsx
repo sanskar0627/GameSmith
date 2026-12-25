@@ -173,7 +173,7 @@ function AgentMessage({
                 />
               );
             case "notice":
-              return <Notice key={i} part={p} />;
+              return <Notice key={i} part={p} onRetry={p.retry && last && !busy && onRetry ? () => onRetry(p.retry!) : undefined} />;
             case "plan":
               return <PlanBlock key={i} part={p} />;
             case "playtest":

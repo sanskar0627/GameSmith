@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, ChevronRight, CircleDashed, ExternalLink, FilePen, FilePlus, FileSearch, FileX, FolderTree, Gamepad2, ListChecks, TriangleAlert, X } from "lucide-react";
 import { PixelLoader } from "@/components/brand/pixel-loader";
 import { Spark } from "@/components/brand/spark";
@@ -91,7 +92,7 @@ export function ToolLog({ parts }: { parts: ToolPart[] }) {
         )}
         <span className="font-medium">{running ? "Working in the sandbox" : summarize(parts)}</span>
         {(added > 0 || removed > 0) && (
-          <span className="font-mono text-[11px] text-muted-foreground">
+          <span className="font-mono text-caption text-muted-foreground">
             {added > 0 && <span className="text-ember-text">+{added}</span>}
             {added > 0 && removed > 0 && " "}
             {removed > 0 && <span>−{removed}</span>}
@@ -115,7 +116,7 @@ export function ToolLog({ parts }: { parts: ToolPart[] }) {
                 <span className="w-10 shrink-0 text-caption text-muted-foreground">{label}</span>
                 <span className="min-w-0 flex-1 truncate font-mono text-foreground">{p.path}</span>
                 {p.state === "done" && (p.added || p.removed) ? (
-                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                  <span className="shrink-0 font-mono text-caption text-muted-foreground">
                     {p.added ? <span className="text-ember-text">+{p.added}</span> : null}
                     {p.added && p.removed ? " " : null}
                     {p.removed ? <span>−{p.removed}</span> : null}
@@ -174,8 +175,25 @@ export function ErrorBlock({ part, onRetry }: { part: ErrorPart; onRetry?: () =>
   );
 }
 
-export function Notice({ part }: { part: NoticePart }) {
-  return <p className="text-ui text-muted-foreground italic">{part.text}</p>;
+export function Notice({ part, onRetry }: { part: NoticePart; onRetry?: () => void }) {
+  if (!part.links?.length && !onRetry) return <p className="text-ui text-muted-foreground italic">{part.text}</p>;
+  return (
+    <div className="rounded-lg border border-hairline bg-surface/60 px-3.5 py-3">
+      <p className="text-ui text-muted-foreground">{part.text}</p>
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        {onRetry && (
+          <button type="button" onClick={onRetry} className="text-ui font-medium text-ember-text hover:underline">
+            {part.retry}
+          </button>
+        )}
+        {part.links?.map((link) => (
+          <Link key={link.href} href={link.href} className="text-ui font-medium text-ember-text hover:underline">
+            {link.label}
+          </Link>
+        ))}
+      </p>
+    </div>
+  );
 }
 
 export function PlanBlock({ part }: { part: PlanPart }) {
@@ -261,7 +279,7 @@ export function PlaytestBlock({ part }: { part: PlaytestPart }) {
           {part.attempt > 1 && !running ? ` (check ${part.attempt})` : ""}
         </span>
         {!running && part.durationMs ? (
-          <span className="font-mono text-[11px] text-muted-foreground">{(part.durationMs / 1000).toFixed(1)}s</span>
+          <span className="font-mono text-caption text-muted-foreground">{(part.durationMs / 1000).toFixed(1)}s</span>
         ) : null}
         {!running && <ChevronRight className={cn("ml-auto size-3.5 text-muted-foreground transition-transform", open && "rotate-90")} />}
       </button>
