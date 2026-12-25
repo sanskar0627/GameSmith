@@ -11,6 +11,7 @@ const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
 export const selectedObjectSchema = z.object({
   id: z.number().int().nonnegative(),
   name: shortText(120).min(1),
+  named: z.boolean().optional(),
   type: shortText(40),
   count: z.number().int().min(1).max(100_000),
   asset: shortText(160).optional(),
@@ -82,6 +83,16 @@ export function tuneMessage(tunable: Tunable, value: TunableValue): OutboundMess
 }
 
 const fmt = (v: [number, number, number]) => v.map((n) => Number(n.toFixed(2))).join(", ");
+
+export function snapToStep(value: number, step: number | undefined): number {
+  if (!step || !Number.isFinite(step) || step <= 0) return value;
+  const places = step >= 1 ? 0 : Math.min(6, Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
+  return Number((Math.round(value / step) * step).toFixed(places));
+}
+
+export function objectEditsSaveable(object: Pick<SelectedObject, "named" | "name" | "type">): boolean {
+  return object.named ?? object.name !== object.type;
+}
 
 export function describeSelection(object: SelectedObject): string {
   const lines = [`Selected object: "${object.name}" (${object.type}${object.count > 1 ? `, ${object.count} in the scene` : ""})`];

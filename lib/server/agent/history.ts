@@ -40,6 +40,16 @@ function workSummary(parts: MessagePart[]): string | null {
   return `(Files changed in this turn: ${[...new Set(lines)].join(", ")}.)`;
 }
 
+const LEAKED_CALL_BLOCKS = [/<｜DSML｜\s*(?:function_)?calls>[\s\S]*?(?:<\/｜DSML｜\s*(?:function_)?calls>|$)/g, /<｜tool▁calls▁begin｜>[\s\S]*?(?:<｜tool▁calls▁end｜>|$)/g];
+const LEAKED_TAG = /<\/?｜[^>\n]{0,80}>/g;
+
+export function stripLeakedToolMarkup(text: string): string {
+  if (!text.includes("｜")) return text;
+  let out = text;
+  for (const block of LEAKED_CALL_BLOCKS) out = out.replace(block, "");
+  return out.replace(LEAKED_TAG, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export function toModelMessages(thread: ChatMessage[]): ModelMessage[] {
   const out: ModelMessage[] = [];
   thread.forEach((message, index) => {
@@ -53,7 +63,10 @@ export function toModelMessages(thread: ChatMessage[]): ModelMessage[] {
     const repliedLater = thread.slice(index + 1).some((m) => m.role === "user");
 
     for (const part of message.parts) {
-      if (part.type === "text" && part.text.trim()) content.push({ type: "text", text: part.text });
+      if (part.type === "text") {
+        const text = stripLeakedToolMarkup(part.text);
+        if (text.trim()) content.push({ type: "text", text });
+      }
       if (part.type === "checkpoint") content.push({ type: "text", text: `(Saved checkpoint v${part.version}: ${part.label}.)` });
       if (part.type === "asset" && part.state === "done" && part.path) content.push({ type: "text", text: `(Generated ${part.kind} "${part.name}": ${part.path}.)` });
       if (part.type === "plan") content.push({ type: "text", text: `(Build plan saved: ${part.plan.genre} / ${part.plan.style}.)` });

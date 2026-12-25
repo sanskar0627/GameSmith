@@ -27,7 +27,7 @@ import type { AgentActivity, BuildState, BuildStep, ChatMessage, FileTool, Messa
 import type { RunBus } from "./bus";
 import { compactSteps, extractiveSummary, mergeSummary, selectHistory, withCacheBreakpoint } from "./compaction";
 import { buildContext } from "./context";
-import { ASK_TOOL, BRIEF_TOOL, toModelMessages } from "./history";
+import { ASK_TOOL, BRIEF_TOOL, stripLeakedToolMarkup, toModelMessages } from "./history";
 import { addNotes, loadMemory, noteDelete, noteWrite, refreshFileMap, removeNotes, saveMemory, type ProjectMemory } from "./memory";
 import { expandBrief } from "./planner";
 import { verifyGame, playtestConfig, type PlaytestConfig, type VerifyResult } from "./playtest";
@@ -275,6 +275,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let history: ModelMessage[];
   let context: string;
   let freshTemplate: GameTemplate | null = null;
+  let templateWritten: string[] = [];
   let activeTemplate: GameTemplate | null = null;
   const currentFiles = new Map<string, string>();
   try {
@@ -316,6 +317,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         activity({ state: "working", detail: `Starting from the ${template.name.toLowerCase()} template` });
         try {
           const written = await applyTemplate(sandbox, game.id, template);
+          templateWritten = written;
           for (const path of written) {
             const file = template.files.find((f) => f.path === path);
             if (file) memory.fileMap = noteWrite(memory.fileMap, path, file.content);
@@ -327,7 +329,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
           console.error("[agent] template copy failed", (error as Error)?.message);
         }
       }
-      pushPart({ type: "plan", plan: result.plan, source: result.source });
+      pushPart({ type: "plan", plan: memory.plan, source: result.source });
       activity({ state: "thinking" });
     }
     const players = await playerInsights(game.id, database).catch(() => null);
@@ -388,7 +390,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         label: label.trim().slice(0, 60) || `Version ${version}`,
         prompt: run.prompt.slice(0, 2000),
         status: "ready",
-        filesChanged: changed.size,
+        filesChanged: new Set([...templateWritten, ...changed]).size,
         snapshotKey,
       });
       await tx.update(games).set({ currentVersion: version, status: "ready" }).where(eq(games.id, game.id));
@@ -396,6 +398,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     });
     saved = { version, label };
     changed.clear();
+    templateWritten = [];
     tracker.onSaved(auto);
     pushPart({ type: "checkpoint", version, label });
     setBuild({ status: "ready", version });
@@ -849,7 +852,10 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
           case "text-end": {
             const index = textIndex.get(part.id);
             const current = index === undefined ? undefined : parts[index];
-            if (index !== undefined && current?.type === "text") setPart(index, { type: "text", text: current.text.trim() ? current.text : "" });
+            if (index !== undefined && current?.type === "text") {
+              const text = stripLeakedToolMarkup(current.text);
+              setPart(index, { type: "text", text: text.trim() ? text : "" });
+            }
             break;
           }
           case "reasoning-start":

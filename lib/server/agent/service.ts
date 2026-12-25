@@ -4,13 +4,13 @@ import { and, desc, eq, lt } from "drizzle-orm";
 
 import { getModel, modelOrDefault } from "@/lib/ai/models";
 import { db, type Database } from "@/lib/db";
-import { agentRuns, messages, type MessageRow } from "@/lib/db/schema";
+import { agentRuns, games, messages, type MessageRow } from "@/lib/db/schema";
 import { finishRun, startRun } from "@/lib/server/billing/runs";
 import { InsufficientSparksError } from "@/lib/server/billing/wallet";
 import { isUniqueViolation } from "@/lib/db/errors";
 import { isUuid, requireGameAccessFor } from "@/lib/server/games/access";
 import { RUN_STALE_MS } from "@/lib/server/games/lock";
-import { listMessages, toChatMessage } from "@/lib/server/games/queries";
+import { listMessages, TITLE_MAX, titleFromPrompt, toChatMessage } from "@/lib/server/games/queries";
 import { RateLimiter } from "@/lib/server/rate-limit";
 import { sandboxesConfigured } from "@/lib/server/sandbox/service";
 import type { Attachment, ChatMessage, MessagePart } from "@/lib/workspace/types";
@@ -79,6 +79,9 @@ export async function sweepStaleRuns(filter: { gameId?: string } = {}, database:
       database,
     );
     await runBus()
+      .cancel(run.id)
+      .catch(() => {});
+    await runBus()
       .publish(run.id, { type: "done", status: "failed" })
       .catch(() => {});
   }
@@ -126,6 +129,7 @@ export async function createRun(
 
   let prompt = "";
   let editParts: { id: string; parts: MessagePart[] } | null = null;
+  let briefTitle: string | null = null;
   let newUserMessage: { text: string; attachments?: Attachment[] } | null = null;
 
   switch (input.kind) {
@@ -149,6 +153,7 @@ export async function createRun(
       const brief = assistant?.parts.find((p) => p.type === "brief" && p.status === "proposed");
       if (!assistant || !brief || last?.id !== assistant.id) throw new RunInputError("There's no plan waiting for approval.");
       prompt = brief.type === "brief" ? `Build the plan: ${brief.brief.title}` : "Build the plan";
+      if (brief.type === "brief") briefTitle = brief.brief.title.trim().slice(0, TITLE_MAX) || null;
       editParts = {
         id: assistant.id,
         parts: assistant.parts.map((p) => (p.type === "brief" ? { ...p, status: "approved" as const } : p)),
@@ -182,6 +187,10 @@ export async function createRun(
     await database.transaction(async (tx) => {
       await tx.update(agentRuns).set({ prompt: prompt.slice(0, 4000) }).where(eq(agentRuns.id, run.id));
       if (editParts) await tx.update(messages).set({ parts: editParts.parts }).where(eq(messages.id, editParts.id));
+      const autoTitle = titleFromPrompt(textOf(thread.find((m) => m.role === "user")));
+      if (briefTitle && briefTitle !== game.title && game.title === autoTitle) {
+        await tx.update(games).set({ title: briefTitle }).where(and(eq(games.id, game.id), eq(games.title, autoTitle)));
+      }
       if (newUserMessage) {
         const [row] = await tx
           .insert(messages)

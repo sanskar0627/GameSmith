@@ -12,7 +12,7 @@ import {
   type Scene,
 } from "three";
 
-import { makeNoiseTexture } from "../kit";
+import { makeNoiseTexture, named } from "../kit";
 import { CONFIG } from "./config";
 import { buildLayout, indexAt, type TrackLayout } from "./layout";
 import { THEME } from "./theme";
@@ -210,7 +210,7 @@ export class Track {
     }
     const size = Math.max(maxX - minX, maxZ - minZ) + 700;
     const grassTex = makeNoiseTexture(C.grass, 0.16, size / 18, 3);
-    const ground = new Mesh(new PlaneGeometry(size, size), new MeshStandardMaterial({ map: grassTex, roughness: 1, color: "#ffffff" }));
+    const ground = named(new Mesh(new PlaneGeometry(size, size), new MeshStandardMaterial({ map: grassTex, roughness: 1, color: "#ffffff" })), "ground");
     ground.rotation.x = -Math.PI / 2;
     ground.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
     ground.receiveShadow = true;
@@ -222,11 +222,11 @@ export class Track {
       ribbon(L, [{ lateral: -this.wallLateral, y: 0.015 }, { lateral: -half - t.curb, y: 0.015 }], 1 / 10),
       ribbon(L, [{ lateral: half + t.curb, y: 0.015 }, { lateral: this.wallLateral, y: 0.015 }], 1 / 10),
     ]);
-    const shoulderMesh = new Mesh(shoulders, new MeshStandardMaterial({ map: sandTex, roughness: 1 }));
+    const shoulderMesh = named(new Mesh(shoulders, new MeshStandardMaterial({ map: sandTex, roughness: 1 })), "runoff");
     shoulderMesh.receiveShadow = true;
     this.scene.add(shoulderMesh);
 
-    const road = new Mesh(ribbon(L, [{ lateral: -half, y: 0.03 }, { lateral: half, y: 0.03 }], 1 / 14), new MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.88, metalness: 0 }));
+    const road = named(new Mesh(ribbon(L, [{ lateral: -half, y: 0.03 }, { lateral: half, y: 0.03 }], 1 / 14), new MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.88, metalness: 0 })), "road");
     road.receiveShadow = true;
     this.scene.add(road);
 
@@ -234,7 +234,7 @@ export class Track {
       ribbon(L, [{ lateral: -half - t.curb, y: 0.02 }, { lateral: -half - t.curb * 0.35, y: 0.09 }, { lateral: -half, y: 0.05 }], 1 / 4),
       ribbon(L, [{ lateral: half, y: 0.05 }, { lateral: half + t.curb * 0.35, y: 0.09 }, { lateral: half + t.curb, y: 0.02 }], 1 / 4),
     ]);
-    const curbMesh = new Mesh(curbs, new MeshStandardMaterial({ map: stripes(C.curbA, C.curbB, 2), roughness: 0.6 }));
+    const curbMesh = named(new Mesh(curbs, new MeshStandardMaterial({ map: stripes(C.curbA, C.curbB, 2), roughness: 0.6 })), "curbs");
     curbMesh.receiveShadow = true;
     this.scene.add(curbMesh);
 
@@ -246,7 +246,7 @@ export class Track {
       wallUv.setXY(i, wallUv.getY(i), u);
     }
     const wallTex = wallTexture();
-    const wallMesh = new Mesh(walls, new MeshStandardMaterial({ map: wallTex, roughness: 0.55, side: DoubleSide }));
+    const wallMesh = named(new Mesh(walls, new MeshStandardMaterial({ map: wallTex, roughness: 0.55, side: DoubleSide })), "walls");
     this.scene.add(wallMesh);
 
     const startRows: Rows = [{ lateral: -half, y: 0.045 }, { lateral: half, y: 0.045 }];
@@ -262,7 +262,7 @@ export class Track {
     start.computeVertexNormals();
     if (start.getAttribute("normal").getY(0) < 0) start.setIndex([0, 1, 2, 1, 3, 2]);
     start.computeVertexNormals();
-    this.scene.add(new Mesh(start, new MeshStandardMaterial({ map: checkerTexture(), roughness: 0.7 })));
+    this.scene.add(named(new Mesh(start, new MeshStandardMaterial({ map: checkerTexture(), roughness: 0.7 })), "start-line"));
 
     const padGeos: BufferGeometry[] = [];
     for (const pad of this.pads) {
@@ -281,7 +281,7 @@ export class Track {
     if (padGeos.length) {
       const tex = padTexture();
       this.padMaterial = new MeshBasicMaterial({ map: tex, color: C.pad, transparent: true, depthWrite: false, side: DoubleSide });
-      this.scene.add(new Mesh(merge(padGeos), this.padMaterial));
+      this.scene.add(named(new Mesh(merge(padGeos), this.padMaterial), "boost-pads"));
     }
   }
 

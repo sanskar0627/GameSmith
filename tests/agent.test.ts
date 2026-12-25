@@ -15,11 +15,12 @@ import { costMicroUsd, sparksForCost } from "@/lib/billing/pricing";
 import { db } from "@/lib/db";
 import { agentRuns, gameVersions, games, messages, runUsage, sparkLedger, wallets } from "@/lib/db/schema";
 import { MemoryBus } from "@/lib/server/agent/bus";
-import { toModelMessages } from "@/lib/server/agent/history";
+import { stripLeakedToolMarkup, toModelMessages } from "@/lib/server/agent/history";
 import { setAgentRuntimeForTests } from "@/lib/server/agent/queue";
 import { executeRun, type RunnerDeps } from "@/lib/server/agent/runner";
 import { createRun, RunInProgressError, RunInputError, sweepStaleRuns } from "@/lib/server/agent/service";
 import { lineChange } from "@/lib/server/agent/tools";
+import { titleFromPrompt } from "@/lib/server/games/queries";
 import { InsufficientSparksError, getWallet } from "@/lib/server/billing/wallet";
 import { saveProviderKey } from "@/lib/server/keys";
 import { setSandboxClientForTests } from "@/lib/server/sandbox/service";
@@ -276,6 +277,28 @@ describe("agent runs", () => {
     await expect(createRun("user_a", game.id, { kind: "answer", askId: "ask1", value: "Top" })).rejects.toBeInstanceOf(RunInputError);
   });
 
+  it("names the game after the approved brief unless the player renamed it", async () => {
+    const brief = { title: "Neon Rails", pitch: "Run the rails", loop: "Dodge trains", goal: "Go far", challenge: "Faster", controls: [], world: "City", style: "Neon", feel: "Snappy" };
+    const prompt = "An endless runner like Subway Surfers through a neon city at night, dodge trains and grab coins";
+    await createUser("user_a");
+    await getWallet("user_a");
+    const auto = await createGame("user_a", { title: titleFromPrompt(prompt) });
+    const renamed = await createGame("user_a", { title: "My Runner" });
+    for (const game of [auto, renamed]) {
+      await db().insert(messages).values({ gameId: game.id, role: "user", parts: [{ type: "text", text: prompt }] });
+      await db().insert(messages).values({ gameId: game.id, role: "assistant", parts: [{ type: "brief", status: "proposed", brief }] });
+    }
+    useModel(scriptedModel([[...text("t", "Building."), finish("stop")]]).model);
+    await createRun("user_a", auto.id, { kind: "approve" });
+    await settled();
+    useModel(scriptedModel([[...text("t", "Building."), finish("stop")]]).model);
+    await createRun("user_a", renamed.id, { kind: "approve" });
+    await settled();
+    const titles = await db().select({ id: games.id, title: games.title }).from(games);
+    expect(titles.find((g) => g.id === auto.id)?.title).toBe("Neon Rails");
+    expect(titles.find((g) => g.id === renamed.id)?.title).toBe("My Runner");
+  });
+
   it("can be stopped mid-run and keeps the hold it didn't use", async () => {
     const game = await setup();
     const slow = scriptedModel(
@@ -356,10 +379,34 @@ describe("agent runs", () => {
     expect(run).toMatchObject({ status: "failed", sparksCharged: 0 });
     const [w] = await db().select().from(wallets).where(eq(wallets.userId, "user_a"));
     expect(w.granted).toBe(2000);
+    expect(await bus.isCanceled(runId)).toBe(true);
+  });
+
+  it("stops a run that is still working after it was marked failed", async () => {
+    const game = await setup();
+    const steps = Array.from({ length: 40 }, (_, i) => [call(`c${i}`, "write_file", { path: `src/f${i}.ts`, content: "x" }), finish("tool-calls", 100, 10)]);
+    const slow = scriptedModel(steps, { delayMs: 30 });
+    useModel(slow.model, { heartbeatMs: 20, cancelPollMs: 60_000 });
+    const { runId } = await createRun("user_a", game.id, { kind: "prompt", text: "go" });
+    await new Promise((r) => setTimeout(r, 150));
+    await db().update(agentRuns).set({ status: "failed", error: "The agent stopped responding.", settledAt: new Date() }).where(eq(agentRuns.id, runId));
+    await settled();
+    expect(slow.calls()).toBeLessThan(20);
+    const [run] = await db().select().from(agentRuns).where(eq(agentRuns.id, runId));
+    expect(run.status).toBe("failed");
   });
 });
 
 describe("history", () => {
+  it("drops tool-call markup a model leaked into its text", () => {
+    const leaked = 'Fixing the hook.\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name="edit_file">\n<｜DSML｜ parameter name="path" string="true">src/game/hook.ts</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>';
+    expect(stripLeakedToolMarkup(leaked)).toBe("Fixing the hook.");
+    expect(stripLeakedToolMarkup("<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>x<｜tool▁calls▁end｜>Done")).toBe("Done");
+    expect(stripLeakedToolMarkup("Plain text stays, even with a | bar.")).toBe("Plain text stays, even with a | bar.");
+    const thread: ChatMessage[] = [{ id: "a", role: "assistant", createdAt: new Date().toISOString(), parts: [{ type: "text", text: leaked }] }];
+    expect(JSON.stringify(toModelMessages(thread))).not.toContain("DSML");
+  });
+
   const at = new Date(0).toISOString();
   it("replays questions and briefs as tool calls with the player's response", () => {
     const thread: ChatMessage[] = [

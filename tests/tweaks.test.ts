@@ -6,7 +6,7 @@ import { toModelMessages } from "@/lib/server/agent/history";
 import { planFromBrief, withTunablesFile } from "@/lib/server/agent/planner";
 import { mergeOverrides, parseOverrides, tweakLabel } from "@/lib/server/tweaks/service";
 import { applyTunableEdits, inferRange, locateName, parseTunables, TunableError } from "@/lib/server/tweaks/tunables";
-import { describeSelection, MAX_BRIDGE_MESSAGE_CHARS, readBridgeMessage } from "@/lib/tweaks/bridge";
+import { describeSelection, objectEditsSaveable, snapToStep, MAX_BRIDGE_MESSAGE_CHARS, readBridgeMessage } from "@/lib/tweaks/bridge";
 import type { SelectedObject } from "@/lib/tweaks/types";
 
 const runner = (file: string) => readFileSync(`sandbox/template/files/templates/runner/src/game/${file}`, "utf8");
@@ -202,6 +202,22 @@ describe("bridge message validation", () => {
     const cyclic: Record<string, unknown> = { type: "gamesmith:bridge", inspect: true };
     cyclic.self = cyclic;
     expect(readBridgeMessage(event(cyclic), frame, null)).toBeNull();
+  });
+
+  it("snaps typed numbers to the setting's step", () => {
+    expect(snapToStep(5.5, 1)).toBe(6);
+    expect(snapToStep(9.3, 1)).toBe(9);
+    expect(snapToStep(0.123, 0.01)).toBe(0.12);
+    expect(snapToStep(1.25, 0.5)).toBe(1.5);
+    expect(snapToStep(7, undefined)).toBe(7);
+  });
+
+  it("only offers saveable edits on objects the code names", () => {
+    expect(objectEditsSaveable(object)).toBe(true);
+    expect(objectEditsSaveable({ ...object, name: "Mesh", type: "Mesh" })).toBe(false);
+    expect(objectEditsSaveable({ ...object, named: false, name: "Group", type: "Group" })).toBe(false);
+    expect(objectEditsSaveable({ ...object, named: true, name: "Mesh", type: "Mesh" })).toBe(true);
+    expect(readBridgeMessage(event({ type: "gamesmith:select", object: { ...object, named: false } }), frame, null)).toMatchObject({ object: { named: false } });
   });
 
   it("describes a selection for Smith", () => {

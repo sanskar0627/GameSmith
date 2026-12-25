@@ -37,26 +37,36 @@ export function detectStyle(text: string) {
   return loose;
 }
 
+function clip(text: unknown, max: number): string {
+  const value = typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
+  if (value.length <= max) return value;
+  const cut = value.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, "")}…`;
+}
+
 export function planFromBrief(brief: GameBrief): GamePlan {
   const text = [brief.title, brief.pitch, brief.loop, brief.goal, brief.challenge, brief.world, brief.style, brief.feel].join(" \n");
   const genre = detectGenre(text);
   const style = detectStyle(brief.style) ?? detectStyle(text);
-  const controls = brief.controls.length
-    ? brief.controls.map((c) => ({ keys: c.keys.slice(0, 6), action: c.action }))
-    : [{ keys: ["WASD"], action: "Move" }];
+  const controls = (Array.isArray(brief.controls) ? brief.controls : [])
+    .map((c) => ({ keys: (Array.isArray(c?.keys) ? c.keys : []).map((k) => clip(k, 24)).filter(Boolean).slice(0, 6), action: clip(c?.action, 60) }))
+    .filter((c) => c.keys.length > 0 && c.action)
+    .slice(0, 10);
+  const mechanics = [...(genre?.mechanics.slice(0, 3) ?? []), clip(brief.challenge, 200)].filter(Boolean).slice(0, 12);
   return planSchema.parse({
     genre: genre?.id ?? "custom",
     style: style?.id ?? "custom",
-    title: brief.title,
-    hook: (brief.challenge || brief.feel || brief.pitch).slice(0, 240),
-    coreLoop: brief.loop || genre?.loop || brief.pitch,
-    mechanics: [...(genre?.mechanics.slice(0, 3) ?? []), brief.challenge].filter(Boolean).slice(0, 12),
-    controls,
+    title: clip(brief.title, 60) || "Untitled game",
+    hook: clip(brief.challenge || brief.feel || brief.pitch, 240) || "A small game with one clear twist",
+    coreLoop: clip(brief.loop || genre?.loop || brief.pitch, 400) || "Play, improve, try again",
+    mechanics: mechanics.length ? mechanics : ["Simple controls with one clear goal"],
+    controls: controls.length ? controls : [{ keys: ["WASD"], action: "Move" }],
     camera: genre?.camera ?? "Follow camera that keeps the player and what's ahead in view.",
     physics: genre?.physics ?? "Simple overlap tests from the kit.",
-    artDirection: `${style?.name ?? "Custom"}: ${brief.style}. ${brief.world}`.slice(0, 400),
+    artDirection: clip(`${style?.name ?? "Custom"}: ${brief.style}. ${brief.world}`, 400),
     audio: "Kit sfx for every action; a Sequencer loop if music fits.",
-    winLose: brief.goal || "Win by reaching the goal; lose on running out of health or time.",
+    winLose: clip(brief.goal, 240) || "Win by reaching the goal; lose on running out of health or time.",
     files: (genre?.modules ?? ["src/game/world.ts (level)", "src/game/player.ts", "src/game/hud.ts", "src/main.ts"]).map((m) => {
       const [path, ...rest] = m.split(" ");
       return { path: path!, purpose: rest.join(" ").replace(/^\(|\)$/g, "") || "Game module" };

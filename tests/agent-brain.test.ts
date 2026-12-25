@@ -445,6 +445,28 @@ describe("planning", () => {
     expect(detectGenre("something odd")).toBeUndefined();
   });
 
+  it("still plans when a model's brief runs past the field limits", () => {
+    const long = "Runaway sleds close in fast and low, log walls block one or two lanes, and icicle beams overhead force a slide, all at a speed that keeps rising until the spawn gaps tighten and the sleds come in packs of three.";
+    const plan = planFromBrief({
+      ...brief,
+      title: "T".repeat(90),
+      challenge: long,
+      goal: "",
+      controls: [
+        { keys: ["R", "Esc"], action: "Restart / pause. M mutes. Touch: tap a side to swap lanes, swipe up to hop, swipe down to slide" },
+        { keys: [""], action: "Nothing" },
+        { keys: ["Q"], action: "" },
+      ],
+    });
+    expect(planSchema.safeParse(plan).success).toBe(true);
+    expect(plan.title.length).toBeLessThanOrEqual(60);
+    expect(plan.controls).toHaveLength(1);
+    expect(plan.controls[0]!.action.length).toBeLessThanOrEqual(60);
+    expect(plan.controls[0]!.action.endsWith("…")).toBe(true);
+    expect(plan.mechanics.every((m) => m.length <= 200)).toBe(true);
+    expect(planFromBrief({ ...brief, title: "", pitch: "", loop: "", challenge: "", feel: "", controls: [] }).controls).toEqual([{ keys: ["WASD"], action: "Move" }]);
+  });
+
   it("injects only the chosen playbook and style into the context", () => {
     const memory = { ...emptyMemory(), plan: planFromBrief(brief), notes: { decisions: ["Night only"], issues: [], preferences: ["Hard mode"] } };
     const ctx = buildContext({ title: "Neon Drift", pitch: "x", memory, version: 2 });
