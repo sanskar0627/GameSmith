@@ -57,8 +57,10 @@ export const looseThemeSpecSchema = z
     hero: z.string(),
     heroModel: z.string(),
     rival: z.string(),
-    words: z.record(z.string(), z.unknown()),
-    props: z.array(z.unknown()),
+    words: z
+      .object({ coin: z.string(), chaser: z.string(), board: z.string(), boost: z.string(), star: z.string(), goal: z.string(), level: z.string() })
+      .partial(),
+    props: z.array(z.string()),
     music: z.string(),
     hud: z.string(),
     hook: z.string(),

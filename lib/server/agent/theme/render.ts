@@ -385,7 +385,7 @@ export function kartTheme(spec: ThemeSpec, defaults: Json): Json {
   const d = defaults as Record<string, Json>;
   const racerColors = [accent, primary, mix(primary, "#ffffff", 0.45), mix(accent, "#ff4d5e", 0.55), mix(primary, "#7dff7a", 0.5), mix(accent, "#5ad1ff", 0.5), mix(primary, "#ff9ad8", 0.5)];
   const player = d.player as Json;
-  const rivals = (d.rivals as Json[]).map((rival, i) => ({ id: rival.id, name: rival.name, model: k.karts[(i + 1) % k.karts.length], color: racerColors[(i + 1) % racerColors.length] }));
+  const rivals = (d.rivals as unknown as Json[]).map((rival, i) => ({ id: rival.id, name: rival.name, model: k.karts[(i + 1) % k.karts.length], color: racerColors[(i + 1) % racerColors.length] }));
   const thick = Math.min(1, look.fog.thick + (spec.weather === "snow" || spec.weather === "rain" ? 0.15 : 0));
   return {
     ...defaults,
@@ -400,6 +400,8 @@ export function kartTheme(spec: ThemeSpec, defaults: Json): Json {
         accent,
         onAccent: onAccent(accent),
         panel: `linear-gradient(180deg, ${rgba(mix(primary, "#0a1030", 0.7), 0.94)}, ${rgba(mix(primary, "#050818", 0.85), 0.94)})`,
+        color: "#ffffff",
+        muted: "rgba(255,255,255,.72)",
         stroke: `4px ${mix(primary, "#000000", 0.8)}`,
       },
       logo: [mix(accent, "#ffffff", 0.78), accent, scale(accent, 0.72)],
@@ -426,12 +428,12 @@ export function kartTheme(spec: ThemeSpec, defaults: Json): Json {
     light: {
       hemiSky: mix(look.light.hemiSky, "#ffffff", night ? 0.3 : 0),
       hemiGround: look.light.hemiGround,
-      hemi: night ? 1.0 : look.time === "dusk" ? 0.9 : 0.75,
+      hemi: night ? 1.4 : look.time === "dusk" ? 1.05 : 0.75,
       sun: look.light.sun,
-      sunIntensity: night ? 1.4 : look.time === "dusk" ? 1.9 : 2.3,
+      sunIntensity: night ? 1.9 : look.time === "dusk" ? 2.1 : 2.3,
     },
     grade: look.grade,
-    gradeTweaks: { exposure: night ? 1.05 : 0.95, warmth: look.warmth, contrast: 1.1, saturation: look.saturation },
+    gradeTweaks: { exposure: night ? 1.15 : look.time === "dusk" ? 1.02 : 0.95, warmth: look.warmth, contrast: 1.08, saturation: look.saturation },
     bloom: { strength: look.bloom, radius: 0.45, threshold: look.bloom > 0.6 ? 0.78 : 0.9 },
     vignette: night ? 0.36 : 0.28,
     weather: { kind: spec.weather, density: spec.weather === "none" ? 0 : spec.weatherDensity, colors: weatherColors(kit, spec.weather, spec) },
@@ -510,9 +512,9 @@ function platformerLook(spec: ThemeSpec, time: TimeOfDay, variant: number): Json
       stars: look.sky.stars,
     },
     fog: { color: look.fog.color, ...fogRange(thick, 45, 160, 18, 55) },
-    light: { hemiSky: mix(look.light.hemiSky, "#ffffff", night ? 0.3 : 0), hemiGround: look.light.hemiGround, hemi: night ? 1.05 : 0.85, sun: look.light.sun, sunIntensity: night ? 1.6 : 2.3 },
+    light: { hemiSky: mix(look.light.hemiSky, "#ffffff", night ? 0.3 : 0), hemiGround: look.light.hemiGround, hemi: night ? 1.35 : look.time === "dusk" ? 1.0 : 0.85, sun: look.light.sun, sunIntensity: night ? 1.9 : 2.3 },
     grade: look.grade,
-    gradeTweaks: { exposure: night ? 1.05 : 0.95, warmth: look.warmth, saturation: look.saturation },
+    gradeTweaks: { exposure: night ? 1.12 : look.time === "dusk" ? 1.0 : 0.95, warmth: look.warmth, saturation: look.saturation },
     weather: { kind: spec.weather, density: spec.weather === "none" ? 0 : spec.weatherDensity, colors: weatherColors(kit, spec.weather, spec) },
     top: look.platform.top,
     side: look.platform.side,
@@ -550,7 +552,7 @@ export function platformerTheme(spec: ThemeSpec, defaults: Json): Json {
       ...(d.ui as Json),
       theme: spec.hud,
       overrides: dark
-        ? { accent, onAccent: onAccent(accent), panel: `linear-gradient(180deg, ${rgba(mix(primary, "#0a1030", 0.7), 0.94)}, ${rgba(mix(primary, "#050818", 0.85), 0.94)})` }
+        ? { accent, onAccent: onAccent(accent), panel: `linear-gradient(180deg, ${rgba(mix(primary, "#0a1030", 0.7), 0.94)}, ${rgba(mix(primary, "#050818", 0.85), 0.94)})`, color: "#ffffff", muted: "rgba(255,255,255,.72)" }
         : { accent, onAccent: onAccent(accent), panel: `linear-gradient(180deg, #fffaf2, ${mix(accent, "#fff3e6", 0.82)})`, color: mix(primary, "#2a1a10", 0.7), muted: rgba(mix(primary, "#2a1a10", 0.7), 0.7), border: "3px solid #ffffff" },
       logo: [mix(accent, "#ffffff", 0.78), accent, scale(accent, 0.72)],
       logoStroke: mix(primary, "#000000", 0.75),

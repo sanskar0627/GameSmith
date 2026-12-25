@@ -249,24 +249,38 @@ export class LevelWorld {
       maxZ = Math.max(maxZ, p.at[2] + p.size[1] / 2);
     }
     const spots: Map<string, V3[]> = new Map(look.backdrop.map((id) => [id, []]));
-    const count = 34;
-    for (let k = 0; k < count; k++) {
-      const side = k % 2 ? 1 : -1;
-      const x = minX - 20 + ((k + rand()) / count) * (maxX - minX + 40);
-      const z = side > 0 ? maxZ + 16 + rand() * 40 : minZ - 16 - rand() * 40;
+    const clearance = 18 + look.backdropHeight * 0.55;
+    const far = (x: number, z: number) =>
+      L.platforms.every((p) => {
+        const dx = Math.max(0, Math.abs(x - p.at[0]) - p.size[0] / 2);
+        const dz = Math.max(0, Math.abs(z - p.at[2]) - p.size[1] / 2);
+        return Math.hypot(dx, dz) >= clearance;
+      });
+    const width = maxX - minX + clearance * 2 + 40;
+    const depth = maxZ - minZ + clearance * 2 + 40;
+    let placed = 0;
+    for (let tries = 0; tries < 400 && placed < 36; tries++) {
+      const t = rand();
+      const edge = rand();
+      let x: number;
+      let z: number;
+      if (edge < 0.7) {
+        x = minX - clearance - 20 + t * width;
+        z = rand() < 0.75 ? minZ - clearance - rand() * 30 : maxZ + clearance + rand() * 30;
+      } else {
+        z = minZ - clearance - 20 + t * depth;
+        x = rand() < 0.5 ? minX - clearance - rand() * 30 : maxX + clearance + rand() * 30;
+      }
+      if (!far(x, z)) continue;
       const id = look.backdrop[Math.floor(rand() * look.backdrop.length)]!;
       spots.get(id)!.push([x, WATER_Y, z]);
-    }
-    for (let k = 0; k < 6; k++) {
-      const id = look.backdrop[Math.floor(rand() * look.backdrop.length)]!;
-      spots.get(id)!.push([maxX + 22 + rand() * 30, WATER_Y, (rand() - 0.5) * (maxZ - minZ + 60)]);
-      spots.get(id)!.push([minX - 22 - rand() * 30, WATER_Y, (rand() - 0.5) * (maxZ - minZ + 60)]);
+      placed++;
     }
     await Promise.all(
       [...spots.entries()].filter(([, list]) => list.length).map(async ([id, list]) => {
         const model = await safeModel(id, { height: look.backdropHeight });
         const props = new Props(this.root, model, list.length, { tint: look.backdropTint });
-        for (const [x, y, z] of list) props.place(props.take(), x, y, z, rand() * Math.PI * 2, 0.6 + rand() * 0.8);
+        for (const [x, y, z] of list) props.place(props.take(), x, y, z, rand() * Math.PI * 2, 0.7 + rand() * 0.6);
         props.commit();
       }),
     );

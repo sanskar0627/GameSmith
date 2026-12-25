@@ -7,7 +7,7 @@ import { findChrome } from "@/lib/server/chrome";
 import type { SandboxClient } from "@/lib/server/sandbox/client";
 import type { GamePlan } from "@/lib/workspace/plan";
 
-import { analyze, inputsFromControls, type Observation, type PlaytestReport } from "./analysis";
+import { analyze, inputsFromControls, type Observation, type PlaytestReport, type TelemetrySnapshot } from "./analysis";
 import { playInBrowser } from "./browser";
 import { typecheckGame, type TypecheckResult } from "./typecheck";
 
@@ -34,6 +34,7 @@ export type VerifyResult = {
   typecheck: TypecheckResult;
   thumbnail: string | null;
   screenshots: { started: Buffer | null; input: Buffer | null };
+  telemetry?: TelemetrySnapshot;
   browserSkipped?: string;
   durationMs: number;
 };
@@ -102,6 +103,7 @@ export async function verifyGame(input: {
     typecheck,
     thumbnail: browser?.thumbnail ?? null,
     screenshots: browser?.screenshots ?? { started: null, input: null },
+    telemetry: browser?.observation.after ?? browser?.observation.before ?? null,
     browserSkipped,
     durationMs: Date.now() - started,
   };
