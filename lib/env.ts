@@ -51,6 +51,7 @@ const schema = z.object({
   BLENDER_WORKER_TOKEN: optionalSecret,
   PLAYTEST_CHROME_PATH: optionalSecret,
   PLAYTEST_CHROME_SANDBOX: z.enum(["off", "auto"]).optional(),
+  PLAYTEST_GL: z.enum(["vulkan", "swiftshader"]).optional(),
   BUTLER_PATH: optionalSecret,
   AGENT_QUEUE: z.enum(["redis", "inline"]),
   REDIS_URL: z
@@ -103,7 +104,7 @@ export function serverEnv(): ServerEnv {
   }
   if (!input.REDIS_URL) delete input.REDIS_URL;
   if (!input.REDIS_KEY_PREFIX) delete input.REDIS_KEY_PREFIX;
-  for (const name of ["SANDBOX_MANAGER_URL", "SANDBOX_PREVIEW_ORIGIN", "NEXT_PUBLIC_APP_URL", "PUBLISH_STORAGE_DIR", "PUBLISH_CONTENT_ORIGIN", "ANDROID_BUILDER_URL", "BLENDER_WORKER_URL", "PLAYTEST_CHROME_SANDBOX"]) {
+  for (const name of ["SANDBOX_MANAGER_URL", "SANDBOX_PREVIEW_ORIGIN", "NEXT_PUBLIC_APP_URL", "PUBLISH_STORAGE_DIR", "PUBLISH_CONTENT_ORIGIN", "ANDROID_BUILDER_URL", "BLENDER_WORKER_URL", "PLAYTEST_CHROME_SANDBOX", "PLAYTEST_GL"]) {
     if (!input[name]) delete input[name];
   }
 

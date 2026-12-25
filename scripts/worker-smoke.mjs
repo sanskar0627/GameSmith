@@ -22,10 +22,14 @@ for (const pkg of ["three", "@types/three", "vite"]) {
 }
 console.log(`tsc ${execFileSync(process.execPath, [tsc, "--version"]).toString().trim()}`);
 
+const glArgs =
+  process.env.PLAYTEST_GL === "vulkan"
+    ? ["--use-angle=vulkan", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-gpu-compositing", "--disable-gpu-rasterization"]
+    : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
 const browser = await chromium.launch({
   executablePath: chromePath,
   headless: true,
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-dev-shm-usage", "--no-sandbox"],
+  args: [...glArgs, "--disable-dev-shm-usage", "--no-sandbox"],
   timeout: 60_000,
 });
 try {
@@ -37,6 +41,7 @@ try {
     return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
   });
   if (!renderer) fail("Chrome has no WebGL2");
+  if (process.env.PLAYTEST_GL === "vulkan" && !/llvmpipe/i.test(renderer)) fail(`PLAYTEST_GL=vulkan but WebGL runs on ${renderer}, not lavapipe`);
   console.log(`chrome ${browser.version()} webgl ${renderer}`);
 } finally {
   await browser.close();
