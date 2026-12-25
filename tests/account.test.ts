@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const clerk = vi.hoisted(() => ({
   userId: null as string | null,
@@ -22,13 +22,25 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
 import { db } from "@/lib/db";
-import { customModels, games, providerKeys, runUsage, users } from "@/lib/db/schema";
+import { customModels, games, providerKeys, runUsage, subscriptions, users } from "@/lib/db/schema";
 import { deleteAccountAction } from "@/lib/server/account-actions";
+import { setRevokeSubscriptionForTests } from "@/lib/server/account-cleanup";
+import { LocalDiskStorage, setBuildStorageForTests } from "@/lib/server/games/storage";
+import { SandboxClient } from "@/lib/server/sandbox/client";
+import { setSandboxClientForTests } from "@/lib/server/sandbox/service";
 import { handleClerkEvent } from "@/lib/server/webhooks/clerk";
 import { ensureUser, softDeleteUser } from "@/lib/server/users";
 
+import { fakeManager, type FakeManager } from "./support/fake-manager";
 import { createGame, createUser } from "./support/factories";
+
+let manager: FakeManager;
+const revoked: string[] = [];
 
 async function seedAccount(id: string) {
   await createUser(id);
@@ -70,7 +82,23 @@ async function expectOffline(id: string) {
 beforeEach(() => {
   clerk.deleteUser.mockClear();
   clerk.deleteUser.mockImplementation(async (id: string) => ({ id }));
+  manager = fakeManager();
+  setSandboxClientForTests(new SandboxClient("http://manager:4100", "manager-token", manager.fetchImpl));
+  setBuildStorageForTests(new LocalDiskStorage(mkdtempSync(path.join(tmpdir(), "account-"))));
+  revoked.length = 0;
+  setRevokeSubscriptionForTests(async (id) => void revoked.push(id));
 });
+
+afterEach(() => {
+  setSandboxClientForTests(null);
+  setBuildStorageForTests(null);
+  setRevokeSubscriptionForTests(null);
+});
+
+async function expectPurged(id: string, gameIds: string[]) {
+  expect(await db().select().from(games).where(eq(games.ownerId, id))).toHaveLength(0);
+  expect([...manager.state.destroyed].sort()).toEqual([...gameIds].sort());
+}
 
 describe("softDeleteUser (Clerk user.deleted webhook)", () => {
   it("takes every game offline, removes keys and custom models, and can run twice", async () => {
@@ -117,13 +145,48 @@ describe("deleteAccountAction", () => {
     expect(clerk.deleteUser).not.toHaveBeenCalled();
   });
 
-  it("deletes the Clerk user first, then takes the data offline", async () => {
+  it("cancels the subscription, deletes the Clerk user, then removes the data, games and sandboxes", async () => {
     clerk.userId = "user_a";
-    await seedAccount("user_a");
+    const { game, binned } = await seedAccount("user_a");
+    await db().insert(subscriptions).values({ id: "sub_a", userId: "user_a", plan: "forge", status: "active" });
     expect(await deleteAccountAction(" Delete My Account ")).toEqual({ ok: true });
+    expect(revoked).toEqual(["sub_a"]);
+    const [sub] = await db().select().from(subscriptions).where(eq(subscriptions.id, "sub_a"));
+    expect(sub.status).toBe("canceled");
     expect(clerk.deleteUser).toHaveBeenCalledWith("user_a");
     await expectOffline("user_a");
+    await expectPurged("user_a", [game.id, binned.id]);
+    expect(await db().select().from(runUsage).where(eq(runUsage.userId, "user_a"))).toHaveLength(1);
     await expect(ensureUser()).rejects.toThrow("REDIRECT:/");
+  });
+
+  it("deletes nothing when the subscription can't be canceled", async () => {
+    clerk.userId = "user_d";
+    await seedAccount("user_d");
+    await db().insert(subscriptions).values({ id: "sub_d", userId: "user_d", plan: "forge", status: "active" });
+    setRevokeSubscriptionForTests(async () => {
+      throw new Error("polar down");
+    });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await deleteAccountAction("delete my account");
+    error.mockRestore();
+    expect(result).toEqual({ ok: false, error: expect.stringMatching(/subscription/) });
+    expect(clerk.deleteUser).not.toHaveBeenCalled();
+    const [user] = await db().select().from(users).where(eq(users.id, "user_d"));
+    expect(user.deletedAt).toBeNull();
+    expect(await db().select().from(games).where(eq(games.ownerId, "user_d"))).toHaveLength(2);
+    expect(manager.state.destroyed).toEqual([]);
+  });
+
+  it("leaves games for housekeeping when a sandbox can't be destroyed yet", async () => {
+    clerk.userId = "user_e";
+    await seedAccount("user_e");
+    manager.state.destroyError = "manager down";
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await deleteAccountAction("delete my account")).toEqual({ ok: true });
+    error.mockRestore();
+    await expectOffline("user_e");
+    expect(await db().select().from(games).where(eq(games.ownerId, "user_e"))).toHaveLength(2);
   });
 
   it("removes nothing when Clerk refuses", async () => {
