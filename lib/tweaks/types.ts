@@ -36,6 +36,7 @@ export const OVERRIDES_FILE = "src/gamesmith-overrides.json";
 export type SelectedObject = {
   id: number;
   name: string;
+  named?: boolean;
   type: string;
   count: number;
   asset?: string;

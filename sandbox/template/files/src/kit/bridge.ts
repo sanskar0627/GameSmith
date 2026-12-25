@@ -179,11 +179,11 @@ function pick(clientX: number, clientY: number): Object3D | null {
 }
 
 function sameKind(object: Object3D): Object3D[] {
-  const key = typeof object.userData.gsName === "string" ? object.userData.gsName : null;
+  const key = objectKey(object);
   if (!key || !target) return [object];
   const out: Object3D[] = [];
   target.scene.traverse((o) => {
-    if (o.userData.gsName === key && o.visible) out.push(o);
+    if (objectKey(o) === key && o.visible && !o.userData.gsHelper) out.push(o);
   });
   return out.length ? out : [object];
 }
@@ -205,6 +205,7 @@ function describe(object: Object3D) {
   return {
     id: object.id,
     name: objectKey(object) ?? kindOf(object),
+    named: objectKey(object) !== null,
     type: kindOf(object),
     count: sameKind(object).length,
     asset: typeof object.userData.gsAsset === "string" ? object.userData.gsAsset : undefined,

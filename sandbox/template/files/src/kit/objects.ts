@@ -124,22 +124,23 @@ function applyOverride(object: Object3D, override: ObjectOverride, first: boolea
   }
 }
 
-export function trackOverrides(scene: Scene): () => void {
-  const names = Object.keys(overrides);
+export function trackOverrides(scene: Scene, table: Record<string, ObjectOverride> = overrides): () => void {
+  const names = Object.keys(table);
   if (names.length === 0) return () => {};
   const seen = new WeakSet<Object3D>();
   const copied = new Set<string>();
   const tinted = new Set<Object3D>();
   const scan = () => {
     for (const o of tinted) {
-      const color = overrides[o.userData.gsName as string]?.color;
+      const key = objectKey(o);
+      const color = key ? table[key]?.color : undefined;
       if (!o.parent) tinted.delete(o);
       else if (color && needsTint(o, color)) recolorObject(o, color);
     }
     scene.traverse((o) => {
       if (seen.has(o) || o.userData.gsCopy) return;
-      const key = typeof o.userData.gsName === "string" ? o.userData.gsName : null;
-      const override = key ? overrides[key] : undefined;
+      const key = objectKey(o);
+      const override = key ? table[key] : undefined;
       if (!key || !override) return;
       seen.add(o);
       if (override.color) tinted.add(o);

@@ -5,6 +5,7 @@ import { ArrowUp, Copy, EyeOff, Maximize2, Minimize2, X } from "lucide-react";
 
 import { Spark } from "@/components/brand/spark";
 import { Button } from "@/components/ui/button";
+import { objectEditsSaveable } from "@/lib/tweaks/bridge";
 import type { SelectedObject } from "@/lib/tweaks/types";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,7 @@ export function InspectCard({
 }) {
   const [question, setQuestion] = useState("");
   const instanced = object.type === "Instanced mesh";
+  const unsaveable = !objectEditsSaveable(object);
   const ask = () => {
     const text = question.trim();
     if (!text || busy) return;
@@ -84,15 +86,16 @@ export function InspectCard({
         )}
       </dl>
       <div className="mt-3 grid grid-cols-5 gap-1">
-        <CardAction label="Bigger" disabled={instanced} onClick={() => onScale(1.15)}>
+        <CardAction label="Bigger" disabled={instanced || unsaveable} onClick={() => onScale(1.15)}>
           <Maximize2 />
         </CardAction>
-        <CardAction label="Smaller" disabled={instanced} onClick={() => onScale(1 / 1.15)}>
+        <CardAction label="Smaller" disabled={instanced || unsaveable} onClick={() => onScale(1 / 1.15)}>
           <Minimize2 />
         </CardAction>
         <label
           title="Recolor"
-          className="relative flex h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-md text-[11px] text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-within:ring-1 focus-within:ring-ember"
+          aria-disabled={unsaveable || undefined}
+          className="relative flex h-12 aria-disabled:pointer-events-none aria-disabled:opacity-35 cursor-pointer flex-col items-center justify-center gap-1 rounded-md text-[11px] text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-within:ring-1 focus-within:ring-ember"
         >
           <span className="size-4 rounded-[4px] ring-1 ring-border" style={{ background: object.color ?? "#e4663a" }} />
           Color
@@ -100,18 +103,21 @@ export function InspectCard({
             type="color"
             aria-label="Recolor"
             defaultValue={object.color ?? "#e4663a"}
+            disabled={unsaveable}
             onChange={(e) => onColor(e.target.value)}
             className="absolute inset-0 size-full cursor-pointer opacity-0"
           />
         </label>
-        <CardAction label="Copy" disabled={instanced} onClick={onDuplicate}>
+        <CardAction label="Copy" disabled={instanced || unsaveable} onClick={onDuplicate}>
           <Copy />
         </CardAction>
-        <CardAction label="Hide" onClick={onHide}>
+        <CardAction label="Hide" disabled={unsaveable} onClick={onHide}>
           <EyeOff />
         </CardAction>
       </div>
-      {instanced ? (
+      {unsaveable ? (
+        <p className="mt-1.5 text-[11px] text-muted-foreground/80">This part has no name in the code, so edits here can’t be saved. Ask Smith to change it.</p>
+      ) : instanced ? (
         <p className="mt-1.5 text-[11px] text-muted-foreground/80">Drawn as one batch: change its size in Tweak or ask Smith.</p>
       ) : (
         object.count > 1 && <p className="mt-1.5 text-[11px] text-muted-foreground/80">Size, color and hide apply to every {object.name}.</p>
