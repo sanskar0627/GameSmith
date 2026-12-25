@@ -179,41 +179,58 @@ export function archiveName(title: string): string {
   return slug || "game";
 }
 
-function tarHeader(name: string, size: number, mode: number, mtime: Date): Buffer {
-  const header = Buffer.alloc(512, 0);
-  let prefix = "";
-  let base = name;
-  if (Buffer.byteLength(name) > 100) {
-    const cut = name.lastIndexOf("/", 155);
-    if (cut <= 0 || Buffer.byteLength(name.slice(cut + 1)) > 100) throw new Error(`Path too long for tar: ${name}`);
-    prefix = name.slice(0, cut);
-    base = name.slice(cut + 1);
+function ustarSplit(name: string): { prefix: string; base: string } | null {
+  if (Buffer.byteLength(name) <= 100) return { prefix: "", base: name };
+  for (let cut = name.lastIndexOf("/"); cut > 0; cut = name.lastIndexOf("/", cut - 1)) {
+    const prefix = name.slice(0, cut);
+    const base = name.slice(cut + 1);
+    if (Buffer.byteLength(base) > 100) return null;
+    if (Buffer.byteLength(prefix) <= 155) return { prefix, base };
   }
-  header.write(base, 0, 100, "utf8");
+  return null;
+}
+
+function tarHeader(name: string, size: number, mode: number, mtime: Date, type = "0"): Buffer {
+  const header = Buffer.alloc(512, 0);
+  const split = ustarSplit(name) ?? { prefix: "", base: "" };
+  header.write(split.base, 0, 100, "utf8");
   header.write(mode.toString(8).padStart(7, "0") + "\0", 100, 8, "ascii");
   header.write("0000000\0", 108, 8, "ascii");
   header.write("0000000\0", 116, 8, "ascii");
   header.write(size.toString(8).padStart(11, "0") + "\0", 124, 12, "ascii");
   header.write(Math.floor(mtime.getTime() / 1000).toString(8).padStart(11, "0") + "\0", 136, 12, "ascii");
   header.write("        ", 148, 8, "ascii");
-  header.write("0", 156, 1, "ascii");
+  header.write(type, 156, 1, "ascii");
   header.write("ustar\0", 257, 6, "ascii");
   header.write("00", 263, 2, "ascii");
-  header.write(prefix, 345, 155, "utf8");
+  header.write(split.prefix, 345, 155, "utf8");
   let sum = 0;
   for (const byte of header) sum += byte;
   header.write(sum.toString(8).padStart(6, "0") + "\0 ", 148, 8, "ascii");
   return header;
 }
 
+function paxRecord(key: string, value: string): Buffer {
+  const body = ` ${key}=${value}\n`;
+  let length = Buffer.byteLength(body);
+  while (Buffer.byteLength(`${length}${body}`) !== length) length = Buffer.byteLength(`${length}${body}`);
+  return Buffer.from(`${length}${body}`, "utf8");
+}
+
+function padded(data: Buffer): Buffer[] {
+  const pad = (512 - (data.length % 512)) % 512;
+  return pad ? [data, Buffer.alloc(pad)] : [data];
+}
+
 export function writeTarGz(entries: ArchiveEntry[]): Buffer {
   const parts: Buffer[] = [];
   for (const e of entries) {
     if (e.dir) continue;
-    parts.push(tarHeader(e.path, e.data.length, e.mode ?? 0o644, e.mtime));
-    parts.push(e.data);
-    const pad = (512 - (e.data.length % 512)) % 512;
-    if (pad) parts.push(Buffer.alloc(pad));
+    if (!ustarSplit(e.path)) {
+      const pax = paxRecord("path", e.path);
+      parts.push(tarHeader("PaxHeader", pax.length, 0o644, e.mtime, "x"), ...padded(pax));
+    }
+    parts.push(tarHeader(e.path, e.data.length, e.mode ?? 0o644, e.mtime), ...padded(e.data));
   }
   parts.push(Buffer.alloc(1024));
   return gzipSync(Buffer.concat(parts));
