@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { generateText, hasToolCall, isStepCount, streamText, type LanguageModel, type ModelMessage, type StopCondition } from "ai";
-import { eq, max } from "drizzle-orm";
+import { and, eq, max } from "drizzle-orm";
 
 import { describeProviderError, type ProviderErrorInfo } from "@/lib/ai/errors";
 import { getModel, modelOrDefault, stepClass, type ModelSpec } from "@/lib/ai/models";
@@ -250,7 +250,14 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
             outputTokens: Math.floor(spent.outputTokens),
             costMicroUsd: Math.ceil(spent.costMicroUsd ?? 0),
           })
-          .where(eq(agentRuns.id, runId));
+          .where(and(eq(agentRuns.id, runId), eq(agentRuns.status, "running")))
+          .returning({ id: agentRuns.id });
+      })
+      .then((rows) => {
+        if (rows.length === 0 && !abort.signal.aborted) {
+          cancelReason = "canceled";
+          abort.abort();
+        }
       })
       .catch((error) => console.error("[agent] heartbeat failed", error));
   };

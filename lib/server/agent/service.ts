@@ -78,6 +78,9 @@ export async function sweepStaleRuns(filter: { gameId?: string } = {}, database:
       database,
     );
     await runBus()
+      .cancel(run.id)
+      .catch(() => {});
+    await runBus()
       .publish(run.id, { type: "done", status: "failed" })
       .catch(() => {});
   }

@@ -379,6 +379,21 @@ describe("agent runs", () => {
     expect(run).toMatchObject({ status: "failed", sparksCharged: 0 });
     const [w] = await db().select().from(wallets).where(eq(wallets.userId, "user_a"));
     expect(w.granted).toBe(2000);
+    expect(await bus.isCanceled(runId)).toBe(true);
+  });
+
+  it("stops a run that is still working after it was marked failed", async () => {
+    const game = await setup();
+    const steps = Array.from({ length: 40 }, (_, i) => [call(`c${i}`, "write_file", { path: `src/f${i}.ts`, content: "x" }), finish("tool-calls", 100, 10)]);
+    const slow = scriptedModel(steps, { delayMs: 30 });
+    useModel(slow.model, { heartbeatMs: 20, cancelPollMs: 60_000 });
+    const { runId } = await createRun("user_a", game.id, { kind: "prompt", text: "go" });
+    await new Promise((r) => setTimeout(r, 150));
+    await db().update(agentRuns).set({ status: "failed", error: "The agent stopped responding.", settledAt: new Date() }).where(eq(agentRuns.id, runId));
+    await settled();
+    expect(slow.calls()).toBeLessThan(20);
+    const [run] = await db().select().from(agentRuns).where(eq(agentRuns.id, runId));
+    expect(run.status).toBe("failed");
   });
 });
 
