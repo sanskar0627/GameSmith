@@ -155,6 +155,26 @@ describe("notifyNewUser", () => {
     expect(await db().select().from(webhookEvents)).toHaveLength(0);
   });
 
+  it("falls back to a Sentry event when Resend is not configured", async () => {
+    const calls: Call[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      calls.push({ url: String(input), init });
+      return new Response("{}", { status: 200 });
+    });
+    const env = { NODE_ENV: "test", SENTRY_DSN: "https://pub@o1.ingest.sentry.io/42" } as NodeJS.ProcessEnv;
+    const notice = { userId: "user_s", name: "Sam", email: "sam@example.com", provider: "google", source: "webhook" as const };
+    expect(await notifyNewUser(notice, { env })).toBe("sent");
+    expect(await notifyNewUser(notice, { env })).toBe("duplicate");
+    const sentry = calls.filter((c) => c.url === "https://o1.ingest.sentry.io/api/42/envelope/");
+    expect(sentry).toHaveLength(1);
+    const event = JSON.parse(String(sentry[0].init!.body).split("\n")[2]);
+    expect(event.level).toBe("info");
+    expect(event.fingerprint).toEqual(["new-user", "user_s"]);
+    expect(event.message.formatted).toContain("New GameSmith user: Sam");
+    expect(event.tags.user_email).toBe("sam@example.com");
+    expect(event.tags.sign_in).toBe("google");
+  });
+
   it("releases the claim when sending fails so a later trigger can retry", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("down", { status: 500 }));
     expect(await notifyNewUser({ userId: "user_r", source: "webhook" }, { env: ENV })).toBe("failed");
