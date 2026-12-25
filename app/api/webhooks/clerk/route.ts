@@ -1,6 +1,9 @@
 import { verifyWebhook } from "@clerk/nextjs/webhooks";
 import type { NextRequest } from "next/server";
 
+import { reportError } from "@/lib/observability/report";
+import { notifyClerkSignup } from "@/lib/server/notify/clerk-signup";
+import { runAfterResponse } from "@/lib/server/notify/defer";
 import { handleClerkEvent } from "@/lib/server/webhooks/clerk";
 
 export async function POST(request: NextRequest) {
@@ -23,9 +26,14 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await handleClerkEvent(deliveryId, event);
+    if (result === "processed" && event.type === "user.created") {
+      const data = event.data;
+      runAfterResponse("new-user-webhook", () => notifyClerkSignup(data));
+    }
     return Response.json({ ok: true, result });
   } catch (error) {
     console.error("[clerk-webhook] failed to process", event.type, deliveryId, error);
+    await reportError(error, { source: "webhook", tags: { provider: "clerk", eventType: event.type, deliveryId } });
     return Response.json({ error: "Processing failed" }, { status: 500 });
   }
 }
