@@ -1,14 +1,20 @@
 import type { Metadata } from "next";
 
-import { Explorer } from "@/components/architecture/explorer";
-import { readSchema } from "@/components/architecture/schema";
-import { buildDataView } from "@/components/architecture/views/data";
-import { DRAWN_VIEWS } from "@/components/architecture/views";
+import localFont from "next/font/local";
+
+import { Architecture } from "@/components/architecture/architecture";
+import { BRAINS } from "@/components/architecture/brains";
+import { drawBoard } from "@/components/architecture/sketch";
+import { SYSTEM } from "@/components/architecture/system";
 import { SITE } from "@/lib/site";
 import { JsonLd } from "@/lib/seo/json-ld";
 import { OPEN_GRAPH_IMAGE, pageMetadata } from "@/lib/seo/metadata";
 import { breadcrumbNode, creatorNode, graph, organizationNode, SCHEMA_IDS } from "@/lib/seo/schema";
 import { absoluteUrl } from "@/lib/seo/site-url";
+
+import "./architecture.css";
+
+const excalifont = localFont({ src: "./Excalifont.woff2", variable: "--font-excali", display: "swap" });
 
 const TITLE = "How GameSmith works inside";
 const SOCIAL_TITLE = `${TITLE}: an interactive architecture map`;
@@ -26,7 +32,8 @@ export const metadata: Metadata = pageMetadata({
   absoluteTitle: true,
 });
 
-const VIEWS = [...DRAWN_VIEWS, buildDataView(readSchema())];
+const BOARDS = [SYSTEM, BRAINS];
+const SKETCHES = Object.fromEntries(BOARDS.map((board) => [board.id, drawBoard(board)]));
 
 const STRUCTURED_DATA = graph(
   {
@@ -44,7 +51,7 @@ const STRUCTURED_DATA = graph(
     isPartOf: { "@id": SCHEMA_IDS.website },
     about: [
       { "@id": SCHEMA_IDS.application, "@type": "WebApplication", name: SITE.name },
-      ...VIEWS.map((view) => ({ "@type": "Thing", name: view.title, description: view.summary })),
+      ...BOARDS.map((board) => ({ "@type": "Thing", name: board.tab, description: board.summary })),
     ],
   },
   breadcrumbNode(
@@ -58,8 +65,8 @@ const STRUCTURED_DATA = graph(
 
 export default function ArchitecturePage() {
   return (
-    <main id="main" className="flex flex-1 flex-col">
-      <Explorer title={TITLE} views={VIEWS} />
+    <main id="main" className={`${excalifont.variable} flex flex-1 flex-col`}>
+      <Architecture boards={BOARDS} sketches={SKETCHES} />
       <JsonLd data={STRUCTURED_DATA} />
     </main>
   );
