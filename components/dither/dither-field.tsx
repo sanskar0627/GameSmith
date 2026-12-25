@@ -60,12 +60,13 @@ export function DitherField({
       const rect = canvas.getBoundingClientRect();
       const nw = Math.max(1, Math.ceil(rect.width / pixel));
       const nh = Math.max(1, Math.ceil(rect.height / pixel));
-      if (nw === w && nh === h) return;
+      if (nw === w && nh === h) return false;
       w = nw;
       h = nh;
       canvas.width = w;
       canvas.height = h;
       image = ctx.createImageData(w, h);
+      return true;
     };
 
     const draw = (t: number) => {
@@ -97,29 +98,48 @@ export function DitherField({
       draw((now - start) / 1000);
     };
 
+    const now = () => (shouldAnimate ? (performance.now() - start) / 1000 : 0);
+    let drawn = false;
+    let idleHandle = 0;
+    const firstDraw = () => {
+      if (drawn) return;
+      drawn = true;
+      draw(0);
+      if (shouldAnimate) raf = requestAnimationFrame(frame);
+    };
+    const whenIdle = (cb: () => void) =>
+      typeof window.requestIdleCallback === "function"
+        ? window.requestIdleCallback(cb, { timeout: 1500 })
+        : window.setTimeout(cb, 200);
+    const cancelIdle = (id: number) =>
+      typeof window.cancelIdleCallback === "function" ? window.cancelIdleCallback(id) : window.clearTimeout(id);
+
     readPalette();
     resize();
-    draw(0);
-    if (shouldAnimate) raf = requestAnimationFrame(frame);
 
     const ro = new ResizeObserver(() => {
-      resize();
-      draw((performance.now() - start) / 1000);
+      if (resize() && drawn) draw(now());
     });
     ro.observe(canvas);
 
     const mo = new MutationObserver(() => {
       readPalette();
-      draw((performance.now() - start) / 1000);
+      if (drawn) draw(now());
     });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
 
-    const io = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-    });
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) firstDraw();
+        else if (!drawn && !idleHandle) idleHandle = whenIdle(firstDraw);
+      },
+      { rootMargin: "400px 0px" },
+    );
     io.observe(canvas);
 
     return () => {
+      cancelIdle(idleHandle);
       cancelAnimationFrame(raf);
       ro.disconnect();
       mo.disconnect();
