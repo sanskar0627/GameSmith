@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { AppSidebar } from "@/components/app/app-sidebar";
@@ -9,6 +10,8 @@ import type { GameSummary } from "@/lib/games/types";
 import { getUsageSummary } from "@/lib/server/billing/summary";
 import { listRecentGames, toGameSummary } from "@/lib/server/games/queries";
 import { ensureUser } from "@/lib/server/users";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await ensureUser();

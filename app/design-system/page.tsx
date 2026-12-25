@@ -27,7 +27,7 @@ import { BriefCard } from "@/components/workspace/chat/brief-card";
 import { Checkpoint, PlanBlock, PlaytestBlock, ToolLog } from "@/components/workspace/chat/parts";
 import { DEMO_BRIEF } from "@/lib/workspace/mock";
 
-export const metadata: Metadata = { title: "Design system" };
+export const metadata: Metadata = { title: "Design system", robots: { index: false, follow: false } };
 
 const BONE = [
   ["50", "#fcfaf5"],
