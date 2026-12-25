@@ -85,10 +85,11 @@
     "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
+    "fast-check": "^5.0.1",
+    "shadcn": "^4.21.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
-    "vitest": "^5.0.3",
-    "shadcn": "^4.21.1"
+    "vitest": "^5.0.3"
   },
   "engines": {
     "node": ">=22.12"
