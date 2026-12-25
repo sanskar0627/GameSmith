@@ -1,4 +1,4 @@
-import { blip, engineTone, isMuted, noise, Sequencer, setMuted, sfx } from "../kit";
+import { blip, engineTone, isMuted, noise, Sequencer, setMuted, sfx, tuneSfx } from "../kit";
 import { THEME } from "./theme";
 
 export class Sound {
@@ -7,6 +7,14 @@ export class Sound {
   private barsLeft = 0;
   private engine: ReturnType<typeof engineTone> | null = null;
   private screech = 0;
+
+  constructor() {
+    tuneSfx(THEME.music);
+  }
+
+  combo(count: number) {
+    sfx.combo(count);
+  }
 
   startMusic() {
     const sections = THEME.music.sections;

@@ -1,4 +1,4 @@
-import type { Grade, GRADES, GroundPattern, Pattern, UI_THEMES, UiTheme, WeatherKind } from "../kit";
+import type { BiomeColors, BiomeKind, Grade, GRADES, GroundPattern, Pattern, UI_THEMES, UiTheme, WeatherKind } from "../kit";
 
 export type Skin = { id: string; name: string; model: string; tint?: string; stars: number };
 
@@ -84,6 +84,7 @@ export type Theme = {
   mover: { top: string; side: string; stripe: string };
   looks: LevelLook[];
   particles: { dust: string; coin: string; star: string; poof: string; hit: string; checkpoint: string };
+  biome: { kind: "none" | BiomeKind; density: number; colors: Partial<BiomeColors> };
   music: { bpm: number; volume: number; sections: MusicSection[] };
   hook: Record<string, string | number | boolean | string[] | number[]>;
 };

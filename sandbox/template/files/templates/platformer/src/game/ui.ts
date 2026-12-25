@@ -70,6 +70,19 @@ const CSS = `
 #pf .toasts{position:absolute;left:0;right:0;top:calc(30% + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:8px}
 #pf .toast{font-family:var(--gs-display);font-weight:900;font-size:clamp(20px,4vmin,32px);color:${T.logo[1]};-webkit-text-stroke:3px ${T.logoStroke};paint-order:stroke fill;animation:pf-toast 1.6s ease forwards}
 @media (min-aspect-ratio:11/10){#pf .title{align-items:flex-start;padding-left:calc(6vw + env(safe-area-inset-left))}#pf .title .tag,#pf .title .hint{text-align:left}#pf .title .row{justify-content:flex-start}}
+#pf .scr.on .panel{animation:pf-rise .42s cubic-bezier(.2,.9,.3,1.25) both}
+#pf .scr.on .panel .row>*{animation:pf-rise .38s cubic-bezier(.2,.9,.3,1.25) both}
+#pf .scr.on .panel .row>*:nth-child(2){animation-delay:.06s}
+#pf .scr.on .panel .row>*:nth-child(3){animation-delay:.12s}
+#pf .scr.on .lv{animation:pf-rise .35s ease both}
+#pf .scr.on .lv:nth-child(2){animation-delay:.05s}
+#pf .scr.on .lv:nth-child(3){animation-delay:.1s}
+#pf .hud.on .tl,#pf .hud.on .tr{animation:pf-slide .4s cubic-bezier(.2,.9,.3,1.2) both}
+#pf .banner.on b{animation:pf-pop .5s cubic-bezier(.2,.9,.3,1.4) both}
+@keyframes pf-rise{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes pf-slide{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+@keyframes pf-pop{0%{opacity:0;transform:scale(.5)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#pf *{animation:none!important;transition:none!important}}
 @keyframes pf-star{0%{transform:scale(0) rotate(-40deg)}100%{transform:none}}
 @keyframes pf-toast{0%{opacity:0;transform:translateY(10px) scale(.8)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 `;

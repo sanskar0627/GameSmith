@@ -690,9 +690,10 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   };
   const trySave = async (label: string, how: string, force = false) => {
     if (verifying()) {
-      const { result } = await verifyOnce(label);
+      const { result, part, partIndex } = await verifyOnce(label);
       if (result.report.verdict === "fail" && !force) return { saved: false, errors: result.typecheck.errors };
-      recordPlaytestIssues(result.report.problems);
+      const themeIssues = checkTheme(result, part, partIndex);
+      recordPlaytestIssues([...result.report.problems, ...themeIssues.map((i) => `Theme: ${i}`)]);
       lastSavedVerdict = result.report.verdict;
     }
     await save(label, true);

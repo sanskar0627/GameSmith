@@ -84,10 +84,42 @@ export function noise(duration = 0.2, volume = 0.12, filter = 1200) {
 }
 
 const vary = (f: number) => f * (0.94 + Math.random() * 0.12);
+
+export type SfxMood = { root: number; minor: boolean; wave: OscillatorType; soft: number };
+
+const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+const MINOR = [0, 2, 3, 5, 7, 8, 10];
+let mood: SfxMood = { root: 76, minor: false, wave: "square", soft: 1 };
+
+const degree = (n: number, octave = 0) => {
+  const scale = mood.minor ? MINOR : MAJOR;
+  const i = ((n % 7) + 7) % 7;
+  return 440 * Math.pow(2, (mood.root + scale[i]! + 12 * (octave + Math.floor(n / 7)) - 69) / 12);
+};
+
+export function sfxMood(): SfxMood {
+  return { ...mood };
+}
+
+export function tuneSfx(music: { bpm: number; sections: { pattern: Pattern }[] } | null | undefined, wave?: OscillatorType): SfxMood {
+  const notes = (music?.sections ?? []).flatMap((s) => [...(s.pattern.bass ?? []), ...(s.pattern.lead ?? [])]).filter((n) => n > 0);
+  if (!notes.length || !music) {
+    mood = { root: 76, minor: false, wave: wave ?? "square", soft: 1 };
+    return sfxMood();
+  }
+  const bass = (music.sections[0]?.pattern.bass ?? []).filter((n) => n > 0);
+  const tonic = ((bass[0] ?? Math.min(...notes)) % 12 + 12) % 12;
+  const has = new Set(notes.map((n) => (((n - tonic) % 12) + 12) % 12));
+  const minor = has.has(3) && !has.has(4) ? true : has.has(4) && !has.has(3) ? false : has.has(3) && has.has(8);
+  const slow = music.bpm < 104;
+  mood = { root: 72 + tonic, minor, wave: wave ?? (slow ? "sine" : minor ? "triangle" : "square"), soft: slow ? 0.7 : 1 };
+  return sfxMood();
+}
+
 export const sfx = {
-  pickup: () => blip(vary(880), 0.1, "triangle"),
-  coin: (step = 0) => blip(660 * Math.pow(2, (step % 12) / 12), 0.09, "square", 0.05, 1.5),
-  jump: () => blip(vary(440), 0.15, "square", 0.05),
+  pickup: () => blip(vary(degree(4, 1)), 0.1, "triangle", 0.08 * mood.soft),
+  coin: (step = 0) => blip(degree(step % 8), 0.09, mood.wave, 0.05 * mood.soft, 1.5),
+  jump: () => blip(vary(degree(0, -1)), 0.15, mood.wave, 0.05 * mood.soft),
   land: () => noise(0.08, 0.06, 500),
   shoot: () => blip(vary(1200), 0.07, "sawtooth", 0.04, 0.4),
   hit: () => {
@@ -95,9 +127,10 @@ export const sfx = {
     noise(0.1, 0.05, 900);
   },
   explode: () => noise(0.45, 0.16, 700),
-  powerup: () => [440, 554, 659, 880].forEach((f, i) => setTimeout(() => blip(f, 0.1, "triangle", 0.06), i * 55)),
-  win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => blip(f, 0.16, "triangle"), i * 90)),
-  lose: () => [392, 330, 262, 196].forEach((f, i) => setTimeout(() => blip(f, 0.2, "sawtooth", 0.05, 0.9), i * 120)),
+  powerup: () => [0, 2, 4, 7].forEach((n, i) => setTimeout(() => blip(degree(n, -1), 0.1, "triangle", 0.06 * mood.soft), i * 55)),
+  win: () => [0, 2, 4, 7].forEach((n, i) => setTimeout(() => blip(degree(n, -1), 0.16, "triangle", 0.08 * mood.soft), i * 90)),
+  lose: () => [4, 2, 1, 0].forEach((n, i) => setTimeout(() => blip(degree(n, -2), 0.2, "sawtooth", 0.05, 0.9), i * 120)),
+  combo: (count = 1) => blip(degree(Math.min(14, count + 2)), 0.12, "triangle", 0.06 * mood.soft, 1.25),
   click: () => blip(1000, 0.03, "square", 0.03, 1),
 };
 
@@ -157,7 +190,7 @@ export class Sequencer {
       const b = p.bass?.[s % (p.bass.length || 1)];
       if (b) this.tone(t, midi(b), this.stepSeconds * 1.8, "sawtooth", 0.12);
       const l = p.lead?.[s % (p.lead.length || 1)];
-      if (l) this.tone(t, midi(l), this.stepSeconds * 0.9, "square", 0.05);
+      if (l) this.tone(t, midi(l), this.stepSeconds * 0.9, mood.wave, mood.wave === "sine" ? 0.08 : 0.05);
       const step = this.step;
       const delay = Math.max(0, (t - audio.currentTime) * 1000);
       setTimeout(() => this.onStep?.(step, t), delay);

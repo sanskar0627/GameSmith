@@ -35,6 +35,7 @@ export const CONFIG = {
     springRadius: 0.9,
     hazardRadius: 0.65,
     platformDepth: 0.6,
+    sideFill: 0.6,
   },
 
   camera: {
@@ -49,6 +50,13 @@ export const CONFIG = {
   },
 
   score: { coin: 10, star: 500, stomp: 100, timeBonusPerSecond: 20, timeBonusFrom: 120 },
+
+  feel: {
+    hitStopStomp: 0.08,
+    hitStopHurt: 0.12,
+    coinWindow: 0.9,
+    retryBlend: 0.35,
+  },
 
   quality: {
     maxPixelRatioTouch: 1.5,

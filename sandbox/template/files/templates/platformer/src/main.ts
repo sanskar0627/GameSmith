@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 
-import { CameraDirector, createGame, createPhysics, FollowCamera, Input, isTouchDevice, loadRapier, preloadModels, setupMobile, telemetry, type Physics } from "./kit";
+import { CameraDirector, Combo, createGame, createPhysics, FloatingText, FollowCamera, HitStop, Input, isTouchDevice, loadRapier, preloadModels, setupMobile, Shockwaves, stopwatch, telemetry, type Physics } from "./kit";
 import { CONFIG } from "./game/config";
 import { Enemies } from "./game/enemies";
 import { Fx } from "./game/fx";
@@ -21,12 +21,20 @@ const touch = isTouchDevice();
 const pixelRatio = touch ? CONFIG.quality.maxPixelRatioTouch : CONFIG.quality.maxPixelRatioDesktop;
 const game = createGame({ fov: CONFIG.camera.fov, shadows: true, maxPixelRatio: pixelRatio });
 const world = createWorld(game, THEME.looks[0]!);
-const input = new Input({ touch: { stick: true, buttons: ["action"], labels: { action: "Jump" } } });
+const input = new Input({ touch: { stick: true, buttons: ["action"], labels: { action: "JUMP" } } });
 const save = loadSave();
 const sound = new Sound();
 const stats = telemetry();
 const fx = new Fx(game.scene);
 const enemies = new Enemies(game.scene);
+const hitStop = new HitStop();
+const pops = new FloatingText(game.camera, { size: 26, color: THEME.ui.star });
+const rings = new Shockwaves(game.scene, game.camera, THEME.particles.star, 10);
+const coinStreak = new Combo(CONFIG.feel.coinWindow, 5, 4);
+let stompChain = 0;
+let bonus = 0;
+let restartClock: (() => number) | null = null;
+let restartFrame = 0;
 
 let physics!: Physics;
 let player!: Player;
@@ -117,7 +125,7 @@ async function loadLevel(index: number) {
   const def = LEVELS[index]!;
   const look = THEME.looks[def.look % THEME.looks.length]!;
   level?.dispose();
-  level = new LevelWorld(game.scene, physics, def, look);
+  level = new LevelWorld(game.scene, physics, def, look, game.quality);
   world.apply(look);
   await level.build();
   enemies.spawn(def.enemies);
@@ -127,6 +135,7 @@ async function loadLevel(index: number) {
   rig.offset.copy(cameraOffset());
   coins = 0;
   stomps = 0;
+  bonus = 0;
   levelTime = 0;
   stars.fill(false);
   ui.resetHud();
@@ -181,12 +190,28 @@ function openMenu() {
 
 async function playLevel(index: number) {
   if (state === "loading") return;
+  const retry = index === levelIndex && (state === "playing" || state === "paused" || state === "over" || state === "complete" || state === "dying" || state === "intro");
+  restartClock = retry ? stopwatch() : null;
+  restartFrame = stats.frames;
   sound.click();
   game.paused = false;
+  game.timeScale = 1;
+  hitStop.clear();
+  pops.clear();
+  coinStreak.reset();
+  stompChain = 0;
   state = "loading";
   await loadLevel(index);
   const def = LEVELS[index]!;
   ui.showHud();
+  if (retry) {
+    director.follow(CONFIG.feel.retryBlend);
+    if (restartClock) stats.data.restartWorkMs = restartClock();
+    state = "playing";
+    stateTimer = 0;
+    sound.startMusic();
+    return;
+  }
   ui.intro(index, def.name);
   const g = new Vector3(...def.goal);
   const s = new Vector3(...def.start);
@@ -209,6 +234,12 @@ function pauseGame() {
   ui.showPause();
 }
 
+window.addEventListener("keydown", (e) => {
+  if (state !== "paused" || e.repeat || (e.code !== "Escape" && e.code !== "KeyP")) return;
+  resumeGame();
+  input.endFrame();
+});
+
 function resumeGame() {
   if (state !== "paused") return;
   state = resumeTo;
@@ -223,6 +254,9 @@ function hurt(from: Vector3) {
   fx.hurt(player.position);
   world.flash(0.25);
   director.shake(0.4);
+  hitStop.trigger(CONFIG.feel.hitStopHurt, 0.05);
+  coinStreak.reset();
+  stompChain = 0;
   if (player.hearts <= 0) dieOut();
 }
 
@@ -261,7 +295,7 @@ function complete() {
   const def = LEVELS[levelIndex]!;
   const rec = save.levels[def.id] ?? blankRecord();
   const timeBonus = Math.max(0, Math.round((CONFIG.score.timeBonusFrom - levelTime) * CONFIG.score.timeBonusPerSecond));
-  const score = coins * CONFIG.score.coin + stars.filter(Boolean).length * CONFIG.score.star + stomps * CONFIG.score.stomp + timeBonus;
+  const score = coins * CONFIG.score.coin + stars.filter(Boolean).length * CONFIG.score.star + stomps * CONFIG.score.stomp + bonus + timeBonus;
   const record = rec.bestTime === null || levelTime < rec.bestTime;
   rec.done = true;
   rec.stars = rec.stars.map((s, i) => s || stars[i]!);
@@ -317,6 +351,11 @@ function play(dt: number) {
       coins++;
       sound.coin();
       fx.pickup(c.position);
+      rings.emit(c.position, { radius: 0.9, seconds: 0.3 });
+      const streak = coinStreak.hit();
+      bonus += CONFIG.score.coin * (coinStreak.multiplier - 1);
+      pops.pop(streak >= 5 ? `+${CONFIG.score.coin * coinStreak.multiplier} x${coinStreak.multiplier}` : `+${CONFIG.score.coin}`, c.position, { size: streak >= 5 ? 28 : 22, seconds: 0.7, rise: 50 });
+      if (coinStreak.milestone) sound.combo(streak / 5);
     }
   }
   for (const s of level.stars) {
@@ -326,6 +365,9 @@ function play(dt: number) {
       sound.star();
       fx.starBurst(s.position);
       director.punch(0.4);
+      rings.emit(s.position, { radius: 3.2, seconds: 0.55 });
+      hitStop.trigger(0.06, 0.2);
+      pops.pop(`+${CONFIG.score.star}`, s.position, { crit: true });
       ui.toast(`${THEME.words.star.slice(0, -1)} ${stars.filter(Boolean).length}/3`);
     }
   }
@@ -358,17 +400,24 @@ function play(dt: number) {
     if (player.velocity.y < 0 && dy > CONFIG.enemy.height * CONFIG.enemy.stompWindow) {
       enemies.stomp(e);
       stomps++;
+      stompChain++;
       player.bounce(CONFIG.player.stompBounce);
       sound.stomp();
       fx.stomp(e.position);
       director.shake(0.2);
-      game.timeScale = 1;
-      director.slowMo(0.5, 0.08);
+      hitStop.trigger(CONFIG.feel.hitStopStomp, 0.04);
+      rings.emit(e.position, { radius: 1.8, seconds: 0.35, flat: true, color: THEME.particles.poof });
+      const points = CONFIG.score.stomp * stompChain;
+      bonus += points - CONFIG.score.stomp;
+      pops.pop(stompChain > 1 ? `Stomp x${stompChain} +${points}` : `+${points}`, { x: e.position.x, y: e.position.y + 1.2, z: e.position.z }, { crit: stompChain > 1 });
+      if (stompChain > 1) sound.combo(stompChain + 2);
     } else if (dy < CONFIG.enemy.height) hurt(e.position);
   }
   if (p.y < w.killY && state === "playing") fell();
   if (state === "playing" && p.distanceTo(level.goal) < w.goalRadius) complete();
+  coinStreak.update(dt);
   if (player.grounded) {
+    stompChain = 0;
     const speed = Math.hypot(player.velocity.x, player.velocity.z);
     if (speed > 3) fx.run(p, speed, dt);
   }
@@ -387,7 +436,15 @@ function carry() {
 }
 
 game.onUpdate((dt) => {
+  if (hitStop.active || state === "playing") game.timeScale = hitStop.update(game.rawDelta);
   mobile.frame(game.rawDelta);
+  pops.update(game.rawDelta);
+  rings.update(game.rawDelta);
+  if (restartClock && state === "playing") {
+    stats.data.restartMs = restartClock();
+    stats.data.restartFrames = stats.frames - restartFrame;
+    restartClock = null;
+  }
   world.update(dt);
   controls();
   time += dt;
@@ -429,8 +486,8 @@ game.onUpdate((dt) => {
   if (player && level) {
     ui.updateHud(Math.max(0, player.hearts), CONFIG.player.hearts, coins, level.coins.length, levelTime, stars);
   }
-  stats.state = state === "playing" || state === "intro" || state === "dying" ? "playing" : state === "over" ? "over" : state === "complete" ? "won" : state === "loading" ? "boot" : "title";
-  if (state === "playing") stats.score = coins * CONFIG.score.coin + stars.filter(Boolean).length * CONFIG.score.star + stomps * CONFIG.score.stomp;
+  stats.state = state === "playing" || state === "intro" || state === "dying" ? "playing" : state === "paused" ? "paused" : state === "over" ? "over" : state === "complete" ? "won" : state === "loading" ? "boot" : "title";
+  if (state === "playing") stats.score = coins * CONFIG.score.coin + stars.filter(Boolean).length * CONFIG.score.star + stomps * CONFIG.score.stomp + bonus;
   stats.data.level = levelIndex + 1;
   stats.data.coins = coins;
   stats.data.stars = stars.filter(Boolean).length;

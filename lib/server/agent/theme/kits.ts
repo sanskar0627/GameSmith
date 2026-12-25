@@ -70,9 +70,13 @@ export type PlatformerKit = {
   enemy: { model: string; tint: string; walk: string; die: string; height: number };
 };
 
+export type BiomeKind = "underwater" | "lava";
+export type BiomeKit = { kind: BiomeKind; density: number; coral?: string[]; kelp?: string; rock?: string; obsidian?: string };
+
 export type EnvironmentKit = {
   id: Environment;
   look: EnvLook;
+  biome?: BiomeKit;
   fixedTime?: TimeOfDay;
   weatherColors: Partial<Record<WeatherKind, string[]>>;
   runner: RunnerKit;
@@ -327,6 +331,7 @@ export const KITS: Record<Environment, EnvironmentKit> = {
   lava: {
     id: "lava",
     fixedTime: "dusk",
+    biome: { kind: "lava", density: 1, rock: "#1e1716", obsidian: "#221c2a" },
     look: {
       sky: { top: "#1c0a10", horizon: "#ff5a1f", bottom: "#2a0e0a", sun: "#ff9a4a", sunSize: 0.06, elevation: 5, azimuth: 200, clouds: 0.35, stars: 0, physical: false },
       fog: { color: "#5a1e12", thick: 0.3 },
@@ -558,6 +563,7 @@ export const KITS: Record<Environment, EnvironmentKit> = {
   },
   underwater: {
     id: "underwater",
+    biome: { kind: "underwater", density: 1, coral: ["#ff6f91", "#ff9a5c", "#ffd166", "#c77dff", "#4cc9f0"], kelp: "#3f9b4f", rock: "#4d6b78" },
     look: {
       sky: { top: "#0c5878", horizon: "#2aa6b8", bottom: "#08324a", sun: "#bff6ff", sunSize: 0.12, elevation: 70, azimuth: 160, clouds: 0, stars: 0, physical: false },
       fog: { color: "#1a7f95", thick: 0.55 },

@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
@@ -9,6 +10,8 @@ vi.mock("@clerk/nextjs/server", () => ({
   currentUser: async () => null,
 }));
 
+import { db } from "@/lib/db";
+import { messages } from "@/lib/db/schema";
 import { MemoryBus } from "@/lib/server/agent/bus";
 import type { VerifyResult } from "@/lib/server/agent/playtest";
 import { setAgentRuntimeForTests } from "@/lib/server/agent/queue";
@@ -16,6 +19,7 @@ import { executeRun, type RunnerDeps } from "@/lib/server/agent/runner";
 import { createRun } from "@/lib/server/agent/service";
 import { setSandboxClientForTests } from "@/lib/server/sandbox/service";
 import { getWallet } from "@/lib/server/billing/wallet";
+import type { MessagePart } from "@/lib/workspace/types";
 
 import { call, fakeSandbox, finish, scriptedModel, text } from "./support/agent";
 import { createGame, createUser } from "./support/factories";
@@ -59,6 +63,11 @@ function runWithModel(model: ReturnType<typeof scriptedModel>["model"], extra: P
   });
 }
 
+async function playtestParts(gameId: string) {
+  const rows = await db().select().from(messages).where(eq(messages.gameId, gameId)).orderBy(messages.createdAt);
+  return rows.flatMap((r) => (r.parts ?? []) as MessagePart[]).flatMap((p) => (p.type === "playtest" ? [p] : []));
+}
+
 async function approveWith(steps: Parameters<typeof scriptedModel>[0], extra: Partial<RunnerDeps>) {
   await createUser("user_t");
   const game = await createGame("user_t");
@@ -71,7 +80,7 @@ async function approveWith(steps: Parameters<typeof scriptedModel>[0], extra: Pa
   runWithModel(second.model, extra);
   await createRun("user_t", game.id, { kind: "approve" });
   await Promise.all(running);
-  return second;
+  return Object.assign(second, { gameId: game.id });
 }
 
 beforeEach(() => {
@@ -153,6 +162,32 @@ describe("theme compiler in the runner", () => {
     const verdicts = await Promise.all(verify.mock.results.map((r) => r.value as Promise<VerifyResult>));
     expect(verdicts.at(-1)!.report.verdict).toBe("pass");
     expect(second.model.doStreamCalls.length).toBeGreaterThan(0);
+  });
+
+  it("runs the theme check on the salvage save too, as a warning", async () => {
+    const verify = vi.fn(async () => {
+      const theme = sandbox.files.get("src/game/theme.ts") ?? "";
+      return theme.includes("BROKEN")
+        ? verifyResult({
+            report: { verdict: "fail", checks: [{ id: "typecheck", label: "Types", state: "fail" }], problems: ["src/game/theme.ts(1,1): error TS1005"] },
+            typecheck: { ok: false, errors: ["src/game/theme.ts(1,1): error TS1005: ';' expected."], durationMs: 1 },
+          })
+        : verifyResult({ telemetry: { state: "playing", data: { weather: "none", weatherCount: 0 } } });
+    });
+    const run = await approveWith(
+      [
+        [call("w1", "write_file", { path: "src/game/theme.ts", content: "BROKEN export const THEME = {" }), finish("tool-calls")],
+        [...text("t1", "Done."), finish("stop")],
+      ],
+      { verify },
+    );
+    expect(sandbox.snapshots).toEqual(["v1"]);
+    const parts = await playtestParts(run.gameId);
+    const salvage = parts.at(-1)!;
+    const theme = salvage.checks.find((c) => c.id === "theme");
+    expect(theme?.state).toBe("warn");
+    expect(theme?.detail).toContain("snow weather");
+    expect(salvage.state).toBe("warned");
   });
 
   it("can be turned off, leaving the template's own theme", async () => {

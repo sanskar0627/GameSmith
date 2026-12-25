@@ -1,6 +1,6 @@
 import { Group, Object3D, Vector3, type Scene } from "three";
 
-import { named, type Model } from "../kit";
+import { named, SquashStretch, type Model } from "../kit";
 import { CONFIG } from "./config";
 import { project, type TrackHit, type TrackLayout } from "./layout";
 import type { Racer } from "./theme";
@@ -22,6 +22,7 @@ const tmp = new Vector3();
 export class Kart {
   readonly root = named(new Group(), "kart");
   readonly body = new Group();
+  readonly squash = new SquashStretch(this.body, { stiffness: 260, damping: 12, limit: 0.3 });
   readonly position = new Vector3();
   readonly forward = new Vector3(0, 0, 1);
   heading = 0;
@@ -100,6 +101,8 @@ export class Kart {
     const d = CONFIG.drift;
     const b = CONFIG.boost;
     this.steer += (c.steer - this.steer) * Math.min(1, dt * 10);
+    this.squash.stretch = this.boost > 0 ? -0.05 : 0;
+    this.squash.update(dt);
 
     const wantsDrift = c.drift && Math.abs(this.speed) > d.minSpeed && !this.offroad;
     if (wantsDrift && !this.drifting && Math.abs(c.steer) > 0.2) {
@@ -108,6 +111,7 @@ export class Kart {
       this.driftCharge = 0;
       this.driftLevel = 0;
       this.bounce = 0.18;
+      this.squash.squash(0.1);
     } else if (this.drifting && (!wantsDrift || Math.abs(this.speed) < d.minSpeed * 0.7)) {
       this.endDrift();
     }
@@ -172,6 +176,7 @@ export class Kart {
         this.heading += Math.atan2(Math.sin(facing - this.heading), Math.cos(facing - this.heading)) * k.wallBounce;
         if (impact > 4) {
           this.bounce = Math.min(0.4, impact * 0.02);
+          this.squash.squash(Math.min(0.3, impact * 0.015));
           this.events.wall?.(this, impact);
           if (this.drifting) this.endDrift(false);
         }
@@ -216,6 +221,7 @@ export class Kart {
   endDrift(reward = true) {
     if (reward && this.driftLevel > 0) {
       this.boost = Math.max(this.boost, CONFIG.drift.boost[this.driftLevel - 1]!);
+      this.squash.pop(0.12 + this.driftLevel * 0.05);
       this.events.miniTurbo?.(this, this.driftLevel);
     }
     this.drifting = false;

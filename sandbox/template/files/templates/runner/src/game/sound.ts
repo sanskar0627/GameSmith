@@ -1,4 +1,4 @@
-import { blip, engineTone, isMuted, noise, Sequencer, setMuted, sfx } from "../kit";
+import { blip, engineTone, isMuted, noise, Sequencer, setMuted, sfx, tuneSfx } from "../kit";
 import { THEME } from "./theme";
 
 export class Sound {
@@ -8,6 +8,10 @@ export class Sound {
   private coinStreak = 0;
   private lastCoin = 0;
   private jet: ReturnType<typeof engineTone> | null = null;
+
+  constructor() {
+    tuneSfx(THEME.music);
+  }
 
   startMusic() {
     const sections = THEME.music.sections;
@@ -35,6 +39,10 @@ export class Sound {
     this.coinStreak = now - this.lastCoin < 450 ? this.coinStreak + 1 : 0;
     this.lastCoin = now;
     sfx.coin(this.coinStreak % 12);
+  }
+
+  combo(count: number) {
+    sfx.combo(Math.floor(count / 10));
   }
 
   whoosh() {

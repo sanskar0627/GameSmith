@@ -1,9 +1,10 @@
+import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 
 import { describe, expect, it } from "vitest";
 
 import { parseHex } from "@/lib/server/agent/theme/color";
-import { expectedColors, paletteMatch, themeCheck, voidShare } from "@/lib/server/agent/theme/check";
+import { expectedColors, imageSignature, kitSignature, paletteMatch, rankKits, referenceSignature, signatureSimilarity, SIGNATURE_BINS, themeCheck, voidShare } from "@/lib/server/agent/theme/check";
 import { fallbackSpec } from "@/lib/server/agent/theme/fallback";
 import { resolveLook } from "@/lib/server/agent/theme/render";
 import type { ThemeSpec } from "@/lib/server/agent/theme/spec";
@@ -114,3 +115,56 @@ describe("theme check", () => {
     expect(paletteMatch(img, ["#00ff00"])).toBeLessThan(0.05);
   });
 });
+
+const fixture = (name: string) => readFileSync(`tests/fixtures/theme/${name}.png`);
+const specFor = (environment: string, template: string) => ({ ...fallbackSpec({ title: "x", pitch: `a ${environment} ${template}` }, template), weather: "none" as const });
+
+describe("kit histograms", () => {
+  it("tells snow from city by brightness and hue, which the flat palette match could not", () => {
+    const snowSig = kitSignature(snow, "runner");
+    const citySig = kitSignature(city, "runner");
+    expect(snowSig.length).toBe(SIGNATURE_BINS);
+    expect(signatureSimilarity(snowSig, snowSig)).toBeCloseTo(1, 5);
+    expect(signatureSimilarity(imageSignature(decodePng(scene(snow))), snowSig)).toBeGreaterThan(signatureSimilarity(imageSignature(decodePng(scene(snow))), citySig));
+    expect(signatureSimilarity(imageSignature(decodePng(scene(city))), citySig)).toBeGreaterThan(signatureSimilarity(imageSignature(decodePng(scene(city))), snowSig));
+  });
+
+  it.each([
+    ["runner-snow", "runner", "snow"],
+    ["runner-city", "runner", "city"],
+    ["kart-snow", "kart", "snow"],
+    ["kart-city", "kart", "city"],
+    ["platformer-underwater", "platformer", "underwater"],
+    ["kart-lava", "kart", "lava"],
+  ])("ranks the right kit first on a real %s frame", (name, template, environment) => {
+    const ranked = rankKits(decodePng(new Uint8Array(fixture(name))), specFor(environment, template), template);
+    expect(ranked[0]!.environment).toBe(environment);
+    expect(ranked[0]!.score - ranked[1]!.score).toBeGreaterThan(0.05);
+  });
+
+  it("flags a snowy frame checked against a city theme, and passes it against its own", () => {
+    const frame = fixture("runner-snow");
+    const wrong = themeCheck({ spec: specFor("city", "runner"), screenshot: frame, telemetry: null, templateId: "runner" });
+    expect(wrong.issues.join("\n")).toMatch(/don't read as a day city world .* looks more like a snow world/);
+    expect(wrong.metrics.kitRank).toBe(2);
+    const right = themeCheck({ spec: specFor("snow", "runner"), screenshot: frame, telemetry: null, templateId: "runner" });
+    expect(right.metrics.kitRank).toBe(1);
+    expect(right.issues.filter((i) => /don't read as/.test(i))).toEqual([]);
+    const reef = themeCheck({ spec: specFor("desert", "platformer"), screenshot: fixture("platformer-underwater"), telemetry: null, templateId: "platformer" });
+    expect(reef.metrics.closest).toBe("underwater");
+    expect(reef.issues.some((i) => /looks more like a underwater world/.test(i))).toBe(true);
+  });
+
+  it("has measured references per template, kit and time, with sensible fallbacks", () => {
+    expect(referenceSignature("runner", "snow", "day")).toHaveLength(SIGNATURE_BINS);
+    expect(referenceSignature("kart", "lava", "day")).toEqual(referenceSignature("kart", "lava", "dusk"));
+    expect(referenceSignature("platformer", "underwater", "night")).toEqual(referenceSignature("platformer", "underwater", "day"));
+    expect(referenceSignature("runner", "meadow", "dawn")).toEqual(referenceSignature("runner", "meadow", "dusk"));
+    expect(referenceSignature("puzzle", "snow", "day")).toBeNull();
+    expect(referenceSignature("runner", "snow", "day", { bins: 7, refs: {} })).toBeNull();
+    for (const template of ["runner", "kart", "platformer"]) for (const environment of ["meadow", "city", "snow", "desert", "lava", "jungle", "neon", "space", "underwater", "autumn", "haunted"] as const) {
+      expect(referenceSignature(template, environment, "day"), `${template} ${environment}`).not.toBeNull();
+    }
+  });
+});
+

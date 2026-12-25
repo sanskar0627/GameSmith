@@ -1,4 +1,4 @@
-import type { Grade, GRADES, GroundLook, Pattern, UI_THEMES, UiTheme, WeatherKind } from "../kit";
+import type { BiomeColors, BiomeKind, Grade, GRADES, GroundLook, Pattern, UI_THEMES, UiTheme, WeatherKind } from "../kit";
 
 export type Racer = {
   id: string;
@@ -95,6 +95,7 @@ export type Theme = {
     gantryScale: number;
   };
   particles: { drift: [string, string, string]; dust: string; boost: string; spark: string; confetti: string };
+  biome: { kind: "none" | BiomeKind; density: number; colors: Partial<BiomeColors> };
   music: { bpm: number; volume: number; sections: MusicSection[] };
   hook: Record<string, string | number | boolean | string[] | number[]>;
 };

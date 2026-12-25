@@ -12,7 +12,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
-import { named, type Model } from "../kit";
+import { Coyote, InputBuffer, named, SquashStretch, type Model } from "../kit";
 import { Animator } from "./animator";
 import { CONFIG, LANE_X } from "./config";
 import { THEME } from "./theme";
@@ -57,10 +57,15 @@ export class Player {
   jumps = 0;
   rolls = 0;
   private airTime = 0;
+  private coyote = new Coyote(CONFIG.player.coyoteTime);
+  readonly buffer = new InputBuffer(CONFIG.player.bufferTime);
+  private squash: SquashStretch;
   onLand: ((fallSpeed: number) => void) | null = null;
+  onBufferedJump: (() => void) | null = null;
 
   constructor(scene: Scene) {
     this.root.add(this.body);
+    this.squash = new SquashStretch(this.body, { stiffness: 300, damping: 14, limit: 0.35 });
     scene.add(this.root, this.shadow);
     this.board = named(new Group(), "hoverboard");
     const deck = new Mesh(new RoundedBoxGeometry(0.9, 0.12, 1.9, 3, 0.05), new MeshStandardMaterial({ color: THEME.board.color, roughness: 0.35, metalness: 0.2 }));
@@ -111,6 +116,8 @@ export class Player {
     this.setBoard(false);
     this.body.rotation.set(0, 0, 0);
     this.body.scale.setScalar(1);
+    this.squash.reset();
+    this.buffer.clear();
     this.root.visible = true;
     this.animator?.play("run", { fade: 0.2 });
   }
@@ -139,9 +146,16 @@ export class Player {
   }
 
   jump(): boolean {
-    if (this.dead || this.jetpack || !this.grounded) return false;
+    if (this.dead || this.jetpack) return false;
+    if (!this.grounded && !(this.coyote.ready && this.vy <= 0)) {
+      this.buffer.press("jump");
+      return false;
+    }
+    this.coyote.use();
+    this.buffer.consume("jump");
     this.vy = CONFIG.player.jumpVelocity;
     this.grounded = false;
+    this.squash.pop(0.32);
     this.rollTimer = 0;
     this.jumps++;
     const air = (2 * CONFIG.player.jumpVelocity) / CONFIG.player.gravity;
@@ -161,6 +175,7 @@ export class Player {
   }
 
   private startRoll() {
+    this.squash.squash(0.25);
     this.rollTimer = CONFIG.player.rollTime;
     this.rolls++;
     if (!this.animator?.play("roll", { fade: 0.06, timeScale: 1.25 })) this.animator?.play("jump", { fade: 0.06, timeScale: 2 });
@@ -174,6 +189,7 @@ export class Player {
 
   update(dt: number, speed: number, groundAt: (x: number, z: number) => number) {
     const p = CONFIG.player;
+    this.buffer.update(dt);
     this.prevZ = this.position.z;
     if (!this.dead) this.position.z -= speed * dt;
 
@@ -205,7 +221,10 @@ export class Player {
         this.vy = 0;
         if (!wasGrounded || !this.grounded) {
           this.grounded = true;
-          if (this.airTime > 0.12) this.onLand?.(fall);
+          if (this.airTime > 0.12) {
+            this.squash.squash(Math.min(0.4, 0.12 + fall * 0.012));
+            this.onLand?.(fall);
+          }
           this.airTime = 0;
           if (this.rollOnLand) {
             this.rollOnLand = false;
@@ -213,12 +232,19 @@ export class Player {
           } else if (!this.dead && this.animator?.state !== "run" && this.rollTimer <= 0) {
             this.animator?.play("run", { fade: 0.1 });
           }
+          if (this.buffer.has("jump") && !this.dead && this.jump()) this.onBufferedJump?.();
         }
       } else if (this.grounded) {
         this.grounded = false;
       }
     }
 
+    this.coyote.update(dt, this.grounded);
+    const fallbackRoll = this.rollTimer > 0 && !this.animator?.has("roll");
+    if (!fallbackRoll && !this.dead) {
+      this.squash.stretch = this.grounded || this.jetpack ? 0 : Math.max(-0.08, Math.min(0.14, this.vy * 0.012));
+      this.squash.update(dt);
+    }
     if (this.rollTimer > 0) {
       this.rollTimer -= dt;
       if (!this.animator?.has("roll")) {

@@ -110,6 +110,7 @@ export class Player {
   hurt(from: Vector3): boolean {
     if (this.invulnerable > 0 || this.dead) return false;
     this.hearts--;
+    this.squash = 0.8;
     this.invulnerable = P.invulnerable;
     const away = new Vector3().subVectors(this.position, from).setY(0);
     if (away.lengthSq() < 1e-4) away.set(0, 0, 1);
@@ -119,6 +120,7 @@ export class Player {
   }
 
   bounce(speed: number) {
+    this.squash = Math.max(this.squash, 0.55);
     this.character.velocity.y = speed;
     this.cutDone = true;
     this.anim?.oneShot("jump", { speed: 1.2 });

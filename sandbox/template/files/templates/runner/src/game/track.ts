@@ -14,7 +14,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { groundMaterial, named, rng } from "../kit";
+import { createBiome, groundMaterial, named, rng, type Biome, type QualityTier } from "../kit";
 import { CONFIG, LANE_X } from "./config";
 import { Props, safeModel } from "./models";
 import { THEME } from "./theme";
@@ -61,10 +61,11 @@ export class Track {
   private streetProps: Props[] = [];
   private skyline: Props[] = [];
   private rand = rng(7);
+  biome: Biome | null = null;
 
   constructor(private scene: Scene) {}
 
-  async build() {
+  async build(quality: QualityTier = "high") {
     const width = CONFIG.lanes * CONFIG.laneWidth + 1.4;
     const t = THEME.track;
 
@@ -146,6 +147,26 @@ export class Track {
     this.streetProps = props.map((m) => new Props(this.scene, m, 14, { tint: s.propTint }));
     const sky = await Promise.all(s.skyline.map((id) => safeModel(id, s.skylineHeight ? { height: s.skylineHeight } : {})));
     this.skyline = sky.map((m) => new Props(this.scene, m, 18, { tint: s.skylineTint }));
+    this.buildBiome(quality);
+  }
+
+  private buildBiome(quality: QualityTier) {
+    const b = THEME.biome;
+    if (b.kind === "none") return;
+    const half = (CONFIG.lanes * CONFIG.laneWidth) / 2 + 1.8;
+    const setback = THEME.scenery.setback;
+    const walk = setback + 0.6;
+    this.biome = createBiome(this.scene, {
+      kind: b.kind,
+      density: b.density,
+      colors: b.colors,
+      seed: 5,
+      quality,
+      repeatZ: 96,
+      area: { minX: -(setback + 34), maxX: setback + 34, minZ: -240, maxZ: 64 },
+      ground: (x) => (Math.abs(x) < walk ? 0.4 : 0),
+      avoid: (x, _z, r) => Math.abs(x) - r < half || (Math.abs(x) + r > setback - 0.6 && Math.abs(x) - r < setback + 8),
+    });
   }
 
   private addBed(mesh: Mesh, receive = true) {
@@ -165,9 +186,11 @@ export class Track {
     this.update(playerZ);
   }
 
-  update(playerZ: number) {
+  update(playerZ: number, dt = 0) {
     const snapped = Math.floor(playerZ / TILE) * TILE - LENGTH / 2 + 40;
     for (const mesh of this.bed) mesh.position.z = snapped;
+    this.biome?.follow(playerZ);
+    this.biome?.update(dt);
 
     const ahead = playerZ - CONFIG.spawn.ahead;
     const behind = playerZ + CONFIG.spawn.behind;

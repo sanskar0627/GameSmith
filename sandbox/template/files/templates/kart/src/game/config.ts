@@ -104,6 +104,11 @@ export const CONFIG = {
     titleOrbit: { radius: 9, height: 3.2, speed: 0.22 },
   },
 
+  feel: {
+    hitStopImpact: 9,
+    chainWindow: 3.5,
+  },
+
   quality: {
     maxPixelRatioTouch: 1.5,
     maxPixelRatioDesktop: 2,
