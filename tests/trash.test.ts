@@ -170,8 +170,8 @@ describe("trash", () => {
     expect(daysLeft(deleted, deleted.getTime())).toBe(30);
     expect(daysLeft(deleted, deleted.getTime() + 29.5 * DAY)).toBe(1);
     expect(daysLeft(deleted, deleted.getTime() + 40 * DAY)).toBe(0);
-    expect(daysLeftLabel(deleted, deleted.getTime() + 2 * DAY)).toBe("Deleted forever in 28 days");
-    expect(daysLeftLabel(deleted, deleted.getTime() + 29.5 * DAY)).toBe("Deleted forever within a day");
+    expect(daysLeftLabel(deleted, deleted.getTime() + 2 * DAY)).toBe("28 days left");
+    expect(daysLeftLabel(deleted, deleted.getTime() + 29.5 * DAY)).toBe("last day");
   });
 });
 

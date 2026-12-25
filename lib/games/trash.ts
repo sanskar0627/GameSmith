@@ -15,6 +15,6 @@ export function daysLeft(deletedAt: string | Date, now: number = Date.now()): nu
 
 export function daysLeftLabel(deletedAt: string | Date, now: number = Date.now()): string {
   const days = daysLeft(deletedAt, now);
-  if (days <= 1) return "Deleted forever within a day";
-  return `Deleted forever in ${days} days`;
+  if (days <= 1) return "last day";
+  return `${days} days left`;
 }

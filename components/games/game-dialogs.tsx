@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { timeAgo } from "@/lib/format";
 import { FilesApiError, publish, publishInfo, unpublish, type PublishInfo } from "@/lib/games/files-api";
+import { TRASH_DAYS } from "@/lib/games/trash";
 import type { GameVisibility } from "@/lib/games/types";
 import { cn } from "@/lib/utils";
 import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio-keys";
@@ -139,8 +140,8 @@ function DeleteForm({
           Delete &ldquo;{title}&rdquo;?
         </AlertDialogTitle>
         <AlertDialogDescription>
-          It leaves your library and its share link stops working. You can
-          undo this right after.
+          It moves to Trash for {TRASH_DAYS} days and its share link stops
+          working. You can restore it from there.
         </AlertDialogDescription>
       </AlertDialogHeader>
       <label className="flex flex-col gap-1.5 text-ui">
@@ -159,7 +160,7 @@ function DeleteForm({
       <AlertDialogFooter>
         <AlertDialogCancel>Cancel</AlertDialogCancel>
         <Button type="submit" variant="destructive" disabled={!match}>
-          Delete game
+          Move to Trash
         </Button>
       </AlertDialogFooter>
     </form>

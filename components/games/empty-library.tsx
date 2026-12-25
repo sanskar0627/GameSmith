@@ -18,7 +18,7 @@ const STARTERS = [
   },
 ];
 
-export function EmptyLibrary() {
+export function EmptyLibrary({ trashed = 0 }: { trashed?: number }) {
   return (
     <>
       <div className="spanned-right relative flex flex-1 flex-col">
@@ -40,6 +40,14 @@ export function EmptyLibrary() {
           >
             Forge your first game
           </Link>
+          {trashed > 0 && (
+            <Link
+              href="/games/trash"
+              className="mt-4 rounded-sm text-ui text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+            >
+              {trashed === 1 ? "1 deleted game" : `${trashed} deleted games`} in Trash
+            </Link>
+          )}
 
           <div className="@container mt-14 w-full">
             <p className="label-meta mb-3 text-left text-muted-foreground">
