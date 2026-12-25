@@ -10,10 +10,10 @@ import { TEMPLATE } from "./local-driver.js";
 const FSOP = path.join(TEMPLATE, "fsop.mjs");
 let ws: string;
 
-function run(args: string[], input?: string | Buffer) {
+function run(args: string[], input?: string | Buffer, extraEnv: Record<string, string> = {}) {
   const res = spawnSync(process.execPath, [FSOP, ...args], {
     input: input ?? "",
-    env: { ...process.env, GS_WORKSPACE: ws, GS_MAX_FILE_BYTES: "1000" },
+    env: { ...process.env, GS_WORKSPACE: ws, GS_MAX_FILE_BYTES: "1000", ...extraEnv },
   });
   return { code: res.status, out: res.stdout.toString(), err: res.stderr.toString() };
 }
@@ -23,6 +23,19 @@ beforeEach(() => {
 });
 
 describe("fsop (runs inside the sandbox)", () => {
+  it("caps the whole source tree, not counting dependencies or the file being replaced", () => {
+    const cap = { GS_MAX_WORKSPACE_BYTES: "1500" };
+    mkdirSync(path.join(ws, "node_modules"), { recursive: true });
+    writeFileSync(path.join(ws, "node_modules", "big.js"), "x".repeat(5000));
+    expect(run(["write", "src/a.ts"], "a".repeat(900), cap).code).toBe(0);
+    const over = run(["write", "src/b.ts"], "b".repeat(700), cap);
+    expect(over.code).toBe(4);
+    expect(over.err).toContain("workspace limit");
+    expect(run(["read", "src/b.ts"]).code).toBe(3);
+    expect(run(["write", "src/a.ts"], "a".repeat(1000), cap).code).toBe(0);
+    expect(run(["write", "src/b.ts"], "b".repeat(500), cap).code).toBe(0);
+  });
+
   it("writes, reads, lists and deletes", () => {
     expect(run(["write", "src/game/level.ts"], "export const n = 1;\n").code).toBe(0);
     expect(run(["read", "src/game/level.ts"]).out).toBe("export const n = 1;\n");

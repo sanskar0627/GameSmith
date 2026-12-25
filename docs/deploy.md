@@ -353,9 +353,11 @@ one: it adopts the other's sandboxes on start and stops them on shutdown.
 
 - Single VM: no failover. Postgres restore is about a minute of data at worst;
   the VM itself is a single point of failure.
-- Game workspaces and snapshots live on the VM disk and have no per-sandbox
-  disk quota. Watch disk usage. They reach R2 only through the daily
-  `deploy/backup.sh files` tarballs (at most a day old on restore).
+- Game workspaces and snapshots live on the VM disk. File writes through the
+  manager stop at 100 MB of source per game (the snapshot cap), but there is
+  no filesystem quota per sandbox. Watch disk usage. They reach R2 only
+  through the daily `deploy/backup.sh files` tarballs (at most a day old on
+  restore).
 - Housekeeping (in the worker, every 10 minutes; by hand with
   `npm run housekeeping`): deleted games are kept 30 days for undo, then
   their sandbox, snapshots, builds, assets and rows are removed. A deleted
