@@ -649,7 +649,7 @@ export const systemView: FlowView = {
   steps: [
     {
       title: "The whole picture",
-      text: "Your browser talks to one app through Caddy. The app hands work to an agent worker, which talks to AI models and writes your game into its own sandbox. Select any box to read about it, or open one to see its parts.",
+      text: "Your browser talks to one app through Caddy. The app hands work to an agent worker, which talks to AI models and writes your game into its own sandbox. Open any part to read about it and see what is inside.",
       why: "Few moving parts, each with one job. Everything that runs untrusted code sits behind its own wall.",
       scene: "overview",
     },
