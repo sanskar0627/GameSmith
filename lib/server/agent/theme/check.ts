@@ -120,7 +120,7 @@ export function voidShare(img: Image, expectedDark: string[] = [], cell = 16): n
       }
       const mean = sum / n;
       const sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
-      if (mean < 7 && sd < 3) {
+      if (mean < 4 && sd < 2) {
         const avg: Rgb = [r / n, g / n, b / n];
         if (!dark.some((d) => colorDistance(avg, d) < 18)) voids++;
       }

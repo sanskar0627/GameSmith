@@ -2,6 +2,7 @@
   "id": "kart",
   "name": "Kart racer",
   "description": "Arcade kart racer in the class of Mario Kart: a closed spline track with curbs, sand runoff, walls and scenery, four AI rivals on racing lines with rubber-banding, drift with three-level mini-turbo, boost pads, rocket start, countdown, laps and positions HUD, wrong-way warning, results table, racer select and touch steering.",
+  "context": ["src/game/theme.ts"],
   "genres": ["racing"],
   "match": ["\\bkart", "mario\\s*kart", "crash\\s*team", "arcade\\s*rac", "drift\\s*rac", "\\bracing\\b", "\\brace\\b.*\\blaps?\\b", "\\blaps?\\b.*\\brace\\b", "grand\\s*prix", "go-?kart"],
   "exclude": ["top[- ]?down", "\\b2d\\b", "side[- ]?scroll", "endless", "drag\\s*race", "horse", "rhythm"],

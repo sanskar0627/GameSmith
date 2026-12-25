@@ -264,7 +264,7 @@ function words<T extends Json>(defaults: T, extra: Partial<Record<keyof T, strin
   return out as T;
 }
 
-export function runnerTheme(spec: ThemeSpec, defaults: Json, known?: Set<string>): Json {
+export function runnerTheme(spec: ThemeSpec, defaults: Json, known?: Set<string>, extras: string[] = []): Json {
   const kit = KITS[spec.environment];
   const look = resolveLook(spec);
   const r = kit.runner;
@@ -353,7 +353,7 @@ export function runnerTheme(spec: ThemeSpec, defaults: Json, known?: Set<string>
       ...(r.buildingHeight ? { buildingHeight: r.buildingHeight } : {}),
       ...(r.buildingTint ? { buildingTint: r.buildingTint } : {}),
       setback: r.setback,
-      props: r.props,
+      props: r.propHeight ? [...new Set([...r.props, ...extras])] : r.props,
       propScale: r.propScale,
       ...(r.propHeight ? { propHeight: r.propHeight } : {}),
       ...(r.propTint ? { propTint: r.propTint } : {}),
@@ -375,7 +375,7 @@ export function runnerTheme(spec: ThemeSpec, defaults: Json, known?: Set<string>
   };
 }
 
-export function kartTheme(spec: ThemeSpec, defaults: Json): Json {
+export function kartTheme(spec: ThemeSpec, defaults: Json, extras: string[] = []): Json {
   const kit = KITS[spec.environment];
   const look = resolveLook(spec);
   const k = kit.kart;
@@ -428,7 +428,7 @@ export function kartTheme(spec: ThemeSpec, defaults: Json): Json {
     light: {
       hemiSky: mix(look.light.hemiSky, "#ffffff", night ? 0.3 : 0),
       hemiGround: look.light.hemiGround,
-      hemi: night ? 1.4 : look.time === "dusk" ? 1.05 : 0.75,
+      hemi: night ? 1.5 : look.time === "dusk" ? 1.4 : 0.75,
       sun: look.light.sun,
       sunIntensity: night ? 1.9 : look.time === "dusk" ? 2.1 : 2.3,
     },
@@ -456,7 +456,7 @@ export function kartTheme(spec: ThemeSpec, defaults: Json): Json {
     scenery: {
       ...(d.scenery as Json),
       trees: k.trees,
-      bushes: k.bushes,
+      bushes: extras.length ? { ...k.bushes, models: [...new Set([...k.bushes.models, ...extras])] } : k.bushes,
       rocks: k.rocks,
       stands: k.stands,
       tents: k.tents,
@@ -487,7 +487,7 @@ function platformerRoster(spec: ThemeSpec): { clips: Json; models: string[] } {
   return { clips: { ...family.clips }, models: [...family.roster].slice(0, 5) };
 }
 
-function platformerLook(spec: ThemeSpec, time: TimeOfDay, variant: number): Json {
+function platformerLook(spec: ThemeSpec, time: TimeOfDay, variant: number, extras: string[] = []): Json {
   const kit = KITS[spec.environment];
   const look = resolveLook({ ...spec, time }, variant);
   const p = kit.platformer;
@@ -525,7 +525,7 @@ function platformerLook(spec: ThemeSpec, time: TimeOfDay, variant: number): Json
     waterPattern: look.water.pattern,
     waterGlow: look.water.glow,
     waterGlowColor: look.water.glowColor ?? "#000000",
-    decor: p.decor,
+    decor: [...new Set([...p.decor, ...extras])],
     ...(p.decorTint ? { decorTint: p.decorTint } : {}),
     decorHeight: 1,
     backdrop: p.backdrop,
@@ -534,7 +534,7 @@ function platformerLook(spec: ThemeSpec, time: TimeOfDay, variant: number): Json
   };
 }
 
-export function platformerTheme(spec: ThemeSpec, defaults: Json): Json {
+export function platformerTheme(spec: ThemeSpec, defaults: Json, extras: string[] = []): Json {
   const kit = KITS[spec.environment];
   const accent = spec.palette.accent;
   const primary = spec.palette.primary;
@@ -563,7 +563,7 @@ export function platformerTheme(spec: ThemeSpec, defaults: Json): Json {
     skins: roster.models.map((model, i) => ({ id: `skin-${i + 1}`, name: skinName(model, i + 7, i === 0 && spec.hero !== "hero" ? spec.hero : undefined), model, stars: [0, 3, 5, 7, 9][i] ?? 9 })),
     enemy: { ...(d.enemy as Json), model: kit.platformer.enemy.model, height: kit.platformer.enemy.height, tint: kit.platformer.enemy.tint, walk: kit.platformer.enemy.walk, die: kit.platformer.enemy.die },
     mover: { top: accent, side: scale(accent, 0.62), stripe: mix(primary, "#000000", 0.7) },
-    looks: times.map((time, i) => platformerLook(spec, time, i)),
+    looks: times.map((time, i) => platformerLook(spec, time, i, extras)),
     particles: { ...(d.particles as Json), dust: KITS[spec.environment].look.alt.color, star: mix(accent, "#fff3a0", 0.5), poof: kit.platformer.enemy.tint, checkpoint: accent },
     music: MUSIC[spec.music],
     hook: { idea: spec.hook },
@@ -613,14 +613,14 @@ export function themeHeader(source: string): string {
   return at > 0 ? source.slice(0, at) : 'import type { Theme } from "./theme-types";\n\n';
 }
 
-export function buildTheme(templateId: string, spec: ThemeSpec, defaults: Json, known?: Set<string>): Json {
-  if (templateId === "runner") return runnerTheme(spec, defaults, known);
-  if (templateId === "kart") return kartTheme(spec, defaults);
-  if (templateId === "platformer") return platformerTheme(spec, defaults);
+export function buildTheme(templateId: string, spec: ThemeSpec, defaults: Json, known?: Set<string>, extras: string[] = []): Json {
+  if (templateId === "runner") return runnerTheme(spec, defaults, known, extras);
+  if (templateId === "kart") return kartTheme(spec, defaults, extras);
+  if (templateId === "platformer") return platformerTheme(spec, defaults, extras);
   throw new Error(`No theme builder for template ${templateId}`);
 }
 
-export function renderThemeSource(templateId: string, spec: ThemeSpec, defaults: Json, currentSource: string, known?: Set<string>): string {
-  const theme = buildTheme(templateId, spec, defaults, known);
+export function renderThemeSource(templateId: string, spec: ThemeSpec, defaults: Json, currentSource: string, known?: Set<string>, extras: string[] = []): string {
+  const theme = buildTheme(templateId, spec, defaults, known, extras);
   return `${themeHeader(currentSource)}export const THEME: Theme = ${serialize(theme)};\n`;
 }

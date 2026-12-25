@@ -340,7 +340,7 @@ export const KITS: Record<Environment, EnvironmentKit> = {
       bed: { color: "#3a2e2a", detail: "#241c1a", rail: "#8a7a70", sleeper: "#2a1a14" },
       platform: { top: "#8e6e5e", side: "#5a4238", stone: "#9a7e6e", stoneSide: "#644c40" },
       water: { color: "#3a2420", detail: "#241614", pattern: "lava", glow: 1.6, glowColor: "#ff6a1a" },
-      road: { asphalt: "#4a4242", detail: "#3a3434", line: "#ffb03a", curbA: "#ff5a1f", curbB: "#2a2020", wallA: "#5a2a1a", wallB: "#ff7a2a" },
+      road: { asphalt: "#6a5c58", detail: "#584c48", line: "#ffb03a", curbA: "#ff5a1f", curbB: "#2a2020", wallA: "#5a2a1a", wallB: "#ff7a2a" },
     },
     weatherColors: { embers: ["#ffb03a", "#ff5a1a"], ash: ["#6a605a", "#3a3430"] },
     runner: {

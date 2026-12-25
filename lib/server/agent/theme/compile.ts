@@ -2,6 +2,7 @@ import { generateText, Output, type LanguageModel } from "ai";
 
 import type { GameBrief } from "@/lib/workspace/types";
 
+import { searchAssets } from "../assets-tool";
 import type { SdkUsage } from "../usage";
 import { briefText, fallbackSpec } from "./fallback";
 import { renderThemeSource } from "./render";
@@ -151,10 +152,25 @@ export async function compileThemeSpec(input: {
   }
 }
 
-export type CompiledTheme = { path: string; content: string; spec: ThemeSpec };
+export type CompiledTheme = { path: string; content: string; spec: ThemeSpec; extras: string[] };
+
+const DRESSING = new Set(["nature", "prop", "obstacle", "building", "pickup"]);
+
+export function setDressing(props: string[], limit = 3): string[] {
+  const picked: string[] = [];
+  for (const noun of props) {
+    const head = noun.toLowerCase().split(/[^a-z]+/).filter(Boolean).at(-1)?.replace(/(es|s)$/, "") ?? "";
+    if (head.length < 3) continue;
+    const hit = searchAssets({ query: noun, limit: 8 }).find((a) => DRESSING.has(a.category) && !a.animations && a.triangles <= 4000 && a.id.split("/")[1]!.includes(head) && !/coin|key|jewel|heart|star/.test(a.id) && !picked.includes(a.id));
+    if (hit) picked.push(hit.id);
+    if (picked.length >= limit) break;
+  }
+  return picked;
+}
 
 export function themeFileFor(templateId: string, spec: ThemeSpec, defaults: Record<string, unknown>, currentSource: string, known?: Set<string>): CompiledTheme {
-  return { path: "src/game/theme.ts", content: renderThemeSource(templateId, spec, defaults, currentSource, known), spec };
+  const extras = setDressing(spec.props);
+  return { path: "src/game/theme.ts", content: renderThemeSource(templateId, spec, defaults, currentSource, known, extras), spec, extras };
 }
 
 export function specSummary(spec: ThemeSpec): string {

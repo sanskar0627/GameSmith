@@ -7,7 +7,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 
 import { getTemplate, listTemplates } from "@/lib/server/agent/templates";
-import { compileThemeSpec, mergeSpec, themeFileFor } from "@/lib/server/agent/theme/compile";
+import { compileThemeSpec, mergeSpec, setDressing, themeFileFor } from "@/lib/server/agent/theme/compile";
 import { detectEnvironment, detectHero, fallbackSpec } from "@/lib/server/agent/theme/fallback";
 import { KITS, kitModelIds } from "@/lib/server/agent/theme/kits";
 import { buildTheme, effectiveTime, renderThemeSource, resolveLook, runnerHeroModel, serialize } from "@/lib/server/agent/theme/render";
@@ -168,6 +168,18 @@ describe("theme rendering", () => {
     expect(runnerHeroModel({ hero: "zorblax", environment: "space" })).toBe(KITS.space.runner.skins[0]);
     expect(runnerHeroModel({ hero: "x", heroModel: "kenney-cube-pets/animal-panda", environment: "city" }, ids)).toBe("kenney-cube-pets/animal-panda");
     expect(runnerHeroModel({ hero: "x", heroModel: "kenney-food/apple", environment: "city" }, ids)).toBe(KITS.city.runner.skins[0]);
+  });
+
+  it("adds set dressing the spec names, picked from the asset library by tag", () => {
+    const picks = setDressing(["pumpkins", "hay bales", "zzz", "barrels", "crates"]);
+    expect(picks).toEqual(expect.arrayContaining(["kenney-graveyard/hay-bale"]));
+    expect(picks.length).toBeLessThanOrEqual(3);
+    for (const id of picks) expect(ids.has(id)).toBe(true);
+    const t = getTemplate("kart")!;
+    const spec = { ...fallbackSpec(brief("Maple Cup", "autumn kart"), "kart"), props: ["hay bales"] };
+    const file = themeFileFor("kart", spec, t.themeDefaults!, t.files.find((f) => f.path === "src/game/theme.ts")!.content);
+    expect(file.extras).toEqual(["kenney-graveyard/hay-bale"]);
+    expect(file.content).toContain('"kenney-graveyard/hay-bale"');
   });
 
   it("serializes plain data as a readable TS literal", () => {

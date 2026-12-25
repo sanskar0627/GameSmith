@@ -41,8 +41,10 @@ export function templateOutline(template: GameTemplate): string {
   return text;
 }
 
-export function themedIntro(theme: ThemeSpec): string {
-  return `GameSmith has copied the template and already re-themed it from the approved brief: theme.ts below is compiled from this theme spec (${specSummary(theme)}). The world, palette, sky, fog, weather, ground, models, HUD colors and music are done and pass the theme check. Do NOT rewrite theme.ts: change single values with edit_file only where the brief needs it, and keep THEME.weather, sky, fog and ground. Spend this turn on what the compiler can't do: the signature idea in hook.ts (use THEME.hook.idea), then config.ts for feel, then copy in missions.ts/ui.ts if needed.\n`;
+export function themedIntro(theme: ThemeSpec, template?: GameTemplate): string {
+  const hasHook = !template || template.files.some((f) => f.path === "src/game/hook.ts");
+  const hook = hasHook ? "the signature idea in hook.ts (use THEME.hook.idea), then config.ts for feel, then copy in missions.ts/ui.ts if needed" : "the signature idea (THEME.hook.idea) as one small new module under src/game/ wired into main.ts with one edit_file, then config.ts for feel and track or level layout";
+  return `GameSmith has copied the template and already re-themed it from the approved brief: theme.ts below is compiled from this theme spec (${specSummary(theme)}). The world, palette, sky, fog, weather, ground, models, HUD colors and music are done and pass the theme check. Do NOT rewrite theme.ts: change single values with edit_file only where the brief needs it, and keep THEME.weather, sky, fog and ground. Spend this turn on what the compiler can't do: ${hook}.\n`;
 }
 
 export function templateContext(template: GameTemplate, current: Map<string, string>, fresh: boolean, theme: ThemeSpec | null = null): string {
@@ -54,7 +56,7 @@ export function templateContext(template: GameTemplate, current: Map<string, str
     .filter(Boolean);
   const outlineText = templateOutline(template);
   return `# This game is built on the "${template.name}" template
-${fresh ? (theme ? themedIntro(theme) : "GameSmith has just copied the template into the project: it runs and looks finished. Do NOT rewrite it. Make it this player's game: theme.ts first, then the hook, then config.ts.\n") : ""}Everything you need is below: do not read these files, and do not read the template-owned modules (their outline is below). After you change a file, the tool result is its new truth.
+${fresh ? (theme ? themedIntro(theme, template) : "GameSmith has just copied the template into the project: it runs and looks finished. Do NOT rewrite it. Make it this player's game: theme.ts first, then the hook, then config.ts.\n") : ""}Everything you need is below: do not read these files, and do not read the template-owned modules (their outline is below). After you change a file, the tool result is its new truth.
 
 ${template.doc}
 ## Editable files, as they are at the start of this turn
