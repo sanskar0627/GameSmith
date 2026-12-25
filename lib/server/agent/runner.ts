@@ -29,7 +29,7 @@ import { compactSteps, extractiveSummary, mergeSummary, selectHistory, withCache
 import { buildContext } from "./context";
 import { ASK_TOOL, BRIEF_TOOL, stripLeakedToolMarkup, toModelMessages } from "./history";
 import { addNotes, loadMemory, noteDelete, noteWrite, refreshFileMap, removeNotes, saveMemory, type ProjectMemory } from "./memory";
-import { expandBrief } from "./planner";
+import { expandBrief, normalizeBrief } from "./planner";
 import { verifyGame, playtestConfig, type PlaytestConfig, type VerifyResult } from "./playtest";
 import { localKit, syncKit } from "./kit-sync";
 import { ASSETS_DOCS } from "./assets-tool";
@@ -902,7 +902,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
               activity({ state: "waiting" });
             } else if (part.toolName === BRIEF_TOOL) {
               const brief = (input as { brief?: unknown }).brief;
-              if (brief) pushPart({ type: "brief", brief: brief as Extract<MessagePart, { type: "brief" }>["brief"], status: "proposed" });
+              if (brief) pushPart({ type: "brief", brief: normalizeBrief(brief), status: "proposed" });
               activity({ state: "waiting" });
             }
             break;

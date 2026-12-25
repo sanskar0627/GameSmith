@@ -45,6 +45,21 @@ function clip(text: unknown, max: number): string {
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, "")}…`;
 }
 
+const BRIEF_LIMITS = { title: 60, pitch: 280, loop: 280, goal: 200, challenge: 200, world: 280, style: 140, feel: 140 } as const;
+
+export function normalizeBrief(input: unknown): GameBrief {
+  const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const text = Object.fromEntries(Object.entries(BRIEF_LIMITS).map(([key, max]) => [key, clip(raw[key], max)])) as Omit<GameBrief, "controls">;
+  const controls = (Array.isArray(raw.controls) ? raw.controls : [])
+    .map((c: { keys?: unknown; action?: unknown } | null) => ({
+      keys: (Array.isArray(c?.keys) ? c.keys : []).map((k) => clip(k, 20)).filter(Boolean).slice(0, 4),
+      action: clip(c?.action, 60),
+    }))
+    .filter((c) => c.keys.length > 0)
+    .slice(0, 8);
+  return { ...text, title: text.title || "Untitled game", controls };
+}
+
 export function planFromBrief(brief: GameBrief): GamePlan {
   const text = [brief.title, brief.pitch, brief.loop, brief.goal, brief.challenge, brief.world, brief.style, brief.feel].join(" \n");
   const genre = detectGenre(text);
