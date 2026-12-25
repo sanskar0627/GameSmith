@@ -83,6 +83,8 @@ holds MC_AgentRuns.tla AgentRuns_live.cfg
 violates MC_AgentRuns.tla AgentRuns_fixed.cfg AtMostOneExecutorPerGame
 violates MC_AgentRuns.tla AgentRuns_prefix.cfg NoSaveByStoppedRun
 violates MC_AgentRuns.tla AgentRuns_prefix.cfg DeleteCancelsRuns
+holds MC_AgentRuns.tla AgentRuns_lostcancel.cfg
+violates MC_AgentRuns.tla AgentRuns_lostcancel_prefix.cfg BoundedWorkAfterDelete
 holds MC_Sparks.tla Sparks_fixed.cfg
 violates MC_Sparks.tla Sparks_prefix.cfg RefundNeverExceedsPack
 violates MC_Sparks.tla Sparks_prefix.cfg UnusedHoldsReturned
@@ -92,6 +94,8 @@ violates GameEdits.tla GameEdits_prefix_stale.cfg HistoryIntact
 violates GameEdits.tla GameEdits_prefix.cfg NoManualWriteDuringRun
 violates GameEdits.tla GameEdits_prefix.cfg LockedOperationsIsolated
 violates GameEdits.tla GameEdits_prefix.cfg PublishSnapshotConsistent
+holds Salvage.tla Salvage_fixed.cfg
+violates Salvage.tla Salvage_prefix.cfg SavedVersionBuilds
 
 echo "== Alloy ($(basename "$alloy"))"
 alloy_dir="$work/alloy"
