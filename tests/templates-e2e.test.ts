@@ -41,39 +41,64 @@ const brief = {
   feel: "Fast and slick",
 };
 
-const edits = [
-  { find: 'id: "rail-rush",', replace: 'id: "neon-rooftop-run",' },
-  { find: 'title: "Rail Rush",', replace: 'title: "Neon Rooftop Run",' },
-  { find: 'tagline: "Dodge the trains. Grab the coins. Don\'t get caught.",', replace: 'tagline: "Dash the rooftops. Grab data chips. Outrun the drone.",' },
-  { find: 'words: { coin: "Coins", chaser: "the Guard", board: "Hoverboard", run: "Run", score: "Score" },', replace: 'words: { coin: "Chips", chaser: "the Drone Cop", board: "Hoverboard", run: "Run", score: "Score" },' },
-  { find: 'accent: "#ffcf33",', replace: 'accent: "#00f0ff",' },
-  { find: 'panel: "rgba(18, 34, 64, 0.82)",', replace: 'panel: "rgba(30, 8, 52, 0.84)",' },
-  { find: 'logo: ["#fff6c9", "#ffcf33", "#ff8a1f"]', replace: 'logo: ["#e9fbff", "#00f0ff", "#ff2bd6"]' },
-  { find: 'logoStroke: "#3a1d00",', replace: 'logoStroke: "#1a0030",' },
-  { find: 'top: "#3f8ee8",', replace: 'top: "#0b0222",' },
-  { find: 'horizon: "#bfe3ff",', replace: 'horizon: "#ff2bd6",' },
-  { find: 'bottom: "#e9d6b8",', replace: 'bottom: "#1a0634",' },
-  { find: 'sun: "#fff1c4",', replace: 'sun: "#ffd0f5",' },
-  { find: "clouds: 0.55,", replace: "clouds: 0.25," },
-  { find: 'fog: { color: "#c9e4f7", near: 45, far: 165 },', replace: 'fog: { color: "#5a136e", near: 30, far: 150 },' },
-  { find: 'hemiSky: "#dff1ff",', replace: 'hemiSky: "#9a7bff",' },
-  { find: 'hemiGround: "#8a7a63",', replace: 'hemiGround: "#2a0d3a",' },
-  { find: 'sun: "#fff0d6",', replace: 'sun: "#ff8be8",' },
-  { find: "bloom: { strength: 0.35, radius: 0.5, threshold: 0.82, onPhones: false },", replace: "bloom: { strength: 0.9, radius: 0.55, threshold: 0.55, onPhones: true }," },
-  { find: 'style: "rails" as "rails" | "road",', replace: 'style: "road" as "rails" | "road",' },
-  { find: 'ground: "#8f8271",', replace: 'ground: "#1c1430",' },
-  { find: 'groundDetail: "#6f6353",', replace: 'groundDetail: "#3a2a5c",' },
-  { find: 'side: "#b9b2a6",', replace: 'side: "#2b2140",' },
-  { find: 'sideEdge: "#e8e1d4",', replace: 'sideEdge: "#00f0ff",' },
-  { find: 'stripeA: "#ffd23f",', replace: 'stripeA: "#ff2bd6",' },
-  { find: 'model: "quaternius-characters/casual-female",\n    height: 1.75,', replace: 'model: "kenney-cube-pets/animal-cat",\n    height: 1.3,' },
-  { find: '{ id: "jade", name: "Jade", model: "quaternius-characters/casual-female", price: 0 },', replace: '{ id: "byte", name: "Byte the Cat", model: "kenney-cube-pets/animal-cat", price: 0, tint: "#b9c6ff" },' },
-  { find: 'model: "quaternius-characters/worker-male",\n    height: 1.9,\n    tint: "#ffffff",', replace: 'model: "quaternius-robot/robot",\n    height: 2,\n    tint: "#ff9af0",' },
-  { find: 'trainFront: "kenney-train/train-electric-subway-a",', replace: 'trainFront: "kenney-train/train-electric-bullet-a",' },
-  { find: 'movingFront: "kenney-train/train-electric-subway-a",', replace: 'movingFront: "kenney-train/train-electric-bullet-b",' },
-  { find: 'model: "kenney-platformer/coin-gold",', replace: 'model: "kenney-platformer/jewel",' },
-  { find: "bpm: 128,", replace: "bpm: 140," },
-];
+const hookSource = (body: string) => `import type { PerspectiveCamera, Scene, Vector3 } from "three";
+
+import type { Coins } from "./coins";
+import type { PowerupKind } from "./config";
+import type { Fx } from "./fx";
+import type { Obstacles } from "./obstacles";
+import type { Player } from "./player";
+import type { Sound } from "./sound";
+import type { Ui } from "./ui";
+import type { World } from "./world";
+
+export type HookContext = {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  player: Player;
+  obstacles: Obstacles;
+  coins: Coins;
+  fx: Fx;
+  sound: Sound;
+  ui: Ui;
+  world: World;
+  speed(): number;
+  setSpeed(metersPerSecond: number): void;
+  addScore(points: number): void;
+  runTime(): number;
+  distance(): number;
+  rand(): number;
+};
+
+export type Hook = {
+  start?(): void;
+  update?(dt: number): void;
+  coin?(at: Vector3): void;
+  powerup?(kind: PowerupKind, at: Vector3): void;
+  crash?(reason: string): boolean;
+  end?(score: number): void;
+  home?(): void;
+};
+
+export function createHook(ctx: HookContext): Hook {
+${body}
+}
+`;
+
+const neonHook = hookSource(`  let surge = 0;
+  return {
+    start() {
+      surge = 0;
+    },
+    update(dt) {
+      surge += dt;
+      if (surge > 8) {
+        surge = 0;
+        ctx.world.flash(0.3, "#ff2bd6");
+        ctx.addScore(50);
+      }
+    },
+  };`);
 
 let bus: MemoryBus;
 let sandbox: ReturnType<typeof fakeSandbox>;
@@ -115,11 +140,10 @@ describe("runner template end to end (scripted model)", () => {
     running = [];
 
     const second = scriptedModel([
-      [call("s1", "search_assets", { query: "cat", animated: true }), finish("tool-calls")],
-      [...text("t1", "Re-theming the runner for neon rooftops."), call("e1", "edit_file", { path: "src/game/theme.ts", edits: edits.slice(0, 16) }), finish("tool-calls")],
-      [call("e2", "edit_file", { path: "src/game/theme.ts", edits: edits.slice(16) }), finish("tool-calls")],
+      [...text("t1", "The world is themed; adding the neon surge."), call("w1", "write_file", { path: "src/game/hook.ts", content: neonHook }), finish("tool-calls")],
+      [call("e1", "edit_file", { path: "src/game/theme.ts", edits: [{ find: 'coin: "Coins"', replace: 'coin: "Chips"' }] }), finish("tool-calls")],
       [call("k1", "checkpoint", { label: "Neon rooftops" }), finish("tool-calls")],
-      [...text("t2", "Byte the robot cat now dashes across neon rooftops. Try rolling under the pink barriers."), finish("stop")],
+      [...text("t2", "Byte the robot cat now dashes across rain-slick neon rooftops; every 8 seconds a surge flashes pink for bonus points."), finish("stop")],
     ]);
     useModel(second.model);
     await createRun("user_a", game.id, { kind: "approve" });
@@ -129,27 +153,35 @@ describe("runner template end to end (scripted model)", () => {
     expect(files.get("TEMPLATE.md")).toMatch(/Runner template/);
     expect(files.get("vite.config.ts")).toContain("gamesmith-assets");
     expect(files.get("src/game/obstacles.ts")).toBeTruthy();
+    const spec = JSON.parse(files.get("src/game/.theme.json")!);
+    expect(spec).toMatchObject({ environment: "neon", time: "night", weather: "rain", hero: "robot", source: "fallback" });
     const theme = files.get("src/game/theme.ts")!;
     expect(theme).toContain('title: "Neon Rooftop Run"');
-    expect(theme).toContain('"kenney-cube-pets/animal-cat"');
+    expect(theme).toContain('kind: "rain"');
+    expect(theme).toContain('"quaternius-robot/robot"');
+    expect(theme).toContain('pattern: "grid"');
+    expect(theme).toContain('coin: "Chips"');
+    expect(theme).not.toContain('"Rail Rush"');
+    expect(files.get("src/game/hook.ts")).toContain("surge");
     expect(sandbox.snapshots).toEqual(["v1", "v2"]);
     const versions = await db().select().from(gameVersions).where(eq(gameVersions.gameId, game.id));
     expect(versions.find((v) => v.number === 1)!.filesChanged).toBeGreaterThan(10);
     const shown = (await db().select().from(messages).where(eq(messages.gameId, game.id))).flatMap((m) => m.parts).find((p) => p.type === "plan");
     expect(shown?.type === "plan" && shown.plan.files.map((f) => f.path)).toEqual(expect.arrayContaining(["src/game/theme.ts", "src/game/obstacles.ts"]));
-    const afterFirstEdit = JSON.stringify(second.model.doStreamCalls[2]!.prompt);
-    expect(afterFirstEdit).toContain("saved v1 automatically");
-    expect(afterFirstEdit).toMatch(/Tasks 2\/3/);
+    const afterHook = JSON.stringify(second.model.doStreamCalls[1]!.prompt);
+    expect(afterHook).toContain("saved v1 automatically");
+    expect(afterHook).toMatch(/Tasks 3\/3/);
 
     const prompt = JSON.stringify(second.model.doStreamCalls[0]!.prompt);
     expect(prompt).toContain("Runner template: how to make it THIS game");
-    expect(prompt).toContain("Do NOT rewrite it");
+    expect(prompt).toContain("already re-themed it from the approved brief");
+    expect(prompt).toContain("neon world at night, rain");
+    expect(prompt).toContain("Do NOT rewrite theme.ts");
     expect(prompt).toContain("### src/game/theme.ts (current");
+    expect(prompt).toContain('kind: \\"rain\\"');
     expect(prompt).toContain("src/game/player.ts");
     expect(prompt).toContain("jump(): boolean");
     expect(prompt).toContain("search_assets");
-    const afterSearch = JSON.stringify(second.model.doStreamCalls[1]!.prompt);
-    expect(afterSearch).toContain("kenney-cube-pets/animal-cat");
 
     if (process.env.DUMP_WORKSPACE) {
       for (const [path, content] of files) {

@@ -489,7 +489,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
   let themeRounds = 0;
   const checkTheme = (result: VerifyResult, part: PlaytestPart, partIndex: number): string[] => {
     if (!themeSpec || result.report.verdict === "fail") return [];
-    const outcome = themeCheck({ spec: themeSpec, screenshot: result.screenshots.input ?? result.screenshots.started, telemetry: result.telemetry });
+    const outcome = themeCheck({ spec: themeSpec, screenshot: result.screenshots.input ?? result.screenshots.started, telemetry: result.telemetry, templateId: activeTemplate?.id });
     if (outcome.state === "skip") return [];
     part.checks = [...part.checks, { id: "theme", label: "Matches the theme", state: outcome.state, detail: outcome.issues[0]?.slice(0, 240) }];
     if (outcome.issues.length && part.state === "passed") part.state = "warned";

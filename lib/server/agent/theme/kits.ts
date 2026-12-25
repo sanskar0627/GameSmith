@@ -16,7 +16,7 @@ export type EnvLook = {
   alt: GroundLook;
   bed: { color: string; detail: string; rail: string; sleeper: string };
   platform: { top: string; side: string; stone: string; stoneSide: string };
-  water: { color: string; detail: string; pattern: GroundPattern; glow: number };
+  water: { color: string; detail: string; pattern: GroundPattern; glow: number; glowColor?: string };
   road: { asphalt: string; detail: string; line: string; curbA: string; curbB: string; wallA: string; wallB: string };
 };
 
@@ -338,8 +338,8 @@ export const KITS: Record<Environment, EnvironmentKit> = {
       ground: { pattern: "cracks", color: "#2e2422", detail: "#1c1514", glow: "#ff6a1a", glowIntensity: 1.8 },
       alt: { pattern: "lava", color: "#3a2a26", detail: "#241a18", glow: "#ff7a1f", glowIntensity: 1.6 },
       bed: { color: "#3a2e2a", detail: "#241c1a", rail: "#8a7a70", sleeper: "#2a1a14" },
-      platform: { top: "#6e564c", side: "#44322c", stone: "#7e665a", stoneSide: "#4e3c34" },
-      water: { color: "#3a2420", detail: "#241614", pattern: "lava", glow: 1.6 },
+      platform: { top: "#8e6e5e", side: "#5a4238", stone: "#9a7e6e", stoneSide: "#644c40" },
+      water: { color: "#3a2420", detail: "#241614", pattern: "lava", glow: 1.6, glowColor: "#ff6a1a" },
       road: { asphalt: "#4a4242", detail: "#3a3434", line: "#ffb03a", curbA: "#ff5a1f", curbB: "#2a2020", wallA: "#5a2a1a", wallB: "#ff7a2a" },
     },
     weatherColors: { embers: ["#ffb03a", "#ff5a1a"], ash: ["#6a605a", "#3a3430"] },
@@ -454,7 +454,7 @@ export const KITS: Record<Environment, EnvironmentKit> = {
       alt: { pattern: "tiles", color: "#1e1236", detail: "#3df2ff", glow: "#3df2ff", glowIntensity: 1.2 },
       bed: { color: "#1a1030", detail: "#120a24", rail: "#3df2ff", sleeper: "#2a1a4a" },
       platform: { top: "#4e3e86", side: "#2a1e54", stone: "#5e4e96", stoneSide: "#30265e" },
-      water: { color: "#12051f", detail: "#1e0a34", pattern: "grid", glow: 1.4 },
+      water: { color: "#12051f", detail: "#1e0a34", pattern: "grid", glow: 1.5, glowColor: "#ff2fd6" },
       road: { asphalt: "#2c2446", detail: "#221a38", line: "#3df2ff", curbA: "#ff3df2", curbB: "#1a0a2e", wallA: "#3df2ff", wallB: "#ff3df2" },
     },
     weatherColors: { sparks: ["#7ff6ff", "#ff5cf0"], rain: ["#b8a8ff", "#ff8af0"] },
@@ -570,7 +570,7 @@ export const KITS: Record<Environment, EnvironmentKit> = {
       alt: { pattern: "sand", color: "#e6d6a8", detail: "#c8b888" },
       bed: { color: "#c8b888", detail: "#a8986a", rail: "#a8d8d8", sleeper: "#5a4a3a" },
       platform: { top: "#e6d6a8", side: "#3a8a8a", stone: "#7ab8b8", stoneSide: "#3a7a7a" },
-      water: { color: "#b8a77a", detail: "#9a8a60", pattern: "seabed", glow: 0.3 },
+      water: { color: "#b8a77a", detail: "#9a8a60", pattern: "seabed", glow: 0.3, glowColor: "#8ff6ff" },
       road: { asphalt: "#3a6a74", detail: "#2e5a62", line: "#e6f8ff", curbA: "#ff7a9a", curbB: "#e6f8ff", wallA: "#1fb5c9", wallB: "#ffd24a" },
     },
     weatherColors: { bubbles: ["#dff8ff", "#9be7ff"] },
@@ -683,7 +683,7 @@ export const KITS: Record<Environment, EnvironmentKit> = {
       ground: { pattern: "grass", color: "#2e3a2a", detail: "#1e281c" },
       alt: { pattern: "rock", color: "#4a4a52", detail: "#2e2e36" },
       bed: { color: "#3a3640", detail: "#2a2630", rail: "#9a9aa8", sleeper: "#2a1e18" },
-      platform: { top: "#3e4a36", side: "#3a3036", stone: "#6a6a72", stoneSide: "#45454c" },
+      platform: { top: "#6a7e58", side: "#584a52", stone: "#8a8a94", stoneSide: "#5e5e68" },
       water: { color: "#1e3a3a", detail: "#162c2c", pattern: "water", glow: 0 },
       road: { asphalt: "#46444e", detail: "#38363f", line: "#9dff5a", curbA: "#7b4dff", curbB: "#2a2830", wallA: "#4a3a6a", wallB: "#9dff5a" },
     },

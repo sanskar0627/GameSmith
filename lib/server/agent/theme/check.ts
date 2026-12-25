@@ -1,5 +1,5 @@
 import { decodePng, type Image } from "../playtest/png";
-import { colorDistance, parseHex, toHex, type Rgb } from "./color";
+import { colorDistance, mix, parseHex, toHex, type Rgb } from "./color";
 import { resolveLook } from "./render";
 import { ENVIRONMENTS, type ThemeSpec } from "./spec";
 
@@ -8,13 +8,16 @@ export type ThemeTelemetry = { data?: Record<string, unknown> } | null | undefin
 export type ThemeCheck = {
   state: "pass" | "warn" | "skip";
   issues: string[];
-  metrics: { paletteMatch: number | null; closest: string | null; closestMatch: number | null; voidShare: number | null; weather: string | null; weatherCount: number | null; dominant: string[] };
+  metrics: { paletteMatch: number | null; skyMatch: number | null; closest: string | null; closestMatch: number | null; voidShare: number | null; weather: string | null; weatherCount: number | null; dominant: string[] };
 };
 
 export const PALETTE_MATCH_MIN = 0.35;
 export const VOID_SHARE_MAX = 0.12;
 const MATCH_DISTANCE = 70;
+const SKY_DISTANCE = 90;
 export const PALETTE_GAP_MAX = 0.3;
+export const SKY_MATCH_MIN = 0.2;
+const SKY_TEMPLATES = new Set(["runner", "kart"]);
 
 export function expectedColors(spec: Pick<ThemeSpec, "environment" | "time" | "palette">): string[] {
   const look = resolveLook(spec);
@@ -75,6 +78,20 @@ export function paletteMatch(img: Image, palette: string[], step = 4): number {
   return total ? near / total : 0;
 }
 
+export function skyMatch(img: Image, spec: Pick<ThemeSpec, "environment" | "time" | "palette">, step = 3): number {
+  const look = resolveLook(spec);
+  const targets = [look.sky.top, look.sky.horizon, look.sky.bottom, look.fog.color, mix(look.sky.top, look.sky.horizon, 0.5), mix(look.sky.horizon, look.fog.color, 0.5)].map(parseHex);
+  let near = 0;
+  let total = 0;
+  for (let y = Math.floor(img.height * 0.04); y < img.height * 0.24; y += step) {
+    for (let x = Math.floor(img.width * 0.3); x < img.width * 0.7; x += step) {
+      total++;
+      if (targets.some((t) => colorDistance(pixel(img, x, y), t) < SKY_DISTANCE)) near++;
+    }
+  }
+  return total ? near / total : 0;
+}
+
 export function voidShare(img: Image, expectedDark: string[] = [], cell = 16): number {
   const dark = expectedDark.map(parseHex).filter((c) => Math.max(...c) < 40);
   const top = Math.floor(img.height * 0.45);
@@ -112,7 +129,7 @@ export function voidShare(img: Image, expectedDark: string[] = [], cell = 16): n
   return cells ? voids / cells : 0;
 }
 
-export function themeCheck(input: { spec: ThemeSpec; screenshot: Buffer | Uint8Array | null; telemetry: ThemeTelemetry }): ThemeCheck {
+export function themeCheck(input: { spec: ThemeSpec; screenshot: Buffer | Uint8Array | null; telemetry: ThemeTelemetry; templateId?: string }): ThemeCheck {
   const { spec } = input;
   const issues: string[] = [];
   const data = input.telemetry?.data ?? null;
@@ -126,6 +143,7 @@ export function themeCheck(input: { spec: ThemeSpec; screenshot: Buffer | Uint8A
     }
   }
   let match: number | null = null;
+  let sky: number | null = null;
   let closest: { environment: string; match: number } | null = null;
   let voids: number | null = null;
   let dominant: string[] = [];
@@ -146,6 +164,15 @@ export function themeCheck(input: { spec: ThemeSpec; screenshot: Buffer | Uint8A
       }
       voids = voidShare(img, palette);
       dominant = dominantColors(img);
+      if (input.templateId && SKY_TEMPLATES.has(input.templateId)) {
+        sky = skyMatch(img, spec);
+        if (sky < SKY_MATCH_MIN) {
+          const look = resolveLook(spec);
+          issues.push(
+            `The sky doesn't show the theme's ${spec.time} ${spec.environment} look (${Math.round(sky * 100)}% of the sky area matches). Keep THEME.sky near top ${look.sky.top}, horizon ${look.sky.horizon} and fog ${look.fog.color}${look.sky.stars > 0 ? `, with stars ${look.sky.stars}` : ""}.`,
+          );
+        }
+      }
       if (match < PALETTE_MATCH_MIN && closest && closest.match - match > PALETTE_GAP_MAX) {
         issues.push(
           `The colors on screen don't read as a ${spec.time} ${spec.environment} world (only ${Math.round(match * 100)}% of the frame is near the theme palette; it looks more like a ${closest.environment} world). Main colors now: ${dominant.slice(0, 4).join(", ")}; the theme wants sky ${palette[1]}, fog ${palette[3]}, ground ${palette[4]}. Restore the sky, fog, light and ground values in theme.ts.`,
@@ -162,6 +189,6 @@ export function themeCheck(input: { spec: ThemeSpec; screenshot: Buffer | Uint8A
   return {
     state: issues.length ? "warn" : measured ? "pass" : "skip",
     issues,
-    metrics: { paletteMatch: match, closest: closest?.environment ?? null, closestMatch: closest?.match ?? null, voidShare: voids, weather, weatherCount, dominant },
+    metrics: { paletteMatch: match, skyMatch: sky, closest: closest?.environment ?? null, closestMatch: closest?.match ?? null, voidShare: voids, weather, weatherCount, dominant },
   };
 }

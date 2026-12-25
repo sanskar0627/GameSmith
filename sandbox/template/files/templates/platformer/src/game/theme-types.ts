@@ -37,6 +37,7 @@ export type LevelLook = {
   waterDetail: string;
   waterPattern: GroundPattern;
   waterGlow: number;
+  waterGlowColor: string;
   decor: string[];
   decorTint?: string;
   decorHeight: number;

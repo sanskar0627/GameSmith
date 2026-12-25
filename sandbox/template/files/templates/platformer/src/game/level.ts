@@ -112,9 +112,9 @@ export class LevelWorld {
     capMesh.castShadow = sideMesh.castShadow = true;
     this.root.add(capMesh, sideMesh);
 
-    const waterMaterial = groundMaterial({ pattern: look.waterPattern, color: look.water, detail: look.waterDetail, glow: look.waterDetail, glowIntensity: look.waterGlow }, 900 / 20, 13);
+    const waterMaterial = groundMaterial({ pattern: look.waterPattern, color: look.water, detail: look.waterDetail, glow: look.waterGlowColor, glowIntensity: look.waterGlow }, 900 / 20, 13);
     if (look.waterGlow > 0 && !waterMaterial.emissiveMap) {
-      waterMaterial.emissive.set(look.water);
+      waterMaterial.emissive.set(look.waterGlowColor);
       waterMaterial.emissiveIntensity = look.waterGlow * 0.6;
     }
     const water = named(new Mesh(new PlaneGeometry(900, 900), waterMaterial), "water");

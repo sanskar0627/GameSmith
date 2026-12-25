@@ -91,10 +91,17 @@ export const HERO_WORDS = [
   "skater", "racer", "driver", "hero", "runner",
 ];
 
+const GENERIC_ROLES = new Set(["hero", "runner", "racer", "driver", "kid", "man", "woman", "boy", "girl"]);
+
 export function detectHero(text: string): string | undefined {
+  return heroIn(text, (w) => !GENERIC_ROLES.has(w)) ?? heroIn(text, () => true);
+}
+
+function heroIn(text: string, allowed: (word: string) => boolean): string | undefined {
   const lower = text.toLowerCase();
   let best: { word: string; at: number } | undefined;
   for (const word of HERO_WORDS) {
+    if (!allowed(word)) continue;
     const match = new RegExp(`\\b${word}s?\\b`).exec(lower);
     if (match && (!best || match.index < best.at || (match.index === best.at && word.length > best.word.length))) best = { word, at: match.index };
   }
