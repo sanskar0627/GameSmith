@@ -99,8 +99,10 @@ async function liveFiles(sandbox: SandboxClient, gameId: string): Promise<FileMa
   return fileMap(await readTarGz(await sandbox.archive(gameId)));
 }
 
+const MAX_VERSION_NUMBER = 2_147_483_647;
+
 async function versionRow(gameId: string, number: number, database: Executor): Promise<GameVersionRow> {
-  if (!Number.isInteger(number) || number < 1) throw new VersionError(404, "That version doesn't exist.");
+  if (!Number.isInteger(number) || number < 1 || number > MAX_VERSION_NUMBER) throw new VersionError(404, "That version doesn't exist.");
   const [row] = await database
     .select()
     .from(gameVersions)

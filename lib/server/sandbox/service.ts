@@ -27,7 +27,7 @@ const LOCKED_FILES = new Set(["package.json"]);
 
 export function normalizeFilePath(raw: string): string {
   const parts = raw.trim().split("/").filter((p) => p !== "" && p !== ".");
-  if (parts.length === 0 || parts.some((p) => p === "..") || raw.includes("\\") || raw.includes("\0")) {
+  if (parts.length === 0 || parts.some((p) => p === "..") || raw.includes("\\") || /[\u0000-\u001f\u007f]/.test(raw) || !raw.isWellFormed()) {
     throw new SandboxError(400, "That isn't a valid file path.");
   }
   return parts.join("/");
@@ -124,7 +124,8 @@ export async function listGameFiles(userId: string, gameId: string, database: Ex
 }
 
 export async function readGameFile(userId: string, gameId: string, path: string, database: Executor = db()) {
-  return (await awake(userId, gameId, database)).readFile(gameId, path);
+  const target = normalizeFilePath(path);
+  return (await awake(userId, gameId, database)).readFile(gameId, target);
 }
 
 export async function writeGameFile(
@@ -134,8 +135,9 @@ export async function writeGameFile(
   data: Uint8Array,
   database: Executor = db(),
 ) {
+  const target = normalizeFilePath(path);
   if (data.byteLength > MAX_FILE_BYTES) throw new SandboxError(413, "File too large");
-  await (await awake(userId, gameId, database, { edit: true })).writeFile(gameId, path, data);
+  await (await awake(userId, gameId, database, { edit: true })).writeFile(gameId, target, data);
 }
 
 export async function deleteGameFile(userId: string, gameId: string, path: string, database: Executor = db()) {
