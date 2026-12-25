@@ -4,7 +4,10 @@ import * as fc from "fast-check";
 import { count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const clerk = vi.hoisted(() => ({ userId: null as string | null, headers: new Headers() }));
+const clerk = vi.hoisted(() => {
+  process.env.PLATFORM_ANTHROPIC_API_KEY = "sk-platform-test";
+  return { userId: null as string | null, headers: new Headers() };
+});
 vi.mock("@clerk/nextjs/server", () => ({
   auth: async () => ({
     userId: clerk.userId,

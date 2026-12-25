@@ -6,6 +6,7 @@ import postgres from "postgres";
 import { serverEnv } from "@/lib/env";
 
 import * as schema from "./schema";
+import { STORABLE_SERIALIZERS } from "./storable";
 
 export type Database = PostgresJsDatabase<typeof schema> & { $client: postgres.Sql };
 
@@ -20,7 +21,9 @@ export function createDb(url: string, options: { max?: number } = {}): Database 
     connect_timeout: 10,
     onnotice: () => {},
   });
-  return drizzle(client, { schema });
+  const database = drizzle(client, { schema });
+  Object.assign(client.options.serializers, STORABLE_SERIALIZERS);
+  return database;
 }
 
 const globalForDb = globalThis as unknown as { __gamesmithDb?: Database; __gamesmithLockDb?: Database };
