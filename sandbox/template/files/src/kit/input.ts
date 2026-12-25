@@ -3,6 +3,7 @@ import { Vector2 } from "three";
 export type TouchLayout = {
   stick?: boolean;
   buttons?: string[];
+  labels?: Record<string, string>;
   force?: boolean;
 };
 
@@ -163,7 +164,7 @@ export class Input {
     if (layout.stick) {
       const base = document.createElement("div");
       base.style.cssText =
-        "position:absolute;left:28px;bottom:28px;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);pointer-events:auto;touch-action:none";
+        "position:absolute;left:calc(24px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:auto;touch-action:none;transition:background .12s";
       const knob = document.createElement("div");
       knob.style.cssText =
         "position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.55)";
@@ -195,14 +196,21 @@ export class Input {
 
     (layout.buttons ?? []).forEach((action, i) => {
       const button = document.createElement("div");
-      button.textContent = action.slice(0, 5).toUpperCase();
-      button.style.cssText = `position:absolute;right:${28 + (i % 2) * 92}px;bottom:${28 + Math.floor(i / 2) * 92 + (i % 2) * 40}px;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.4);color:#fff;font:600 12px system-ui;display:grid;place-items:center;pointer-events:auto;touch-action:none`;
+      button.textContent = layout.labels?.[action] ?? action.slice(0, 6).toUpperCase();
+      const size = i === 0 ? 84 : 72;
+      button.style.cssText = `position:absolute;right:calc(${24 + (i % 2) * 96}px + env(safe-area-inset-right));bottom:calc(${24 + Math.floor(i / 2) * 96 + (i % 2) * 40}px + env(safe-area-inset-bottom));width:${size}px;height:${size}px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.45);box-shadow:0 6px 20px rgba(0,0,0,.25);color:#fff;font:800 13px system-ui;letter-spacing:.06em;text-shadow:0 1px 3px rgba(0,0,0,.5);display:grid;place-items:center;pointer-events:auto;touch-action:none;transition:transform .08s,background .08s`;
       button.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         this.touchActions.set(action, true);
         this.touchPressed.add(action);
+        button.style.transform = "scale(.9)";
+        button.style.background = "rgba(255,255,255,.34)";
       });
-      const up = () => this.touchActions.set(action, false);
+      const up = () => {
+        this.touchActions.set(action, false);
+        button.style.transform = "";
+        button.style.background = "rgba(255,255,255,.18)";
+      };
       button.addEventListener("pointerup", up);
       button.addEventListener("pointercancel", up);
       button.addEventListener("pointerleave", up);
