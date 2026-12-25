@@ -15,7 +15,6 @@ import {
   type DirectionalLight,
   type Object3D,
   type Texture,
-  type WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Sky } from "three/examples/jsm/objects/Sky.js";
