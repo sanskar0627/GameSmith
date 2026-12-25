@@ -234,6 +234,12 @@ function pauseGame() {
   ui.showPause();
 }
 
+window.addEventListener("keydown", (e) => {
+  if (state !== "paused" || e.repeat || (e.code !== "Escape" && e.code !== "KeyP")) return;
+  resumeGame();
+  input.endFrame();
+});
+
 function resumeGame() {
   if (state !== "paused") return;
   state = resumeTo;
@@ -480,7 +486,7 @@ game.onUpdate((dt) => {
   if (player && level) {
     ui.updateHud(Math.max(0, player.hearts), CONFIG.player.hearts, coins, level.coins.length, levelTime, stars);
   }
-  stats.state = state === "playing" || state === "intro" || state === "dying" ? "playing" : state === "over" ? "over" : state === "complete" ? "won" : state === "loading" ? "boot" : "title";
+  stats.state = state === "playing" || state === "intro" || state === "dying" ? "playing" : state === "paused" ? "paused" : state === "over" ? "over" : state === "complete" ? "won" : state === "loading" ? "boot" : "title";
   if (state === "playing") stats.score = coins * CONFIG.score.coin + stars.filter(Boolean).length * CONFIG.score.star + stomps * CONFIG.score.stomp + bonus;
   stats.data.level = levelIndex + 1;
   stats.data.coins = coins;

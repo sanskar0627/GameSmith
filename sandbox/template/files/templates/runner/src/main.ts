@@ -264,6 +264,12 @@ function pauseGame() {
   ui.showPause();
 }
 
+window.addEventListener("keydown", (e) => {
+  if (state !== "paused" || e.repeat || (e.code !== "Escape" && e.code !== "KeyP")) return;
+  resumeGame();
+  input.endFrame();
+});
+
 function resumeGame() {
   if (state !== "paused") return;
   state = "resuming";
