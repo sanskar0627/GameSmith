@@ -26,6 +26,8 @@ function groupTunables(tunables: Tunable[]) {
   return [...groups.entries()];
 }
 
+const SLOW_LOAD_MS = 3000;
+
 export function TweakPanel({
   tweaks,
   live,
@@ -47,6 +49,15 @@ export function TweakPanel({
   useEffect(() => {
     if (status === "idle") void load();
   }, [load, status]);
+  const [slowSince, setSlowSince] = useState<number | null>(null);
+  useEffect(() => {
+    if (status !== "loading") return;
+    const timer = setTimeout(() => setSlowSince(Date.now()), SLOW_LOAD_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlowSince(null);
+    };
+  }, [status]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -95,8 +106,11 @@ export function TweakPanel({
       )}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {status === "loading" && (
-          <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <PixelLoader size="sm" /> Reading the game’s settings…
+          <div className="p-4 text-sm text-muted-foreground">
+            <p className="flex items-center gap-2">
+              <PixelLoader size="sm" /> Reading the game’s settings…
+            </p>
+            {slowSince !== null && <p className="mt-2 text-[12px]">Waking up the game’s workspace. The first load can take a few seconds.</p>}
           </div>
         )}
         {status === "error" && (

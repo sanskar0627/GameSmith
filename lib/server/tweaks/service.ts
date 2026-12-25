@@ -2,7 +2,7 @@ import "server-only";
 
 import { db, type Database } from "@/lib/db";
 import { saveVersion } from "@/lib/server/games/versions";
-import { listGameFiles, readGameFile, writeGameFile } from "@/lib/server/sandbox/service";
+import { listGameFiles, readGameFile, readGameFiles, writeGameFile } from "@/lib/server/sandbox/service";
 import type { GameVersion } from "@/lib/games/types";
 import { OVERRIDES_FILE, type ObjectOverride, type ObjectOverrides, type TunableEdit, type TunableFile } from "@/lib/tweaks/types";
 
@@ -36,17 +36,8 @@ async function sourceFiles(userId: string, gameId: string, database: Database) {
 }
 
 async function readAll(userId: string, gameId: string, paths: string[], database: Database) {
-  const files: { path: string; source: string }[] = new Array(paths.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < paths.length) {
-      const index = next++;
-      const path = paths[index]!;
-      files[index] = { path, source: decoder.decode(await readGameFile(userId, gameId, path, database)) };
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, paths.length) }, worker));
-  return files;
+  const sources = await readGameFiles(userId, gameId, paths, { concurrency: READ_CONCURRENCY }, database);
+  return paths.map((path, index) => ({ path, source: decoder.decode(sources[index]) }));
 }
 
 export function parseOverrides(text: string): ObjectOverrides {
