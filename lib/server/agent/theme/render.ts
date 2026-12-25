@@ -335,7 +335,7 @@ export function runnerTheme(spec: ThemeSpec, defaults: Json, known?: Set<string>
     },
     player: { ...(d.player as Json), model: hero },
     skins: roster.map((model, i) => ({ id: `skin-${i + 1}`, name: skinName(model, i, i === 0 ? spec.hero : undefined), model, price: PRICES[i] ?? 3000 })),
-    chaser: { ...(d.chaser as Json), model: r.chaser, tint: r.chaserTint },
+    chaser: { ...(d.chaser as Json), model: r.chaser, tint: r.chaser === hero ? mix(r.chaserTint, "#3a3040", 0.55) : r.chaserTint },
     obstacles: {
       ...(d.obstacles as Json),
       trainFront: r.trainFront,
