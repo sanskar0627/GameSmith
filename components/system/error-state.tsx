@@ -9,9 +9,8 @@ export function ErrorState({ digest, retry, homeHref = "/" }: { digest?: string;
   return (
     <div className="spanned-right flex flex-1 flex-col items-center justify-center px-6 py-24 text-center">
       <Spark size={28} className="text-destructive" />
-      <p className="label-pixel mt-5 text-destructive">Something broke</p>
-      <h1 className="mt-2 font-display text-display-md sm:text-display-lg">The forge sputtered.</h1>
-      <p className="mt-2 max-w-sm text-[15px] text-muted-foreground">
+      <h1 className="mt-5 font-display text-display-md sm:text-display-lg">The forge sputtered.</h1>
+      <p className="mt-2 max-w-sm text-body text-muted-foreground">
         Not your game, this part of GameSmith. Try again; if it keeps happening, it&rsquo;s on us.
       </p>
       <div className="mt-7 flex flex-wrap justify-center gap-2">

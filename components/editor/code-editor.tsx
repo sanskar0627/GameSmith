@@ -124,6 +124,7 @@ export function CodeEditor({
 
   useEffect(() => {
     const v = new EditorView({ parent: host.current! });
+    v.scrollDOM.tabIndex = 0;
     view.current = v;
     return () => {
       v.destroy();

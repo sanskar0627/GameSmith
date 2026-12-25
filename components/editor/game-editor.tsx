@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSandboxPreview, type SandboxPreview } from "@/components/workspace/use-sandbox-preview";
@@ -485,9 +486,23 @@ export function GameEditor({ gameId }: { gameId: string }) {
   }
   if (!files) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-        <PixelLoader label="Waking the sandbox" />
-        Waking the sandbox…
+      <div role="status" aria-label="Waking the sandbox" className="grid min-h-0 flex-1 md:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="hidden flex-col gap-2.5 border-r border-hairline bg-surface p-3 md:flex">
+          <Skeleton className="h-3 w-12" />
+          {[70, 55, 80, 60, 45, 65].map((w, i) => (
+            <Skeleton key={i} className="h-3.5" style={{ width: `${w}%` }} />
+          ))}
+        </div>
+        <div className="flex min-h-0 flex-col">
+          <div className="flex h-10 items-center gap-2 border-b border-hairline px-3 text-caption text-muted-foreground">
+            <PixelLoader size="sm" label="Waking the sandbox" /> Waking the sandbox
+          </div>
+          <div className="flex flex-col gap-2.5 p-4">
+            {[40, 65, 52, 30, 72, 58, 44, 66].map((w, i) => (
+              <Skeleton key={i} className="h-3" style={{ width: `${w}%` }} />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
@@ -524,7 +539,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
     />
   );
   const banner = busy && (
-    <div role="status" className="flex shrink-0 items-center gap-2 border-b border-ember/30 bg-ember-soft/40 px-3 py-1.5 text-[13px]">
+    <div role="status" className="flex shrink-0 items-center gap-2 border-b border-ember/30 bg-ember-soft/40 px-3 py-1.5 text-ui">
       <PixelLoader size="sm" label="Smith is working" />
       <span className="min-w-0 flex-1">
         Smith is editing this game. Files update here as it writes; your own changes wait and save when it&rsquo;s done.
@@ -549,7 +564,7 @@ export function GameEditor({ gameId }: { gameId: string }) {
                   void open(e.target.value);
                   setTab("code");
                 }}
-                className="h-9 w-full rounded-md border border-input bg-card px-2 font-mono text-[13px]"
+                className="h-9 w-full rounded-md border border-input bg-card px-2 font-mono text-ui"
               >
                 {files.map((f) => (
                   <option key={f.path} value={f.path}>
@@ -649,7 +664,7 @@ function FileTree({
   return (
     <nav aria-label="Files" className="flex min-h-0 flex-col border-r border-hairline bg-surface">
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-hairline pr-1.5 pl-3">
-        <span className="label-pixel text-muted-foreground">Files</span>
+        <span className="label-meta text-muted-foreground">Files</span>
         <Tooltip>
           <TooltipTrigger
             render={
@@ -662,10 +677,10 @@ function FileTree({
         </Tooltip>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
-        {files.length === 0 && <p className="px-2 py-3 text-[13px] text-muted-foreground">No files yet.</p>}
+        {files.length === 0 && <p className="px-2 py-3 text-ui text-muted-foreground">No files yet.</p>}
         {groups.map(([dir, items]) => (
           <div key={dir || "root"} className="mb-2">
-            {dir && <p className="label-pixel truncate px-2 pt-2 pb-1 text-muted-foreground">{dir}/</p>}
+            {dir && <p className="label-meta truncate px-2 pt-2 pb-1 text-muted-foreground">{dir}/</p>}
             <ul>
               {items.map((f) => {
                 const Icon = iconFor(f.path);
@@ -679,7 +694,7 @@ function FileTree({
                       onClick={() => onOpen(f.path)}
                       aria-current={isActive ? "true" : undefined}
                       className={cn(
-                        "relative flex w-full items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-left font-mono text-[12.5px] transition-colors",
+                        "relative flex w-full items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-left font-mono text-ui transition-colors",
                         isActive
                           ? "bg-sidebar-accent text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-ember"
                           : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
@@ -769,12 +784,12 @@ function EditorPane({
   return (
     <section aria-label={path} className="flex h-full min-h-0 min-w-0 flex-col">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-hairline px-3">
-        <span className="truncate font-mono text-[12.5px]">{path}</span>
+        <span className="truncate font-mono text-ui">{path}</span>
         {doc?.status === "ready" && (
           <span
             role="status"
             className={cn(
-              "label-pixel ml-auto flex shrink-0 items-center gap-1.5",
+              "ml-auto flex shrink-0 items-center gap-1.5 text-caption",
               (failed && dirty) || conflict ? "text-destructive" : "text-muted-foreground",
             )}
           >
@@ -795,7 +810,7 @@ function EditorPane({
         )}
       </div>
       {conflict && (
-        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-destructive/30 bg-destructive/5 px-3 py-2 text-[13px]">
+        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-destructive/30 bg-destructive/5 px-3 py-2 text-ui">
           <TriangleAlert className="size-3.5 shrink-0 text-destructive" />
           <span className="min-w-0 flex-1">
             {conflict.kind === "changed"
@@ -841,7 +856,7 @@ function PreviewPane({ preview, reloadKey, onReload }: { preview: SandboxPreview
   return (
     <section aria-label="Live preview" className="dark flex h-full min-h-0 flex-col bg-background text-foreground">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-hairline px-3">
-        <span className="label-pixel flex items-center gap-1.5 text-muted-foreground">
+        <span className="flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
           {url ? (
             <>
               <span className="size-1.5 rounded-[1px] bg-ember" /> Live preview

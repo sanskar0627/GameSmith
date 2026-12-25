@@ -74,7 +74,7 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
           <select
             value={file?.path}
             onChange={(e) => setActive(e.target.value)}
-            className="h-9 w-full rounded-md border border-input bg-card px-2 font-mono text-[13px]"
+            className="h-9 w-full rounded-md border border-input bg-card px-2 font-mono text-ui"
           >
             {sorted.map((f) => (
               <option key={f.path}>{f.path}</option>
@@ -85,7 +85,7 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
           {groups.map(([dir, items]) => (
             <div key={dir || "root"} className="mb-2">
               {dir && (
-                <p className="label-pixel px-2 pt-2 pb-1 text-muted-foreground">
+                <p className="label-meta px-2 pt-2 pb-1 text-muted-foreground">
                   {dir}/
                 </p>
               )}
@@ -101,7 +101,7 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
                         onClick={() => setActive(f.path)}
                         aria-current={isActive ? "true" : undefined}
                         className={cn(
-                          "relative flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left font-mono text-[12.5px] transition-colors",
+                          "relative flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left font-mono text-ui transition-colors",
                           isActive
                             ? "bg-sidebar-accent text-foreground"
                             : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
@@ -126,11 +126,11 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
         className="flex min-h-0 min-w-0 flex-col"
       >
         <div className="flex h-10 shrink-0 items-center gap-2 border-b border-hairline px-3">
-          <span className="truncate font-mono text-[12.5px]">{file?.path}</span>
-          <span className="label-pixel rounded-sm border border-border px-1 py-0.5 text-muted-foreground">
+          <span className="truncate font-mono text-ui">{file?.path}</span>
+          <span className="text-caption text-muted-foreground">
             {file?.language}
           </span>
-          <span className="ml-auto hidden items-center gap-1.5 text-[12px] text-muted-foreground sm:flex">
+          <span className="ml-auto hidden items-center gap-1.5 text-caption text-muted-foreground sm:flex">
             <Lock className="size-3" /> Read-only. Ask Smith for changes.
           </span>
           <Button
@@ -148,7 +148,7 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
           </Button>
         </div>
         <div className="min-h-0 flex-1 overflow-auto bg-card">
-          <pre className="min-w-max py-3 font-mono text-[12.5px] leading-[1.7]">
+          <pre className="min-w-max py-3 font-mono text-ui leading-[1.7]">
             {lines.map((line, i) => (
               <div key={i} className="flex hover:bg-muted/40">
                 <span

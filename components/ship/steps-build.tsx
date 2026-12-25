@@ -107,13 +107,13 @@ function PlaytestPanel() {
             </span>
           )}
           {failedRun && (
-            <span role="alert" className="text-[13px] text-destructive">
+            <span role="alert" className="text-ui text-destructive">
               {failedRun}
             </span>
           )}
         </div>
       ) : (
-        <p className="text-[13px] text-muted-foreground">Automatic playtests aren&apos;t set up on this server. Install the test build below and play it start to finish.</p>
+        <p className="text-ui text-muted-foreground">Automatic playtests aren&apos;t set up on this server. Install the test build below and play it start to finish.</p>
       )}
       {result && (
         <ul className="mt-4 grid gap-x-6 gap-y-2 sm:grid-cols-2">
@@ -128,14 +128,14 @@ function PlaytestPanel() {
               )}
               <span>
                 {c.label}
-                {c.detail && !c.ok && <span className="block text-[13px] text-muted-foreground">{c.detail}</span>}
+                {c.detail && !c.ok && <span className="block text-ui text-muted-foreground">{c.detail}</span>}
               </span>
             </li>
           ))}
         </ul>
       )}
       {result && !result.ok && (
-        <p className="mt-4 text-[13px] text-muted-foreground">
+        <p className="mt-4 text-ui text-muted-foreground">
           Tell Smith what failed (copy the lines above), publish again, then rerun. Reviewers reject games that ignore touch or crash.
         </p>
       )}
@@ -172,7 +172,7 @@ function BuildLog({ gameId, build }: { gameId: string; build: NativeBuildInfo })
   }, [log]);
   return (
     <div className="mt-4">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="text-[13px] text-muted-foreground underline-offset-4 hover:underline" aria-expanded={open}>
+      <button type="button" onClick={() => setOpen((o) => !o)} className="text-ui text-muted-foreground underline-offset-4 hover:underline" aria-expanded={open}>
         {open ? "Hide" : "Show"} build log
       </button>
       {open && (
@@ -180,7 +180,7 @@ function BuildLog({ gameId, build }: { gameId: string; build: NativeBuildInfo })
           ref={box}
           tabIndex={0}
           aria-label="Build log"
-          className="dark mt-2 max-h-72 overflow-auto rounded-md bg-night p-3 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap text-bone-200"
+          className="dark mt-2 max-h-72 overflow-auto rounded-md bg-night p-3 font-mono text-caption leading-relaxed whitespace-pre-wrap text-bone-200"
         >
           {log || "Waiting for the builder…"}
         </pre>
@@ -206,7 +206,7 @@ function AndroidPanel() {
       description="A signed AAB for Google Play and an APK you can install on any Android phone. Takes a few minutes."
     >
       {!state.capabilities.androidBuilds ? (
-        <p className="text-[13px] text-muted-foreground">Android builds aren&apos;t set up on this server. Download the Android Studio project below and build it there.</p>
+        <p className="text-ui text-muted-foreground">Android builds aren&apos;t set up on this server. Download the Android Studio project below and build it there.</p>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
@@ -214,7 +214,7 @@ function AndroidPanel() {
               {live ? <PixelLoader /> : <Hammer data-icon="inline-start" />}
               {live ? "Building…" : lastGood ? `Build ${state.project.versionName} (${Math.max(state.project.versionCode, state.project.lastBuiltCode + 1)})` : "Build the Android app"}
             </Button>
-            {!state.published && <span className="text-[13px] text-muted-foreground">Publish the web version first.</span>}
+            {!state.published && <span className="text-ui text-muted-foreground">Publish the web version first.</span>}
           </div>
           {latest && (
             <div className="mt-5">
@@ -222,7 +222,7 @@ function AndroidPanel() {
                 <p className="text-sm font-medium">
                   {latest.versionName} ({latest.versionCode}) from v{latest.gameVersion}
                 </p>
-                <span className="text-[13px] text-muted-foreground">
+                <span className="text-ui text-muted-foreground">
                   <time suppressHydrationWarning>{timeAgo(latest.createdAt)}</time>
                 </span>
               </div>
@@ -261,7 +261,7 @@ function BuildResult({ build }: { build: NativeBuildInfo }) {
         <p className="flex items-center gap-2 text-sm font-medium">
           <ShieldCheck className="size-4 text-success" /> Signed and verified · {build.versionName} ({build.versionCode})
         </p>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-ui">
           <dt className="text-muted-foreground">Target SDK</dt>
           <dd>Android API {build.report?.targetSdk ?? "?"} (min {build.report?.minSdk ?? "?"})</dd>
           <dt className="text-muted-foreground">Permissions</dt>
@@ -296,14 +296,14 @@ function KeystoreNotice() {
   const [busy, setBusy] = useState(false);
   if (!p.hasKeystore) {
     return (
-      <p className="mt-5 flex items-start gap-2 border-t border-hairline pt-4 text-[13px] text-muted-foreground">
+      <p className="mt-5 flex items-start gap-2 border-t border-hairline pt-4 text-ui text-muted-foreground">
         <KeyRound className="mt-0.5 size-3.5 shrink-0" />
         The first build creates this game&apos;s upload key. It&apos;s stored encrypted and only used to sign your builds.
       </p>
     );
   }
   return (
-    <div className={cn("mt-5 rounded-md border px-3 py-3 text-[13px]", p.keystoreBackedUpAt ? "border-border" : "border-ember/40 bg-ember-soft/60")}>
+    <div className={cn("mt-5 rounded-md border px-3 py-3 text-ui", p.keystoreBackedUpAt ? "border-border" : "border-ember/40 bg-ember-soft/60")}>
       <p className="flex items-center gap-2 font-medium">
         <KeyRound className="size-4" /> {p.keystoreBackedUpAt ? "Upload key backed up" : "Download a backup of your upload key"}
       </p>
@@ -355,7 +355,7 @@ function ProjectsPanel() {
           <p className="flex items-center gap-2 text-sm font-medium">
             <Download className="size-4" /> Android Studio project
           </p>
-          <p className="mt-1 text-[13px] text-muted-foreground">Open in Android Studio 2026.1.4+. Run on a phone or emulator.</p>
+          <p className="mt-1 text-ui text-muted-foreground">Open in Android Studio 2026.1.4+. Run on a phone or emulator.</p>
         </a>
         <a
           aria-disabled={disabled}
@@ -365,7 +365,7 @@ function ProjectsPanel() {
           <p className="flex items-center gap-2 text-sm font-medium">
             <Download className="size-4" /> Xcode project
           </p>
-          <p className="mt-1 text-[13px] text-muted-foreground">Needs a Mac with Xcode 27+, or the included GitHub Actions workflow.</p>
+          <p className="mt-1 text-ui text-muted-foreground">Needs a Mac with Xcode 27+, or the included GitHub Actions workflow.</p>
         </a>
         <a
           aria-disabled={disabled}
@@ -375,7 +375,7 @@ function ProjectsPanel() {
           <p className="flex items-center gap-2 text-sm font-medium">
             <Download className="size-4" /> Installable web app
           </p>
-          <p className="mt-1 text-[13px] text-muted-foreground">A PWA: host it anywhere with HTTPS, players add it to their home screen and play offline.</p>
+          <p className="mt-1 text-ui text-muted-foreground">A PWA: host it anywhere with HTTPS, players add it to their home screen and play offline.</p>
         </a>
       </div>
     </Panel>

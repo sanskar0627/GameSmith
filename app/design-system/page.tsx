@@ -221,7 +221,7 @@ function Hero() {
             Describe a world.{" "}
             <em className="text-ember">We&rsquo;ll forge it.</em>
           </h1>
-          <p className="mt-6 max-w-md text-[15px] leading-relaxed text-bone-400">
+          <p className="mt-6 max-w-md text-body leading-relaxed text-bone-400">
             Ember on bone. Ordered dither as texture, not decoration. A creative
             tool with the quiet of an editorial page and the pulse of a game.
           </p>
@@ -531,25 +531,38 @@ function TypeSection() {
       </Panel>
       <div className="grid gap-4 md:grid-cols-3">
         <Panel label="UI · Geist Sans">
-          <p className="text-xl font-semibold tracking-tight">
-            Make the enemies faster
-          </p>
-          <p className="mt-2 text-[15px] leading-relaxed">
-            Body 15/1.55. Used for chat, settings and every working surface.
-          </p>
-          <p className="mt-2 text-[13px] text-muted-foreground">
-            Small 13. Metadata, helper text, timestamps.
-          </p>
+          <div className="flex flex-col gap-2">
+            <p className="text-body">
+              <span className="mr-2 font-mono text-[11px] text-muted-foreground">body 15</span>
+              Chat and reading text
+            </p>
+            <p className="text-sm">
+              <span className="mr-2 font-mono text-[11px] text-muted-foreground">sm 14</span>
+              Buttons, inputs, menus
+            </p>
+            <p className="text-ui">
+              <span className="mr-2 font-mono text-[11px] text-muted-foreground">ui 13</span>
+              Rows, toolbars, card text
+            </p>
+            <p className="text-caption text-muted-foreground">
+              <span className="mr-2 font-mono text-[11px]">caption 12</span>
+              Metadata, hints, timestamps
+            </p>
+            <p className="label-meta text-muted-foreground">
+              <span className="mr-2 font-mono text-[11px] font-normal">label-meta</span>
+              Section label
+            </p>
+          </div>
         </Panel>
         <Panel label="Machine · Geist Mono">
-          <pre className="font-mono text-[12.5px] leading-relaxed text-muted-foreground">
+          <pre className="font-mono text-ui leading-relaxed text-muted-foreground">
             <span className="text-foreground">write_file</span>{" "}
             src/game/enemies.ts{"\n"}
             <span className="text-ember-text">replace_text</span> speed: 2 → 3.4
             {"\n"}
             <span className="text-foreground">read_file</span> src/main.ts
           </pre>
-          <p className="mt-3 text-[13px] text-muted-foreground">
+          <p className="mt-3 text-ui text-muted-foreground">
             Tool calls, files, code, errors.
           </p>
         </Panel>
@@ -561,8 +574,8 @@ function TypeSection() {
             </span>
             <span className="font-pixel text-3xl tabular-nums">1,280</span>
           </div>
-          <p className="mt-3 text-[13px] text-muted-foreground">
-            Eyebrows, chips, keys, counters. Never sentences.
+          <p className="mt-3 text-ui text-muted-foreground">
+            Brand marks only: hero eyebrows, keys, counters. Never a section label.
           </p>
         </Panel>
       </div>
@@ -656,7 +669,7 @@ function DitherSection() {
             </div>
             <figcaption className="flex items-baseline justify-between gap-3 border-t border-hairline px-4 py-3">
               <span className="text-sm font-medium">{s.title}</span>
-              <span className="text-right text-[12px] text-muted-foreground">
+              <span className="text-right text-caption text-muted-foreground">
                 {s.use}
               </span>
             </figcaption>
@@ -683,7 +696,7 @@ function DitherSection() {
             <div className="flex-1 bg-ink dither-12" />
             <div className="flex-1" />
           </div>
-          <p className="mt-3 text-[13px] text-muted-foreground">
+          <p className="mt-3 text-ui text-muted-foreground">
             Masks take the element&rsquo;s own background. Step them to dissolve
             an edge instead of a soft gradient.
           </p>
@@ -693,7 +706,7 @@ function DitherSection() {
             <div className="h-28 rounded-sm bg-halftone text-ember" />
             <div className="grain h-28 rounded-sm bg-surface [--grain-opacity:0.18]" />
           </div>
-          <p className="mt-3 text-[13px] text-muted-foreground">
+          <p className="mt-3 text-ui text-muted-foreground">
             Halftone in currentColor for logo-like skies. Grain on large paper
             surfaces only, at 6 to 10 percent.
           </p>
@@ -759,7 +772,7 @@ function ControlsSection() {
             </Button>
           </div>
         </div>
-        <p className="mt-5 text-[13px] text-muted-foreground">
+        <p className="mt-5 text-ui text-muted-foreground">
           Ember presses down 2px onto its key shadow. Ink darkens on hover.
           Focus is a 2px ember ring offset by 2px.
         </p>
@@ -905,7 +918,7 @@ function StatesSection() {
             <p className="mt-3 font-display text-display-sm">
               The game crashed on load.
             </p>
-            <pre className="mt-3 overflow-x-auto rounded-sm bg-background/70 p-3 font-mono text-[12px] text-muted-foreground">
+            <pre className="mt-3 overflow-x-auto rounded-sm bg-background/70 p-3 font-mono text-caption text-muted-foreground">
               TypeError: player.mesh is undefined{"\n"} at update
               (src/game/player.ts:42)
             </pre>
@@ -999,7 +1012,7 @@ function ProductSection() {
             <SparksMeter used={1280} allowance={2000} />
             <SparksMeter used={1840} allowance={2000} />
           </div>
-          <p className="mt-3 text-[13px] text-muted-foreground">
+          <p className="mt-3 text-ui text-muted-foreground">
             Count turns ember-text at 85% used.
           </p>
         </Panel>

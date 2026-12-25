@@ -291,7 +291,7 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
               numbered={(step.moves?.length ?? 0) > 1}
             />
           </div>
-          <p className="pointer-events-none absolute top-3 left-4 hidden max-w-[75%] rounded-sm bg-background/90 px-2 py-1 text-[12.5px] leading-snug text-muted-foreground sm:block">
+          <p className="pointer-events-none absolute top-3 left-4 hidden max-w-[75%] rounded-sm bg-background/90 px-2 py-1 text-ui leading-snug text-muted-foreground sm:block">
             <span className="label-pixel mr-2 text-foreground">{board.title}</span>
             {board.summary}
           </p>
@@ -299,7 +299,7 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
 
         <aside className="flex min-h-0 flex-col border-hairline lg:w-[26rem] lg:shrink-0 lg:border-l">
           <div className="border-b border-hairline px-5 pt-4 pb-3">
-            <p className="label-pixel text-ember-text">Stories on this board</p>
+            <p className="label-meta text-muted-foreground">Stories on this board</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {boardStories.map((s) => (
                 <button
@@ -311,7 +311,7 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
                     goTo({ story: s.index, step: 0 });
                   }}
                   className={cn(
-                    "rounded-sm border px-2 py-1 text-left text-[13px] transition-colors",
+                    "rounded-sm border px-2 py-1 text-left text-ui transition-colors",
                     s.index === place.story
                       ? "border-foreground bg-foreground text-background"
                       : "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground",
@@ -376,7 +376,7 @@ export function Explorer({ title, boards, stories }: { title: string; boards: Bo
                 <ArrowRight aria-hidden="true" />
               </Button>
             </div>
-            <p className="mt-2.5 hidden items-center gap-1.5 text-[12px] text-muted-foreground lg:flex">
+            <p className="mt-2.5 hidden items-center gap-1.5 text-caption text-muted-foreground lg:flex">
               <Kbd>←</Kbd>
               <Kbd>→</Kbd> step
               <Kbd className="ml-2">Space</Kbd> play

@@ -71,7 +71,7 @@ function UserMessage({ message }: { message: ChatMessage }) {
         a.kind === "selection" ? (
           <span
             key={i}
-            className="flex max-w-[85%] items-center gap-1.5 rounded-sm border border-ember/30 bg-ember/5 px-2 py-1 text-[12px] text-ember-text"
+            className="flex max-w-[85%] items-center gap-1.5 rounded-sm border border-ember/30 bg-ember/5 px-2 py-1 text-caption text-ember-text"
           >
             <Crosshair className="size-3 shrink-0" />
             <span className="truncate font-mono">
@@ -82,7 +82,7 @@ function UserMessage({ message }: { message: ChatMessage }) {
         ) : (
           <span
             key={i}
-            className="flex max-w-[85%] items-center gap-1.5 rounded-sm border border-destructive/30 bg-destructive/5 px-2 py-1 text-[12px] text-destructive"
+            className="flex max-w-[85%] items-center gap-1.5 rounded-sm border border-destructive/30 bg-destructive/5 px-2 py-1 text-caption text-destructive"
           >
             <TriangleAlert className="size-3 shrink-0" />
             <span className="truncate font-mono">{a.message}</span>
@@ -90,7 +90,7 @@ function UserMessage({ message }: { message: ChatMessage }) {
         ),
       )}
       {text && (
-        <div className="max-w-[85%] rounded-xl rounded-br-sm bg-muted px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap">
+        <div className="max-w-[85%] rounded-xl rounded-br-sm bg-muted px-3.5 py-2.5 text-body leading-relaxed whitespace-pre-wrap">
           {text.text}
         </div>
       )}
@@ -129,7 +129,7 @@ function AgentMessage({
         <Spark size={14} twinkle={working} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <span className="label-pixel pt-1.5 text-muted-foreground">Smith</span>
+        <span className="pt-0.5 text-ui font-medium text-foreground">Smith</span>
         {working && (
           <ReasoningBlock
             part={{ type: "reasoning", text: "", streaming: true }}

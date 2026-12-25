@@ -37,7 +37,7 @@ export function PlatformPicker({
   return (
     <div className={cn("flex flex-col gap-3", compact ? "items-center" : "items-start")}>
       <fieldset className={cn("flex flex-col gap-2", compact && "items-center")} disabled={disabled}>
-        <legend className={cn("mb-2 text-[13px] text-muted-foreground", compact ? "mx-auto text-center" : "sr-only")}>Where will people play?</legend>
+        <legend className={cn("mb-2 text-ui text-muted-foreground", compact ? "mx-auto text-center" : "sr-only")}>Where will people play?</legend>
         <div className="flex flex-wrap justify-center gap-2">
           {TARGETS.map((t) => {
             const Icon = TARGET_ICONS[t];
@@ -50,10 +50,10 @@ export function PlatformPicker({
                 aria-checked={on}
                 onClick={() => toggle(t)}
                 className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 rounded-sm border px-3 py-1.5 text-[13px] transition-colors disabled:opacity-50",
+                  "inline-flex min-h-9 items-center gap-1.5 rounded-sm border px-3 py-1.5 text-ui transition-colors disabled:opacity-50",
                   on
                     ? "border-foreground/70 bg-foreground/[0.04] text-foreground"
-                    : "border-border text-muted-foreground hover:border-ember/50 hover:text-foreground",
+                    : "border-border text-muted-foreground hover:border-foreground/25 hover:text-foreground",
                 )}
               >
                 <Icon className="size-3.5" aria-hidden />
@@ -66,7 +66,7 @@ export function PlatformPicker({
       </fieldset>
       {mobile && (
         <fieldset className={cn("flex flex-col gap-2", compact && "items-center")} disabled={disabled}>
-          <legend className={cn("mb-2 text-[13px] text-muted-foreground", compact && "mx-auto text-center")}>How is the phone held?</legend>
+          <legend className={cn("mb-2 text-ui text-muted-foreground", compact && "mx-auto text-center")}>How is the phone held?</legend>
           <div role="radiogroup" aria-label="Orientation" className="inline-flex rounded-md border border-border p-0.5">
             {ORIENTATIONS.map((o) => (
               <button
@@ -76,7 +76,7 @@ export function PlatformPicker({
                 aria-checked={orientation === o}
                 onClick={() => onChange({ targets, orientation: o })}
                 className={cn(
-                  "inline-flex min-h-8 items-center gap-1.5 rounded-[5px] px-3 text-[13px] transition-colors",
+                  "inline-flex min-h-8 items-center gap-1.5 rounded-[5px] px-3 text-ui transition-colors",
                   orientation === o ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -88,7 +88,7 @@ export function PlatformPicker({
         </fieldset>
       )}
       {mobile && !compact && (
-        <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+        <p className="flex items-center gap-1.5 text-ui text-muted-foreground">
           <Monitor className="size-3.5" aria-hidden />
           Smith designs touch controls, keeps the HUD clear of notches and tunes it for phones.
         </p>

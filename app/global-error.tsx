@@ -14,7 +14,7 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
         <title>Something went wrong · GameSmith</title>
         <p className="label-pixel text-ember-text">GameSmith</p>
         <h1 className="mt-3 font-display text-display-md">The forge went dark.</h1>
-        <p className="mt-2 max-w-sm text-[15px] text-muted-foreground">Something failed before the page could load.</p>
+        <p className="mt-2 max-w-sm text-body text-muted-foreground">Something failed before the page could load.</p>
         <button
           type="button"
           onClick={() => retry()}

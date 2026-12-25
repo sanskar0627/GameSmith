@@ -59,7 +59,7 @@ export function PlayFrame({ src, title, gameId }: { src: string; title: string; 
       sandbox="allow-scripts allow-pointer-lock"
       allow="fullscreen; gamepad; autoplay"
       referrerPolicy="no-referrer"
-      className="size-full rounded-xl border-0 bg-night ring-1 ring-border"
+      className="size-full rounded-xl border-0 bg-night ring-1 ring-hairline"
     />
   );
 }

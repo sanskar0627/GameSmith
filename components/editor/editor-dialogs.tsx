@@ -94,7 +94,7 @@ function PathForm({
             : "Change the name or move it to another folder."}
         </DialogDescription>
       </DialogHeader>
-      <label className="flex flex-col gap-1.5 text-[13px]">
+      <label className="flex flex-col gap-1.5 text-ui">
         <span className="sr-only">File path</span>
         <Input
           value={value}
@@ -105,7 +105,7 @@ function PathForm({
           maxLength={512}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "path-error" : undefined}
-          className="h-10 font-mono text-[13px]"
+          className="h-10 font-mono text-ui"
         />
         {error && (
           <span id="path-error" className="text-destructive">
@@ -137,7 +137,7 @@ export function DeleteFileDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {path.slice(path.lastIndexOf("/") + 1)}?</AlertDialogTitle>
           <AlertDialogDescription>
-            <span className="font-mono text-[13px]">{path}</span> is removed from the game. This can’t be undone.
+            <span className="font-mono text-ui">{path}</span> is removed from the game. This can’t be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

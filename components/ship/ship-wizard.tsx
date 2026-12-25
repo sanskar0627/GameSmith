@@ -112,8 +112,8 @@ function StepNav() {
                 <span
                   aria-hidden
                   className={cn(
-                    "flex size-5 shrink-0 items-center justify-center rounded-sm border font-pixel text-[10px]",
-                    complete ? "border-transparent bg-foreground text-background" : "border-border",
+                    "flex size-5 shrink-0 items-center justify-center rounded-full text-caption tabular-nums",
+                    complete ? "bg-foreground text-background" : active ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
                   {complete ? <Check className="size-3" /> : i + 1}

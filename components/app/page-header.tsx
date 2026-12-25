@@ -29,7 +29,12 @@ export function PageHeader({
       </Link>
       <Separator orientation="vertical" className="mx-1 h-4 data-vertical:self-center" />
       <div className="flex min-w-0 flex-1 items-baseline gap-2">
-        {eyebrow && <span className="label-pixel hidden text-muted-foreground sm:inline">{eyebrow}</span>}
+        {eyebrow && (
+          <span className="hidden text-sm text-muted-foreground sm:inline">
+            {eyebrow}
+            <span aria-hidden className="ml-2 text-border">/</span>
+          </span>
+        )}
         <h1 className="truncate text-sm font-medium">{title}</h1>
       </div>
       {actions && <div className="flex shrink-0 items-center gap-1 sm:gap-2">{actions}</div>}

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 export function TextBlock({ part }: { part: TextPart }) {
   return (
-    <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-foreground">
+    <p className="text-body leading-relaxed whitespace-pre-wrap text-foreground">
       {part.text}
       {part.streaming && (
         <span aria-hidden className="ml-0.5 inline-block h-[1em] w-[0.5em] translate-y-[0.15em] animate-caret bg-ember" />
@@ -41,7 +41,7 @@ export function ReasoningBlock({ part }: { part: ReasoningPart }) {
         Thought for {part.seconds ?? 1}s
       </button>
       {open && (
-        <p className="mt-1.5 border-l border-border pl-3 text-[13px] leading-relaxed text-muted-foreground italic">{part.text}</p>
+        <p className="mt-1.5 border-l border-border pl-3 text-ui leading-relaxed text-muted-foreground italic">{part.text}</p>
       )}
     </div>
   );
@@ -81,7 +81,7 @@ export function ToolLog({ parts }: { parts: ToolPart[] }) {
         type="button"
         onClick={() => setOpenOverride(!open)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition-colors hover:bg-muted/60"
+        className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-ui transition-colors hover:bg-muted/60"
       >
         {running ? (
           <PixelLoader size="sm" label="Working" />
@@ -92,7 +92,7 @@ export function ToolLog({ parts }: { parts: ToolPart[] }) {
         )}
         <span className="font-medium">{running ? "Working in the sandbox" : summarize(parts)}</span>
         {(added > 0 || removed > 0) && (
-          <span className="font-mono text-[11px] text-muted-foreground">
+          <span className="font-mono text-caption text-muted-foreground">
             {added > 0 && <span className="text-ember-text">+{added}</span>}
             {added > 0 && removed > 0 && " "}
             {removed > 0 && <span>−{removed}</span>}
@@ -108,22 +108,22 @@ export function ToolLog({ parts }: { parts: ToolPart[] }) {
               <li
                 key={p.id}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-md px-1.5 py-1 text-[12.5px]",
+                  "flex items-center gap-2.5 rounded-md px-1.5 py-1 text-ui",
                   p.state === "running" && "bg-ember-soft/60",
                 )}
               >
                 <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="label-pixel w-10 shrink-0 text-muted-foreground">{label}</span>
+                <span className="w-10 shrink-0 text-caption text-muted-foreground">{label}</span>
                 <span className="min-w-0 flex-1 truncate font-mono text-foreground">{p.path}</span>
                 {p.state === "done" && (p.added || p.removed) ? (
-                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                  <span className="shrink-0 font-mono text-caption text-muted-foreground">
                     {p.added ? <span className="text-ember-text">+{p.added}</span> : null}
                     {p.added && p.removed ? " " : null}
                     {p.removed ? <span>−{p.removed}</span> : null}
                   </span>
                 ) : null}
                 {p.state === "running" && <PixelLoader size="sm" label="Running" />}
-                {p.state === "error" && <span className="shrink-0 text-[11px] text-destructive">{p.error ?? "Failed"}</span>}
+                {p.state === "error" && <span className="shrink-0 text-caption text-destructive">{p.error ?? "Failed"}</span>}
               </li>
             );
           })}
@@ -136,13 +136,13 @@ export function ToolLog({ parts }: { parts: ToolPart[] }) {
 export function Checkpoint({ part }: { part: CheckpointPart }) {
   return (
     <div className="flex items-center gap-3 py-1" role="note">
-      <span className="h-px flex-1 bg-border" />
-      <span className="flex items-center gap-2 rounded-sm border border-border bg-background px-2 py-1">
+      <span className="h-px flex-1 bg-hairline" />
+      <span className="flex items-center gap-2 px-1">
         <Spark size={7} />
-        <span className="label-pixel text-ember-text">v{part.version}</span>
-        <span className="text-[12px] text-muted-foreground">{part.label}</span>
+        <span className="text-caption font-medium text-foreground">Version {part.version}</span>
+        <span className="text-caption text-muted-foreground">{part.label}</span>
       </span>
-      <span className="h-px flex-1 bg-border" />
+      <span className="h-px flex-1 bg-hairline" />
     </div>
   );
 }
@@ -154,20 +154,20 @@ export function ErrorBlock({ part, onRetry }: { part: ErrorPart; onRetry?: () =>
         <TriangleAlert className="size-4" /> {part.message}
       </p>
       {part.detail && (
-        <pre className="mt-2 overflow-x-auto rounded-sm bg-background/70 p-2.5 font-mono text-[12px] text-muted-foreground">{part.detail}</pre>
+        <pre className="mt-2 overflow-x-auto rounded-sm bg-background/70 p-2.5 font-mono text-caption text-muted-foreground">{part.detail}</pre>
       )}
       {part.action && (
         <a
           href={part.action.href}
           {...(part.action.external ? { target: "_blank", rel: "noreferrer" } : {})}
-          className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-ember-text hover:underline"
+          className="mt-2 inline-flex items-center gap-1 text-ui font-medium text-ember-text hover:underline"
         >
           {part.action.label}
           {part.action.external && <ExternalLink className="size-3" />}
         </a>
       )}
       {onRetry && (
-        <button type="button" onClick={onRetry} className="mt-2 block text-[13px] font-medium text-ember-text hover:underline">
+        <button type="button" onClick={onRetry} className="mt-2 block text-ui font-medium text-ember-text hover:underline">
           Try again
         </button>
       )}
@@ -176,18 +176,18 @@ export function ErrorBlock({ part, onRetry }: { part: ErrorPart; onRetry?: () =>
 }
 
 export function Notice({ part, onRetry }: { part: NoticePart; onRetry?: () => void }) {
-  if (!part.links?.length && !onRetry) return <p className="text-[13px] text-muted-foreground italic">{part.text}</p>;
+  if (!part.links?.length && !onRetry) return <p className="text-ui text-muted-foreground italic">{part.text}</p>;
   return (
     <div className="rounded-lg border border-hairline bg-surface/60 px-3.5 py-3">
-      <p className="text-[13px] text-muted-foreground">{part.text}</p>
+      <p className="text-ui text-muted-foreground">{part.text}</p>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         {onRetry && (
-          <button type="button" onClick={onRetry} className="text-[13px] font-medium text-ember-text hover:underline">
+          <button type="button" onClick={onRetry} className="text-ui font-medium text-ember-text hover:underline">
             {part.retry}
           </button>
         )}
         {part.links?.map((link) => (
-          <Link key={link.href} href={link.href} className="text-[13px] font-medium text-ember-text hover:underline">
+          <Link key={link.href} href={link.href} className="text-ui font-medium text-ember-text hover:underline">
             {link.label}
           </Link>
         ))}
@@ -205,7 +205,7 @@ export function PlanBlock({ part }: { part: PlanPart }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition-colors hover:bg-muted/60"
+        className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-ui transition-colors hover:bg-muted/60"
       >
         <ListChecks className="size-3.5 text-muted-foreground" />
         <span className="font-medium">Build plan</span>
@@ -215,10 +215,10 @@ export function PlanBlock({ part }: { part: PlanPart }) {
         <ChevronRight className={cn("ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
       </button>
       {open && (
-        <div className="space-y-2.5 border-t border-hairline px-3 py-2.5 text-[12.5px] leading-relaxed">
+        <div className="space-y-2.5 border-t border-hairline px-3 py-2.5 text-ui leading-relaxed">
           <p>{plan.coreLoop}</p>
           <div>
-            <p className="label-pixel mb-1 text-muted-foreground">Checks before saving</p>
+            <p className="label-meta mb-1 text-muted-foreground">Checks before saving</p>
             <ul className="space-y-0.5">
               {plan.acceptance.map((a) => (
                 <li key={a} className="flex gap-2">
@@ -229,8 +229,8 @@ export function PlanBlock({ part }: { part: PlanPart }) {
             </ul>
           </div>
           <div>
-            <p className="label-pixel mb-1 text-muted-foreground">Files</p>
-            <ul className="space-y-0.5 font-mono text-[11.5px] text-muted-foreground">
+            <p className="label-meta mb-1 text-muted-foreground">Files</p>
+            <ul className="space-y-0.5 font-mono text-caption text-muted-foreground">
               {plan.files.map((f) => (
                 <li key={f.path} className="truncate">
                   <span className="text-foreground">{f.path}</span> {f.purpose}
@@ -263,7 +263,7 @@ export function PlaytestBlock({ part }: { part: PlaytestPart }) {
         onClick={() => setOpenOverride(!open)}
         aria-expanded={open}
         disabled={running}
-        className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition-colors enabled:hover:bg-muted/60"
+        className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-ui transition-colors enabled:hover:bg-muted/60"
       >
         {running ? (
           <PixelLoader size="sm" label="Playtesting" />
@@ -279,7 +279,7 @@ export function PlaytestBlock({ part }: { part: PlaytestPart }) {
           {part.attempt > 1 && !running ? ` (check ${part.attempt})` : ""}
         </span>
         {!running && part.durationMs ? (
-          <span className="font-mono text-[11px] text-muted-foreground">{(part.durationMs / 1000).toFixed(1)}s</span>
+          <span className="font-mono text-caption text-muted-foreground">{(part.durationMs / 1000).toFixed(1)}s</span>
         ) : null}
         {!running && <ChevronRight className={cn("ml-auto size-3.5 text-muted-foreground transition-transform", open && "rotate-90")} />}
       </button>
@@ -289,7 +289,7 @@ export function PlaytestBlock({ part }: { part: PlaytestPart }) {
             // eslint-disable-next-line @next/next/no-img-element -- small data URL screenshot from the playtest
             <img src={part.thumbnail} alt="The game during the playtest" className="h-[100px] w-[160px] shrink-0 rounded-sm border border-hairline object-cover" />
           )}
-          <ul className="min-w-0 flex-1 space-y-1 text-[12.5px]">
+          <ul className="min-w-0 flex-1 space-y-1 text-ui">
             {part.checks.map((c) => (
               <li key={c.id} className="flex items-start gap-2">
                 {c.state === "pass" ? (
@@ -303,12 +303,12 @@ export function PlaytestBlock({ part }: { part: PlaytestPart }) {
                 )}
                 <span className="min-w-0">
                   <span className={cn(c.state === "skip" && "text-muted-foreground")}>{c.label}</span>
-                  {c.detail && <span className="block truncate text-[11.5px] text-muted-foreground">{c.detail}</span>}
+                  {c.detail && <span className="block truncate text-caption text-muted-foreground">{c.detail}</span>}
                 </span>
               </li>
             ))}
             {part.review && part.review.issues.length > 0 && (
-              <li className="pt-1 text-[11.5px] text-muted-foreground">
+              <li className="pt-1 text-caption text-muted-foreground">
                 Look review {part.review.score}/10: {part.review.issues.slice(0, 2).join(" ")}
               </li>
             )}

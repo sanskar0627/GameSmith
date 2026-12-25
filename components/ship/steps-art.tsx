@@ -118,7 +118,7 @@ export function ArtStep() {
             <Download data-icon="inline-start" /> 512 px for Play
           </a>
         </div>
-        <p className="mt-3 text-[13px] text-muted-foreground">Square, at least 1024 px, no text: icons are tiny on a phone. Transparency is filled with your brand color (Apple requires it).</p>
+        <p className="mt-3 text-ui text-muted-foreground">Square, at least 1024 px, no text: icons are tiny on a phone. Transparency is filled with your brand color (Apple requires it).</p>
       </Panel>
 
       <Panel
@@ -139,9 +139,9 @@ export function ArtStep() {
             >
               {running ? <PixelLoader /> : <Camera data-icon="inline-start" />} {running ? "Capturing…" : "Capture from the game"}
             </Button>
-            {!state.published && <span className="text-[13px] text-muted-foreground">Publish the web version first.</span>}
+            {!state.published && <span className="text-ui text-muted-foreground">Publish the web version first.</span>}
             {p.activity?.kind === "screenshots" && p.activity.status === "failed" && (
-              <span role="alert" className="text-[13px] text-destructive">
+              <span role="alert" className="text-ui text-destructive">
                 {p.activity.error}
               </span>
             )}
@@ -154,7 +154,7 @@ export function ArtStep() {
               <div key={spec.device}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h4 className="text-sm font-medium">{spec.label}</h4>
-                  <span className="text-[13px] text-muted-foreground">{DEVICE_HINTS[spec.device]}</span>
+                  <span className="text-ui text-muted-foreground">{DEVICE_HINTS[spec.device]}</span>
                 </div>
                 <div className="mt-2 flex gap-3 overflow-x-auto pb-2">
                   {shots.map((s) => (

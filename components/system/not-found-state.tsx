@@ -18,7 +18,7 @@ export function NotFoundState({ inShell = false }: { inShell?: boolean }) {
       </div>
       <p className="font-pixel text-6xl text-ember-text tabular-nums sm:text-7xl">404</p>
       <h1 className="mt-5 font-display text-display-md sm:text-display-lg">This world wasn&rsquo;t forged.</h1>
-      <p className="mt-2 max-w-sm text-[15px] text-muted-foreground">
+      <p className="mt-2 max-w-sm text-body text-muted-foreground">
         The link may be old, or the game was made private. Nothing here but fog.
       </p>
       <div className="mt-7 flex flex-wrap justify-center gap-2">

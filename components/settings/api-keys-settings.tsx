@@ -45,12 +45,12 @@ export function ApiKeysSettings({ rows, customModels }: { rows: ProviderRow[]; c
         title="Your API keys"
         description="Runs on your own key cost 0 sparks. The provider bills you directly."
       >
-        <p className="mb-4 flex max-w-lg items-start gap-2 text-[13px] text-muted-foreground">
+        <p className="mb-4 flex max-w-lg items-start gap-2 text-ui text-muted-foreground">
           <Lock className="mt-0.5 size-3.5 shrink-0" />
           Keys are checked with the provider, then encrypted before they are stored. They are only used on our servers
           and never shown again, only their last 4 characters.
         </p>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {chat.map((row) => (
             <ProviderKeyCard
               key={row.provider}
@@ -61,7 +61,7 @@ export function ApiKeysSettings({ rows, customModels }: { rows: ProviderRow[]; c
         </div>
       </SettingsSection>
       <SettingsSection title="Game assets" description="Textures, sprites and sounds the agent generates for your games.">
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {assets.map((row) => (
             <ProviderKeyCard key={row.provider} row={row} />
           ))}
@@ -142,9 +142,9 @@ function ProviderKeyCard({ row, extra }: { row: ProviderRow; extra?: ReactNode }
   const status = key ? statusText(key) : null;
 
   return (
-    <section aria-labelledby={titleId} className="rounded-xl border border-border bg-card">
+    <section aria-labelledby={titleId}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground" aria-hidden>
+        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground" aria-hidden>
           <KeyRound className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
@@ -152,7 +152,7 @@ function ProviderKeyCard({ row, extra }: { row: ProviderRow; extra?: ReactNode }
             {info.label}
           </h3>
           {key && status ? (
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-ui text-muted-foreground">
               <span className="font-mono text-foreground" aria-label={`Key ending in ${key.last4}`}>
                 ••••{key.last4}
               </span>
@@ -167,7 +167,7 @@ function ProviderKeyCard({ row, extra }: { row: ProviderRow; extra?: ReactNode }
               </span>
             </p>
           ) : (
-            <p className="mt-0.5 text-[13px] text-muted-foreground">Not set. {fallback}</p>
+            <p className="mt-0.5 text-ui text-muted-foreground">Not set. {fallback}</p>
           )}
         </div>
         {!editing && (
@@ -196,7 +196,7 @@ function ProviderKeyCard({ row, extra }: { row: ProviderRow; extra?: ReactNode }
       </div>
 
       {key && !editing && (
-        <label className="flex items-center justify-between gap-4 border-t border-hairline px-4 py-3 text-[13px]">
+        <label className="flex items-center justify-between gap-4 border-t border-hairline px-4 py-3 text-ui">
           <span>
             <span className="block font-medium">Use for my games</span>
             <span className="block text-muted-foreground">
@@ -281,7 +281,7 @@ function KeyForm({
         });
       }}
     >
-      <label htmlFor={inputId} className="text-[13px] font-medium">
+      <label htmlFor={inputId} className="text-ui font-medium">
         {info.label} API key
       </label>
       <Input
@@ -302,7 +302,7 @@ function KeyForm({
         className="h-10 font-mono"
       />
       {error && (
-        <p id={errorId} role="alert" className="text-[13px] text-destructive">
+        <p id={errorId} role="alert" className="text-ui text-destructive">
           {error}
         </p>
       )}
@@ -317,7 +317,7 @@ function KeyForm({
           href={info.keysUrl}
           target="_blank"
           rel="noreferrer"
-          className="ml-auto inline-flex items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className="ml-auto inline-flex items-center gap-1 text-ui text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
           Get a key from {info.label} <ExternalLink className="size-3" />
         </a>
@@ -358,20 +358,20 @@ function CustomModels({ initial }: { initial: CustomModelSummary[] }) {
   };
 
   return (
-    <div className="border-t border-hairline px-4 py-3">
-      <p className="text-[13px] font-medium">Custom models</p>
-      <p className="mt-0.5 text-[13px] text-muted-foreground">
+    <div className="px-4 pb-4 sm:pl-16">
+      <p className="text-ui font-medium">Custom models</p>
+      <p className="mt-0.5 text-ui text-muted-foreground">
         Add any model from openrouter.ai/models by its id. It runs on your OpenRouter key at OpenRouter&rsquo;s price.
       </p>
       {models.length > 0 && (
         <ul className="mt-3 flex flex-col divide-y divide-hairline rounded-lg border border-border">
           {models.map((m) => (
-            <li key={m.apiId} className="flex items-center gap-3 px-3 py-2 text-[13px]">
+            <li key={m.apiId} className="flex items-center gap-3 px-3 py-2 text-ui">
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{m.label}</span>
-                <span className="block truncate font-mono text-[12px] text-muted-foreground">{m.apiId}</span>
+                <span className="block truncate font-mono text-caption text-muted-foreground">{m.apiId}</span>
               </span>
-              <span className="shrink-0 text-right text-[12px] text-muted-foreground tabular-nums">
+              <span className="shrink-0 text-right text-caption text-muted-foreground tabular-nums">
                 {perMillion(m.inputPrice)} in · {perMillion(m.outputPrice)} out
                 <span className="block">per million tokens</span>
               </span>
@@ -407,13 +407,13 @@ function CustomModels({ initial }: { initial: CustomModelSummary[] }) {
           spellCheck={false}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          className="h-9 min-w-0 flex-1 font-mono text-[13px]"
+          className="h-9 min-w-0 flex-1 font-mono text-ui"
         />
         <Button type="submit" variant="outline" size="sm" className="h-9" disabled={!value.trim() || pending}>
           <Plus data-icon="inline-start" /> {pending ? "Checking…" : "Add model"}
         </Button>
         {error && (
-          <p id={errorId} role="alert" className="basis-full text-[13px] text-destructive">
+          <p id={errorId} role="alert" className="basis-full text-ui text-destructive">
             {error}
           </p>
         )}

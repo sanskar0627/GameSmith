@@ -28,14 +28,14 @@ export function BriefCard({
   ];
 
   return (
-    <article className="overflow-hidden rounded-xl border border-border bg-card shadow-float">
+    <article className="overflow-hidden rounded-xl border border-border bg-card">
       <header className="border-b border-hairline px-4 pt-4 pb-3.5">
         <div className="flex items-center justify-between">
-          <span className="label-pixel flex items-center gap-1.5 text-ember-text">
-            <Spark size={7} /> Game brief
+          <span className="label-meta flex items-center gap-1.5 text-muted-foreground">
+            <Spark size={7} className="text-ember" /> Game brief
           </span>
           {part.status === "approved" && (
-            <span className="label-pixel flex items-center gap-1 text-muted-foreground">
+            <span className="label-meta flex items-center gap-1 text-muted-foreground">
               <Check className="size-3" /> Approved
             </span>
           )}
@@ -43,15 +43,15 @@ export function BriefCard({
         <h2 className="mt-2 font-display text-display-sm">{brief.title}</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{brief.pitch}</p>
       </header>
-      <dl className="grid gap-x-6 gap-y-3 px-4 py-4 text-[13px] sm:grid-cols-2">
+      <dl className="grid gap-x-6 gap-y-3 px-4 py-4 text-ui sm:grid-cols-2">
         {rows.map(([k, v]) => (
           <div key={k}>
-            <dt className="label-pixel text-muted-foreground">{k}</dt>
-            <dd className="mt-1 leading-relaxed">{v}</dd>
+            <dt className="label-meta text-muted-foreground">{k}</dt>
+            <dd className="mt-0.5 leading-relaxed">{v}</dd>
           </div>
         ))}
         <div className="sm:col-span-2">
-          <dt className="label-pixel text-muted-foreground">Controls</dt>
+          <dt className="label-meta text-muted-foreground">Controls</dt>
           <dd className="mt-1.5 flex flex-wrap gap-x-5 gap-y-2">
             {brief.controls.map((c) => (
               <span key={c.action} className="flex items-center gap-1.5">
@@ -72,7 +72,7 @@ export function BriefCard({
             type="button"
             onClick={onRevise}
             disabled={disabled}
-            className="text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+            className="text-ui text-muted-foreground transition-colors hover:text-foreground"
           >
             Change something
           </button>

@@ -81,19 +81,19 @@ function ThemePicker() {
             onClick={() => setTheme(t.value)}
             className={cn(
               "group overflow-hidden rounded-xl border bg-card text-left transition-colors",
-              selected ? "border-ember/60 ring-1 ring-ember/40" : "border-border hover:border-foreground/25",
+              selected ? "border-foreground/50 ring-1 ring-foreground/20" : "border-border hover:border-foreground/25",
             )}
           >
             <ThemePreview kind={t.value} />
             <span className="flex items-center justify-between gap-2 px-3 py-2.5">
               <span>
                 <span className="block text-sm font-medium">{t.label}</span>
-                <span className="block text-[12px] text-muted-foreground">{t.hint}</span>
+                <span className="block text-caption text-muted-foreground">{t.hint}</span>
               </span>
               <span
                 className={cn(
                   "grid size-5 place-items-center rounded-sm border",
-                  selected ? "border-ember bg-ember text-ember-foreground" : "border-border",
+                  selected ? "border-foreground bg-foreground text-background" : "border-border",
                 )}
               >
                 {selected && <Check className="size-3" />}
@@ -136,10 +136,10 @@ const CONFIRM = "delete my account";
 function DangerZone() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/25 p-4">
       <div className="max-w-md">
         <p className="text-sm font-medium">Delete account</p>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">
+        <p className="mt-0.5 text-ui text-muted-foreground">
           Removes your account, every game, its versions, sandboxes and share links. This can&rsquo;t be undone.
         </p>
       </div>
@@ -189,14 +189,14 @@ function DeleteAccountForm({ onDone }: { onDone: () => void }) {
           Every game, version and share link goes with it. Download anything you want to keep first.
         </AlertDialogDescription>
       </AlertDialogHeader>
-      <label className="flex flex-col gap-1.5 text-[13px]">
+      <label className="flex flex-col gap-1.5 text-ui">
         <span className="text-muted-foreground">
           Type <span className="font-medium text-foreground">{CONFIRM}</span> to confirm
         </span>
         <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus className="h-10" aria-label={`Type ${CONFIRM} to confirm`} />
       </label>
       {error && (
-        <p role="alert" className="text-[13px] text-destructive">
+        <p role="alert" className="text-ui text-destructive">
           {error}
         </p>
       )}

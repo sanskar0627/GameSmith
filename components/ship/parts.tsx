@@ -20,12 +20,13 @@ export const STORE_NAMES: Record<StoreKind, string> = { google_play: "Google Pla
 
 export function StatusChip({ store, className }: { store: StoreKind; className?: string }) {
   const { state } = useShip();
-  const status = state.stores[store].status;
+  const { status, blocking } = state.stores[store];
+  const label = status === "ready" && blocking > 0 ? "Build ready" : STORE_STATUS_LABELS[status];
   return (
     <span
       className={cn(
-        "label-pixel inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-1",
-        status === "live" ? "border-success/40 text-success" : "border-border text-muted-foreground",
+        "inline-flex shrink-0 items-center gap-1.5 text-caption font-medium",
+        status === "live" ? "text-success" : "text-muted-foreground",
         className,
       )}
     >
@@ -37,7 +38,7 @@ export function StatusChip({ store, className }: { store: StoreKind; className?:
           status === "building" && "animate-pulse",
         )}
       />
-      {STORE_STATUS_LABELS[status]}
+      {label}
     </span>
   );
 }
@@ -48,7 +49,7 @@ export function StoreCard({ store }: { store: StoreKind }) {
   const wanted = store === "google_play" ? state.targets.includes("android") : state.targets.includes("ios");
   const done = info.checklist.filter((i) => i.ok).length;
   return (
-    <section className={cn("rounded-lg border border-border bg-card p-4", !wanted && "border-dashed bg-transparent")} aria-label={`${STORE_NAMES[store]} status`}>
+    <section className={cn("rounded-xl border border-border bg-card p-4", !wanted && "bg-transparent")} aria-label={`${STORE_NAMES[store]} status`}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-medium">{STORE_NAMES[store]}</h2>
         <StatusChip store={store} />
@@ -56,10 +57,10 @@ export function StoreCard({ store }: { store: StoreKind }) {
       <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
         <div className="h-full bg-foreground/70 transition-[width]" style={{ width: `${Math.round((done / Math.max(1, info.checklist.length)) * 100)}%` }} />
       </div>
-      <p className="mt-2 text-[13px] text-muted-foreground">
+      <p className="mt-2 text-ui text-muted-foreground">
         {info.blocking === 0 ? "Nothing blocking. Ready when you are." : `${info.blocking} thing${info.blocking === 1 ? "" : "s"} to fix before uploading.`}
       </p>
-      <button type="button" onClick={() => go("release")} className="mt-2 text-[13px] text-ember-text underline-offset-4 hover:underline">
+      <button type="button" onClick={() => go("release")} className="mt-2 text-ui font-medium text-foreground underline-offset-4 hover:underline">
         Open the checklist
       </button>
     </section>
@@ -80,7 +81,7 @@ export function StepFrame({
   return (
     <div className="max-w-2xl">
       <h2 className="font-display text-display-sm sm:text-display-md">{title}</h2>
-      <p className="mt-2 max-w-xl text-[15px] text-muted-foreground">{intro}</p>
+      <p className="mt-2 max-w-xl text-body text-muted-foreground">{intro}</p>
       <div className="mt-8 flex flex-col gap-8">{children}</div>
       {footer && <div className="mt-10 flex flex-wrap items-center gap-3 border-t border-hairline pt-6">{footer}</div>}
     </div>
@@ -89,9 +90,9 @@ export function StepFrame({
 
 export function Panel({ title, description, children, className }: { title?: ReactNode; description?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-lg border border-border bg-card p-4 sm:p-5", className)}>
-      {title && <h3 className="text-[15px] font-medium">{title}</h3>}
-      {description && <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>}
+    <section className={cn("rounded-xl border border-border bg-card p-4 sm:p-5", className)}>
+      {title && <h3 className="text-body font-medium">{title}</h3>}
+      {description && <p className="mt-1 text-ui text-muted-foreground">{description}</p>}
       <div className={cn(title || description ? "mt-4" : undefined)}>{children}</div>
     </section>
   );

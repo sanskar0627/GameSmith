@@ -113,7 +113,7 @@ export function Library({ query, counts, page }: { query: LibraryQuery; counts: 
         </Link>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-hairline pb-4">
+      <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-3">
         <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -122,7 +122,7 @@ export function Library({ query, counts, page }: { query: LibraryQuery; counts: 
             maxLength={LIBRARY_QUERY_MAX}
             placeholder="Search games"
             aria-label="Search games"
-            className="h-9 bg-card pl-8"
+            className="h-8 pl-8"
           />
           {text && (
             <button
@@ -150,14 +150,14 @@ export function Library({ query, counts, page }: { query: LibraryQuery; counts: 
               aria-selected={shown.status === f}
               onClick={() => navigate({ ...query, q: text.replace(/\s+/g, " ").trim(), status: f })}
               className={cn(
-                "flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[13px] transition-colors",
+                "flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-ui transition-colors",
                 shown.status === f
                   ? "bg-muted font-medium text-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               {f === "all" ? "All" : STATUS_LABEL[f]}
-              <span className="font-pixel text-[11px] text-muted-foreground">
+              <span className="text-caption text-muted-foreground tabular-nums">
                 {counts[f]}
               </span>
             </button>
@@ -317,7 +317,7 @@ function LibraryResults({
         <>
           <ul
             aria-busy={pending || undefined}
-            className={cn("mt-6 grid gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5", pending && "opacity-60")}
+            className={cn("mt-6 grid gap-x-5 gap-y-8 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5", pending && "opacity-60")}
           >
             {games.map((g) => (
               <li key={g.id}>
@@ -328,7 +328,7 @@ function LibraryResults({
           {cursor && (
             <div ref={sentinel} className="mt-8 flex flex-col items-center gap-3 text-center">
               {total !== null && (
-                <p className="text-[13px] text-muted-foreground tabular-nums">
+                <p className="text-ui text-muted-foreground tabular-nums">
                   Showing {Math.min(games.length, total)} of {total}
                 </p>
               )}
@@ -339,7 +339,7 @@ function LibraryResults({
                   {loadFailed ? "Try again" : "Load more"}
                 </Button>
               )}
-              {loadFailed && <p role="alert" className="text-[13px] text-destructive">Couldn’t load more games.</p>}
+              {loadFailed && <p role="alert" className="text-ui text-destructive">Couldn’t load more games.</p>}
             </div>
           )}
         </>

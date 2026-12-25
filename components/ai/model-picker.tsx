@@ -84,7 +84,7 @@ export function ModelPicker({
               disabled={disabled}
               aria-label={`Model: ${current?.label ?? "Choose a model"}${estimate ? `. ${estimate}` : ""}${tight ? ". May need more sparks than you have" : ""}`}
               title={estimate || undefined}
-              className={cn("max-w-48 gap-1 px-2 text-[13px] text-muted-foreground", className)}
+              className={cn("max-w-48 gap-1 px-2 text-ui text-muted-foreground", className)}
             />
           }
         >
@@ -102,8 +102,8 @@ export function ModelPicker({
                     <DropdownMenuRadioItem key={model.id} value={model.id} closeOnClick className="items-start py-1.5">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{model.label}</span>
-                        <span className="block truncate text-[12px] text-muted-foreground">{model.blurb}</span>
-                        <span className="block truncate text-[11px] text-muted-foreground tabular-nums">
+                        <span className="block truncate text-caption text-muted-foreground">{model.blurb}</span>
+                        <span className="block truncate text-caption text-muted-foreground tabular-nums">
                           {estimateText(model, true, kind)}
                           {exceedsBalance(model, balance, kind) && <span className="text-ember-text"> · more than you have</span>}
                         </span>
@@ -138,7 +138,7 @@ export function ModelPicker({
                         <Lock className="size-3" aria-hidden />
                         {model.label}
                       </span>
-                      <span className="block truncate text-[12px] text-muted-foreground">{lockedHint(model)}</span>
+                      <span className="block truncate text-caption text-muted-foreground">{lockedHint(model)}</span>
                     </span>
                     <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-sm border border-ember/40 px-1.5 py-px font-pixel text-micro tracking-[0.08em] text-ember-text uppercase">
                       <KeyRound className="size-3" aria-hidden />
@@ -151,18 +151,18 @@ export function ModelPicker({
           )}
           <DropdownMenuSeparator />
           {tight && current && balance !== null && (
-            <p className="flex items-start gap-1.5 px-2 py-1.5 text-[12px] text-ember-text">
+            <p className="flex items-start gap-1.5 px-2 py-1.5 text-caption text-ember-text">
               <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
               <span>{balanceWarning(current, balance, kind)}</span>
             </p>
           )}
           {cheaper && (
-            <DropdownMenuItem onClick={() => onChange(cheaper.id)} className="text-[13px]">
+            <DropdownMenuItem onClick={() => onChange(cheaper.id)} className="text-ui">
               Switch to {cheaper.label} ({estimateText(cheaper, true, kind)})
             </DropdownMenuItem>
           )}
           {estimate && (
-            <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
+            <p className="px-2 py-1.5 text-caption text-muted-foreground">
               {estimate}.{" "}
               {current?.estimate[kind].basis === "history"
                 ? "Based on recent runs like this one."
@@ -180,7 +180,7 @@ export function ModelPicker({
         </DropdownMenuContent>
       </DropdownMenu>
       {shortEstimate && (
-        <span className={cn("hidden items-center gap-1 truncate text-[12px] tabular-nums @md:inline-flex", tight ? "text-ember-text" : "text-muted-foreground")} aria-hidden>
+        <span className={cn("hidden items-center gap-1 truncate text-caption tabular-nums @md:inline-flex", tight ? "text-ember-text" : "text-muted-foreground")} aria-hidden>
           {tight && <TriangleAlert className="size-3 shrink-0" />}
           {shortEstimate}
         </span>
