@@ -1,0 +1,72 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.hoisted(() => {
+  process.env.PLATFORM_ANTHROPIC_API_KEY = "sk-platform-test";
+  process.env.GAME_LOCK_WAIT_MS = "300";
+});
+
+vi.mock("@clerk/nextjs/server", () => ({
+  auth: async () => ({ userId: null, orgId: null, redirectToSignIn: () => {} }),
+  currentUser: async () => null,
+}));
+
+import { runErrorResponse } from "@/lib/server/agent/http";
+import { startRun } from "@/lib/server/billing/runs";
+import { getWallet } from "@/lib/server/billing/wallet";
+import { GameBusyError, withGameEditLock, withGameLock } from "@/lib/server/games/lock";
+
+import { createGame, createUser } from "./support/factories";
+
+async function holdingGame(userId: string, gameId: string) {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  let locked!: () => void;
+  const ready = new Promise<void>((r) => (locked = r));
+  const held = withGameLock(userId, gameId, async () => {
+    locked();
+    await gate;
+  });
+  await ready;
+  return { release, held };
+}
+
+describe("waiting on a game another operation holds", () => {
+  it("an editor write gives up quickly with a busy error instead of holding a pool connection for the whole publish", async () => {
+    await createUser("user_a");
+    const game = await createGame("user_a");
+    const { release, held } = await holdingGame("user_a", game.id);
+    const started = Date.now();
+    await expect(withGameEditLock("user_a", game.id, async () => "wrote")).rejects.toBeInstanceOf(GameBusyError);
+    expect(Date.now() - started).toBeLessThan(3_000);
+    release();
+    await held;
+    expect(await withGameEditLock("user_a", game.id, async () => "wrote")).toBe("wrote");
+  });
+
+  it("starting a run while a restore or publish holds the game answers 409 quickly", async () => {
+    await createUser("user_a");
+    await getWallet("user_a");
+    const game = await createGame("user_a");
+    const { release, held } = await holdingGame("user_a", game.id);
+    const started = Date.now();
+    const error = await startRun({ userId: "user_a", gameId: game.id, modelId: "anthropic/claude-sonnet-5-5" }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(Date.now() - started).toBeLessThan(3_000);
+    expect(error).toBeInstanceOf(GameBusyError);
+    expect(runErrorResponse(error).status).toBe(409);
+    release();
+    await held;
+  });
+
+  it("the wait limit does not leak into the rest of the transaction", async () => {
+    await createUser("user_a");
+    const game = await createGame("user_a");
+    const setting = await withGameEditLock("user_a", game.id, async (tx) => {
+      const rows = (await tx.execute("show lock_timeout" as never)) as unknown as { lock_timeout: string }[];
+      return rows[0]!.lock_timeout;
+    });
+    expect(setting).toBe("0");
+  });
+});

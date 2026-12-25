@@ -10,6 +10,7 @@ import { db, type Executor, type Transaction } from "@/lib/db";
 import { agentRuns, games, sparkLedger, type AgentRun } from "@/lib/db/schema";
 import { resolveRunCredentials } from "@/lib/server/ai/access";
 import { GameNotFoundError, requireGameAccessFor } from "@/lib/server/games/access";
+import { lockGameRowBriefly } from "@/lib/server/games/lock";
 import { markKeyRejected } from "@/lib/server/keys";
 
 import { recordRunUsage } from "./usage";
@@ -89,11 +90,13 @@ export async function startRun(
 }
 
 async function lockLiveGame(tx: Transaction, gameId: string, userId: string) {
-  const [game] = await tx
-    .select({ id: games.id })
-    .from(games)
-    .where(and(eq(games.id, gameId), eq(games.ownerId, userId), isNull(games.deletedAt)))
-    .for("update");
+  const [game] = await lockGameRowBriefly(tx, () =>
+    tx
+      .select({ id: games.id })
+      .from(games)
+      .where(and(eq(games.id, gameId), eq(games.ownerId, userId), isNull(games.deletedAt)))
+      .for("update"),
+  );
   if (!game) throw new GameNotFoundError();
 }
 
