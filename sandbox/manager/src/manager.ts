@@ -228,6 +228,16 @@ export class SandboxManager {
     await this.fsop(gameId, ["delete", path]);
   }
 
+  async destroy(gameId: string) {
+    return this.locked(gameId, async () => {
+      await this.driver.stop(gameId);
+      this.sessions.delete(gameId);
+      await this.driver.removeWorkspace(gameId);
+      await this.snapshots.removeAll(gameId);
+      return { destroyed: true as const };
+    });
+  }
+
   async reap(): Promise<string[]> {
     const cutoff = this.now() - this.config.idleMinutes * 60_000;
     const idle = [...this.sessions.values()].filter((s) => s.lastActive < cutoff).map((s) => s.gameId);
