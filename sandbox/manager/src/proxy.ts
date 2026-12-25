@@ -60,6 +60,7 @@ export function createPreviewServer(
       (upstreamRes) => {
         const headers = { ...upstreamRes.headers };
         for (const key of Object.keys(headers)) if (HOP_BY_HOP.has(key)) delete headers[key];
+        delete headers["set-cookie"];
         headers["content-security-policy"] = csp;
         headers["x-content-type-options"] = "nosniff";
         headers["referrer-policy"] = "no-referrer";

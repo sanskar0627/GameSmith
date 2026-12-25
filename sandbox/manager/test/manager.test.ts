@@ -121,6 +121,7 @@ describe("manager API", () => {
     const page = await fetch(`${previewUrl}${status.previewPath}`);
     expect(page.status).toBe(200);
     expect(page.headers.get("content-security-policy")).toBe("frame-ancestors http://app.test");
+    expect(page.headers.get("set-cookie")).toBeNull();
     const html = await page.text();
     expect(html).toContain(`${status.previewPath}src/main.ts`);
     expect((await fetch(`${previewUrl}${status.previewPath}src/main.ts`)).status).toBe(200);
