@@ -36,6 +36,25 @@ export async function assertNoLiveRun(gameId: string, database: Executor = db())
   }
 }
 
+export async function withGameEditLock<T>(
+  userId: string,
+  gameId: string,
+  fn: (tx: Executor, game: Game) => Promise<T>,
+  database: Executor = db(),
+): Promise<T> {
+  if (!isUuid(gameId)) throw new GameNotFoundError();
+  return (database as Database).transaction(async (tx) => {
+    const [game] = await tx
+      .select()
+      .from(games)
+      .where(and(eq(games.id, gameId), eq(games.ownerId, userId), isNull(games.deletedAt)))
+      .for("share");
+    if (!game) throw new GameNotFoundError();
+    await assertNoLiveRun(game.id, tx);
+    return fn(tx, game);
+  });
+}
+
 const globalForLocks = globalThis as unknown as { __gsGameLocks?: number };
 
 export async function withGameLock<T>(
