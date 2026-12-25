@@ -63,6 +63,7 @@ export const users = pgTable("users", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  welcomedAt: timestamp("welcomed_at", { withTimezone: true }),
 });
 
 export const games = pgTable(

@@ -1,10 +1,10 @@
 "use server";
 
 import { clerkClient } from "@clerk/nextjs/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { agentRuns, games } from "@/lib/db/schema";
+import { agentRuns, games, users } from "@/lib/db/schema";
 import { AccountDeletionError, cancelSubscriptions, purgeGames } from "@/lib/server/account-cleanup";
 import { cancelRun } from "@/lib/server/agent/service";
 import { ensureUser, softDeleteUser } from "@/lib/server/users";
@@ -69,5 +69,14 @@ export async function deleteAccountAction(confirmation: string): Promise<Account
   } catch (error) {
     console.error(`[account] removing games after delete failed, housekeeping will retry: ${error instanceof Error ? error.name : "unknown"}`);
   }
+  return { ok: true };
+}
+
+export async function markWelcomedAction(): Promise<AccountActionResult> {
+  const user = await ensureUser();
+  await db()
+    .update(users)
+    .set({ welcomedAt: new Date() })
+    .where(and(eq(users.id, user.id), isNull(users.welcomedAt)));
   return { ok: true };
 }
