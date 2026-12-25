@@ -17,6 +17,7 @@ import { ensureUser } from "@/lib/server/users";
 
 import { GameNotFoundError } from "./access";
 import { BadCursorError, listLibraryPage } from "./library";
+import { emptyTrash, purgeGame } from "./trash";
 import {
   createGame,
   duplicateGame,
@@ -111,6 +112,22 @@ export async function restoreGameAction(id: string): Promise<ActionResult<GameCa
     const game = await restoreGame(userId, gameId.parse(id));
     refresh();
     return toGameCard(game);
+  });
+}
+
+export async function purgeGameAction(id: string): Promise<ActionResult> {
+  return run("purge", async (userId) => {
+    await purgeGame(userId, gameId.parse(id));
+    refresh();
+    return undefined;
+  });
+}
+
+export async function emptyTrashAction(): Promise<ActionResult<{ deleted: number }>> {
+  return run("empty trash", async (userId) => {
+    const deleted = await emptyTrash(userId);
+    refresh();
+    return { deleted };
   });
 }
 
