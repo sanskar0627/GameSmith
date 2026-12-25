@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { generateText, hasToolCall, isStepCount, streamText, type LanguageModel, type ModelMessage, type StopCondition } from "ai";
-import { and, eq, isNull, max } from "drizzle-orm";
+import { and, eq, exists, isNull, max } from "drizzle-orm";
 
 import { describeProviderError, type ProviderErrorInfo } from "@/lib/ai/errors";
 import { getModel, modelOrDefault, stepClass, type ModelSpec } from "@/lib/ai/models";
@@ -265,7 +265,13 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
             outputTokens: Math.floor(spent.outputTokens),
             costMicroUsd: Math.ceil(spent.costMicroUsd ?? 0),
           })
-          .where(and(eq(agentRuns.id, runId), eq(agentRuns.status, "running")))
+          .where(
+            and(
+              eq(agentRuns.id, runId),
+              eq(agentRuns.status, "running"),
+              exists(database.select({ id: games.id }).from(games).where(and(eq(games.id, agentRuns.gameId), isNull(games.deletedAt)))),
+            ),
+          )
           .returning({ id: agentRuns.id });
       })
       .then((updated) => {

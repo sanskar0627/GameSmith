@@ -17,6 +17,7 @@ import { MemoryBus } from "@/lib/server/agent/bus";
 import { setAgentRuntimeForTests } from "@/lib/server/agent/queue";
 import { executeRun, type RunnerDeps } from "@/lib/server/agent/runner";
 import { createRun } from "@/lib/server/agent/service";
+import { softDeleteGame } from "@/lib/server/games/queries";
 import { getWallet } from "@/lib/server/billing/wallet";
 import { SandboxClient } from "@/lib/server/sandbox/client";
 import { setSandboxClientForTests } from "@/lib/server/sandbox/service";
@@ -191,6 +192,22 @@ describe("runs under provider and sandbox faults", () => {
     await finishAll();
     const { run } = await outcome(game.id, runId);
     expect(["canceled", "settled"]).toContain(run.status);
+    expect(await ledgerMatchesWallet("chaos_a")).toBe(true);
+  });
+
+  it("a game deleted while the cancel signal is lost stops its run at the next heartbeat", async () => {
+    const game = await setup();
+    vi.spyOn(bus, "cancel").mockRejectedValue(new Error("redis down"));
+    vi.spyOn(bus, "isCanceled").mockRejectedValue(new Error("redis down"));
+    use(faultyModel(() => streamOf([call(`l${Math.random()}`, "list_files", {}), finish("tool-calls")], { delayMs: 40 })), { maxSteps: 400, hardMaxSteps: 400 });
+    const { runId } = await createRun("chaos_a", game.id, { kind: "prompt", text: "go" });
+    await new Promise((r) => setTimeout(r, 150));
+    await softDeleteGame("chaos_a", game.id);
+    const ended = await Promise.race([Promise.allSettled(running).then(() => true), new Promise((r) => setTimeout(() => r(false), 4000))]);
+    expect(ended).toBe(true);
+    running = [];
+    const { run } = await outcome(game.id, runId);
+    expect(run.status).toBe("canceled");
     expect(await ledgerMatchesWallet("chaos_a")).toBe(true);
   });
 
