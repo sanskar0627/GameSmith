@@ -5,6 +5,7 @@ import { ChevronDown, RotateCcw, Search, SlidersHorizontal, Undo2, X } from "luc
 
 import { PixelLoader } from "@/components/brand/pixel-loader";
 import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { snapToStep } from "@/lib/tweaks/bridge";
@@ -18,6 +19,12 @@ const fileLabel = (path: string) => path.replace(/^src\//, "");
 function decimals(step: number | undefined): number {
   if (!step || step >= 1) return 0;
   return Math.min(4, Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
+}
+
+export function tunableName(tunable: Pick<Tunable, "group" | "label">): string {
+  const group = tunable.group.trim();
+  if (!group || tunable.label.toLowerCase().startsWith(group.toLowerCase())) return tunable.label;
+  return `${group} ${tunable.label.toLowerCase()}`;
 }
 
 function groupTunables(tunables: Tunable[]) {
@@ -130,7 +137,7 @@ export function TweakPanel({
                   >
                     <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform", !open && "-rotate-90")} />
                     {group}
-                    {changedHere > 0 && <span className="size-1.5 rounded-[1px] bg-ember" aria-label={`${changedHere} changed`} />}
+                    {changedHere > 0 && <span role="img" className="size-1.5 rounded-[1px] bg-ember" aria-label={`${changedHere} changed`} />}
                     <span className="ml-auto text-caption font-normal text-muted-foreground/70">{items.length}</span>
                   </button>
                   {open && (
@@ -190,7 +197,7 @@ function Row({ tunable, changed, onReset, children, inline }: { tunable: Tunable
             type="button"
             onClick={onReset}
             title="Reset to saved value"
-            aria-label={`Reset ${tunable.label}`}
+            aria-label={`Reset ${tunableName(tunable)}`}
             className="grid size-4 place-items-center rounded-[3px] text-ember-text hover:bg-ember/15"
           >
             <span className="size-1.5 rounded-[1px] bg-ember" />
@@ -225,14 +232,14 @@ function Control({
           tunable={tunable}
           changed={changed}
           onReset={onReset}
-          inline={<Switch size="sm" checked={value as boolean} onCheckedChange={(c) => onChange(Boolean(c))} aria-label={tunable.label} />}
+          inline={<Switch size="sm" checked={value as boolean} onCheckedChange={(c) => onChange(Boolean(c))} aria-label={tunableName(tunable)} />}
         >
           {null}
         </Row>
       );
     case "color":
       return (
-        <Row tunable={tunable} changed={changed} onReset={onReset} inline={<ColorSwatch label={tunable.label} value={value as string} onChange={onChange} withHex />}>
+        <Row tunable={tunable} changed={changed} onReset={onReset} inline={<ColorSwatch label={tunableName(tunable)} value={value as string} onChange={onChange} withHex />}>
           {null}
         </Row>
       );
@@ -243,7 +250,7 @@ function Control({
             {(value as string[]).map((c, i) => (
               <ColorSwatch
                 key={i}
-                label={`${tunable.label} ${i + 1}`}
+                label={`${tunableName(tunable)} ${i + 1}`}
                 value={c}
                 onChange={(next) => onChange((value as string[]).map((old, j) => (j === i ? (next as string) : old)))}
               />
@@ -254,32 +261,69 @@ function Control({
     case "enum":
       return (
         <Row tunable={tunable} changed={changed} onReset={onReset}>
-          <div role="radiogroup" aria-label={tunable.label} className="flex w-full rounded-md border border-border bg-background/40 p-0.5">
-            {tunable.options?.map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={value === option}
-                onClick={() => onChange(option)}
-                className={cn(
-                  "h-7 flex-1 truncate rounded-[5px] px-2 text-caption font-medium transition-colors",
-                  value === option ? "bg-ember text-ink" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
+          <EnumField label={tunableName(tunable)} options={tunable.options ?? []} value={value as string} onChange={onChange} />
         </Row>
       );
     case "text":
       return (
         <Row tunable={tunable} changed={changed} onReset={onReset}>
-          <TextField value={value as string} label={tunable.label} onCommit={onChange} />
+          <TextField value={value as string} label={tunableName(tunable)} onCommit={onChange} />
         </Row>
       );
   }
+}
+
+export const SEGMENTED_ENUM_LIMIT = 4;
+
+export function EnumField({ label, options, value, onChange }: { label: string; options: string[]; value: string; onChange: (v: string) => void }) {
+  if (options.length > SEGMENTED_ENUM_LIMIT) {
+    return (
+      <NativeSelect size="sm" className="w-full" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((option) => (
+          <NativeSelectOption key={option} value={option}>
+            {option}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    );
+  }
+  const move = (button: HTMLButtonElement, from: number, delta: number) => {
+    const to = (from + delta + options.length) % options.length;
+    const next = options[to];
+    if (next === undefined) return;
+    onChange(next);
+    const sibling = button.parentElement?.children[to];
+    if (sibling instanceof HTMLElement) sibling.focus();
+  };
+  return (
+    <div role="radiogroup" aria-label={label} className="flex w-full rounded-md border border-border bg-background/40 p-0.5">
+      {options.map((option, index) => (
+        <button
+          key={option}
+          type="button"
+          role="radio"
+          aria-checked={value === option}
+          tabIndex={value === option || (!options.includes(value) && index === 0) ? 0 : -1}
+          onClick={() => onChange(option)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+              e.preventDefault();
+              move(e.currentTarget, index, 1);
+            } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+              e.preventDefault();
+              move(e.currentTarget, index, -1);
+            }
+          }}
+          className={cn(
+            "h-7 flex-1 truncate rounded-[5px] px-2 text-caption font-medium transition-colors",
+            value === option ? "bg-ember text-ink" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function NumberControl({ tunable, value, changed, onChange, onReset }: { tunable: Tunable; value: number; changed: boolean; onChange: (v: number) => void; onReset: () => void }) {
@@ -302,7 +346,7 @@ function NumberControl({ tunable, value, changed, onChange, onReset }: { tunable
       inline={
         <input
           inputMode="decimal"
-          aria-label={`${tunable.label} value`}
+          aria-label={`${tunableName(tunable)} value`}
           value={draft ?? value.toFixed(places)}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
@@ -319,7 +363,7 @@ function NumberControl({ tunable, value, changed, onChange, onReset }: { tunable
         max={max}
         step={step}
         value={[value]}
-        aria-label={tunable.label}
+        aria-label={tunableName(tunable)}
         onValueChange={(v) => {
           const next = Array.isArray(v) ? v[0] : v;
           if (typeof next === "number") onChange(Number(next.toFixed(Math.max(places, 0) + 2)));
