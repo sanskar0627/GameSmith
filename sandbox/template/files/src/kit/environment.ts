@@ -530,7 +530,7 @@ export function makeGroundTextures(look: GroundLook, repeat = 1, seed = 7): Grou
       const e = glowCanvas();
       for (const ctx of [g, e.g]) {
         ctx.strokeStyle = `#${glow.getHexString()}`;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 5;
         for (let k = 0; k <= 8; k++) {
           const p = (k / 8) * size;
           ctx.beginPath();

@@ -18,7 +18,7 @@ export const THEME: Theme = {
     position: ["#ffd23f", "#d8e2f0", "#ff9a52", "#ffffff"],
   },
 
-  sky: { mode: "physical", elevation: 30, azimuth: 205, turbidity: 3.2, rayleigh: 1.6, clouds: 0.42, brightness: 0.55, envIntensity: 0.35, top: "#3f8ee8", horizon: "#bfe3ff", bottom: "#9fc27a", sun: "#fff1c4", sunSize: 0.03, cloudColor: "#ffffff", stars: 0 },
+  sky: { mode: "physical" as "physical" | "gradient", elevation: 30, azimuth: 205, turbidity: 3.2, rayleigh: 1.6, clouds: 0.42, brightness: 0.55, envIntensity: 0.35, top: "#3f8ee8", horizon: "#bfe3ff", bottom: "#9fc27a", sun: "#fff1c4", sunSize: 0.03, cloudColor: "#ffffff", stars: 0 },
   fog: { color: "#bcdcf2", near: 140, far: 460 },
   light: { hemiSky: "#dcecff", hemiGround: "#5a6a3a", hemi: 0.75, sun: "#fff0d2", sunIntensity: 2.3 },
   grade: "vivid",
@@ -26,9 +26,9 @@ export const THEME: Theme = {
   bloom: { strength: 0.35, radius: 0.45, threshold: 0.9 },
   vignette: 0.28,
 
-  weather: { kind: "none", density: 0, colors: ["#ffffff"] },
-  ground: { pattern: "grass", color: "#5fae3e", detail: "#4b9531" },
-  runoff: { pattern: "sand", color: "#e3cf9a", detail: "#cdb57c" },
+  weather: { kind: "none" as "none" | "snow" | "rain" | "embers" | "ash" | "leaves" | "petals" | "sparks" | "bubbles" | "dust" | "fireflies", density: 0, colors: ["#ffffff"] },
+  ground: { pattern: "grass" as "plain" | "water" | "grass" | "snow" | "sand" | "dunes" | "rock" | "cracks" | "lava" | "grid" | "seabed" | "moon" | "leaves" | "tiles" | "jungle", color: "#5fae3e", detail: "#4b9531" },
+  runoff: { pattern: "sand" as "plain" | "water" | "grass" | "snow" | "sand" | "dunes" | "rock" | "cracks" | "lava" | "grid" | "seabed" | "moon" | "leaves" | "tiles" | "jungle", color: "#e3cf9a", detail: "#cdb57c" },
 
   track: {
     asphalt: "#4a4d55",

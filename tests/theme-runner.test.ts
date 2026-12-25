@@ -48,7 +48,7 @@ function verifyResult(over: Partial<VerifyResult> = {}): VerifyResult {
   };
 }
 
-function useModel(model: ReturnType<typeof scriptedModel>["model"], extra: Partial<RunnerDeps> = {}) {
+function runWithModel(model: ReturnType<typeof scriptedModel>["model"], extra: Partial<RunnerDeps> = {}) {
   setAgentRuntimeForTests({
     bus,
     inline: (runId) => {
@@ -63,12 +63,12 @@ async function approveWith(steps: Parameters<typeof scriptedModel>[0], extra: Pa
   await createUser("user_t");
   const game = await createGame("user_t");
   await getWallet("user_t");
-  useModel(scriptedModel([[call("b1", "propose_brief", { brief }), finish("tool-calls")]]).model);
+  runWithModel(scriptedModel([[call("b1", "propose_brief", { brief }), finish("tool-calls")]]).model);
   await createRun("user_t", game.id, { kind: "prompt", text: "snowy dusk fox runner" });
   await Promise.all(running);
   running = [];
   const second = scriptedModel(steps);
-  useModel(second.model, extra);
+  runWithModel(second.model, extra);
   await createRun("user_t", game.id, { kind: "approve" });
   await Promise.all(running);
   return second;

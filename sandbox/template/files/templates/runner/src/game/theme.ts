@@ -51,11 +51,11 @@ export const THEME: Theme = {
     bloom: { strength: 0.35, radius: 0.5, threshold: 0.82, onPhones: false },
   },
 
-  weather: { kind: "none", density: 0, colors: ["#ffffff"] },
-  ground: { pattern: "plain", color: "#908b81", detail: "#7d776e", glow: "#000000", glowIntensity: 0 },
+  weather: { kind: "none" as "none" | "snow" | "rain" | "embers" | "ash" | "leaves" | "petals" | "sparks" | "bubbles" | "dust" | "fireflies", density: 0, colors: ["#ffffff"] },
+  ground: { pattern: "plain" as "plain" | "water" | "grass" | "snow" | "sand" | "dunes" | "rock" | "cracks" | "lava" | "grid" | "seabed" | "moon" | "leaves" | "tiles" | "jungle", color: "#908b81", detail: "#7d776e", glow: "#000000", glowIntensity: 0 },
 
   track: {
-    style: "rails",
+    style: "rails" as "rails" | "road",
     ground: "#8f8271",
     groundDetail: "#6f6353",
     rail: "#c9ced6",

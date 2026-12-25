@@ -184,6 +184,8 @@ describe("theme rendering", () => {
 
   it("serializes plain data as a readable TS literal", () => {
     expect(serialize({ a: 1.23456, "b-c": ["x", 'say "hi"'], d: { e: true } })).toBe(`{ a: 1.2346, "b-c": ["x", 'say "hi"'], d: { e: true } }`);
+    expect(serialize({ track: { style: "road" }, sky: { mode: "gradient" } })).toBe(`{ track: { style: "road" as "rails" | "road" }, sky: { mode: "gradient" as "physical" | "gradient" } }`);
+    expect(serialize({ weather: { kind: "snow" } })).toContain('kind: "snow" as "none" | "snow" | "rain"');
   });
 
   it.each(PROMPTS)("writes a %s theme.ts that carries the spec through", (template, b) => {

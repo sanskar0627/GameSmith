@@ -7,13 +7,13 @@ type Rule<T> = { value: T; re: RegExp };
 const ENVIRONMENT_RULES: Rule<Environment>[] = [
   { value: "underwater", re: /under\s*water|undersea|ocean floor|sea\s*bed|seabed|coral|reef|abyss|deep sea|submarine|mermaid|atlantis|aquatic|sunken/i },
   { value: "space", re: /(?<!press\s)\bspace\b(?!\s*(bar|key|to\b))|outer space|galaxy|galactic|planet|\bmoon\b|lunar|\bmars\b|martian|asteroid|cosmic|nebula|orbit|starship|space\s*ship|astronaut|alien world|zero.?g/i },
-  { value: "lava", re: /lava|volcan|magma|molten|inferno|hellfire|\bhell\b|caldera|obsidian|scorch|fire\s*(world|land|island|realm)/i },
+  { value: "lava", re: /\blava|volcan|magma|molten|inferno|hellfire|\bhell\b|caldera|obsidian|scorch|fire\s*(world|land|island|realm)/i },
   { value: "snow", re: /snow|\bice\b|\bicy\b|frozen|frost|winter|arctic|antarctic|polar|blizzard|glacier|tundra|yeti|penguin|igloo|\bsled|\bski(ing|er)?\b/i },
-  { value: "neon", re: /neon|cyber|synth\s*wave|synthwave|retro\s*wave|outrun|vaporwave|\btron\b|80s|night\s*city|holo|glow\s*city|laser/i },
-  { value: "haunted", re: /haunt|ghost|spook|graveyard|cemetery|halloween|zombie|vampire|crypt|skeleton|witch|creepy|horror/i },
-  { value: "desert", re: /desert|\bsand|dune|sahara|egypt|pyramid|cactus|canyon|mesa|wild\s*west|cowboy|oasis|savanna/i },
-  { value: "jungle", re: /jungle|rain\s*forest|tropical|amazon|\bvine|temple ruins|aztec|maya|safari|tiki|swamp/i },
-  { value: "autumn", re: /autumn|\bfall\b|harvest|maple|pumpkin patch|orchard|thanksgiving|falling leaves/i },
+  { value: "neon", re: /\bneon|cyber|synth\s*wave|synthwave|retro\s*wave|\boutrun\b|vaporwave|\btron\b|\b80s\b|night\s*city|\bholo(gram|graphic)?s?\b|glow\s*city|\blasers?\b/i },
+  { value: "haunted", re: /\bhaunt|\bghost|\bspook|graveyard|cemetery|halloween|\bzombie|\bvampire|\bcrypts?\b|\bskeleton|\bwitch|\bcreepy|\bhorror/i },
+  { value: "desert", re: /\bdesert|\bsand(?!box)|\bdunes?\b|sahara|egypt|pyramid|cactus|cacti|canyon|\bmesas?\b|wild\s*west|cowboy|\boasis|savanna/i },
+  { value: "jungle", re: /jungle|rain\s*forest|tropical|\bamazon|\bvines?\b|temple ruins|aztec|\bmaya|safari|\btiki\b|swamp/i },
+  { value: "autumn", re: /autumn|fall (foliage|colou?rs|leaves)|in the fall\b|harvest|\bmaple|pumpkin patch|orchard|thanksgiving|falling leaves/i },
   { value: "city", re: /\bcity\b|urban|street|subway|metro|downtown|rooftop|skyline|traffic|highway|train station|graffiti/i },
   { value: "meadow", re: /meadow|grass|farm|countryside|village|garden|spring|hills|forest|woods|park|island/i },
 ];
@@ -27,7 +27,7 @@ const TIME_RULES: Rule<TimeOfDay>[] = [
 
 const WEATHER_RULES: Rule<WeatherKind>[] = [
   { value: "snow", re: /snow|blizzard|flurr/i },
-  { value: "rain", re: /\brain|storm|downpour|monsoon|drizzle|thunder/i },
+  { value: "rain", re: /\brain(?!\s*forest)\b|\brainy\b|(?<!sand\s?|dust\s?)storm|downpour|monsoon|drizzle|thunder/i },
   { value: "embers", re: /\bember|cinder/i },
   { value: "ash", re: /\bash\b|ashfall|soot/i },
   { value: "leaves", re: /leaves|leaf|autumn|\bfall\b foliage/i },
@@ -35,7 +35,7 @@ const WEATHER_RULES: Rule<WeatherKind>[] = [
   { value: "bubbles", re: /bubble/i },
   { value: "dust", re: /sand\s*storm|dust\s*storm|\bdust/i },
   { value: "fireflies", re: /firefl|glow\s*bug|lightning bug/i },
-  { value: "sparks", re: /\bsparks?\b|electric|static/i },
+  { value: "sparks", re: /\bsparks?\b|sparkling|electric (storm|sparks)/i },
 ];
 
 const ENV_DEFAULTS: Record<Environment, { time: TimeOfDay; weather: WeatherKind; density: number; mood: Mood; hud: HudSkin; primary: string; accent: string }> = {

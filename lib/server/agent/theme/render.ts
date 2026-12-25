@@ -589,23 +589,40 @@ function literal(value: unknown): string {
   return JSON.stringify(value);
 }
 
-export function serialize(value: unknown, indent = 0): string {
+const WEATHER_UNION = '"none" | "snow" | "rain" | "embers" | "ash" | "leaves" | "petals" | "sparks" | "bubbles" | "dust" | "fireflies"';
+const PATTERN_UNION = '"plain" | "water" | "grass" | "snow" | "sand" | "dunes" | "rock" | "cracks" | "lava" | "grid" | "seabed" | "moon" | "leaves" | "tiles" | "jungle"';
+
+function castFor(path: string[], value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const key = path.at(-1);
+  const parent = path.at(-2);
+  if (key === "style" && parent === "track" && (value === "rails" || value === "road")) return '"rails" | "road"';
+  if (key === "kind" && parent === "weather") return WEATHER_UNION;
+  if ((key === "pattern" && (parent === "ground" || parent === "runoff")) || key === "waterPattern") return PATTERN_UNION;
+  if (key === "mode" && parent === "sky" && (value === "physical" || value === "gradient")) return '"physical" | "gradient"';
+  return null;
+}
+
+export function serialize(value: unknown, indent = 0, path: string[] = []): string {
   const pad = "  ".repeat(indent);
   const inner = "  ".repeat(indent + 1);
-  if (value === null || typeof value !== "object") return literal(value);
+  if (value === null || typeof value !== "object") {
+    const cast = castFor(path, value);
+    return cast ? `${literal(value)} as ${cast}` : literal(value);
+  }
   if (Array.isArray(value)) {
     if (value.length === 0) return "[]";
     const flat = value.every((v) => v === null || typeof v !== "object");
-    const oneLine = `[${value.map((v) => serialize(v, 0)).join(", ")}]`;
+    const oneLine = `[${value.map((v, i) => serialize(v, 0, [...path, String(i)])).join(", ")}]`;
     if (flat && oneLine.length <= 110) return oneLine;
-    return `[\n${value.map((v) => `${inner}${serialize(v, indent + 1)},`).join("\n")}\n${pad}]`;
+    return `[\n${value.map((v, i) => `${inner}${serialize(v, indent + 1, [...path, String(i)])},`).join("\n")}\n${pad}]`;
   }
   const entries = Object.entries(value as Json).filter(([, v]) => v !== undefined);
   if (entries.length === 0) return "{}";
   const key = (k: string) => (IDENT.test(k) ? k : JSON.stringify(k));
-  const oneLine = `{ ${entries.map(([k, v]) => `${key(k)}: ${serialize(v, 0)}`).join(", ")} }`;
+  const oneLine = `{ ${entries.map(([k, v]) => `${key(k)}: ${serialize(v, 0, [...path, k])}`).join(", ")} }`;
   if (oneLine.length <= 110 && !oneLine.includes("\n")) return oneLine;
-  return `{\n${entries.map(([k, v]) => `${inner}${key(k)}: ${serialize(v, indent + 1)},`).join("\n")}\n${pad}}`;
+  return `{\n${entries.map(([k, v]) => `${inner}${key(k)}: ${serialize(v, indent + 1, [...path, k])},`).join("\n")}\n${pad}}`;
 }
 
 export function themeHeader(source: string): string {
