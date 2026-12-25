@@ -248,6 +248,42 @@ describe("runs on sparks", () => {
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
 
+  it("returns the unused part of a hold taken from the new period's allowance by a run that started in the old one", async () => {
+    const { runs, wallet } = await load();
+    await createUser("user_a");
+    const game = await createGame("user_a");
+    const oct = new Date("2026-10-31T23:00:00Z");
+    const nov = new Date("2026-11-01T01:00:00Z");
+    await wallet.getWallet("user_a", db(), oct);
+    const { run } = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 1000, now: oct });
+    await db().update(agentRuns).set({ createdAt: oct }).where(eq(agentRuns.id, run.id));
+    const extended = await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 500, now: nov });
+    expect(extended.added).toBe(500);
+    expect((await walletOf("user_a")).granted).toBe(1500);
+    await runs.finishRun({ runId: run.id, spec: sonnet, usage: { inputTokens: 0, outputTokens: 0 }, outcome: "settled", now: nov });
+    expect((await walletOf("user_a")).granted).toBe(2000);
+    expect(await ledgerMatchesWallet("user_a")).toBe(true);
+  });
+
+  it("charges an old-period hold before the new-period part of it", async () => {
+    const { runs, wallet } = await load();
+    await createUser("user_a");
+    const game = await createGame("user_a");
+    const oct = new Date("2026-10-31T23:00:00Z");
+    const nov = new Date("2026-11-01T01:00:00Z");
+    await wallet.getWallet("user_a", db(), oct);
+    const { run } = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 1000, now: oct });
+    await db().update(agentRuns).set({ createdAt: oct }).where(eq(agentRuns.id, run.id));
+    await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 500, now: nov });
+    const usage = { inputTokens: 300_000, outputTokens: 0 };
+    const owed = sparksForCost(costMicroUsd(sonnet, usage));
+    expect(owed).toBeGreaterThan(1000);
+    expect(owed).toBeLessThan(1500);
+    await runs.finishRun({ runId: run.id, spec: sonnet, usage, outcome: "settled", now: nov });
+    expect((await walletOf("user_a")).granted).toBe(1500 + (1500 - owed));
+    expect(await ledgerMatchesWallet("user_a")).toBe(true);
+  });
+
   it("can't start a run on someone else's game", async () => {
     const { runs } = await load();
     await createUser("user_a");

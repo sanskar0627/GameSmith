@@ -1,13 +1,13 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import type { RunKind } from "@/lib/ai/cost";
 import type { ProviderErrorCode } from "@/lib/ai/errors";
 import type { ModelSpec } from "@/lib/ai/models";
 import { costMicroUsd, MIN_RUN_SPARKS, runBudgetSparks, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
-import { db, type Executor } from "@/lib/db";
-import { agentRuns, type AgentRun } from "@/lib/db/schema";
+import { db, type Executor, type Transaction } from "@/lib/db";
+import { agentRuns, sparkLedger, type AgentRun } from "@/lib/db/schema";
 import { resolveRunCredentials } from "@/lib/server/ai/access";
 import { requireGameAccessFor } from "@/lib/server/games/access";
 import { markKeyRejected } from "@/lib/server/keys";
@@ -76,6 +76,7 @@ export async function startRun(
       purchased: -fromPurchased,
       key: `run:${created.id}:reserve`,
       runId: created.id,
+      note: holdPeriodNote(wallet.periodStart),
     });
     return created;
   });
@@ -108,9 +109,22 @@ export async function extendRun(
       purchased: -fromPurchased,
       key: `run:${current.id}:reserve:${held}`,
       runId: current.id,
+      note: holdPeriodNote(wallet.periodStart),
     });
     return { run: updated!, added: add };
   });
+}
+
+function holdPeriodNote(periodStart: Date): string {
+  return `hold in period ${periodStart.toISOString()}`;
+}
+
+async function grantedHeldSince(tx: Transaction, runId: string, periodStart: Date): Promise<number> {
+  const [row] = await tx
+    .select({ total: sql<number>`coalesce(-sum(${sparkLedger.grantedDelta}), 0)::int` })
+    .from(sparkLedger)
+    .where(and(eq(sparkLedger.runId, runId), eq(sparkLedger.reason, "reserve"), eq(sparkLedger.note, holdPeriodNote(periodStart))));
+  return row?.total ?? 0;
 }
 
 export function runAllowance(run: AgentRun, spec: ModelSpec, usageSoFar: TokenUsage): number {
@@ -183,9 +197,10 @@ export async function finishRun(
     const charge = Math.min(owed, held);
     const chargedGranted = Math.min(current.reservedGranted, charge);
     const chargedPurchased = charge - chargedGranted;
-    let releaseGranted = current.reservedGranted - chargedGranted;
+    const heldThisPeriod =
+      current.createdAt < wallet.periodStart ? await grantedHeldSince(tx, current.id, wallet.periodStart) : current.reservedGranted;
+    const releaseGranted = Math.max(0, Math.min(current.reservedGranted - chargedGranted, heldThisPeriod));
     const releasePurchased = current.reservedPurchased - chargedPurchased;
-    if (current.createdAt < wallet.periodStart) releaseGranted = 0;
 
     const [done] = await tx
       .update(agentRuns)
