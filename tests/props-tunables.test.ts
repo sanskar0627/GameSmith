@@ -144,7 +144,7 @@ describe("tunables parser and write-back properties", () => {
   it("hostile values never corrupt the file: they either apply cleanly or throw TunableError", async () => {
     await fc.assert(
       fc.property(
-        source.chain((src) => {
+        source.filter((src) => parseTunables("src/config.ts", src).length > 0).chain((src) => {
           const found = parseTunables("src/config.ts", src);
           return fc.tuple(fc.constant(src), fc.constantFrom(...found), fc.oneof(fc.anything(), fc.string({ unit: "binary" }), fc.double(), fc.constantFrom("*/ x", "\"; process.exit(1); \"", "`${alert(1)}`", "\u2028", "'\\'", "\\")));
         }),
