@@ -163,6 +163,20 @@ describe("Polar webhook", () => {
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
 
+  it("a partial refund followed by the full refund takes back the pack once, not one and a half times", async () => {
+    await createUser("user_a");
+    const first = order();
+    await deliver(first);
+    await deliver(order());
+    const pack = (await walletOf("user_a")).purchased / 2;
+    await deliver({ ...first, type: "order.refunded", data: { ...first.data, refunded_amount: 250 } });
+    expect((await walletOf("user_a")).purchased).toBe(pack * 2 - pack / 2);
+    await deliver({ ...first, type: "order.refunded", data: { ...first.data, refunded_amount: 500 } });
+    await deliver({ ...first, type: "order.refunded", data: { ...first.data, refunded_amount: 500 } });
+    expect((await walletOf("user_a")).purchased).toBe(pack);
+    expect(await ledgerMatchesWallet("user_a")).toBe(true);
+  });
+
   it("ignores products it doesn't sell and customers it doesn't know", async () => {
     await createUser("user_a");
     expect(await (await deliver(order({ product_id: "prod_other" }))).json()).toMatchObject({ result: "ignored" });

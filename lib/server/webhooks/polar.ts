@@ -1,10 +1,10 @@
 import "server-only";
 
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db, type Database, type Transaction } from "@/lib/db";
-import { purchases, subscriptions, users, webhookEvents } from "@/lib/db/schema";
+import { purchases, sparkLedger, subscriptions, users, webhookEvents } from "@/lib/db/schema";
 import { applyLedger, endPaidPlan, lockWallet, startPaidPeriod } from "@/lib/server/billing/wallet";
 import { offerForProduct } from "@/lib/server/billing/polar";
 
@@ -127,8 +127,9 @@ async function onOrderRefunded(tx: Transaction, data: z.infer<typeof order>): Pr
   const fully = data.refunded_amount >= data.total_amount;
   if (purchase.kind === "pack" && data.total_amount > 0) {
     const wallet = await lockWallet(tx, purchase.userId);
-    const share = Math.min(1, data.refunded_amount / data.total_amount);
-    const back = Math.min(wallet.purchased, Math.floor(purchase.sparks * share));
+    const share = Math.min(1, Math.max(0, data.refunded_amount) / data.total_amount);
+    const owedBack = Math.floor(purchase.sparks * share) - (await sparksTakenBack(tx, purchase.id));
+    const back = Math.min(wallet.purchased, Math.max(0, owedBack));
     await applyLedger(tx, {
       userId: purchase.userId,
       reason: "refund",
@@ -139,6 +140,14 @@ async function onOrderRefunded(tx: Transaction, data: z.infer<typeof order>): Pr
   }
   if (fully) await tx.update(purchases).set({ status: "refunded" }).where(eq(purchases.id, purchase.id));
   return "processed";
+}
+
+async function sparksTakenBack(tx: Transaction, purchaseId: string): Promise<number> {
+  const [row] = await tx
+    .select({ total: sql<number>`coalesce(-sum(${sparkLedger.purchasedDelta}), 0)::int` })
+    .from(sparkLedger)
+    .where(and(eq(sparkLedger.purchaseId, purchaseId), eq(sparkLedger.reason, "refund")));
+  return row?.total ?? 0;
 }
 
 async function onSubscriptionChanged(
