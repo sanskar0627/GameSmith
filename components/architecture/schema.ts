@@ -5,8 +5,7 @@ import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 
 import * as schema from "@/lib/db/schema";
 
-import type { TableInfo } from "./boards/data";
-import type { TableColumn } from "./types";
+import type { TableColumn, TableInfo } from "./views/data";
 
 export function readSchema(): TableInfo[] {
   const tables: TableInfo[] = [];
