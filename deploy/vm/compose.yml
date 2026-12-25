@@ -120,6 +120,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=512m,uid=1000,gid=1000
+    volumes:
+      - builds:/data/builds
     mem_limit: ${WORKER_MEMORY:-1536m}
     stop_grace_period: ${WORKER_STOP_GRACE:-330s}
     networks: [backend, data]

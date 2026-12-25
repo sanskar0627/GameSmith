@@ -90,6 +90,7 @@ COPY --from=worker-build /app/drizzle ./drizzle
 COPY deploy/vm/compose.yml ./deploy/compose.yml
 COPY scripts/deploy.sh ./deploy/deploy.sh
 COPY --from=worker-build /app/native ./native
+RUN mkdir -p /data/builds && chown node:node /data/builds
 USER node
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
   CMD ["node", "-e", "const s=require('fs').statSync(process.env.WORKER_HEARTBEAT_FILE);process.exit(Date.now()-s.mtimeMs<45000?0:1)"]
