@@ -207,9 +207,9 @@ function RunMeta({ cost, assetSparks }: { cost: RunCost; assetSparks: number }) 
       {(!cost.byok || total > 0) && (
         <span
           className="inline-flex items-center gap-1"
-          title={assetSparks > 0 ? `Includes ${assetSparks.toLocaleString()} sparks for assets` : undefined}
+          title={assetSparks > 0 ? `Includes ${assetSparks.toLocaleString("en-US")} sparks for assets` : undefined}
         >
-          <Spark size={7} /> {total.toLocaleString()} {total === 1 ? "spark" : "sparks"}
+          <Spark size={7} /> {total.toLocaleString("en-US")} {total === 1 ? "spark" : "sparks"}
         </span>
       )}
       {cost.seconds !== null && (

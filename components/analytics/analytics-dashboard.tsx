@@ -114,7 +114,10 @@ export function AnalyticsDashboard({ report }: { report: AnalyticsReport }) {
             </div>
           </div>
           {empty ? (
-            <p className="py-12 text-center text-ui text-muted-foreground">No plays in this range yet. Share the game and they show up here.</p>
+            <div className="relative mt-4 grid h-52 place-items-center overflow-hidden rounded-lg">
+              <div aria-hidden className="bg-dots-fade pointer-events-none absolute inset-0 text-muted-foreground/70 [--dots-gap:14px]" />
+              <p className="relative max-w-xs text-center text-ui text-muted-foreground">No plays in this range yet. Share the game and they show up here.</p>
+            </div>
           ) : (
             <PlaysChart byDay={report.byDay} metric={metric} />
           )}

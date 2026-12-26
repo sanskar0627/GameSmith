@@ -127,7 +127,7 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
       >
         <div className="flex h-10 shrink-0 items-center gap-2 border-b border-hairline px-3">
           <span className="truncate font-mono text-ui">{file?.path}</span>
-          <span className="text-caption text-muted-foreground">
+          <span className="shrink-0 text-caption text-muted-foreground">
             {file?.language}
           </span>
           <span className="ml-auto hidden items-center gap-1.5 text-caption text-muted-foreground sm:flex">
@@ -137,7 +137,7 @@ export function FileBrowser({ files }: { files: GameFile[] }) {
             variant="ghost"
             size="xs"
             onClick={copy}
-            className="text-muted-foreground"
+            className="ml-auto shrink-0 text-muted-foreground sm:ml-0"
           >
             {copied ? (
               <Check data-icon="inline-start" />
