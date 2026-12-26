@@ -75,8 +75,8 @@ describe("wallet periods", () => {
     const { wallet } = await load();
     await createUser("user_a");
     const oct = new Date("2026-10-15T10:00:00Z");
-    expect((await wallet.getWallet("user_a", db(), oct)).granted).toBe(2000);
-    expect((await wallet.getWallet("user_a", db(), oct)).granted).toBe(2000);
+    expect((await wallet.getWallet("user_a", db(), oct)).granted).toBe(planAllowance("free"));
+    expect((await wallet.getWallet("user_a", db(), oct)).granted).toBe(planAllowance("free"));
 
     await setBalance("user_a", 300);
     const nov = await wallet.getWallet("user_a", db(), new Date("2026-11-02T00:00:00Z"));
@@ -148,7 +148,7 @@ describe("runs on sparks", () => {
     const { run, apiKey } = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id });
     expect(apiKey).toBe("platform-anthropic");
     expect(run).toMatchObject({ billingMode: "credits", reservedGranted: Math.min(planAllowance("free"), runBudgetSparks(sonnet)) });
-    expect((await walletOf("user_a")).granted).toBe(2000 - run.reservedGranted);
+    expect((await walletOf("user_a")).granted).toBe(planAllowance("free") - run.reservedGranted);
 
     const done = await runs.finishRun({
       runId: run.id,
@@ -156,12 +156,12 @@ describe("runs on sparks", () => {
       usage: { inputTokens: 100_000, outputTokens: 10_000 },
       outcome: "settled",
     });
-    expect(done).toMatchObject({ status: "settled", sparksCharged: 600, costMicroUsd: 300_000, sparksOverage: 0 });
-    expect((await walletOf("user_a")).granted).toBe(1400);
+    expect(done).toMatchObject({ status: "settled", sparksCharged: sparksForCost(300_000), costMicroUsd: 300_000, sparksOverage: 0 });
+    expect((await walletOf("user_a")).granted).toBe(planAllowance("free") - sparksForCost(300_000));
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
 
     await runs.finishRun({ runId: run.id, spec: sonnet, usage: { inputTokens: 9e6, outputTokens: 9e6 }, outcome: "failed" });
-    expect((await walletOf("user_a")).granted).toBe(1400);
+    expect((await walletOf("user_a")).granted).toBe(planAllowance("free") - sparksForCost(300_000));
   });
 
   it("never charges more than the hold, and records the overage", async () => {
@@ -170,15 +170,15 @@ describe("runs on sparks", () => {
     const game = await createGame("user_a");
     await wallet.getWallet("user_a");
     const { run } = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 100 });
-    expect(runs.runAllowance(run, sonnet, { inputTokens: 10_000, outputTokens: 0 })).toBe(60);
+    expect(runs.runAllowance(run, sonnet, { inputTokens: 10_000, outputTokens: 0 })).toBe(100 - sparksForCost(20_000));
     const done = await runs.finishRun({
       runId: run.id,
       spec: sonnet,
       usage: { inputTokens: 100_000, outputTokens: 0 },
       outcome: "settled",
     });
-    expect(done).toMatchObject({ sparksCharged: 100, sparksOverage: 300 });
-    expect((await walletOf("user_a")).granted).toBe(1900);
+    expect(done).toMatchObject({ sparksCharged: 100, sparksOverage: sparksForCost(200_000) - 100 });
+    expect((await walletOf("user_a")).granted).toBe(planAllowance("free") - 100);
   });
 
   it("spends allowance before pack sparks and returns each to its bucket", async () => {
@@ -190,7 +190,7 @@ describe("runs on sparks", () => {
     const { run } = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 500 });
     expect(run).toMatchObject({ reservedGranted: 50, reservedPurchased: 450 });
     await runs.finishRun({ runId: run.id, spec: sonnet, usage: { inputTokens: 50_000, outputTokens: 0 }, outcome: "canceled" });
-    expect(await walletOf("user_a")).toMatchObject({ granted: 0, purchased: 850 });
+    expect(await walletOf("user_a")).toMatchObject({ granted: 0, purchased: 1000 - (sparksForCost(100_000) - 50) });
   });
 
   it("holds more sparks for a run that outgrows its budget, while the wallet has them", async () => {
@@ -200,19 +200,19 @@ describe("runs on sparks", () => {
     await wallet.getWallet("user_a");
     await setBalance("user_a", 300, 100);
     const { run } = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 150 });
-    expect(runs.runAllowance(run, sonnet, { inputTokens: 30_000, outputTokens: 0 })).toBe(30);
+    expect(runs.runAllowance(run, sonnet, { inputTokens: 20_000, outputTokens: 0 })).toBe(150 - sparksForCost(40_000));
 
     const first = await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 200 });
     expect(first.added).toBe(200);
     expect(first.run).toMatchObject({ reservedGranted: 300, reservedPurchased: 50 });
-    expect(runs.runAllowance(first.run, sonnet, { inputTokens: 30_000, outputTokens: 0 })).toBe(230);
+    expect(runs.runAllowance(first.run, sonnet, { inputTokens: 20_000, outputTokens: 0 })).toBe(350 - sparksForCost(40_000));
     expect((await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 200 })).added).toBe(50);
     expect((await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 200 })).added).toBe(0);
     expect(await walletOf("user_a")).toMatchObject({ granted: 0, purchased: 0 });
 
     const done = await runs.finishRun({ runId: run.id, spec: sonnet, usage: { inputTokens: 50_000, outputTokens: 0 }, outcome: "settled" });
-    expect(done).toMatchObject({ sparksCharged: 200, sparksOverage: 0 });
-    expect(await walletOf("user_a")).toMatchObject({ granted: 100, purchased: 100 });
+    expect(done).toMatchObject({ sparksCharged: sparksForCost(100_000), sparksOverage: 0 });
+    expect(await walletOf("user_a")).toMatchObject({ granted: 300 - sparksForCost(100_000), purchased: 100 });
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
     expect((await runs.extendRun({ runId: run.id, spec: sonnet })).added).toBe(0);
   });
@@ -244,7 +244,7 @@ describe("runs on sparks", () => {
       outcome: "settled",
       now: new Date("2026-11-01T01:00:00Z"),
     });
-    expect((await walletOf("user_a")).granted).toBe(2000);
+    expect((await walletOf("user_a")).granted).toBe(planAllowance("free"));
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
 
@@ -259,9 +259,9 @@ describe("runs on sparks", () => {
     await db().update(agentRuns).set({ createdAt: oct }).where(eq(agentRuns.id, run.id));
     const extended = await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 500, now: nov });
     expect(extended.added).toBe(500);
-    expect((await walletOf("user_a")).granted).toBe(1500);
+    expect((await walletOf("user_a")).granted).toBe(planAllowance("free") - 500);
     await runs.finishRun({ runId: run.id, spec: sonnet, usage: { inputTokens: 0, outputTokens: 0 }, outcome: "settled", now: nov });
-    expect((await walletOf("user_a")).granted).toBe(2000);
+    expect((await walletOf("user_a")).granted).toBe(planAllowance("free"));
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
 
@@ -275,12 +275,12 @@ describe("runs on sparks", () => {
     const { run } = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 1000, now: oct });
     await db().update(agentRuns).set({ createdAt: oct }).where(eq(agentRuns.id, run.id));
     await runs.extendRun({ runId: run.id, spec: sonnet, sparks: 500, now: nov });
-    const usage = { inputTokens: 300_000, outputTokens: 0 };
+    const usage = { inputTokens: 250_000, outputTokens: 0 };
     const owed = sparksForCost(costMicroUsd(sonnet, usage));
     expect(owed).toBeGreaterThan(1000);
     expect(owed).toBeLessThan(1500);
     await runs.finishRun({ runId: run.id, spec: sonnet, usage, outcome: "settled", now: nov });
-    expect((await walletOf("user_a")).granted).toBe(1500 + (1500 - owed));
+    expect((await walletOf("user_a")).granted).toBe(planAllowance("free") - 500 + (1500 - owed));
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
 
@@ -354,7 +354,7 @@ describe("concurrency", () => {
       ),
     );
     const after = await walletOf("user_a");
-    expect(after.granted + after.purchased).toBe(1000 - 4 * 100);
+    expect(after.granted + after.purchased).toBe(1000 - 4 * sparksForCost(50_000));
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
 

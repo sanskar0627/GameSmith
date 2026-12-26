@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { POST } from "@/app/api/webhooks/polar/route";
+import { PACKS, planAllowance } from "@/lib/billing/pricing";
 import { db } from "@/lib/db";
 import { purchases, sparkLedger, subscriptions, users, wallets } from "@/lib/db/schema";
 import { getWallet } from "@/lib/server/billing/wallet";
@@ -11,6 +12,7 @@ import { getWallet } from "@/lib/server/billing/wallet";
 import { createUser, ledgerMatchesWallet } from "./support/factories";
 
 const SECRET = process.env.POLAR_WEBHOOK_SECRET!;
+const PACK_SPARKS = PACKS.find((p) => p.id === "pack_5k")!.sparks;
 
 function deliver(event: object, opts: { id?: string; secret?: string; tamper?: boolean; age?: number } = {}) {
   const id = opts.id ?? `msg_${randomBytes(8).toString("hex")}`;
@@ -89,7 +91,7 @@ describe("Polar webhook", () => {
     await createUser("user_a");
     await deliver(sub("subscription.active"));
     await deliver(order({ billing_reason: "subscription_create", product_id: "prod_forge", total_amount: 2000 }));
-    expect(await walletOf("user_a")).toMatchObject({ granted: 20_000, purchased: 0 });
+    expect(await walletOf("user_a")).toMatchObject({ granted: planAllowance("forge"), purchased: 0 });
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
 
@@ -102,7 +104,7 @@ describe("Polar webhook", () => {
     expect(await (await deliver(event, { id: "msg_same" })).json()).toMatchObject({ result: "duplicate" });
     expect(await (await deliver(event, { id: "msg_other" })).json()).toMatchObject({ result: "duplicate" });
 
-    expect(await walletOf("user_a")).toMatchObject({ purchased: 5000, granted: 2000 });
+    expect(await walletOf("user_a")).toMatchObject({ purchased: PACK_SPARKS, granted: planAllowance("free") });
     expect(await db().select().from(purchases)).toHaveLength(1);
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
@@ -122,10 +124,10 @@ describe("Polar webhook", () => {
       }),
     );
     const wallet = await walletOf("user_a");
-    expect(wallet).toMatchObject({ granted: 20_000, allowance: 20_000 });
+    expect(wallet).toMatchObject({ granted: planAllowance("forge"), allowance: planAllowance("forge") });
     expect(wallet.periodEnd.toISOString()).toBe(end);
     const expired = await db().select().from(sparkLedger).where(eq(sparkLedger.reason, "expire"));
-    expect(expired.map((r) => r.grantedDelta)).toEqual([-2000]);
+    expect(expired.map((r) => r.grantedDelta)).toEqual([-planAllowance("free")]);
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
 
@@ -141,7 +143,7 @@ describe("Polar webhook", () => {
 
     await deliver(sub("subscription.revoked", { status: "canceled" }));
     expect(await planOf("user_a")).toBe("free");
-    expect(await walletOf("user_a")).toMatchObject({ granted: 0, allowance: 2000 });
+    expect(await walletOf("user_a")).toMatchObject({ granted: 0, allowance: planAllowance("free") });
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
 
@@ -153,7 +155,7 @@ describe("Polar webhook", () => {
     await db().insert(sparkLedger).values({
       userId: "user_a",
       reason: "adjust",
-      purchasedDelta: -4000,
+      purchasedDelta: 1000 - PACK_SPARKS,
       idempotencyKey: "test:spent",
     });
     await deliver({ ...paid, type: "order.refunded", data: { ...paid.data, refunded_amount: 500 } });

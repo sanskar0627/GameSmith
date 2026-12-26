@@ -249,7 +249,7 @@ describe("agent runs", () => {
       expect(run).toMatchObject({ status: "failed", sparksCharged: 0 });
       expect(run.error).toContain("couldn't record how this run ended");
       const [w] = await db().select().from(wallets).where(eq(wallets.userId, "user_a"));
-      expect(w.granted).toBe(2000);
+      expect(w.granted).toBe(planAllowance("free"));
       expect(await ledgerMatchesWallet("user_a")).toBe(true);
       expect(await assistantParts(game.id)).toContainEqual(expect.objectContaining({ type: "error", retry: "Keep going" }));
       expect((await events(runId)).at(-1)).toEqual({ type: "done", status: "failed" });
@@ -268,7 +268,7 @@ describe("agent runs", () => {
     const [run] = await db().select().from(agentRuns).where(eq(agentRuns.id, runId));
     expect(run).toMatchObject({ status: "settled", billingMode: "byok", sparksCharged: 0, inputTokens: 50_000 });
     const [w] = await db().select().from(wallets).where(eq(wallets.userId, "user_a"));
-    expect(w.granted).toBe(2000);
+    expect(w.granted).toBe(planAllowance("free"));
   });
 
   it("stops at a question and continues with the answer", async () => {
@@ -348,7 +348,7 @@ describe("agent runs", () => {
       message: "GameSmith couldn't sign in to Anthropic just now. Pick another model and try again.",
     });
     const [w] = await db().select().from(wallets).where(eq(wallets.userId, "user_a"));
-    expect(w.granted).toBe(2000);
+    expect(w.granted).toBe(planAllowance("free"));
   });
 
   it("refuses a second run, an empty wallet and missing sandboxes", async () => {
@@ -394,7 +394,7 @@ describe("agent runs", () => {
     const [run] = await db().select().from(agentRuns).where(eq(agentRuns.id, runId));
     expect(run).toMatchObject({ status: "failed", sparksCharged: 0 });
     const [w] = await db().select().from(wallets).where(eq(wallets.userId, "user_a"));
-    expect(w.granted).toBe(2000);
+    expect(w.granted).toBe(planAllowance("free"));
     expect(await bus.isCanceled(runId)).toBe(true);
   });
 
