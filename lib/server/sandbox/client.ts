@@ -4,11 +4,14 @@ export class SandboxError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly reason?: "unreachable",
   ) {
     super(message);
     this.name = "SandboxError";
   }
 }
+
+export const REACHABILITY_TIMEOUT_MS = 1_500;
 
 export type SandboxStatus =
   | { running: true; previewPath: string; startedAt: number; lastActive: number }
@@ -48,11 +51,11 @@ export class SandboxClient {
     try {
       res = await send();
     } catch (error) {
-      if (!isStaleSocket(error)) throw new SandboxError(503, "The sandbox service is unreachable.");
+      if (!isStaleSocket(error)) throw new SandboxError(503, "The sandbox service is unreachable.", "unreachable");
       try {
         res = await send();
       } catch {
-        throw new SandboxError(503, "The sandbox service is unreachable.");
+        throw new SandboxError(503, "The sandbox service is unreachable.", "unreachable");
       }
     }
     if (!res.ok) {
@@ -65,6 +68,15 @@ export class SandboxClient {
   private async json<T>(method: string, path: string, body?: unknown): Promise<T> {
     const res = await this.request(method, path, body === undefined ? undefined : JSON.stringify(body));
     return (await res.json()) as T;
+  }
+
+  async reachable(timeoutMs = REACHABILITY_TIMEOUT_MS): Promise<boolean> {
+    try {
+      await this.fetchImpl(`${this.baseUrl.replace(/\/$/, "")}/healthz`, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   status(gameId: string) {

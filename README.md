@@ -27,55 +27,78 @@ GameSmith is under active development. Working end to end today: sign-in, the ga
 
 - Node.js 22.12 or newer
 - npm
-- Docker (for the local Postgres database)
+- Docker Desktop (Postgres, Redis and the game sandboxes run in containers)
 - A Clerk application for local authentication
 
-## Getting Started
+## Run it locally
 
-Clone the repository and install dependencies:
+These are the exact steps on macOS. Linux is the same without Docker Desktop.
 
-```bash
-git clone https://github.com/sanskar0627/GameSmith.git
-cd GameSmith
-npm install
-```
+1. Install the tools once: [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Node.js 22 (`brew install node@22`). Open Docker Desktop and wait until it says Docker is running.
 
-Create a local environment file from the template and add the keys from your Clerk dashboard:
+2. Get the code and its dependencies:
 
-```bash
-cp .env.example .env.local
-```
+   ```bash
+   git clone https://github.com/sanskar0627/GameSmith.git
+   cd GameSmith
+   npm install
+   ```
 
-Generate the key that encrypts users' saved API keys and put it in `KEY_ENCRYPTION_KEYS` (optional locally, where a fixed development key is used with a warning; required in production):
+3. Create `.env.local` and paste your Clerk development keys (dashboard.clerk.com, API keys) into `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`:
 
-```bash
-node -e "console.log('1:' + require('crypto').randomBytes(32).toString('base64'))"
-```
+   ```bash
+   cp .env.example .env.local
+   ```
 
-To offer models paid with sparks, set the `PLATFORM_*` provider keys. Without them, users can still run models with their own keys (Settings > API keys).
+   To pay for models with sparks, also set a `PLATFORM_*` key (for example `PLATFORM_OPENROUTER_API_KEY`). Without one, users can still run models with their own keys (Settings > API keys).
 
-Choose a password for the local database and put it in `.env.local` as `POSTGRES_PASSWORD` (any random string; `openssl rand -hex 16` works). Compose, the app and the tests all read it from there, so no password is committed.
+4. Start everything GameSmith depends on with one command:
 
-Start Postgres and apply the database migrations:
+   ```bash
+   npm run services
+   ```
 
-```bash
-npm run db:up
-npm run db:migrate
-```
+   It fills in any missing local secrets in `.env.local` (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `SANDBOX_MANAGER_TOKEN`, sandbox URLs; values are never printed), opens Docker Desktop if it isn't running, builds the game sandbox image the first time (a few minutes), starts Postgres, Redis, the sandbox manager and the preview proxy, and applies the database migrations. Run it again any time; it only does what is missing. `npm run services -- --rebuild` rebuilds the images after you change `sandbox/`.
 
-Start the development server:
+5. Start the app:
 
-```bash
-npm run dev
-```
+   ```bash
+   npm run dev
+   ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser. Signing in creates your user row on first visit; `GET /api/health` reports whether the app can reach the database.
+   Open [http://localhost:3000](http://localhost:3000). Agent runs execute inside `npm run dev` by default, so no worker is needed. To run them the way production does (BullMQ queue plus a separate worker), set `AGENT_QUEUE=redis` in `.env.local` and use `npm run dev:all`, which starts the app and a worker together.
+
+6. When something looks wrong, ask the doctor. It checks Node, `.env.local`, Docker, the containers, ports 3000/5432/6379/4100/4101, the database connection and migrations, Redis, the sandbox image, the manager token and (with `AGENT_QUEUE=redis`) the worker, and prints the exact fix for each problem:
+
+   ```bash
+   npm run doctor
+   ```
+
+After pulling new code, run `npm run services` (or just `npm run db:migrate`) so new migrations are applied. `npm run services:stop` stops the containers; your data stays in Docker volumes.
+
+### What you see when a service is down
+
+GameSmith no longer shows the generic "The forge sputtered" page for a missing dependency:
+
+| Missing | What the app shows (development) | Production |
+| --- | --- | --- |
+| Postgres (Docker stopped) | "Postgres is offline." page with the commands to run | "GameSmith is catching its breath." |
+| Pending migration | "The database needs an update." with `npm run db:migrate` | Same calm page |
+| Sandbox manager | Preview: "Sandboxes are offline." with `npm run services`, retrying on its own; New game shows a notice; runs refuse to start (nothing is charged) | "Preview is temporarily unavailable. Your game is saved." |
+| Redis with `AGENT_QUEUE=redis` | "The run queue is offline." instead of a spinner that never ends | Calm "try again in a minute" |
+| No worker with `AGENT_QUEUE=redis` | "Waiting for a worker. Start one with npm run worker" while the run stays queued | "Waiting for a free builder" |
+
+`GET /api/health` reports whether the app can reach the database, Redis and the sandbox manager.
 
 ## Available Scripts
 
 | Command | Purpose |
 | --- | --- |
+| `npm run services` | Start Postgres, Redis, the sandbox manager and preview proxy, build the sandbox image if needed, and migrate (`-- --rebuild` to rebuild images) |
+| `npm run services:stop` | Stop those containers (data is kept) |
+| `npm run doctor` | Check the whole local setup and print the fix for anything missing |
 | `npm run dev` | Start the development server with hot reload |
+| `npm run dev:all` | Start the app and an agent worker together, with `AGENT_QUEUE=redis` |
 | `npm run lint` | Run ESLint across the project |
 | `npm run typecheck` | Type-check the project (run `npx next typegen` first for route types) |
 | `npm test` | Run the test suite against the `gamesmith_test` database |

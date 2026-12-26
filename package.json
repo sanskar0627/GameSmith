@@ -4,6 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:all": "node scripts/local/dev-all.mjs",
+    "services": "node scripts/local/services.mjs",
+    "services:stop": "node scripts/local/services.mjs --stop",
+    "doctor": "node scripts/local/doctor.mjs",
     "build": "next build",
     "start": "next start",
     "worker": "node --conditions=react-server --import tsx worker/main.mts",

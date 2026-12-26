@@ -6,6 +6,8 @@ import { PixelLoader } from "@/components/brand/pixel-loader";
 import { Spark } from "@/components/brand/spark";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { isDevelopment, outageCopy } from "@/lib/system/outage";
+import { isBusy } from "@/lib/workspace/events";
 import type { AgentActivity, Attachment, RuntimeError } from "@/lib/workspace/types";
 
 type ComposerProps = {
@@ -23,7 +25,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
 ) {
   const [value, setValue] = useState("");
   const [dropCrashFor, setDropCrashFor] = useState<string | null>(null);
-  const busy = activity.state === "thinking" || activity.state === "working";
+  const busy = isBusy(activity);
   const attachCrash = crash && dropCrashFor !== crash.message;
   const canSend = !busy && (value.trim().length > 0 || attachCrash);
 
@@ -122,6 +124,12 @@ function StatusLine({ activity }: { activity: AgentActivity }) {
         <PixelLoader size="sm" /> <span className="truncate">{activity.detail}</span>
       </>
     );
+  else if (activity.state === "queued")
+    content = (
+      <>
+        <PixelLoader size="sm" /> <span className="truncate">{queuedLine(activity.workers)}</span>
+      </>
+    );
   else if (activity.state === "waiting")
     content = (
       <>
@@ -133,4 +141,10 @@ function StatusLine({ activity }: { activity: AgentActivity }) {
       {content}
     </div>
   );
+}
+
+export function queuedLine(workers: number, development = isDevelopment()): string {
+  if (!development) return outageCopy("worker", false).title.replace(/\.$/, "");
+  if (workers > 0) return "In line behind other runs";
+  return "Waiting for a worker. Start one with npm run worker";
 }

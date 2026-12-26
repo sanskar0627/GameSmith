@@ -24,6 +24,9 @@ import {
 import { toast } from "@/components/ui/toast";
 import type { ModelOption } from "@/lib/ai/models";
 import type { GameVersion, GameVisibility } from "@/lib/games/types";
+import { OutageNotice } from "@/components/system/outage-notice";
+import type { OutageService } from "@/lib/system/outage";
+import { isBusy } from "@/lib/workspace/events";
 import type { Attachment, BriefPart, RuntimeError, WorkspaceSnapshot } from "@/lib/workspace/types";
 import { setGameModelAction, setVisibilityAction } from "@/lib/server/games/actions";
 import { describeSelection } from "@/lib/tweaks/bridge";
@@ -60,6 +63,7 @@ type AgentHandle = Pick<ReturnType<typeof useMockAgent>, "messages" | "build" | 
   answer: (askId: string, value: string) => void | Promise<void>;
   reportCrash?: (error: RuntimeError) => void;
   clearCrash?: () => void;
+  outage?: OutageService | null;
 };
 
 export function Workspace(props: WorkspaceProps) {
@@ -88,7 +92,7 @@ function WorkspaceView({
   balance = null,
   agent,
 }: WorkspaceProps & { agent: AgentHandle }) {
-  const { messages, build, activity, send, answer, approveBrief, stop } = agent;
+  const { messages, build, activity, send, answer, approveBrief, stop, outage } = agent;
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const tablistRef = useRef<HTMLDivElement>(null);
@@ -129,7 +133,7 @@ function WorkspaceView({
     });
   };
 
-  const busy = activity.state === "thinking" || activity.state === "working";
+  const busy = isBusy(activity);
   const crash = build.status === "crashed" ? build.error : undefined;
   const shownBuild =
     restored !== null && (build.status === "ready" || build.status === "crashed") && restored > build.version
@@ -180,6 +184,11 @@ function WorkspaceView({
           onRetry={(text) => send(text)}
         />
       )}
+      {outage && (
+        <div className="shrink-0 px-3 sm:px-4">
+          <OutageNotice service={outage} className="mx-auto max-w-2xl" />
+        </div>
+      )}
       <Composer
         ref={composerRef}
         activity={activity}
@@ -217,6 +226,7 @@ function WorkspaceView({
       onRuntimeError={agent.reportCrash}
       onRecovered={agent.clearCrash}
       asleep={sandbox.asleep}
+      offline={sandbox.offline}
       onWake={sandbox.wake}
       gameId={game.isDemo ? undefined : game.id}
       busy={busy}

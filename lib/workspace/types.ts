@@ -125,7 +125,8 @@ export type AgentActivity =
   | { state: "idle" }
   | { state: "thinking" }
   | { state: "working"; detail: string }
-  | { state: "waiting" };
+  | { state: "waiting" }
+  | { state: "queued"; workers: number };
 
 export type WorkspaceSnapshot = {
   messages: ChatMessage[];

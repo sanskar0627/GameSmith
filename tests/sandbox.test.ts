@@ -154,7 +154,9 @@ describe("sandbox routes", () => {
     clerk.userId = "user_a";
     const res = await startRoute(new Request("http://x"), ctx(game.id));
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ error: "Sandboxes aren't set up on this server yet." });
+    const body = await res.json();
+    expect(body.code).toBe("sandbox-unconfigured");
+    expect(body.error).toMatch(/^Sandboxes aren't set up on this server yet\. Set SANDBOX_MANAGER_URL/);
   });
 
   it("hide manager failures behind a generic message", async () => {

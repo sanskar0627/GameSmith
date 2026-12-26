@@ -29,3 +29,7 @@ export function applyPartEvent(parts: MessagePart[], event: RunEvent): MessagePa
 export function emptyAssistant(event: Extract<RunEvent, { type: "start" }>): ChatMessage {
   return { id: event.messageId, role: "assistant", createdAt: event.createdAt, parts: [] };
 }
+
+export function isBusy(activity: AgentActivity): boolean {
+  return activity.state === "thinking" || activity.state === "working" || activity.state === "queued";
+}
