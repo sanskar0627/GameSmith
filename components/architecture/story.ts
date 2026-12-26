@@ -6,7 +6,7 @@ export const START: Place = { board: "system", step: 0 };
 export const PHONE_WIDTH = 640;
 export const COMPACT_WIDTH = 900;
 export const COMPACT_HEIGHT = 560;
-const READABLE_SCALE = 0.62;
+const READABLE_SCALE = 0.64;
 
 export function parseHash(hash: string, boards: Board[]): Place {
   const match = /^#?([a-z]+)-(map|\d+)$/.exec(hash.trim());
