@@ -432,7 +432,8 @@ function WorkspaceView({
 
 function EmptyThread() {
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center">
+    <div className="relative isolate flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center">
+      <div aria-hidden className="bg-dots-fade pointer-events-none absolute inset-0 -z-10 text-muted-foreground/70" />
       <Spark size={28} />
       <p className="mt-4 font-display text-display-sm">
         Start with one sentence.
