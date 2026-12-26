@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useId, useState, useTransition } from "react";
+import Link from "next/link";
 import { ExternalLink, Lock, Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
 import {
   AlertDialog,
@@ -59,7 +60,16 @@ export function ApiKeysSettings({ rows, customModels }: { rows: ProviderRow[]; c
       <SettingsIntro
         eyebrow="Bring your own key"
         title="API keys"
-        description="Runs on your own key cost 0 sparks. The provider bills you directly, at their list price."
+        description={
+          <>
+            Runs on your own key bill your provider directly and use no sparks. Without a key, models run on sparks from
+            your{" "}
+            <Link href="/settings/billing" className="font-medium text-foreground underline-offset-4 hover:underline">
+              plan
+            </Link>
+            .
+          </>
+        }
         aside={
           <div className="flex flex-col gap-2 @2xl:items-end">
             <p className="text-ui text-muted-foreground">

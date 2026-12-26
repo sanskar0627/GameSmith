@@ -30,8 +30,10 @@ function perThousand(price: number, sparks: number) {
 function reach(sparks: number, costs: RunCosts) {
   const games = Math.floor(sparks / costs.build);
   const edits = Math.floor(sparks / costs.edit);
-  const gamesText = games >= 1 ? `${fmt(games)} new ${games === 1 ? "game" : "games"}` : "a starter game";
-  return { gamesText, edits, games };
+  const gamesText = games >= 1 ? `${fmt(games)} new ${games === 1 ? "game" : "games"}` : "a small game on a lighter model";
+  const editsText = `${fmt(edits)} ${edits === 1 ? "edit" : "edits"}`;
+  const line = games >= 1 ? `About ${gamesText} or ${editsText}` : `About ${editsText}, or ${gamesText}`;
+  return { gamesText, editsText, line };
 }
 
 export function BillingSettings({
@@ -192,7 +194,7 @@ export function BillingSettings({
                     <Spark size={8} /> {fmt(plan.sparks)} sparks
                   </p>
                   <p className="mt-0.5 text-caption text-muted-foreground">
-                    About {fit.gamesText} or {fmt(fit.edits)} edits
+                    {fit.line}
                   </p>
                 </div>
                 <ul className="mt-4 flex flex-1 flex-col gap-1.5 text-ui">
@@ -329,7 +331,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
     <div className="min-w-0">
       <dt className="text-caption text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 text-lg font-medium tabular-nums">{value}</dd>
-      {hint && <dd className="truncate text-caption text-muted-foreground">{hint}</dd>}
+      {hint && <dd className="text-caption text-muted-foreground">{hint}</dd>}
     </div>
   );
 }
