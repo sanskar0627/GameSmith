@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
 import { currentUser } from "@clerk/nextjs/server";
-import { ArrowUp, Check, Code2, History, Share2 } from "lucide-react";
-import { MadeBy } from "@/components/brand/made-by";
+import { ArrowRight, ArrowUp, Check, Code2, History, Share2 } from "lucide-react";
 import { Spark } from "@/components/brand/spark";
-import { Wordmark } from "@/components/brand/wordmark";
 import { DitherField } from "@/components/dither/dither-field";
 import { GameCover } from "@/components/games/game-cover";
 import { GameStatusChip } from "@/components/games/game-status";
 import { AuthCta } from "@/components/landing/auth-cta";
+import { DotGrid, Glow } from "@/components/landing/dot-grid";
+import { DottedRule } from "@/components/landing/dotted-rule";
+import { SectionHeading } from "@/components/landing/section-heading";
+import { SiteFooter } from "@/components/site-footer";
 import { Kbd } from "@/components/ui/kbd";
 import { DEMO_FILES, SHOWCASE_GAMES } from "@/lib/games/mock";
 import { JsonLd } from "@/lib/seo/json-ld";
@@ -47,7 +49,7 @@ const NIGHT_PALETTE = ["--dither-ink", "--color-ember-900", "--ember", "--color-
 export default async function Home() {
   const user = await currentUser();
   const showcase = SHOWCASE_GAMES;
-  const snippet = DEMO_FILES[0].content.split("\n").slice(6, 23).join("\n");
+  const snippet = DEMO_FILES[0].content.split("\n").slice(6, 23);
 
   return (
     <main id="main" className="flex flex-1 flex-col">
@@ -56,203 +58,248 @@ export default async function Home() {
         <div className="absolute inset-0 -z-10">
           <DitherField scene="dawn" seed={4} pixel={3} palette={NIGHT_PALETTE} />
         </div>
+        <DotGrid gap={24} fade="bottom" className="-z-10 h-[60%] opacity-60" />
+        <Glow className="-top-40 left-1/2 -z-10 h-[420px] w-[720px] -translate-x-1/2 opacity-70" />
         <div className="mx-auto w-full max-w-6xl px-4 pt-[12vh] pb-[56vh] sm:px-8">
-          <p className="label-pixel mb-5 flex items-center gap-2 text-ember-text">
+          <p className="label-pixel mb-6 inline-flex items-center gap-2 rounded-sm border border-white/10 bg-night/50 px-2.5 py-1.5 text-ember-text backdrop-blur-sm">
             <Spark size={14} /> {user ? `Welcome back${user.firstName ? `, ${user.firstName}` : ""}` : "AI game forge"}
           </p>
-          <h1 className="max-w-3xl font-display text-display-lg text-foreground sm:text-display-2xl">
+          <h1 className="max-w-3xl font-display text-display-lg text-balance text-foreground sm:text-display-2xl">
             Describe a world. <em className="text-ember">We&rsquo;ll forge it.</em>
           </h1>
-          <p className="mt-6 max-w-md text-body leading-relaxed text-bone-400">
+          <p className="mt-6 max-w-md text-body leading-relaxed text-bone-300">
             Type an idea. GameSmith designs it, builds it in real code, and hands you a playable 3D game you can keep shaping in
             conversation.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-4">
+          <div className="mt-9 flex flex-wrap items-center gap-5">
             <AuthCta />
-            <a href="#how" className="text-sm text-bone-400 underline-offset-4 transition-colors hover:text-foreground hover:underline">
+            <a
+              href="#how"
+              className="group inline-flex items-center gap-1.5 text-sm text-bone-300 underline-offset-4 transition-colors hover:text-foreground hover:underline"
+            >
               See how it works
+              <span aria-hidden className="transition-transform duration-150 group-hover:translate-y-0.5">
+                ↓
+              </span>
             </a>
           </div>
         </div>
       </section>
 
-      <section id="how" className="scroll-mt-16 border-b border-hairline">
-        <div className="mx-auto w-full max-w-6xl px-4 py-24 sm:px-8">
-          <p className="label-pixel text-muted-foreground">How it works</p>
-          <h2 className="mt-3 max-w-xl font-display text-display-md sm:text-display-lg">From one sentence to something you can play.</h2>
-          <ol className="mt-12 grid gap-6 lg:grid-cols-3">
-            <Step n={1} title="Describe" body="The world, the goal, what makes it hard. One sentence is enough to start.">
-              <div className="rounded-lg border border-border bg-card p-3 shadow-float">
-                <p className="text-ui leading-relaxed text-muted-foreground">
-                  A knight crossing floating islands, collecting crystals before the sun sets.
-                </p>
-                <div className="mt-3 flex items-center justify-between">
-                  <span className="flex items-center gap-1 text-caption text-muted-foreground">
-                    <Kbd>Enter</Kbd> to forge
-                  </span>
-                  <span className="grid size-7 place-items-center rounded-md bg-ember text-ember-foreground shadow-key">
-                    <ArrowUp className="size-4" />
-                  </span>
-                </div>
-              </div>
-            </Step>
-            <Step n={2} title="Shape" body="Smith asks what matters, then shows you a plan before writing a line of code.">
-              <div className="rounded-lg border border-border bg-card p-3 shadow-float">
-                <span className="label-meta flex items-center gap-1.5 text-muted-foreground">
-                  <Spark size={7} className="text-ember" /> Game brief
-                </span>
-                <p className="mt-1.5 font-display text-xl">Floating Islands</p>
-                <dl className="mt-2 grid grid-cols-2 gap-2 text-caption">
-                  <div>
-                    <dt className="label-meta text-muted-foreground">Goal</dt>
-                    <dd className="mt-0.5">Reach the castle by sunset</dd>
-                  </div>
-                  <div>
-                    <dt className="label-meta text-muted-foreground">Feel</dt>
-                    <dd className="mt-0.5">Calm, tense jumps</dd>
-                  </div>
-                </dl>
-              </div>
-            </Step>
-            <Step n={3} title="Play and iterate" body="Play it in the browser. Ask for changes. Every build is a version you can roll back.">
-              <div className="overflow-hidden rounded-lg border border-border bg-card shadow-float">
-                <div className="relative aspect-[16/8]">
-                  <GameCover title="Floating Islands" seed={10} className="absolute inset-0" />
-                  <GameStatusChip status="ready" version={3} className="absolute top-2 left-2" />
-                </div>
-                <p className="px-3 py-2.5 text-caption text-muted-foreground">&ldquo;Make the sentinels faster&rdquo; → v3</p>
-              </div>
-            </Step>
-          </ol>
-        </div>
-      </section>
+      <div className="relative isolate overflow-hidden border-t border-hairline">
+        <DotGrid gap={22} fade="y" className="-z-10 opacity-80" />
+        <Glow className="top-24 -left-40 -z-10 h-[520px] w-[520px] opacity-40" />
+        <Glow className="top-[55%] -right-48 -z-10 h-[560px] w-[560px] opacity-30" />
 
-      <section className="border-b border-hairline bg-surface">
-        <div className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-24 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center">
-          <div>
-            <p className="label-pixel text-muted-foreground">Not a demo reel</p>
-            <h2 className="mt-3 font-display text-display-md sm:text-display-lg">Real code you own.</h2>
-            <p className="mt-4 max-w-md text-body leading-relaxed text-muted-foreground">
-              Every game is a real three.js project built on a shared runtime. Smith edits the files you can read, so changes
-              are targeted, not regenerated from scratch.
-            </p>
-            <ul className="mt-8 flex flex-col gap-4 text-sm">
-              {[
-                { icon: History, title: "Versions", body: "Every build is saved. Restore any of them." },
-                { icon: Code2, title: "Files", body: "Browse the exact source behind every version." },
-                { icon: Share2, title: "Share", body: "Send a link. Friends play; your chat stays private." },
-              ].map(({ icon: Icon, title, body }) => (
-                <li key={title} className="flex gap-3">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-card">
-                    <Icon className="size-4 text-muted-foreground" />
+        <section id="how" className="scroll-mt-16">
+          <div className="mx-auto w-full max-w-6xl px-4 pt-24 pb-20 sm:px-8 sm:pt-28">
+            <SectionHeading
+              index="01"
+              eyebrow="How it works"
+              title="From one sentence to something you can play."
+              aside="No engine to install and nothing to configure. You talk, Smith builds."
+            />
+            <ol className="mt-14 grid gap-5 lg:grid-cols-3">
+              <Step n={1} title="Describe" body="The world, the goal, what makes it hard. One sentence is enough to start.">
+                <div className="w-full rounded-lg bg-card p-3 shadow-float">
+                  <p className="text-ui leading-relaxed text-muted-foreground">
+                    A knight crossing floating islands, collecting crystals before the sun sets.
+                  </p>
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="flex items-center gap-1 text-caption text-muted-foreground">
+                      <Kbd>Enter</Kbd> to forge
+                    </span>
+                    <span className="grid size-7 place-items-center rounded-md bg-ember text-ember-foreground shadow-key">
+                      <ArrowUp className="size-4" />
+                    </span>
+                  </div>
+                </div>
+              </Step>
+              <Step n={2} title="Shape" body="Smith asks what matters, then shows you a plan before writing a line of code.">
+                <div className="w-full rounded-lg bg-card p-3 shadow-float">
+                  <span className="label-meta flex items-center gap-1.5 text-muted-foreground">
+                    <Spark size={7} className="text-ember" /> Game brief
                   </span>
-                  <span>
-                    <span className="block font-medium">{title}</span>
-                    <span className="text-muted-foreground">{body}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <figure className="overflow-hidden rounded-xl border border-border bg-card shadow-float">
-            <figcaption className="flex items-center gap-2 border-b border-hairline px-4 py-2.5">
-              <span className="font-mono text-ui">src/main.ts</span>
-              <span className="ml-auto text-caption text-muted-foreground">Written by Smith</span>
-            </figcaption>
-            <pre
-              tabIndex={0}
-              role="region"
-              aria-label="Example game source code"
-              className="overflow-x-auto px-4 py-4 font-mono text-ui leading-[1.7] text-foreground"
-            >
-              <code>{snippet}</code>
-            </pre>
-          </figure>
-        </div>
-      </section>
-
-      {showcase.length > 0 && (
-        <section className="border-b border-hairline">
-          <div className="mx-auto w-full max-w-6xl px-4 py-24 sm:px-8">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="label-pixel text-muted-foreground">Forged with GameSmith</p>
-                <h2 className="mt-3 font-display text-display-md sm:text-display-lg">Play a few.</h2>
-              </div>
-              <p className="max-w-xs text-sm text-muted-foreground">Each one started as a single sentence.</p>
-            </div>
-            <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {showcase.map((g) => (
-                <li key={g.id}>
-                  <Link
-                    href={`/play/${g.id}`}
-                    className="group block overflow-hidden rounded-xl border border-border bg-card transition-[border-color,translate] duration-200 ease-forge hover:-translate-y-0.5 hover:border-foreground/20"
-                  >
-                    <GameCover title={g.title} seed={g.coverSeed} className="aspect-[16/10]" />
-                    <div className="px-4 py-3.5">
-                      <p className="flex items-center justify-between font-medium">
-                        {g.title}
-                        <span className="text-ui text-ember-text opacity-0 transition-opacity group-hover:opacity-100">Play →</span>
-                      </p>
-                      <p className="mt-0.5 line-clamp-2 text-ui text-muted-foreground">{g.pitch}</p>
+                  <p className="mt-1.5 font-display text-xl">Floating Islands</p>
+                  <dl className="mt-2 grid grid-cols-2 gap-2 text-caption">
+                    <div>
+                      <dt className="label-meta text-muted-foreground">Goal</dt>
+                      <dd className="mt-0.5">Reach the castle by sunset</dd>
                     </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                    <div>
+                      <dt className="label-meta text-muted-foreground">Feel</dt>
+                      <dd className="mt-0.5">Calm, tense jumps</dd>
+                    </div>
+                  </dl>
+                </div>
+              </Step>
+              <Step n={3} title="Play and iterate" body="Play it in the browser. Ask for changes. Every build is a version you can roll back.">
+                <div className="w-full overflow-hidden rounded-lg bg-card shadow-float">
+                  <div className="relative aspect-[16/8]">
+                    <GameCover title="Floating Islands" seed={10} className="absolute inset-0" />
+                    <GameStatusChip status="ready" version={3} className="absolute top-2 left-2" />
+                  </div>
+                  <p className="px-3 py-2.5 text-caption text-muted-foreground">&ldquo;Make the sentinels faster&rdquo; → v3</p>
+                </div>
+              </Step>
+            </ol>
           </div>
         </section>
-      )}
+
+        <DottedRule label="Source" />
+
+        <section>
+          <div className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-24 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-16">
+            <div>
+              <SectionHeading index="02" eyebrow="Not a demo reel" title="Real code you own." />
+              <p className="mt-5 max-w-md text-body leading-relaxed text-muted-foreground">
+                Every game is a real three.js project built on a shared runtime. Smith edits the files you can read, so changes
+                are targeted, not regenerated from scratch.
+              </p>
+              <ul className="mt-9 flex flex-col divide-y divide-hairline border-y border-hairline text-sm">
+                {FEATURES.map(({ icon: Icon, title, body }) => (
+                  <li key={title} className="group flex items-center gap-4 py-4">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-card transition-colors duration-150 group-hover:border-ember/40">
+                      <Icon className="size-4 text-muted-foreground transition-colors duration-150 group-hover:text-ember-text" />
+                    </span>
+                    <span>
+                      <span className="block font-medium">{title}</span>
+                      <span className="text-muted-foreground">{body}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <figure className="relative">
+              <DotGrid gap={14} fade="radial" className="-inset-6 -z-10 text-ember opacity-70" />
+              <div className="overflow-hidden rounded-xl border border-border bg-card shadow-float">
+                <figcaption className="flex items-center gap-3 border-b border-hairline bg-surface/60 px-4 py-2.5">
+                  <span aria-hidden className="flex gap-1.5">
+                    <span className="size-2.5 rounded-full bg-border" />
+                    <span className="size-2.5 rounded-full bg-border" />
+                    <span className="size-2.5 rounded-full bg-border" />
+                  </span>
+                  <span className="font-mono text-ui">src/main.ts</span>
+                  <span className="ml-auto flex items-center gap-1.5 text-caption text-muted-foreground">
+                    <Spark size={7} className="text-ember" /> Written by Smith
+                  </span>
+                </figcaption>
+                <pre
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Example game source code"
+                  className="overflow-x-auto py-4 font-mono text-ui leading-[1.7] text-foreground"
+                >
+                  <code className="grid">
+                    {snippet.map((line, i) => (
+                      <span key={i} className="flex">
+                        <span aria-hidden className="w-12 shrink-0 pr-4 text-right text-muted-foreground/50 tabular-nums select-none">
+                          {i + 7}
+                        </span>
+                        <span className="pr-4 whitespace-pre">{line || " "}</span>
+                      </span>
+                    ))}
+                  </code>
+                </pre>
+              </div>
+            </figure>
+          </div>
+        </section>
+
+        {showcase.length > 0 && (
+          <>
+            <DottedRule label="Showcase" />
+            <section>
+              <div className="mx-auto w-full max-w-6xl px-4 pt-24 pb-28 sm:px-8">
+                <SectionHeading
+                  index="03"
+                  eyebrow="Forged with GameSmith"
+                  title="Play a few."
+                  aside="Each one started as a single sentence."
+                />
+                <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {showcase.map((g) => (
+                    <li key={g.id}>
+                      <Link
+                        href={`/play/${g.id}`}
+                        className="group block overflow-hidden rounded-xl border border-border bg-card transition-[border-color,translate,box-shadow] duration-200 ease-forge hover:-translate-y-1 hover:border-foreground/20 hover:shadow-float"
+                      >
+                        <div className="relative overflow-hidden border-b border-hairline">
+                          <GameCover
+                            title={g.title}
+                            seed={g.coverSeed}
+                            className="aspect-[16/10] transition-transform duration-300 ease-forge group-hover:scale-[1.03]"
+                          />
+                        </div>
+                        <div className="px-4 py-4">
+                          <p className="flex items-center justify-between gap-3 font-medium">
+                            {g.title}
+                            <span className="inline-flex items-center gap-1 text-ui text-ember-text opacity-0 transition-[opacity,translate] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100">
+                              Play <ArrowRight className="size-3.5" />
+                            </span>
+                          </p>
+                          <p className="mt-1 line-clamp-2 text-ui text-muted-foreground">{g.pitch}</p>
+                        </div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          </>
+        )}
+      </div>
 
       <section className="dark relative isolate overflow-hidden bg-background text-foreground">
         <div className="absolute inset-0 -z-10">
           <DitherField scene="horizon" seed={3} pixel={3} palette={["--dither-ink", "--dither-mid", "--dither-paper"]} />
         </div>
-        <div className="mx-auto w-full max-w-6xl px-4 pt-24 pb-[30vh] text-center sm:px-8">
-          <h2 className="mx-auto max-w-2xl font-display text-display-md sm:text-display-xl">
+        <DotGrid gap={24} fade="bottom" className="-z-10 h-1/2 opacity-50" />
+        <Glow className="top-10 left-1/2 -z-10 h-[360px] w-[640px] -translate-x-1/2 opacity-60" />
+        <div className="mx-auto w-full max-w-6xl px-4 pt-28 pb-[30vh] text-center sm:px-8">
+          <p className="label-pixel inline-flex items-center gap-2 text-ember-text">
+            <Spark size={14} /> Ready when you are
+          </p>
+          <h2 className="mx-auto mt-5 max-w-2xl font-display text-display-md text-balance sm:text-display-xl">
             Your first world is <em className="text-ember">one sentence away.</em>
           </h2>
-          <ul className="mx-auto mt-6 flex max-w-md flex-wrap justify-center gap-x-5 gap-y-2 text-ui text-bone-400">
+          <ul className="mx-auto mt-7 flex max-w-lg flex-wrap justify-center gap-2 text-ui text-bone-300">
             {["Free to start", "No game engine required", "Runs in the browser"].map((t) => (
-              <li key={t} className="flex items-center gap-1.5">
+              <li key={t} className="flex items-center gap-1.5 rounded-sm border border-white/10 bg-night/50 px-2.5 py-1 backdrop-blur-sm">
                 <Check className="size-3.5 text-ember" /> {t}
               </li>
             ))}
           </ul>
-          <div className="mt-8 flex justify-center">
+          <div className="mt-9 flex justify-center">
             <AuthCta />
           </div>
         </div>
-        <footer className="border-t border-white/10 bg-night/80 backdrop-blur">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 text-left sm:flex-row sm:items-end sm:justify-between sm:px-8">
-            <div className="flex flex-col gap-3">
-              <Wordmark height={15} />
-              <MadeBy />
-            </div>
-            <Link href="/architecture" className="text-sm text-bone-400 underline-offset-4 transition-colors hover:text-foreground hover:underline">
-              How GameSmith works inside
-            </Link>
-            <span className="text-caption text-muted-foreground">&copy; {new Date().getFullYear()} GameSmith</span>
-          </div>
-        </footer>
+        <SiteFooter />
       </section>
     </main>
   );
 }
 
+const FEATURES: { icon: ComponentType<{ className?: string }>; title: string; body: string }[] = [
+  { icon: History, title: "Versions", body: "Every build is saved. Restore any of them." },
+  { icon: Code2, title: "Files", body: "Browse the exact source behind every version." },
+  { icon: Share2, title: "Share", body: "Send a link. Friends play; your chat stays private." },
+];
+
 function Step({ n, title, body, children }: { n: number; title: string; body: string; children: ReactNode }) {
   return (
-    <li className="flex flex-col gap-5 rounded-xl border border-border bg-background p-5">
-      <div className="flex items-start gap-3">
-        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-caption font-medium text-foreground tabular-nums">
-          {n}
-        </span>
+    <li className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card/80 backdrop-blur-sm transition-[border-color,translate,box-shadow] duration-200 ease-forge hover:-translate-y-0.5 hover:border-foreground/15 hover:shadow-float">
+      <div className="relative isolate flex min-h-52 items-center border-b border-hairline bg-surface/70 px-6 py-8">
+        <DotGrid gap={12} fade="radial" className="-z-10 opacity-90" />
+        {children}
+      </div>
+      <div className="flex items-start gap-4 p-5">
+        <span className="font-pixel text-sm text-ember-text tabular-nums">{String(n).padStart(2, "0")}</span>
         <div>
           <h3 className="font-medium">{title}</h3>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
         </div>
       </div>
-      <div className="mt-auto">{children}</div>
     </li>
   );
 }
