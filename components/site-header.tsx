@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { Wordmark } from "@/components/brand/wordmark";
+import { HeaderShell } from "@/components/landing/header-shell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/#how", label: "How it works", hideBelow: "md" },
+  { href: "/#pricing", label: "Pricing", hideBelow: "sm" },
   { href: "/architecture", label: "Architecture", hideBelow: "xs" },
 ] as const;
 
@@ -14,8 +16,7 @@ const navLink =
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 h-14 border-b border-hairline bg-background/80 backdrop-blur-md backdrop-saturate-150 supports-[backdrop-filter]:bg-background/70">
-      <div className="mx-auto flex h-full max-w-6xl items-center gap-1 px-3 min-[380px]:px-4 sm:px-8">
+    <HeaderShell>
         <Link
           href="/"
           aria-label="GameSmith home"
@@ -31,7 +32,7 @@ export function SiteHeader() {
               href={item.href}
               className={cn(
                 navLink,
-                item.hideBelow === "md" ? "hidden md:inline-flex" : "max-[379px]:hidden",
+                item.hideBelow === "md" ? "hidden md:inline-flex" : item.hideBelow === "sm" ? "hidden sm:inline-flex" : "max-[379px]:hidden",
               )}
             >
               {item.label}
@@ -61,7 +62,6 @@ export function SiteHeader() {
             </div>
           </Show>
         </div>
-      </div>
-    </header>
+    </HeaderShell>
   );
 }

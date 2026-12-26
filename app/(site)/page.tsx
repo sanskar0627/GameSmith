@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
 import { currentUser } from "@clerk/nextjs/server";
-import { ArrowRight, ArrowUp, Check, Code2, History, Share2 } from "lucide-react";
+import { ArrowRight, ArrowUp, Check, Code2, History, KeyRound, Share2 } from "lucide-react";
 import { Spark } from "@/components/brand/spark";
 import { DitherField } from "@/components/dither/dither-field";
 import { GameCover } from "@/components/games/game-cover";
@@ -10,9 +10,12 @@ import { GameStatusChip } from "@/components/games/game-status";
 import { AuthCta } from "@/components/landing/auth-cta";
 import { DotGrid, Glow } from "@/components/landing/dot-grid";
 import { DottedRule } from "@/components/landing/dotted-rule";
+import { PromptMarquee } from "@/components/landing/prompt-marquee";
+import { Pricing } from "@/components/landing/pricing";
 import { SectionHeading } from "@/components/landing/section-heading";
 import { SiteFooter } from "@/components/site-footer";
 import { Kbd } from "@/components/ui/kbd";
+import { PLANS } from "@/lib/billing/pricing";
 import { DEMO_FILES, SHOWCASE_GAMES } from "@/lib/games/mock";
 import { JsonLd } from "@/lib/seo/json-ld";
 import { OPEN_GRAPH_IMAGE, pageMetadata } from "@/lib/seo/metadata";
@@ -54,20 +57,20 @@ export default async function Home() {
   return (
     <main id="main" className="flex flex-1 flex-col">
       <JsonLd data={HOME_STRUCTURED_DATA} />
-      <section className="dark relative isolate overflow-hidden bg-background text-foreground">
+      <section data-header-tone="dark" className="dark relative isolate -mt-14 overflow-hidden bg-background text-foreground">
         <div className="absolute inset-0 -z-10">
           <DitherField scene="dawn" seed={4} pixel={3} palette={NIGHT_PALETTE} />
         </div>
         <DotGrid gap={24} fade="bottom" className="-z-10 h-[60%] opacity-60" />
         <Glow className="-top-40 left-1/2 -z-10 h-[420px] w-[720px] -translate-x-1/2 opacity-70" />
-        <div className="mx-auto w-full max-w-6xl px-4 pt-[12vh] pb-[56vh] sm:px-8">
+        <div className="mx-auto w-full max-w-6xl px-4 pt-[calc(10vh+3.5rem)] pb-[58vh] sm:px-8">
           <p className="label-pixel mb-6 inline-flex items-center gap-2 rounded-sm border border-white/10 bg-night/50 px-2.5 py-1.5 text-ember-text backdrop-blur-sm">
             <Spark size={14} /> {user ? `Welcome back${user.firstName ? `, ${user.firstName}` : ""}` : "AI game forge"}
           </p>
-          <h1 className="max-w-3xl font-display text-display-lg text-balance text-foreground sm:text-display-2xl">
+          <h1 className="max-w-3xl font-display text-display-lg text-balance text-foreground sm:text-display-xl lg:text-display-2xl">
             Describe a world. <em className="text-ember">We&rsquo;ll forge it.</em>
           </h1>
-          <p className="mt-6 max-w-md text-body leading-relaxed text-bone-300">
+          <p className="mt-6 max-w-lg text-body leading-relaxed text-bone-300 sm:text-lg sm:leading-relaxed">
             Type an idea. GameSmith designs it, builds it in real code, and hands you a playable 3D game you can keep shaping in
             conversation.
           </p>
@@ -82,11 +85,20 @@ export default async function Home() {
                 ↓
               </span>
             </a>
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-ui text-bone-300 max-lg:basis-full lg:ml-3 lg:border-l lg:border-white/10 lg:pl-8">
+              {HERO_POINTS.map((t) => (
+                <li key={t} className="flex items-center gap-1.5">
+                  <Check className="size-3.5 text-ember" aria-hidden /> {t}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
 
-      <div className="relative isolate overflow-hidden border-t border-hairline">
+      <PromptMarquee />
+
+      <div className="relative isolate overflow-hidden">
         <DotGrid gap={22} fade="y" className="-z-10 opacity-80" />
         <Glow className="top-24 -left-40 -z-10 h-[520px] w-[520px] opacity-40" />
         <Glow className="top-[55%] -right-48 -z-10 h-[560px] w-[560px] opacity-30" />
@@ -250,15 +262,18 @@ export default async function Home() {
             </section>
           </>
         )}
+
+        <DottedRule label="Pricing" />
+        <Pricing />
       </div>
 
-      <section className="dark relative isolate overflow-hidden bg-background text-foreground">
+      <section data-header-tone="dark" className="dark relative isolate overflow-hidden bg-background text-foreground">
         <div className="absolute inset-0 -z-10">
           <DitherField scene="horizon" seed={3} pixel={3} palette={["--dither-ink", "--dither-mid", "--dither-paper"]} />
         </div>
         <DotGrid gap={24} fade="bottom" className="-z-10 h-1/2 opacity-50" />
         <Glow className="top-10 left-1/2 -z-10 h-[360px] w-[640px] -translate-x-1/2 opacity-60" />
-        <div className="mx-auto w-full max-w-6xl px-4 pt-28 pb-[30vh] text-center sm:px-8">
+        <div className="mx-auto w-full max-w-6xl px-4 pt-28 pb-[22vh] text-center sm:px-8">
           <p className="label-pixel inline-flex items-center gap-2 text-ember-text">
             <Spark size={14} /> Ready when you are
           </p>
@@ -266,7 +281,7 @@ export default async function Home() {
             Your first world is <em className="text-ember">one sentence away.</em>
           </h2>
           <ul className="mx-auto mt-7 flex max-w-lg flex-wrap justify-center gap-2 text-ui text-bone-300">
-            {["Free to start", "No game engine required", "Runs in the browser"].map((t) => (
+            {CLOSING_POINTS.map((t) => (
               <li key={t} className="flex items-center gap-1.5 rounded-sm border border-white/10 bg-night/50 px-2.5 py-1 backdrop-blur-sm">
                 <Check className="size-3.5 text-ember" /> {t}
               </li>
@@ -282,10 +297,17 @@ export default async function Home() {
   );
 }
 
+const FREE_SPARKS = PLANS[0].sparks.toLocaleString("en-US");
+
+const HERO_POINTS = [`${FREE_SPARKS} free sparks every month`, "Plays in any browser", "You own the source"];
+
+const CLOSING_POINTS = ["Free to start", "No game engine required", "Runs in the browser"];
+
 const FEATURES: { icon: ComponentType<{ className?: string }>; title: string; body: string }[] = [
   { icon: History, title: "Versions", body: "Every build is saved. Restore any of them." },
   { icon: Code2, title: "Files", body: "Browse the exact source behind every version." },
   { icon: Share2, title: "Share", body: "Send a link. Friends play; your chat stays private." },
+  { icon: KeyRound, title: "Your keys", body: "Plug in your own provider key and runs cost no sparks." },
 ];
 
 function Step({ n, title, body, children }: { n: number; title: string; body: string; children: ReactNode }) {

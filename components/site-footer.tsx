@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 
 const PRODUCT = [
   { href: "/#how", label: "How it works" },
+  { href: "/#pricing", label: "Pricing" },
   { href: "/architecture", label: "Architecture" },
   { href: "/games", label: "Open GameSmith" },
 ];
@@ -17,9 +18,9 @@ const linkClass =
 export function SiteFooter({ className }: { className?: string }) {
   const year = new Date().getFullYear();
   return (
-    <footer className={cn("border-t border-hairline bg-linear-to-b from-background/60 to-background/95 text-foreground backdrop-blur-sm", className)}>
+    <footer className={cn("relative bg-linear-to-b from-transparent via-background/95 via-25% to-background pt-16 text-foreground", className)}>
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-8">
-        <div className="grid gap-10 py-12 sm:grid-cols-[1fr_auto_auto] sm:gap-16">
+        <div className="grid gap-10 border-t border-hairline py-12 sm:grid-cols-[1fr_auto_auto] sm:gap-16">
           <div className="flex max-w-xs flex-col gap-3">
             <Link href="/" aria-label="GameSmith home" className="w-fit rounded-sm">
               <Wordmark height={15} />
