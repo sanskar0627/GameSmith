@@ -337,6 +337,20 @@
   background-size: 5px 5px;
 }
 
+@utility bg-dots {
+  background-image: radial-gradient(circle at center, color-mix(in oklab, currentColor 22%, transparent) 1px, transparent 1.5px);
+  background-size: var(--dots-gap, 20px) var(--dots-gap, 20px);
+  background-position: center;
+}
+
+@utility bg-dots-fade {
+  background-image: radial-gradient(circle at center, color-mix(in oklab, currentColor 22%, transparent) 1px, transparent 1.5px);
+  background-size: var(--dots-gap, 20px) var(--dots-gap, 20px);
+  background-position: center;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 100%);
+}
+
 @utility grain {
   position: relative;
   isolation: isolate;
