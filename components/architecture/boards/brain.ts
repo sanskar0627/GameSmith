@@ -141,9 +141,9 @@ export const brainBoard: Board = {
       h: 160,
       kind: "worker",
       title: "Usage and cost",
-      lines: ["tokens by model and task", "cache reads and writes", "1 spark = $0.0005"],
+      lines: ["tokens by model and task", "cache reads and writes", "1 spark = $0.0004 of model cost"],
       about:
-        "Every call, helpers included, is recorded by model and task (code, plan, summary, review). Sparks are charged at list price of the run's model; with BYOK the record is kept and no sparks move.",
+        "Every call, helpers included, is recorded by model and task (code, plan, summary, review). Sparks are charged at 2.5x the list price of the run's model, so 1 spark covers $0.0004 of model cost; with BYOK the record is kept and no sparks move.",
       facts: ["Integer math only: no float drift in billing", "The sparks budget is checked between steps"],
       file: "lib/server/agent/usage.ts",
     },

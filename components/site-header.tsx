@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { Wordmark } from "@/components/brand/wordmark";
 import { HeaderShell } from "@/components/landing/header-shell";
+import { NavLink } from "@/components/landing/nav-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +28,7 @@ export function SiteHeader() {
         <span aria-hidden className="mx-2 hidden h-4 w-px bg-border min-[380px]:block" />
         <nav aria-label="Main" className="flex min-w-0 items-center">
           {NAV.map((item) => (
-            <Link
+            <NavLink
               key={item.href}
               href={item.href}
               className={cn(
@@ -36,7 +37,7 @@ export function SiteHeader() {
               )}
             >
               {item.label}
-            </Link>
+            </NavLink>
           ))}
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-1">

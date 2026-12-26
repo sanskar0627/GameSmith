@@ -191,7 +191,7 @@ export const runBoard: Board = {
       title: "Settle",
       lines: ["save message, memory,", "usage; finishRun charges", "used, releases the rest"],
       about:
-        "Charges what the run actually used at list price, taking granted sparks before purchased, and returns the rest of the hold. Idempotent, so a second call changes nothing. BYOK runs record usage and cost 0 sparks.",
+        "Charges what the run actually used at 2.5x list price, taking granted sparks before purchased, and returns the rest of the hold. Idempotent, so a second call changes nothing. BYOK runs record usage and cost 0 sparks.",
       facts: ["The charge can never exceed the hold (a check constraint)", "Every change is a ledger row + wallet update in one transaction"],
       file: "lib/server/billing/runs.ts",
     },
