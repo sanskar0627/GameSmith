@@ -192,12 +192,12 @@ export function NewGameComposer({
               {fmt(value.length)} / {fmt(MAX)}
             </span>
           )}
-          <span id="prompt-hint" className="ml-auto hidden items-center gap-1 text-caption text-muted-foreground sm:flex">
+          <span id="prompt-hint" className="ml-auto hidden items-center gap-1 text-caption whitespace-nowrap text-muted-foreground @lg:flex">
             <Kbd>{modKey}</Kbd>
             <Kbd>Enter</Kbd>
             <span className="ml-1">to forge</span>
           </span>
-          <Button type="submit" variant="ember" disabled={empty || pending} className="ml-auto shrink-0 sm:ml-1">
+          <Button type="submit" variant="ember" disabled={empty || pending} className="ml-auto shrink-0 @lg:ml-1">
             {pending ? (
               <>
                 <PixelLoader /> Forging
@@ -258,7 +258,7 @@ export function NewGameComposer({
         </p>
       )}
 
-      <section aria-labelledby="ideas-label" className="mt-10">
+      <section aria-labelledby="ideas-label" className="@container mt-10">
         <h2 id="ideas-label" className="label-meta text-center text-muted-foreground">
           Or start from an idea
         </h2>
@@ -279,7 +279,7 @@ export function NewGameComposer({
             ))}
           </div>
         )}
-        <div className="mt-3 grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-2 @md:grid-cols-2">
           {IDEAS.map((idea) => {
             const Icon = idea.icon;
             const on = value === idea.prompt;
@@ -302,7 +302,7 @@ export function NewGameComposer({
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="truncate text-sm font-medium text-foreground">{idea.label}</span>
-                    <span className="text-caption text-muted-foreground">{idea.tag}</span>
+                    <span className="shrink-0 text-caption text-muted-foreground">{idea.tag}</span>
                   </span>
                   <span className="mt-0.5 line-clamp-2 text-ui text-muted-foreground">{idea.prompt}</span>
                 </span>
