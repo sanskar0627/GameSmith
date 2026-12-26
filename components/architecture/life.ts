@@ -235,7 +235,7 @@ const edges: Edge[] = [
   { id: "theme-build", from: "theme", to: "build", fromSide: "bottom", toSide: "top" },
   { id: "build-checks", from: "build", to: "checks", fromSide: "left", toSide: "right", both: true },
   { id: "checks-version", from: "checks", to: "version", fromSide: "left", toSide: "right", label: "pass" },
-  { id: "version-tweaks", from: "version", to: "tweaks", fromSide: "bottom", toSide: "top", fromAt: 0.2, toAt: 0.6, both: true, label: "live sliders", labelAt: [400, 486] },
+  { id: "version-tweaks", from: "version", to: "tweaks", fromSide: "bottom", toSide: "top", fromAt: 0.2, toAt: 0.6, both: true, label: "live sliders", labelAt: [470, 404] },
   { id: "version-rollback", from: "version", to: "rollback", fromSide: "bottom", toSide: "top", fromAt: 0.6, toAt: 0.6, both: true },
   { id: "version-publish", from: "version", to: "publish", fromSide: "bottom", toSide: "top", fromAt: 0.85, toAt: 0.4 },
   { id: "publish-play", from: "publish", to: "play", fromSide: "bottom", toSide: "top", label: "a public link", labelAt: [1080, 622] },
