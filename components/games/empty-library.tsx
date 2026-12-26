@@ -22,6 +22,7 @@ export function EmptyLibrary({ trashed = 0 }: { trashed?: number }) {
   return (
     <>
       <div className="spanned-right relative flex flex-1 flex-col">
+        <div aria-hidden className="bg-dots-fade pointer-events-none absolute inset-0 text-foreground [--dots-gap:18px]" />
         <section className="relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-[12vh] pb-16 text-center">
           <Spark size={28} />
           <h2 className="mt-5 font-display text-display-md sm:text-display-lg">
@@ -77,7 +78,7 @@ export function EmptyLibrary({ trashed = 0 }: { trashed?: number }) {
         </section>
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-32"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 opacity-70"
         >
           <DitherField
             scene="clouds"
