@@ -38,7 +38,6 @@ export function AccountMenu() {
             }
           >
             {isLoaded && user ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img src={user.imageUrl} alt="" className="size-8 shrink-0 rounded-md bg-sidebar-accent object-cover" />
             ) : (
               <Skeleton className="size-8 shrink-0 rounded-md" />
@@ -70,11 +69,11 @@ export function AccountMenu() {
             <DropdownMenuGroup>
               <DropdownMenuLabel className="label-meta text-muted-foreground">Theme</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as ThemeChoice)}>
-                <DropdownMenuRadioItem value="paper">
-                  <Sun /> Paper
+                <DropdownMenuRadioItem value="light">
+                  <Sun /> Light
                 </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="night">
-                  <Moon /> Night
+                <DropdownMenuRadioItem value="dark">
+                  <Moon /> Dark
                 </DropdownMenuRadioItem>
                 <DropdownMenuRadioItem value="system">
                   <Monitor /> System

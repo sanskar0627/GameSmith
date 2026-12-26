@@ -69,15 +69,15 @@ function ThemeSwitch() {
       return () => observer.disconnect();
     },
     () => document.documentElement.classList.contains("dark"),
-    () => theme === "night",
+    () => theme === "dark",
   );
   return (
     <Button
       variant="ghost"
       size="icon-sm"
-      aria-label={isNight ? "Switch to Paper" : "Switch to Night"}
-      title={isNight ? "Paper" : "Night"}
-      onClick={() => setTheme(isNight ? "paper" : "night")}
+      aria-label={isNight ? "Switch to light mode" : "Switch to dark mode"}
+      title={isNight ? "Light" : "Dark"}
+      onClick={() => setTheme(isNight ? "light" : "dark")}
     >
       {isNight ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
     </Button>
