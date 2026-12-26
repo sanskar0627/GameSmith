@@ -40,7 +40,7 @@ const navItemClass =
 
 const groupLabelClass = "label-meta h-7 px-2 text-muted-foreground";
 
-export type SidebarCounts = { games: number; trash: number };
+type SidebarCounts = { games: number; trash: number };
 
 export function AppSidebar({
   games,

@@ -4,7 +4,7 @@ export const THEME_CHOICES = ["light", "dark", "system"] as const;
 
 export type ThemeChoice = (typeof THEME_CHOICES)[number];
 
-export const LEGACY_THEME_VALUES: Record<string, ThemeChoice> = { paper: "light", night: "dark" };
+const LEGACY_THEME_VALUES: Record<string, ThemeChoice> = { paper: "light", night: "dark" };
 
 export function normalizeTheme(value: string | null | undefined): ThemeChoice {
   if (!value) return "system";

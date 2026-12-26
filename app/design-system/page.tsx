@@ -1009,8 +1009,8 @@ function ProductSection() {
         </Panel>
         <Panel label="Sparks meter (sidebar)">
           <div className="rounded-md bg-sidebar p-2">
-            <SparksMeter used={1280} allowance={2000} />
-            <SparksMeter used={1840} allowance={2000} />
+            <SparksMeter used={640} allowance={1000} />
+            <SparksMeter used={920} allowance={1000} />
           </div>
           <p className="mt-3 text-ui text-muted-foreground">
             Count turns ember-text at 85% used.
