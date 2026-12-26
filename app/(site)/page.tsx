@@ -170,8 +170,10 @@ export default async function Home() {
                 ))}
               </ul>
             </div>
-            <figure className="relative">
-              <DotGrid gap={14} fade="radial" className="-inset-6 -z-10 text-ember opacity-70" />
+            <figure className="relative isolate">
+              <div aria-hidden className="absolute -inset-8 -z-10">
+                <DotGrid gap={14} fade="radial" className="text-ember opacity-70" />
+              </div>
               <div className="overflow-hidden rounded-xl border border-border bg-card shadow-float">
                 <figcaption className="flex items-center gap-3 border-b border-hairline bg-surface/60 px-4 py-2.5">
                   <span aria-hidden className="flex gap-1.5">
