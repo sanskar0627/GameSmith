@@ -18,10 +18,12 @@ import {
   type Board,
 } from "@/components/architecture/board";
 import { BRAINS } from "@/components/architecture/brains";
+import { DATA } from "@/components/architecture/data";
+import { SAFETY } from "@/components/architecture/safety";
 import { cameraTarget, focusIds, frameView, parseHash, PHONE_WIDTH, readingTime, START, toHash } from "@/components/architecture/story";
 import { SYSTEM } from "@/components/architecture/system";
 
-const boards: Board[] = [SYSTEM, BRAINS];
+const boards: Board[] = [SYSTEM, BRAINS, SAFETY, DATA];
 
 function copyOf(board: Board): string[] {
   return [
@@ -129,6 +131,8 @@ describe("architecture story links", () => {
   it("round-trips #board-step links and falls back to the start", () => {
     expect(parseHash(toHash({ board: "brains", step: 3 }), boards)).toEqual({ board: "brains", step: 3 });
     expect(parseHash("#system-map", boards)).toEqual({ board: "system", step: -1 });
+    expect(parseHash("#safety-1", boards)).toEqual({ board: "safety", step: 0 });
+    expect(parseHash("#data-9", boards)).toEqual({ board: "data", step: 8 });
     expect(parseHash("#nope-2", boards)).toEqual(START);
     expect(parseHash("#system-99", boards)).toEqual({ board: "system", step: 0 });
     expect(PHONE_WIDTH).toBeGreaterThan(390);
@@ -166,5 +170,34 @@ describe("architecture matches production", () => {
     const runner = readFileSync(join(process.cwd(), "lib/server/agent/runner.ts"), "utf8");
     expect(runner).toMatch(/maxFixRounds \?\? 2/);
     expect(BRAINS.steps.find((s) => s.id === "fix")?.text.join(" ")).toMatch(/two rounds/);
+  });
+
+  it("names the lock wait, edit slots and one-running-run index the code really uses", () => {
+    const lock = readFileSync(join(process.cwd(), "lib/server/games/lock.ts"), "utf8");
+    const schema = readFileSync(join(process.cwd(), "lib/db/schema.ts"), "utf8");
+    expect(lock).toMatch(/n > 0 \? n : 5_000/);
+    expect(lock).toMatch(/n > 0 \? n : 5;/);
+    expect(schema).toContain("agent_runs_one_running_uq");
+    const text = copyOf(SAFETY).join(" ");
+    for (const fact of ["5 seconds", "GAME_LOCK_WAIT_MS", "GAME_EDIT_SLOTS", "agent_runs_one_running_uq"]) expect(text).toContain(fact);
+  });
+
+  it("keeps docker.sock in the manager alone and sandboxes read-only with no capabilities", () => {
+    const mounts = compose.split("\n").filter((line) => line.includes("/var/run/docker.sock"));
+    expect(mounts).toHaveLength(1);
+    const driver = readFileSync(join(process.cwd(), "sandbox/manager/src/driver.ts"), "utf8");
+    expect(driver).toMatch(/ReadonlyRootfs: true/);
+    expect(driver).toMatch(/CapDrop: \["ALL"\]/);
+    expect(driver).toMatch(/User: "node"/);
+    expect(driver).toMatch(/Internal: true/);
+  });
+
+  it("counts the tables in the schema and the 30-day purge the way the code does", () => {
+    const schema = readFileSync(join(process.cwd(), "lib/db/schema.ts"), "utf8");
+    const tables = schema.match(/pgTable\(\s*"/g) ?? [];
+    expect(DATA.frames[0].title).toContain(`${tables.length} tables`);
+    const housekeeping = readFileSync(join(process.cwd(), "lib/server/housekeeping.ts"), "utf8");
+    expect(housekeeping).toMatch(/GAME_RETENTION_DAYS = 30/);
+    expect(DATA.steps.find((s) => s.id === "purge")?.text.join(" ")).toMatch(/30 days/);
   });
 });
