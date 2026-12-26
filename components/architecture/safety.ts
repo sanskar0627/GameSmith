@@ -321,6 +321,10 @@ export const SAFETY: Board = {
         "Then every route and server action calls requireUser or requireApiUser, and reads the game with owner_id and deleted_at in the same SQL statement. A game that isn't yours gets a 404, the same as one that doesn't exist.",
       ],
       how: ["You sign in with Clerk.", "The app checks your session on the server.", "The game is read only if you own it."],
+      facts: [
+        { label: "Denied game", value: "404, never 403" },
+        { label: "Cross-site write", value: "403 in proxy.ts" },
+      ],
       why: "Checking ownership in the query that reads the row means the code never holds someone else's game, not even for a moment. Answering 404 instead of 403 means nobody can learn which game ids exist.",
       whyNot: {
         q: "Why not check ownership once, in middleware?",
@@ -342,6 +346,10 @@ export const SAFETY: Board = {
         "A preview lives at /p/<game id>-<secret>/. The secret is 18 random bytes, new every time the sandbox starts, compared in constant time. The proxy strips cookies both ways and sets frame-ancestors so only the app can frame it.",
       ],
       how: ["The workspace frames the live preview.", "A shared game loads by its content key."],
+      facts: [
+        { label: "Preview secret", value: "18 random bytes, new per start" },
+        { label: "Cookies through the proxy", value: "none, both ways" },
+      ],
       why: "A game is code a model wrote. On its own origin it can't read your session, call the app's API as you, or read the app's storage.",
       whyNot: {
         q: "Why not serve games from a path on the main site?",
@@ -363,6 +371,11 @@ export const SAFETY: Board = {
         "All Linux capabilities are dropped, no-new-privileges is on, and it runs as the user node, with 768 MB and no swap, 1 CPU and 256 processes. Its private Docker network is internal: no internet and no route to other games. Only the preview proxy joins it.",
       ],
       how: ["The proxy forwards to that one game's sandbox, with no cookies."],
+      facts: [
+        { label: "Runtime", value: "runsc (gVisor)" },
+        { label: "Memory, CPU, processes", value: "768 MB, 1, 256" },
+        { label: "Writable", value: "/workspace, 64 MB /tmp" },
+      ],
       why: "Ordinary containers share the host's kernel, so a kernel bug is a way out. gVisor puts a second kernel in the way, and the other limits mean even a way out lands as a powerless user.",
       whyNot: {
         q: "Why not plain Docker?",
@@ -384,6 +397,11 @@ export const SAFETY: Board = {
         "The app and the worker reach the manager on the private backend network with a bearer token, compared in constant time, and it only offers start, stop, read and write files, snapshot and destroy. Files are capped at 2 MB, snapshots at 100 MB and 10,000 entries.",
       ],
       how: ["The worker asks the manager, with a token.", "Only the manager talks to Docker.", "Docker starts the sandbox on runsc."],
+      facts: [
+        { label: "Mounts of docker.sock", value: "1, the manager" },
+        { label: "Largest file", value: "2 MB" },
+        { label: "Largest snapshot", value: "100 MB, 10,000 entries" },
+      ],
       why: "The worker turns model output into tool calls all day. If it held the socket, one bug in a tool would be root on the host. The manager is small and has no AI in it.",
       whyNot: {
         q: "Why not let the worker start containers itself?",
@@ -405,6 +423,10 @@ export const SAFETY: Board = {
         "A context like gamesmith/provider-key/v1|user|provider is bound in, so a ciphertext copied onto another user's row won't open. The browser only ever sees the last 4 characters.",
       ],
       how: ["The app seals on save and opens only to call your provider."],
+      facts: [
+        { label: "Cipher", value: "AES-256-GCM" },
+        { label: "IV, tag", value: "12 bytes, 16 bytes" },
+      ],
       why: "To rotate, put a new key first in KEY_ENCRYPTION_KEYS. Each old row is opened with its own version and sealed again with the new one the next time it is read.",
       whyNot: {
         q: "Why not envelope encryption with a cloud KMS?",
@@ -426,6 +448,11 @@ export const SAFETY: Board = {
         "Players of published games are limited by IP, but the IP is never stored. It becomes an HMAC with a key that changes every day, cut to 12 bytes.",
       ],
       how: ["Each costly action asks Redis first."],
+      facts: [
+        { label: "Run starts", value: "30 per 10 minutes" },
+        { label: "Play requests per IP", value: "600 a minute" },
+        { label: "IP hash", value: "12 bytes, new key daily" },
+      ],
       why: "Limits stop a runaway script or a stolen session from burning credits or filling disks. The daily hash lets the limiter work without keeping a list of who played what.",
       whyNot: {
         q: "Why not a simple counter per minute?",
@@ -447,6 +474,11 @@ export const SAFETY: Board = {
         "Saves, restores and publishes take the same lock. Editor saves take a shared one, at most 5 at once per server (GAME_EDIT_SLOTS), and wait while a run's heartbeat is fresh.",
       ],
       how: ["Starting a run asks for the game's lock.", "The run row is inserted under it."],
+      facts: [
+        { label: "GAME_LOCK_WAIT_MS", value: "5,000" },
+        { label: "GAME_EDIT_SLOTS", value: "5" },
+        { label: "Run counts as stale after", value: "3 minutes" },
+      ],
       why: "Two runs writing one game's files would corrupt it and charge you twice. The lock puts requests in line; the unique index holds even if some code path forgets the lock.",
       whyNot: {
         q: "Why not a lock in Redis?",
@@ -468,6 +500,10 @@ export const SAFETY: Board = {
         "A cancel message can be lost, so there is a fence: the worker's heartbeat, every 30 seconds, only updates the run if its game is not deleted. When it updates nothing, the worker stops. A version save checks the same thing in its own transaction.",
       ],
       how: ["The app marks the game deleted and cancels.", "The worker's heartbeat finds it gone and stops."],
+      facts: [
+        { label: "Heartbeat", value: "every 30 s" },
+        { label: "Kept for undo", value: "30 days" },
+      ],
       why: "With the fence, a run on a deleted game stops within one heartbeat even if Redis drops the cancel. The TLA+ model found that gap before the fence existed.",
       whyNot: {
         q: "Why not delete the rows right away?",
@@ -489,6 +525,10 @@ export const SAFETY: Board = {
         "Each spec has a switch for the code as it is now and as it was before a fix. The run script checks that the old bugs are still found, so a model can't quietly stop seeing them.",
       ],
       how: ["CI runs every model when the code it models changes."],
+      facts: [
+        { label: "TLA+ specs", value: "4" },
+        { label: "Alloy checks", value: "10" },
+      ],
       why: "Tests check the cases someone thought of. A model checker tries every order of steps for a few runs and games, which is where races hide.",
       whyNot: {
         q: "Why not just write more tests?",

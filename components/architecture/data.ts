@@ -269,6 +269,11 @@ export const DATA: Board = {
   summary: "Postgres holds the truth, Redis holds what moves, and the files sit in Docker volumes on disk. This map adds them one at a time, then shows how versions, backups and the 30-day purge work.",
   note: { x: 20, y: 840, w: 280, h: 260 },
   ideas: ["Postgres is|the truth.", "Redis only holds|what moves.", "Files are|tarballs on disk."],
+  numbers: {
+    at: { x: 360, y: 850, w: 280, h: 250 },
+    title: "Numbers",
+    lines: ["36 tables", "4 BullMQ queues", "100 MB a snapshot", "WAL every 60 s", "purge after 30 days"],
+  },
   nodes,
   frames,
   edges,
@@ -282,6 +287,10 @@ export const DATA: Board = {
         "Everything that matters lives in Postgres 18, in 36 tables. The first group is you: users (copied in by Clerk's signed webhook), wallets and spark_ledger for credits, purchases and subscriptions from Polar, provider_keys and custom_models, and webhook_events so each webhook is handled once.",
       ],
       how: ["The app reads and writes your rows."],
+      facts: [
+        { label: "Tables in Postgres", value: "36" },
+        { label: "In this group", value: "8" },
+      ],
       why: "Credits are a ledger, not a number in a column. Every change is a row with a unique idempotency key, so a retried webhook can't pay twice and the balance can always be explained.",
       whyNot: {
         q: "Why not keep users only in Clerk?",
@@ -302,6 +311,10 @@ export const DATA: Board = {
         "games holds the title, visibility, current version and published build. game_versions holds each version's number, label and snapshot_key. messages is the chat, stored as JSON parts. game_memory keeps Smith's plan, file map, notes and summary. sandboxes says whether the game's sandbox is running.",
       ],
       how: ["The app reads your games, always filtered by owner."],
+      facts: [
+        { label: "In this group", value: "5" },
+        { label: "Child rows on purge", value: "ON DELETE CASCADE" },
+      ],
       why: "Every child row points at its game with ON DELETE CASCADE, so purging a game is one delete and nothing is left dangling.",
       whyNot: {
         q: "Why not put chat in a separate log store?",
@@ -323,6 +336,11 @@ export const DATA: Board = {
         "Redis holds only what moves: four BullMQ queues, one event stream per run (capped near 20,000 entries and kept an hour after the run ends), cancel flags and rate-limit counts.",
       ],
       how: ["The app queues the run id.", "The worker takes it.", "The worker writes the run's row."],
+      facts: [
+        { label: "BullMQ queues", value: "4" },
+        { label: "Event stream cap", value: "about 20,000 entries" },
+        { label: "Kept after a run ends", value: "1 hour" },
+      ],
       why: "If Redis were wiped, nothing finished would be lost: every run's result and its chat are in Postgres, and the page reloads them from there.",
       whyNot: {
         q: "Why not stream events through Postgres LISTEN and NOTIFY?",
@@ -344,6 +362,10 @@ export const DATA: Board = {
         "After 15 idle minutes the sandbox stops and saves latest.tar.gz. If the volume is ever missing, the next start restores from it.",
       ],
       how: ["The worker writes files through the manager."],
+      facts: [
+        { label: "Largest file", value: "2 MB" },
+        { label: "Sleeps after", value: "15 idle minutes" },
+      ],
       why: "Vite watches that folder, so the preview updates the moment Smith saves a file.",
       whyNot: {
         q: "Why not keep the files in Postgres and copy them in?",
@@ -365,6 +387,10 @@ export const DATA: Board = {
         "Restoring first saves any unsaved edits as their own version, starts the sandbox from the old tarball, then records Restored vN as a new version.",
       ],
       how: ["The workspace is packed into a tarball.", "The version row points at it."],
+      facts: [
+        { label: "Largest snapshot", value: "100 MB" },
+        { label: "Files per snapshot", value: "10,000 at most" },
+      ],
       why: "History only ever grows. A restore is a new version, so a restore can always be undone too.",
       whyNot: {
         q: "Why not use git inside the sandbox?",
@@ -386,6 +412,10 @@ export const DATA: Board = {
         "The bytes go to the builds volume: published games under the game id, assets under assets/, app store files under ship/.",
       ],
       how: ["Rows point at files on the builds volume."],
+      facts: [
+        { label: "Files per build", value: "2,000 at most" },
+        { label: "Content key", value: "18 random bytes" },
+      ],
       why: "The play host serves published files straight from disk by game and content key, without waking a sandbox.",
       whyNot: {
         q: "Why not object storage from day one?",
@@ -407,6 +437,10 @@ export const DATA: Board = {
         "Seven more tables track turning a game into an Android or iOS app and posting it to game portals. Their logins and signing keys are encrypted like API keys.",
       ],
       how: ["Player data is rolled up per day."],
+      facts: [
+        { label: "Player tables", value: "12" },
+        { label: "Ship and portal tables", value: "7" },
+      ],
       why: "Daily rollups mean a dashboard reads a few rows instead of scanning every event, and no player data leaves the server for a third party.",
       whyNot: {
         q: "Why not send analytics to an outside service?",
@@ -428,6 +462,11 @@ export const DATA: Board = {
         "deploy/backup.sh files tars the snapshots and builds volumes, keeps 14 days on the VM and copies them off through an encrypted remote. restore-drill.sh restores into a throwaway container and compares row counts.",
       ],
       how: ["Snapshots are packed nightly.", "So are published builds and assets.", "Both go off the VM, encrypted."],
+      facts: [
+        { label: "WAL archived", value: "at least every 60 s" },
+        { label: "Full backups kept", value: "4" },
+        { label: "File tarballs kept", value: "14 days" },
+      ],
       why: "Archiving WAL every minute means losing about a minute of data at worst, not a day. A backup nobody has restored is a hope, so there is a drill.",
       whyNot: {
         q: "Why not a nightly pg_dump?",
@@ -449,6 +488,10 @@ export const DATA: Board = {
         "Only then is the games row deleted, and ON DELETE CASCADE removes every row that belonged to it.",
       ],
       how: ["The sandbox, volume and snapshots are destroyed."],
+      facts: [
+        { label: "Kept for undo", value: "30 days" },
+        { label: "Housekeeping runs", value: "every 10 minutes" },
+      ],
       why: "Files first, row second. If removing files fails halfway, the row is still there to find what is left, and the next pass tries again.",
       whyNot: {
         q: "Why not delete the files the moment I delete the game?",

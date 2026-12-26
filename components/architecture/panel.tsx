@@ -119,6 +119,19 @@ function StepBody({ board, step }: { board: Board; step: number }) {
           ))}
         </ol>
       )}
+      {s.facts && s.facts.length > 0 && (
+        <div className="arch-facts">
+          <h3 className="arch-small-head">In numbers</h3>
+          <dl>
+            {s.facts.map((f) => (
+              <div key={f.label}>
+                <dt>{f.label}</dt>
+                <dd>{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
       <div className="arch-why">
         <h3>Why I did it this way</h3>
         <p>{s.why}</p>

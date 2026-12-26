@@ -10,6 +10,8 @@
   --hot-soft: #fbe1d3;
   --note: #fff3bf;
   --note-ink: #7a6400;
+  --note-two: #d8f1ff;
+  --note-two-ink: #0b5a86;
   --excali: var(--font-excali), "Comic Sans MS", cursive;
   --t-blue-hatch: #74c0fc;
   --t-blue-tint: #eef7ff;
@@ -48,6 +50,8 @@
   --hot-soft: #3a2015;
   --note: #3b3317;
   --note-ink: #f1d66b;
+  --note-two: #14303f;
+  --note-two-ink: #8fd3ff;
   --t-blue-hatch: #2f5f86;
   --t-blue-tint: #15202a;
   --t-green-hatch: #2f6b3a;
@@ -301,6 +305,19 @@
   font-size: 21px;
 }
 
+.arch-svg .is-numbers .arch-note-fill {
+  fill: var(--note-two);
+  filter: drop-shadow(0 5px 6px rgb(0 40 60 / 0.16));
+}
+
+.arch-svg .is-numbers .arch-note-line {
+  stroke: var(--note-two-ink);
+}
+
+.arch-svg .is-numbers .arch-note-title {
+  fill: var(--note-two-ink);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .arch-node.is-new .arch-stroke {
     stroke-dasharray: 1;
@@ -390,23 +407,34 @@
 
 .arch-tabs {
   left: 162px;
-  right: 256px;
-  width: fit-content;
-  max-width: calc(100% - 418px);
-  margin-inline: auto;
+  max-width: calc(100% - 162px - 160px);
   overflow-x: auto;
   scrollbar-width: none;
+  overscroll-behavior-x: contain;
   font-family: var(--excali);
-  font-size: 18px;
+  font-size: 17px;
 }
 
 .arch-tabs::-webkit-scrollbar {
   display: none;
 }
 
+.arch-tabs::after {
+  content: "";
+  flex: none;
+  width: 22px;
+}
+
+@media (min-width: 640px) {
+  .arch-tabs::after {
+    display: none;
+  }
+}
+
 .arch-tabs button {
+  flex: none;
   min-height: 38px;
-  padding: 2px 16px;
+  padding: 2px 12px;
   border-radius: 9px;
   white-space: nowrap;
 }
@@ -457,6 +485,12 @@
 
 .arch-actions button[aria-pressed="true"] {
   background: var(--panel-muted);
+}
+
+.arch-actions .arch-full {
+  min-width: 40px;
+  padding: 0 10px;
+  justify-content: center;
 }
 
 .arch-panel {
@@ -590,6 +624,39 @@
 
 .arch-small-head + .arch-text {
   margin-top: 4px;
+}
+
+.arch-facts dl {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.arch-facts dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 12px;
+  padding: 7px 12px;
+}
+
+.arch-facts dl > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.arch-facts dl > div:nth-child(odd) {
+  background: var(--panel-muted);
+}
+
+.arch-facts dt {
+  color: var(--quiet);
+}
+
+.arch-facts dd {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .arch-how {
@@ -872,32 +939,16 @@
   }
 }
 
-@media (max-width: 1279px) {
-  .arch-tabs {
-    right: 180px;
-    max-width: calc(100% - 342px);
-  }
-  .arch-full span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
 @media (max-width: 639px) {
   .arch-zoom {
     display: none;
   }
   .arch-tabs {
     left: 10px;
-    right: 126px;
-    max-width: calc(100% - 136px);
     top: 10px;
-    margin-inline: 0;
+    max-width: calc(100% - 20px - 112px);
     font-size: 16px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   }
   .arch-tabs button {
     padding: 2px 10px;

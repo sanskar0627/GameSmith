@@ -37,6 +37,7 @@ export function Architecture({ boards, sketches }: Props) {
   const [auto, setAuto] = useState(false);
   const [full, setFull] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const tabs = useRef<HTMLDivElement>(null);
 
   const visible = useMemo(() => visibleAt(board, step), [board, step]);
   const added = useMemo(() => addedAt(board, step), [board, step]);
@@ -95,7 +96,13 @@ export function Architecture({ boards, sketches }: Props) {
   }, [openId, step, board]);
 
   useEffect(() => {
-    root.current?.querySelector<HTMLElement>('.arch-tabs [aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const strip = tabs.current;
+    const tab = strip?.querySelector<HTMLElement>(`[data-board="${board.id}"]`);
+    if (!strip || !tab) return;
+    const left = tab.offsetLeft - 8;
+    const right = tab.offsetLeft + tab.offsetWidth + 32 - strip.clientWidth;
+    if (strip.scrollLeft > left) strip.scrollLeft = left;
+    else if (strip.scrollLeft < right) strip.scrollLeft = right;
   }, [board.id]);
 
   useEffect(() => {
@@ -120,12 +127,13 @@ export function Architecture({ boards, sketches }: Props) {
     <div ref={root} className={`arch ${full ? "is-full" : ""}`}>
       <h1 className="sr-only">{boards[0].title}</h1>
       <div className="arch-stage">
-        <div className="arch-tabs" role="tablist" aria-label="Maps">
+        <div ref={tabs} className="arch-tabs" role="tablist" aria-label="Maps">
           {boards.map((b) => (
             <button
               key={b.id}
               type="button"
               role="tab"
+              data-board={b.id}
               aria-selected={b.id === board.id}
               onClick={() => {
                 if (b.id !== board.id) go(0, b.id);
@@ -156,11 +164,11 @@ export function Architecture({ boards, sketches }: Props) {
           <button type="button" aria-pressed={whole} onClick={() => go(whole ? 0 : -1)}>
             Whole map
           </button>
-          <button type="button" className="arch-full" onClick={toggleFull} aria-pressed={full}>
+          <button type="button" className="arch-full" onClick={toggleFull} aria-pressed={full} title={full ? "Exit full screen" : "Full screen"}>
             <svg viewBox="0 0 20 20" aria-hidden="true" className="arch-icon">
               <path d={full ? "M8 3 V8 H3 M12 3 V8 H17 M8 17 V12 H3 M12 17 V12 H17" : "M3 8 V3 H8 M12 3 H17 V8 M3 12 V17 H8 M17 12 V17 H12"} />
             </svg>
-            <span>{full ? "Exit full screen" : "Full screen"}</span>
+            <span className="sr-only">{full ? "Exit full screen" : "Full screen"}</span>
           </button>
         </div>
         <div ref={box} className="arch-canvas" {...handlers}>

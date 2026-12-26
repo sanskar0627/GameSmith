@@ -1,4 +1,4 @@
-import { addedAt, BAR_LABEL_REACH, bounds, fitScale, visibleAt, type Board, type BoardNode, type Rect } from "./board";
+import { addedAt, BAR_LABEL_REACH, boardBounds, bounds, fitScale, visibleAt, type Board, type BoardNode, type Rect } from "./board";
 
 export type Place = { board: string; step: number };
 
@@ -6,7 +6,7 @@ export const START: Place = { board: "system", step: 0 };
 export const PHONE_WIDTH = 640;
 export const COMPACT_WIDTH = 900;
 export const COMPACT_HEIGHT = 560;
-const READABLE_SCALE = 0.62;
+const READABLE_SCALE = 0.64;
 
 export function parseHash(hash: string, boards: Board[]): Place {
   const match = /^#?([a-z]+)-(map|\d+)$/.exec(hash.trim());
@@ -77,7 +77,7 @@ export function isCompact(width: number, height: number): boolean {
 }
 
 export function cameraTarget(board: Board, step: number, width = 0, height = 0): Rect {
-  if (step < 0) return bounds([...board.nodes, ...board.frames, board.note]);
+  if (step < 0) return boardBounds(board);
   if (!isCompact(width, height)) return bounds(rectsOf(board, visibleAt(board, step)));
   const s = board.steps[step];
   const near = focusIds(board, step);

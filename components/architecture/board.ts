@@ -43,6 +43,10 @@ export type Edge = {
 
 export type Answer = { q: string; a: string };
 
+export type Fact = { label: string; value: string };
+
+export type Sticky = { at: Rect; title: string; lines: string[] };
+
 export type Step = {
   id: string;
   title: string;
@@ -50,6 +54,7 @@ export type Step = {
   path: string[];
   text: string[];
   how?: string[];
+  facts?: Fact[];
   why: string;
   whyNot: Answer;
   fair: Answer;
@@ -64,6 +69,7 @@ export type Board = {
   summary: string;
   ideas: string[];
   note: Rect;
+  numbers?: Sticky;
   nodes: BoardNode[];
   frames: Frame[];
   edges: Edge[];
@@ -82,6 +88,10 @@ export const BADGE_RADIUS = 15;
 export const MIN_SCREEN_TEXT = 12;
 export const BAR_LABEL_AT = 130;
 export const BAR_LABEL_REACH = 260;
+export const NOTE_TITLE_SIZE = 22;
+export const NOTE_TEXT_SIZE = 21;
+export const NUMBERS_TOP = 84;
+export const NUMBERS_LINE = 30;
 
 export function anchor(rect: Rect, side: Side, at = 0.5): Point {
   if (side === "top") return [rect.x + rect.w * at, rect.y];
@@ -169,8 +179,12 @@ export function bounds(rects: Rect[]): Rect {
   return { x, y, w: Math.max(...rects.map((r) => r.x + r.w)) - x, h: Math.max(...rects.map((r) => r.y + r.h)) - y };
 }
 
+export function notesOf(board: Board): Rect[] {
+  return board.numbers ? [board.note, board.numbers.at] : [board.note];
+}
+
 export function boardBounds(board: Board): Rect {
-  return bounds([...board.nodes, ...board.frames, board.note]);
+  return bounds([...board.nodes, ...board.frames, ...notesOf(board)]);
 }
 
 export function titleWidth(node: BoardNode): number {
@@ -208,10 +222,20 @@ export function layoutProblems(board: Board): string[] {
     }
   }
 
-  for (const n of board.nodes) if (overlaps(n, board.note, 16)) problems.push(`the note sits on ${n.id}`);
-  for (const f of board.frames) if (overlaps(f, board.note, 8)) problems.push(`the note sits on ${f.id}`);
+  const stickies = [{ id: "note", rect: board.note }, ...(board.numbers ? [{ id: "numbers", rect: board.numbers.at }] : [])];
+  for (const s of stickies) {
+    for (const n of board.nodes) if (overlaps(n, s.rect, 16)) problems.push(`the ${s.id} note sits on ${n.id}`);
+    for (const f of board.frames) if (overlaps(f, s.rect, 8)) problems.push(`the ${s.id} note sits on ${f.id}`);
+  }
+  if (board.numbers) {
+    const { at, title, lines } = board.numbers;
+    if (overlaps(board.note, at, 16)) problems.push("the two notes touch");
+    if (textWidth(title, NOTE_TITLE_SIZE) > at.w - 40) problems.push("the numbers title is wider than its note");
+    for (const line of lines) if (textWidth(line, NOTE_TEXT_SIZE) > at.w - 40) problems.push(`the numbers line "${line}" is too wide`);
+    if (NUMBERS_TOP + lines.length * NUMBERS_LINE > at.h - 14) problems.push("the numbers note is too short for its lines");
+  }
 
-  const labels: { id: string; rect: Rect }[] = [{ id: "note", rect: board.note }];
+  const labels: { id: string; rect: Rect }[] = [...stickies];
   for (const edge of board.edges) {
     if (!nodes.has(edge.from) || !nodes.has(edge.to)) {
       problems.push(`${edge.id} joins a missing node`);
@@ -235,11 +259,11 @@ export function layoutProblems(board: Board): string[] {
     labels.push({ id: `${edge.id} badge`, rect: { x: bx - BADGE_RADIUS, y: by - BADGE_RADIUS, w: BADGE_RADIUS * 2, h: BADGE_RADIUS * 2 } });
   }
 
-  if (textWidth("Three ideas behind it", 22) > board.note.w - 40) problems.push("the note title is wider than the note");
-  for (const idea of board.ideas) for (const line of idea.split("|")) if (textWidth(line, 21) > board.note.w - 40) problems.push(`the note line "${line}" is too wide`);
+  if (textWidth("Three ideas behind it", NOTE_TITLE_SIZE) > board.note.w - 40) problems.push("the note title is wider than the note");
+  for (const idea of board.ideas) for (const line of idea.split("|")) if (textWidth(line, NOTE_TEXT_SIZE) > board.note.w - 40) problems.push(`the note line "${line}" is too wide`);
 
   for (const [i, a] of labels.entries()) {
-    for (const f of board.frames) if (a.id !== "note" && !a.id.endsWith("badge") && overlaps(a.rect, f) && !contains(f, a.rect)) problems.push(`${a.id} sits on the line of ${f.id}`);
+    for (const f of board.frames) if (a.id !== "note" && a.id !== "numbers" && !a.id.endsWith("badge") && overlaps(a.rect, f) && !contains(f, a.rect)) problems.push(`${a.id} sits on the line of ${f.id}`);
     for (const n of board.nodes) if (overlaps(a.rect, n, 2)) problems.push(`${a.id} covers ${n.id}`);
     for (const f of board.frames) if (overlaps(a.rect, frameLabelRect(f), 2)) problems.push(`${a.id} covers the title of ${f.id}`);
     for (const b of labels.slice(i + 1)) {
