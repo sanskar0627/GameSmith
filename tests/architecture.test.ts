@@ -1,347 +1,170 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { DRAWN_BOARDS, STORIES } from "@/components/architecture/boards";
-import { buildDataBoard, tableDepths, TABLE_NOTES, visibleColumns, type TableInfo } from "@/components/architecture/boards/data";
 import {
-  aimCamera,
-  anchorPoint,
-  clampCamera,
-  joinAreas,
-  pointAlong,
-  polylineLength,
-  roundedPath,
-  routeBoard,
-  routePoints,
-  simplify,
-  overlapArea,
-  placeTag,
-  tagObstacles,
-} from "@/components/architecture/geometry";
-import {
-  findActive,
-  focusArea,
-  fromHash,
-  hopProgress,
-  isLastStep,
-  move,
-  numberHops,
-  readingTime,
-  restingProgress,
-  timeHops,
-  toHash,
-  tripArea,
-  tripGroup,
-} from "@/components/architecture/playback";
-import { readSchema } from "@/components/architecture/schema";
-import type { Board, Story } from "@/components/architecture/types";
+  addedAt,
+  anchor,
+  boardBounds,
+  cubicOf,
+  layoutProblems,
+  LABEL_SIZE,
+  MIN_SCREEN_TEXT,
+  overlaps,
+  pointOn,
+  SUB_SIZE,
+  visibleAt,
+  type Board,
+} from "@/components/architecture/board";
+import { BRAINS } from "@/components/architecture/brains";
+import { cameraTarget, focusIds, frameView, parseHash, PHONE_WIDTH, readingTime, START, toHash } from "@/components/architecture/story";
+import { SYSTEM } from "@/components/architecture/system";
+
+const boards: Board[] = [SYSTEM, BRAINS];
+
+function copyOf(board: Board): string[] {
+  return [
+    board.summary,
+    ...board.ideas,
+    ...board.nodes.flatMap((n) => [n.title, n.sub ?? "", n.detail.what, n.detail.why]),
+    ...board.edges.map((e) => e.label ?? ""),
+    ...board.frames.map((f) => f.title),
+    ...board.steps.flatMap((s) => [s.title, ...s.text, ...(s.how ?? []), s.why, s.whyNot.q, s.whyNot.a, s.fair.q, s.fair.a]),
+  ];
+}
 
 describe("architecture geometry", () => {
-  const box = { x: 100, y: 100, w: 200, h: 100 };
-
-  it("puts anchors just outside the box side", () => {
-    expect(anchorPoint(box, ["a", "right"])).toEqual({ x: 306, y: 150 });
-    expect(anchorPoint(box, ["a", "top", 0.25])).toEqual({ x: 150, y: 94 });
-    expect(anchorPoint(box, ["a", "left", 1])).toEqual({ x: 94, y: 200 });
+  it("anchors edges on the named side of a box", () => {
+    const box = { x: 10, y: 20, w: 100, h: 50 };
+    expect(anchor(box, "top")).toEqual([60, 20]);
+    expect(anchor(box, "right", 0.2)).toEqual([110, 30]);
+    expect(anchor(box, "bottom")).toEqual([60, 70]);
+    expect(anchor(box, "left")).toEqual([10, 45]);
   });
 
-  it("routes with right angles only", () => {
-    const cases = [
-      routePoints({ x: 0, y: 0 }, "right", { x: 200, y: 80 }, "left"),
-      routePoints({ x: 0, y: 0 }, "bottom", { x: 120, y: 200 }, "top"),
-      routePoints({ x: 0, y: 0 }, "right", { x: 200, y: 200 }, "top"),
-      routePoints({ x: 0, y: 0 }, "top", { x: 300, y: -10 }, "top", 20, [{ x: 0, y: -60 }, { x: 300, y: -60 }]),
-    ];
-    for (const points of cases) {
-      for (let i = 1; i < points.length; i++) {
-        const a = points[i - 1];
-        const b = points[i];
-        expect(a.x === b.x || a.y === b.y, `segment ${JSON.stringify([a, b])}`).toBe(true);
-      }
+  it("curves start and end on their boxes", () => {
+    const nodes = new Map(SYSTEM.nodes.map((n) => [n.id, n]));
+    for (const edge of SYSTEM.edges) {
+      const curve = cubicOf(edge, nodes);
+      expect(pointOn(curve, 0)).toEqual(curve[0]);
+      expect(pointOn(curve, 1)).toEqual(curve[3]);
     }
-    expect(cases[0][0]).toEqual({ x: 0, y: 0 });
-    expect(cases[0].at(-1)).toEqual({ x: 200, y: 80 });
   });
 
-  it("drops duplicate and collinear points", () => {
-    expect(
-      simplify([
-        { x: 0, y: 0 },
-        { x: 0, y: 0 },
-        { x: 10, y: 0 },
-        { x: 20, y: 0 },
-        { x: 20, y: 10 },
-      ]),
-    ).toEqual([
-      { x: 0, y: 0 },
-      { x: 20, y: 0 },
-      { x: 20, y: 10 },
-    ]);
-  });
-
-  it("walks along a polyline and clamps at the ends", () => {
-    const points = [
-      { x: 0, y: 0 },
-      { x: 100, y: 0 },
-      { x: 100, y: 50 },
-    ];
-    expect(polylineLength(points)).toBe(150);
-    expect(pointAlong(points, 50)).toEqual({ x: 50, y: 0 });
-    expect(pointAlong(points, 125)).toEqual({ x: 100, y: 25 });
-    expect(pointAlong(points, -5)).toEqual({ x: 0, y: 0 });
-    expect(pointAlong(points, 999)).toEqual({ x: 100, y: 50 });
-  });
-
-  it("rounds corners without overshooting short segments", () => {
-    const d = roundedPath([
-      { x: 0, y: 0 },
-      { x: 8, y: 0 },
-      { x: 8, y: 100 },
-    ]);
-    expect(d).toBe("M0 0L4 0Q8 0 8 4L8 100");
-  });
-
-  it("frames an area in the middle of the view", () => {
-    const camera = aimCamera({ x: 0, y: 0, w: 200, h: 100 }, { width: 440, height: 240 }, 5, 20);
-    expect(camera.scale).toBe(2);
-    expect(camera).toMatchObject({ x: 20, y: 20 });
-    expect(aimCamera({ x: 0, y: 0, w: 10, h: 10 }, { width: 400, height: 400 }, 1).scale).toBe(1);
-    expect(joinAreas([])).toBeNull();
-    const big = { width: 2000, height: 1000 };
-    expect(clampCamera({ x: 300, y: -5000, scale: 1 }, big, { width: 800, height: 600 }, 10)).toEqual({ x: 10, y: -410, scale: 1 });
-    expect(clampCamera({ x: 0, y: 0, scale: 0.2 }, big, { width: 800, height: 600 }, 10)).toEqual({ x: 200, y: 200, scale: 0.2 });
-    expect(joinAreas([box, { x: 0, y: 300, w: 10, h: 10 }])).toEqual({ x: 0, y: 100, w: 300, h: 210 });
+  it("finds overlaps, and the checker catches a box dropped on another", () => {
+    expect(overlaps({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 5, w: 10, h: 10 })).toBe(true);
+    expect(overlaps({ x: 0, y: 0, w: 10, h: 10 }, { x: 30, y: 0, w: 10, h: 10 })).toBe(false);
+    const moved: Board = { ...SYSTEM, nodes: SYSTEM.nodes.map((n) => (n.id === "redis" ? { ...n, x: 450, y: 210 } : n)) };
+    expect(layoutProblems(moved).some((p) => p.includes("redis sits on") || p.includes("sits on redis"))).toBe(true);
   });
 });
 
-const stories: Story[] = [
-  { id: "one", title: "One", board: "a", steps: [{ title: "1a", text: "" }, { title: "1b", text: "" }] },
-  { id: "two", title: "Two", board: "b", steps: [{ title: "2a", text: "" }] },
-];
-
-describe("architecture playback", () => {
-  it("steps through stories and stops at both ends", () => {
-    expect(move(stories, { story: 0, step: 0 }, 1)).toEqual({ story: 0, step: 1 });
-    expect(move(stories, { story: 0, step: 1 }, 1)).toEqual({ story: 1, step: 0 });
-    expect(move(stories, { story: 1, step: 0 }, -1)).toEqual({ story: 0, step: 1 });
-    expect(move(stories, { story: 0, step: 0 }, -1)).toEqual({ story: 0, step: 0 });
-    expect(move(stories, { story: 1, step: 0 }, 1)).toEqual({ story: 1, step: 0 });
-    expect(isLastStep(stories, { story: 1, step: 0 })).toBe(true);
-    expect(isLastStep(stories, { story: 0, step: 1 })).toBe(false);
+describe.each(boards.map((b) => [b.id, b] as const))("the %s board", (_, board) => {
+  it("is drawn clean: no box on a box, no line through a box, no label on a box or a label", () => {
+    expect(layoutProblems(board)).toEqual([]);
   });
 
-  it("round-trips deep links and ignores bad ones", () => {
-    expect(toHash(stories, { story: 0, step: 1 })).toBe("#one-2");
-    expect(fromHash(stories, "#one-2")).toEqual({ story: 0, step: 1 });
-    expect(fromHash(stories, "#two")).toEqual({ story: 1, step: 0 });
-    expect(fromHash(stories, "#one-9")).toEqual({ story: 0, step: 0 });
-    expect(fromHash(stories, "#nope-1")).toBeNull();
-    expect(fromHash(stories, "")).toBeNull();
-    for (const [index, story] of STORIES.entries()) {
-      expect(fromHash(STORIES, toHash(STORIES, { story: index, step: story.steps.length - 1 }))).toEqual({
-        story: index,
-        step: story.steps.length - 1,
-      });
-    }
+  it("keeps board text at 12px or more when the whole map fits a 1440x900 screen", () => {
+    const { k } = frameView(boardBounds(board), 1440 - 420, 900 - 57);
+    expect(Math.min(SUB_SIZE, LABEL_SIZE) * k).toBeGreaterThanOrEqual(MIN_SCREEN_TEXT);
   });
 
-  it("times hops: together hops leave at once, speed scales everything", () => {
-    const hops = [{ edge: "a" }, { edge: "b", together: true }, { edge: "c" }];
-    const length = (edge: string) => ({ a: 360, b: 3600, c: 36 })[edge] ?? 0;
-    const { timed, total } = timeHops(hops, length);
-    expect(timed[0]).toMatchObject({ start: 0, end: 1000 });
-    expect(timed[1]).toMatchObject({ start: 0, end: 1600 });
-    expect(timed[2]).toMatchObject({ start: 1600, end: 2300 });
-    expect(total).toBe(2300 + 1100);
-    const fast = timeHops(hops, length, 2);
-    expect(fast.timed[2].end).toBe(1150);
-    expect(fast.total).toBe(1150 + 550);
+  it("builds up piece by piece: every part is added exactly once, by one step", () => {
+    const added = board.steps.flatMap((s) => s.adds);
+    expect(new Set(added).size).toBe(added.length);
+    expect(new Set(added)).toEqual(new Set([...board.nodes.map((n) => n.id), ...board.frames.map((f) => f.id)]));
+    const last = visibleAt(board, board.steps.length - 1);
+    expect(last).toEqual(visibleAt(board, -1));
   });
 
-  it("moves packets in whole steps and hides them off their hop", () => {
-    const hop = { edge: "a", start: 100, end: 1100 };
-    expect(hopProgress(hop, 50)).toBeNull();
-    expect(hopProgress(hop, 1200)).toBeNull();
-    expect(hopProgress(hop, 100)).toBe(0);
-    expect(hopProgress(hop, 1100)).toBe(1);
-    expect(hopProgress(hop, 600, 4)).toBe(0.5);
-    expect(hopProgress(hop, 640, 4)).toBe(0.5);
-  });
-
-  it("numbers trips and spreads resting packets that share an edge", () => {
-    expect(numberHops([{ edge: "a" }, { edge: "b", together: true }, { edge: "c" }])).toEqual([1, 1, 2]);
-    expect(restingProgress([{ edge: "a" }, { edge: "b" }, { edge: "b", back: true }])).toEqual([0.5, 1 / 3, 2 / 3]);
-    expect(tripGroup([{ edge: "a" }, { edge: "b", together: true }, { edge: "c" }], 1)).toEqual([0, 1]);
-    expect(tripGroup([{ edge: "a" }], 3)).toEqual([]);
-  });
-
-  it("gives longer steps more reading time, shorter at higher speed", () => {
-    const short = readingTime({ title: "Hi", text: "Short." });
-    const long = readingTime({ title: "Hi", text: "A much longer narration with many more letters in it." });
-    expect(long).toBeGreaterThan(short);
-    expect(readingTime({ title: "Hi", text: "Short." }, 2)).toBe(Math.round(short / 2));
-  });
-
-  it("lights hop ends, and everything when nothing is named", () => {
-    const edges = [{ id: "e", from: ["x", "right"], to: ["y", "left"] }] as Parameters<typeof findActive>[0];
-    const lit = findActive(edges, { hops: [{ edge: "e" }], active: ["z"] });
-    expect([...lit.nodes].sort()).toEqual(["x", "y", "z"]);
-    expect(lit.isLit("w")).toBe(false);
-    expect(findActive(edges, {}).isLit("w")).toBe(true);
-  });
-});
-
-const dataBoard = buildDataBoard(readSchema(), TABLE_NOTES);
-const boards: Board[] = [...DRAWN_BOARDS, dataBoard];
-
-describe("architecture boards", () => {
-  it("have unique ids and resolvable edges", () => {
-    expect(new Set(boards.map((b) => b.id)).size).toBe(boards.length);
-    for (const board of boards) {
-      const ids = [...board.nodes.map((n) => n.id), ...(board.zones ?? []).map((z) => z.id)];
-      expect(new Set(ids).size, `${board.id} ids`).toBe(ids.length);
-      expect(new Set(board.edges.map((e) => e.id)).size, `${board.id} edge ids`).toBe(board.edges.length);
-      expect(() => routeBoard(board)).not.toThrow();
-    }
-  });
-
-  it("keep every box inside the board", () => {
-    for (const board of boards) {
-      for (const box of [...board.nodes, ...(board.zones ?? [])]) {
-        expect(box.x >= 0 && box.y >= 0 && box.x + box.w <= board.width && box.y + box.h <= board.height, `${board.id}/${box.id}`).toBe(true);
+  it("only lights edges that are on screen at that step, and numbers them in order", () => {
+    board.steps.forEach((step, i) => {
+      const shown = visibleAt(board, i);
+      for (const id of step.path) {
+        expect(board.edges.some((e) => e.id === id), `${step.id} names ${id}`).toBe(true);
+        expect(shown.has(id), `${step.id} lights ${id} before both ends exist`).toBe(true);
       }
-    }
+      if (step.how) expect(step.how.length, `${step.id} explains every numbered edge`).toBeLessThanOrEqual(Math.max(step.path.length, 1));
+      expect(addedAt(board, i).size).toBeGreaterThan(0);
+    });
   });
 
-  it("stories only use edges and nodes that exist on their board", () => {
-    expect(new Set(STORIES.map((s) => s.id)).size).toBe(STORIES.length);
-    for (const story of STORIES) {
-      expect(story.id, "ids must work in #id-step links").toMatch(/^[a-z][a-z0-9-]*[a-z]$/);
-      const board = boards.find((b) => b.id === story.board);
-      expect(board, story.id).toBeDefined();
-      const edges = new Set(board!.edges.map((e) => e.id));
-      const ids = new Set([...board!.nodes.map((n) => n.id), ...(board!.zones ?? []).map((z) => z.id)]);
-      for (const step of story.steps) {
-        for (const hop of step.hops ?? []) expect(edges.has(hop.edge), `${story.id}: "${step.title}" uses ${hop.edge}`).toBe(true);
-        for (const id of [...(step.active ?? []), ...(Array.isArray(step.focus) ? step.focus : [])]) {
-          expect(ids.has(id), `${story.id}: "${step.title}" names ${id}`).toBe(true);
-        }
-        expect(step.text.length, `${story.id}: "${step.title}"`).toBeGreaterThan(0);
-        expect(`${step.title} ${step.text} ${step.why ?? ""}`, "no em dashes in UI copy").not.toMatch(/\u2014/);
-      }
-    }
-    for (const board of boards) expect(STORIES.some((s) => s.board === board.id), board.id).toBe(true);
+  it("frames something new from each step on a phone", () => {
+    board.steps.forEach((step, i) => {
+      const area = cameraTarget(board, i, 390, 346);
+      const framed = board.nodes.filter((n) => step.adds.includes(n.id) && n.x >= area.x && n.x + n.w <= area.x + area.w);
+      expect(framed.length, `step ${i + 1}`).toBeGreaterThan(0);
+      expect(focusIds(board, i).size).toBeGreaterThan(0);
+    });
   });
 
-  it("frames focus areas and trips inside sensible bounds", () => {
-    for (const story of STORIES) {
-      const board = boards.find((b) => b.id === story.board)!;
-      const edges = routeBoard(board);
-      for (const step of story.steps) {
-        const area = focusArea(board, edges, step);
-        expect(area.w).toBeGreaterThan(0);
-        for (const [i] of (step.hops ?? []).entries()) expect(tripArea(board, edges, step.hops!, i)).not.toBeNull();
-      }
+  it.each([
+    ["phone", 390, 346],
+    ["tablet", 768, 424],
+    ["desktop", 1020, 843],
+  ])("keeps every step's board text at 12px or more on a %s canvas", (_, width, height) => {
+    board.steps.forEach((step, i) => {
+      const { k } = frameView(cameraTarget(board, i, width, height), width, height);
+      expect(SUB_SIZE * k, `${step.id} at ${width}x${height}`).toBeGreaterThanOrEqual(MIN_SCREEN_TEXT);
+    });
+  });
+
+  it("uses plain copy with no em dashes, and points at files that exist", () => {
+    for (const text of copyOf(board)) expect(text, text).not.toMatch(/\u2014/);
+    const files = [...board.steps.map((s) => s.file), ...board.nodes.flatMap((n) => (n.detail.file ? [n.detail.file] : []))];
+    for (const file of files) expect(existsSync(join(process.cwd(), file)), file).toBe(true);
+  });
+
+  it("answers why and why-not for every step", () => {
+    for (const step of board.steps) {
+      expect(step.why.length).toBeGreaterThan(30);
+      expect(step.whyNot.q).toMatch(/\?$/);
+      expect(step.fair.q).toMatch(/\?$/);
     }
   });
 });
 
-describe("data model board", () => {
-  it("is read from the Drizzle schema", () => {
-    const tables = readSchema();
-    const names = tables.map((t) => t.name);
-    expect(names).toEqual(expect.arrayContaining(["users", "games", "agent_runs", "provider_keys", "spark_ledger"]));
-    const games = tables.find((t) => t.name === "games")!;
-    expect(games.refs).toContainEqual({ column: "owner_id", table: "users", onDelete: "cascade" });
-    expect(games.columns.find((c) => c.name === "id")?.key).toBe("pk");
-    expect(dataBoard.nodes.map((n) => n.id).sort()).toEqual([...names].sort());
-    expect(dataBoard.edges.map((e) => e.id)).toContain("fk-games-owner_id");
+describe("architecture story links", () => {
+  it("round-trips #board-step links and falls back to the start", () => {
+    expect(parseHash(toHash({ board: "brains", step: 3 }), boards)).toEqual({ board: "brains", step: 3 });
+    expect(parseHash("#system-map", boards)).toEqual({ board: "system", step: -1 });
+    expect(parseHash("#nope-2", boards)).toEqual(START);
+    expect(parseHash("#system-99", boards)).toEqual({ board: "system", step: 0 });
+    expect(PHONE_WIDTH).toBeGreaterThan(390);
   });
 
-  it("lays tables out by foreign key depth", () => {
-    const tables: TableInfo[] = [
-      { name: "a", columns: [{ name: "id", type: "uuid", key: "pk" }], refs: [], uniques: [] },
-      { name: "b", columns: [{ name: "a_id", type: "uuid", key: "fk" }], refs: [{ column: "a_id", table: "a" }], uniques: [] },
-      { name: "c", columns: [{ name: "b_id", type: "uuid", key: "fk" }], refs: [{ column: "b_id", table: "b" }, { column: "self", table: "c" }], uniques: [] },
-    ];
-    expect(Object.fromEntries(tableDepths(tables))).toEqual({ a: 0, b: 1, c: 2 });
-    const board = buildDataBoard(tables);
-    const x = (id: string) => board.nodes.find((n) => n.id === id)!.x;
-    expect(x("a")).toBeLessThan(x("b"));
-    expect(x("b")).toBeLessThan(x("c"));
-    expect(board.edges.map((e) => e.id)).toEqual(["fk-b-a_id", "fk-c-b_id"]);
-  });
-
-  it("lets the owning side decide when an optional pointer closes a cycle", () => {
-    const pk = { name: "id", type: "uuid", key: "pk" as const };
-    const tables: TableInfo[] = [
-      { name: "users", columns: [pk], refs: [], uniques: [] },
-      {
-        name: "games",
-        columns: [pk],
-        refs: [
-          { column: "owner_id", table: "users", onDelete: "cascade" },
-          { column: "published_build_id", table: "builds", onDelete: "set null" },
-        ],
-        uniques: [],
-      },
-      { name: "builds", columns: [pk], refs: [{ column: "game_id", table: "games", onDelete: "cascade" }], uniques: [] },
-    ];
-    expect(Object.fromEntries(tableDepths(tables))).toEqual({ users: 0, games: 1, builds: 2 });
-    expect(Object.fromEntries(tableDepths([...tables].reverse()))).toEqual({ users: 0, games: 1, builds: 2 });
-    const board = buildDataBoard(tables);
-    const pointer = board.edges.find((e) => e.id === "fk-games-published_build_id")!;
-    expect(pointer.from[1]).toBe("right");
-    expect(pointer.to[1]).toBe("left");
-  });
-
-  it("shows key columns first and caps the rest", () => {
-    const columns = [
-      ...Array.from({ length: 10 }, (_, i) => ({ name: `c${i}`, type: "text" })),
-      { name: "owner", type: "text", key: "fk" as const },
-      { name: "id", type: "uuid", key: "pk" as const },
-    ];
-    const { shown, hidden } = visibleColumns({ name: "t", columns, refs: [], uniques: [] });
-    expect(shown.slice(0, 2).map((c) => c.name)).toEqual(["id", "owner"]);
-    expect(shown.length + hidden).toBe(12);
-    expect(hidden).toBeGreaterThan(0);
+  it("gives each step time to be read", () => {
+    for (const board of boards) for (let i = 0; i < board.steps.length; i++) expect(readingTime(board, i)).toBeGreaterThanOrEqual(6000);
   });
 });
 
-describe("architecture packet tags", () => {
-  it("moves a resting tag off the box it would cover", () => {
-    const box = { x: 0, y: 0, w: 200, h: 60 };
-    const tag = placeTag("edit_file", { x: 100, y: 80 }, [box]);
-    expect(overlapArea(tag, box)).toBe(0);
-    expect(tag.y).toBe(98);
+describe("architecture matches production", () => {
+  const caddy = readFileSync(join(process.cwd(), "deploy/Caddyfile.gamesmith"), "utf8");
+  const compose = readFileSync(join(process.cwd(), "deploy/vm/compose.yml"), "utf8");
+
+  it("names the two hostnames Caddy really serves", () => {
+    const text = copyOf(SYSTEM).join(" ");
+    for (const host of ["gamesmith.sanskarshukla.com", "play-gamesmith.sanskarshukla.com"]) {
+      expect(caddy).toContain(host);
+      expect(text).toContain(host);
+    }
   });
 
-  it("rests every packet tag on the boards clear of box text", () => {
-    const overlaps: string[] = [];
-    for (const board of DRAWN_BOARDS) {
-      const edges = new Map(routeBoard(board).map((e) => [e.id, e]));
-      const obstacles = tagObstacles(board.nodes);
-      for (const story of STORIES.filter((s) => s.board === board.id)) {
-        for (const step of story.steps) {
-          const hops = step.hops ?? [];
-          const resting = restingProgress(hops);
-          hops.forEach((hop, i) => {
-            const edge = edges.get(hop.edge);
-            if (!hop.label || !edge) return;
-            const at = pointAlong(edge.points, edge.length * (hop.back ? 1 - resting[i] : resting[i]));
-            const tag = placeTag(hop.label, at, obstacles);
-            const covered = obstacles.reduce((sum, o) => sum + overlapArea(tag, o), 0);
-            if (covered > tag.h * 24) overlaps.push(`${board.id} / ${step.title}: "${hop.label}"`);
-          });
-        }
-      }
-    }
-    expect(overlaps).toEqual([
-      'system / Runs go to a queue: "agent_runs"',
-      'system / Money only moves on signed webhooks: "ledger + wallet"',
-      'system / Published games need no sandbox: "/play/<id>/b/<key>/"',
-      'run / A worker dies: "stale"',
-      'security / And the browser side: "/p/<id>-<secret>/"',
-      'security / Signed, then recorded once: "order.paid"',
-    ]);
+  it("says gVisor only because production runs sandboxes on runsc", () => {
+    expect(compose).toMatch(/SANDBOX_RUNTIME: \$\{SANDBOX_RUNTIME:-runsc\}/);
+    expect(SYSTEM.frames.find((f) => f.id === "host")?.title).toMatch(/gVisor/);
+  });
+
+  it("says the queue tries a job once because it does", () => {
+    const queue = readFileSync(join(process.cwd(), "lib/server/agent/queue.ts"), "utf8");
+    expect(queue).toMatch(/attempts: 1/);
+    expect(SYSTEM.steps.find((s) => s.id === "queue")?.why).toMatch(/tried once/);
+  });
+
+  it("names the fix-round limit the runner uses", () => {
+    const runner = readFileSync(join(process.cwd(), "lib/server/agent/runner.ts"), "utf8");
+    expect(runner).toMatch(/maxFixRounds \?\? 2/);
+    expect(BRAINS.steps.find((s) => s.id === "fix")?.text.join(" ")).toMatch(/two rounds/);
   });
 });
