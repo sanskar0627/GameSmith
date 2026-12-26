@@ -77,30 +77,46 @@ export function TrashView({ games: initial, capped }: { games: TrashedGame[]; ca
   const shown = confirm?.value;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-16 sm:px-8 3xl:max-w-[90rem]">
+    <div className="relative">
+      <div
+        aria-hidden
+        className="bg-dots pointer-events-none absolute inset-x-0 top-0 h-64 text-foreground [--dots-gap:16px] [mask-image:linear-gradient(to_bottom,#000_20%,transparent)]"
+      />
+    <div className="relative mx-auto w-full max-w-6xl px-4 pt-10 pb-16 sm:px-8 3xl:max-w-[90rem]">
       <Link
         href="/games"
         className="-ml-1 mb-3 inline-flex items-center gap-1 rounded-sm px-1 text-ui text-muted-foreground transition-colors hover:text-foreground sm:hidden"
       >
         <ArrowLeft className="size-3.5" /> Your games
       </Link>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h2 className="font-display text-display-md">Trash</h2>
-          <p className="mt-1 max-w-md text-sm text-muted-foreground">
+          <span className="label-pixel inline-flex items-center gap-2 text-muted-foreground">
+            <Trash2 className="size-3" /> Trash
+          </span>
+          <h2 className="mt-2 font-display text-display-md">Recently deleted</h2>
+          <p className="mt-2 max-w-md text-sm text-muted-foreground">
             Deleted games wait here for {TRASH_DAYS} days, then they’re deleted forever.
           </p>
         </div>
-        {games.length > 0 && (
-          <Button variant="outline" size="sm" onClick={() => setConfirm({ value: { kind: "all" }, open: true })}>
-            Empty trash
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {games.length > 0 && (
+            <span className="rounded-lg border border-hairline bg-card/80 px-3 py-1.5 text-caption text-muted-foreground backdrop-blur-sm">
+              <span className="font-pixel text-sm text-foreground tabular-nums">{games.length}</span>{" "}
+              {games.length === 1 ? "game" : "games"}
+            </span>
+          )}
+          {games.length > 0 && (
+            <Button variant="outline" size="sm" onClick={() => setConfirm({ value: { kind: "all" }, open: true })}>
+              <Trash2 data-icon="inline-start" /> Empty trash
+            </Button>
+          )}
+        </div>
       </div>
 
       {games.length > 0 ? (
         <>
-          <ul className="mt-8 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5">
+          <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5">
             {games.map((g) => (
               <li key={g.id}>
                 <TrashCard
@@ -118,12 +134,15 @@ export function TrashView({ games: initial, capped }: { games: TrashedGame[]; ca
           )}
         </>
       ) : (
-        <div className="flex flex-col items-center px-4 py-20 text-center">
-          <Spark size={21} className="text-muted-foreground" />
-          <p className="mt-4 font-display text-display-sm">The trash is empty.</p>
-          <p className="mt-1 text-sm text-muted-foreground">Games you delete wait here for {TRASH_DAYS} days.</p>
-          <Link href="/games" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-5")}>
-            Back to your games
+        <div className="relative mt-8 flex flex-col items-center overflow-hidden rounded-xl border border-dashed border-border px-4 py-20 text-center">
+          <span aria-hidden className="bg-dots-fade pointer-events-none absolute inset-0 text-foreground [--dots-gap:14px]" />
+          <span className="relative grid size-11 place-items-center rounded-lg border border-border bg-card">
+            <Spark size={14} className="text-muted-foreground" />
+          </span>
+          <p className="relative mt-4 font-display text-display-sm">The trash is empty.</p>
+          <p className="relative mt-1 text-sm text-muted-foreground">Games you delete wait here for {TRASH_DAYS} days.</p>
+          <Link href="/games" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "relative mt-5")}>
+            <ArrowLeft data-icon="inline-start" /> Back to your games
           </Link>
         </div>
       )}
@@ -156,21 +175,26 @@ export function TrashView({ games: initial, capped }: { games: TrashedGame[]; ca
         </AlertDialogContent>
       </AlertDialog>
     </div>
+    </div>
   );
 }
 
 function TrashCard({ game, onRestore, onPurge }: { game: TrashedGame; onRestore: () => void; onPurge: () => void }) {
   return (
-    <article className="group flex flex-col">
-      <div className="relative aspect-[16/10] overflow-hidden rounded-xl ring-1 ring-border">
-        <GameCover title={game.title} thumbnailUrl={game.thumbnailUrl} seed={game.coverSeed} className="absolute inset-0 opacity-60 saturate-50" />
+    <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/20">
+      <div className="relative aspect-[16/10] overflow-hidden border-b border-hairline">
+        <GameCover title={game.title} thumbnailUrl={game.thumbnailUrl} seed={game.coverSeed} className="absolute inset-0 opacity-50 grayscale-[60%] transition-[opacity,filter] duration-200 group-hover:opacity-80 group-hover:grayscale-0" />
+        <span className="absolute top-2.5 left-2.5 inline-block h-6 rounded-sm bg-night/80 px-2 leading-6 first-letter:uppercase text-caption font-medium text-bone backdrop-blur-sm" suppressHydrationWarning>
+          {daysLeftLabel(game.deletedAt)}
+        </span>
       </div>
-      <div className="flex items-center gap-2 pt-2">
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-medium">{game.title}</h3>
-        </div>
-        <div className="-mr-1.5 flex shrink-0 items-center gap-0.5">
-          <Button variant="ghost" size="sm" onClick={onRestore} aria-label={`Restore ${game.title}`}>
+      <div className="flex flex-1 flex-col gap-1 px-3.5 pt-3 pb-3">
+        <h3 className="truncate text-sm font-medium">{game.title}</h3>
+        <p className="truncate text-caption text-muted-foreground" suppressHydrationWarning>
+          Deleted <time dateTime={game.deletedAt}>{timeAgo(game.deletedAt)}</time>
+        </p>
+        <div className="mt-auto flex items-center gap-1 pt-2">
+          <Button variant="outline" size="sm" onClick={onRestore} aria-label={`Restore ${game.title}`} className="flex-1">
             <RotateCcw data-icon="inline-start" /> Restore
           </Button>
           <DropdownMenu>
@@ -189,9 +213,6 @@ function TrashCard({ game, onRestore, onPurge }: { game: TrashedGame; onRestore:
           </DropdownMenu>
         </div>
       </div>
-      <p className="truncate text-ui text-muted-foreground" suppressHydrationWarning>
-        Deleted <time dateTime={game.deletedAt}>{timeAgo(game.deletedAt)}</time> · {daysLeftLabel(game.deletedAt)}
-      </p>
     </article>
   );
 }
