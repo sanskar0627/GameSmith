@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toast";
 import { applyPartEvent, emptyAssistant, type RunEvent } from "@/lib/workspace/events";
+import type { OutageService } from "@/lib/system/outage";
 import type {
   AgentActivity,
   Attachment,
@@ -19,6 +20,12 @@ type StartBody =
   | { kind: "approve" }
   | { kind: "resume" };
 
+const OUTAGE_CODES: Record<string, OutageService> = {
+  "sandbox-offline": "sandbox",
+  "queue-offline": "queue",
+  "database-offline": "database",
+};
+
 type Options = {
   activeRunId?: string | null;
   autoResume?: boolean;
@@ -32,6 +39,7 @@ export function useAgent(gameId: string, initial: WorkspaceSnapshot, { activeRun
     activeRunId ? { state: "thinking" } : initial.activity,
   );
 
+  const [outage, setOutage] = useState<OutageService | null>(null);
   const source = useRef<EventSource | null>(null);
   const runId = useRef<string | null>(null);
   const assistantId = useRef<string | null>(null);
@@ -118,10 +126,11 @@ export function useAgent(gameId: string, initial: WorkspaceSnapshot, { activeRun
       }
       if (!res.ok || !data.runId) {
         setActivity({ state: "idle" });
+        setOutage(OUTAGE_CODES[data.code ?? ""] ?? null);
         toast.add({
           type: "error",
           title: res.status === 402 ? "Out of sparks" : "Smith couldn’t start",
-          description: data.error ?? "Something went wrong. Try again.",
+          description: data.error?.replaceAll("`", "") ?? "Something went wrong. Try again.",
           ...(res.status === 402 || data.code === "needs-key"
             ? {
                 actionProps: {
@@ -133,6 +142,7 @@ export function useAgent(gameId: string, initial: WorkspaceSnapshot, { activeRun
         });
         return false;
       }
+      setOutage(null);
       if (data.userMessage) {
         const message = data.userMessage;
         setMessages((ms) => [...ms.filter((m) => !m.id.startsWith("pending-")), message]);
@@ -216,5 +226,5 @@ export function useAgent(gameId: string, initial: WorkspaceSnapshot, { activeRun
 
   useEffect(() => () => source.current?.close(), []);
 
-  return { messages, build, activity, send, answer, approveBrief, stop, reportCrash, clearCrash };
+  return { messages, build, activity, send, answer, approveBrief, stop, reportCrash, clearCrash, outage };
 }

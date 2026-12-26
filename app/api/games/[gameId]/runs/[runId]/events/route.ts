@@ -1,7 +1,7 @@
 import { requireApiUser } from "@/lib/auth";
 import { reportError } from "@/lib/observability/report";
 import { runErrorResponse } from "@/lib/server/agent/http";
-import { runBus } from "@/lib/server/agent/queue";
+import { queuedRunState, runBus } from "@/lib/server/agent/queue";
 import { requireRun, sweepStaleRuns } from "@/lib/server/agent/service";
 
 type Ctx = { params: Promise<{ gameId: string; runId: string }> };
@@ -10,6 +10,8 @@ const encoder = new TextEncoder();
 const KEEPALIVE_MS = 15_000;
 const CONNECTION_MS = 55_000;
 const MAX_STREAMS_PER_USER = 6;
+const QUEUE_CHECK_MS = 4_000;
+const QUEUE_FIRST_CHECK_MS = 1_500;
 const openStreams = new Map<string, number>();
 
 export async function GET(request: Request, { params }: Ctx) {
@@ -56,10 +58,24 @@ export async function GET(request: Request, { params }: Ctx) {
       send("retry: 2000\n\n");
       const keepalive = setInterval(() => send(": keepalive\n\n"), KEEPALIVE_MS);
       let sawDone = false;
+      let sawEvent = false;
       const finished = run.status !== "running";
       const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(finished ? 1500 : CONNECTION_MS)]);
+      const watchQueue = async () => {
+        let pause = QUEUE_FIRST_CHECK_MS;
+        while (!finished && !sawEvent && !signal.aborted) {
+          await new Promise((resolve) => setTimeout(resolve, pause));
+          pause = QUEUE_CHECK_MS;
+          if (sawEvent || signal.aborted) return;
+          const queued = await queuedRunState(run.id).catch(() => null);
+          if (!queued || queued.state !== "waiting" || sawEvent || signal.aborted) return;
+          send(`data: ${JSON.stringify({ type: "activity", activity: { state: "queued", workers: queued.workers } })}\n\n`);
+        }
+      };
+      void watchQueue();
       try {
         for await (const { id, event } of runBus().read(run.id, after, signal)) {
+          sawEvent = true;
           send(`id: ${id}\ndata: ${JSON.stringify(event)}\n\n`);
           if (event.type === "done") sawDone = true;
         }

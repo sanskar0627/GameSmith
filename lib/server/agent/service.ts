@@ -12,15 +12,22 @@ import { isUuid, requireGameAccessFor } from "@/lib/server/games/access";
 import { RUN_STALE_MS } from "@/lib/server/games/lock";
 import { listMessages, TITLE_MAX, titleFromPrompt, toChatMessage } from "@/lib/server/games/queries";
 import { RateLimiter } from "@/lib/server/rate-limit";
-import { sandboxesConfigured } from "@/lib/server/sandbox/service";
+import { sandboxAvailability, sandboxesConfigured } from "@/lib/server/sandbox/service";
 import type { Attachment, ChatMessage, MessagePart } from "@/lib/workspace/types";
 
-import { dispatchRun, runBus } from "./queue";
+import { assertQueueReachable, dispatchRun, runBus } from "./queue";
 
 export class RunInProgressError extends Error {
   constructor(public readonly runId: string) {
     super("The agent is already working on this game.");
     this.name = "RunInProgressError";
+  }
+}
+
+export class SandboxOfflineError extends Error {
+  constructor() {
+    super("The sandbox service is not reachable.");
+    this.name = "SandboxOfflineError";
   }
 }
 
@@ -117,6 +124,8 @@ export async function createRun(
 ): Promise<{ runId: string; userMessage: ChatMessage | null }> {
   const game = await requireGameAccessFor(gameId, userId, "write", database);
   if (!sandboxesConfigured()) throw new RunInputError("Sandboxes aren't set up on this server yet, so the agent can't build.");
+  if ((await sandboxAvailability()) === "offline") throw new SandboxOfflineError();
+  await assertQueueReachable();
   if (!(await starts.take(userId))) throw new RunsRateLimitedError();
 
   await sweepStaleRuns({ gameId: game.id }, database);
