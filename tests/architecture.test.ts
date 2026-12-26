@@ -17,11 +17,12 @@ import {
   visibleAt,
   type Board,
 } from "@/components/architecture/board";
+import { BOARDS } from "@/components/architecture/boards";
 import { BRAINS } from "@/components/architecture/brains";
 import { cameraTarget, focusIds, frameView, parseHash, PHONE_WIDTH, readingTime, START, toHash } from "@/components/architecture/story";
 import { SYSTEM } from "@/components/architecture/system";
 
-const boards: Board[] = [SYSTEM, BRAINS];
+const boards: Board[] = BOARDS;
 
 function copyOf(board: Board): string[] {
   return [

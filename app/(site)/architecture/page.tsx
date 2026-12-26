@@ -3,9 +3,8 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 
 import { Architecture } from "@/components/architecture/architecture";
-import { BRAINS } from "@/components/architecture/brains";
+import { BOARDS } from "@/components/architecture/boards";
 import { drawBoard } from "@/components/architecture/sketch";
-import { SYSTEM } from "@/components/architecture/system";
 import { SITE } from "@/lib/site";
 import { JsonLd } from "@/lib/seo/json-ld";
 import { OPEN_GRAPH_IMAGE, pageMetadata } from "@/lib/seo/metadata";
@@ -32,7 +31,6 @@ export const metadata: Metadata = pageMetadata({
   absoluteTitle: true,
 });
 
-const BOARDS = [SYSTEM, BRAINS];
 const SKETCHES = Object.fromEntries(BOARDS.map((board) => [board.id, drawBoard(board)]));
 
 const STRUCTURED_DATA = graph(
