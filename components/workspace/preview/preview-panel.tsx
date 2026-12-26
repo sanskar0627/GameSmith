@@ -13,6 +13,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import type { GameVersion } from "@/lib/games/types";
 import { readBridgeMessage, sendToGame, type OutboundMessage } from "@/lib/tweaks/bridge";
 import type { SelectedObject } from "@/lib/tweaks/types";
+import { isCommand, outageCopy } from "@/lib/system/outage";
+import { InlineCode } from "@/components/system/inline-code";
 import type { BuildState, BuildStep, RuntimeError } from "@/lib/workspace/types";
 import { cn } from "@/lib/utils";
 import { InspectCard } from "../tweaks/inspect-card";
@@ -30,6 +32,7 @@ export function PreviewPanel({
   onRuntimeError,
   onRecovered,
   asleep = false,
+  offline = false,
   onWake,
   gameId,
   busy = false,
@@ -44,6 +47,7 @@ export function PreviewPanel({
   onRuntimeError?: (error: RuntimeError) => void;
   onRecovered?: () => void;
   asleep?: boolean;
+  offline?: boolean;
   onWake?: () => void;
   gameId?: string;
   busy?: boolean;
@@ -246,7 +250,7 @@ export function PreviewPanel({
           ref={stageRef}
           className={cn("relative isolate size-full overflow-hidden rounded-xl bg-night ring-1 ring-hairline", inspecting && "ring-2 ring-ember/70")}
         >
-          {playableVersion !== undefined && !frameSrc && <StartingStage problem={problem} asleep={asleep} onWake={onWake} />}
+          {playableVersion !== undefined && !frameSrc && <StartingStage problem={problem} asleep={asleep} offline={offline} onWake={onWake} />}
           {playableVersion !== undefined && frameSrc && (
             <iframe
               key={`${frameSrc}-${playableVersion}-${reloadKey}`}
@@ -468,7 +472,18 @@ function CrashOverlay({ error, onFix, onReload }: { error: { message: string; st
   );
 }
 
-function StartingStage({ problem, asleep, onWake }: { problem?: string | null; asleep?: boolean; onWake?: () => void }) {
+function StartingStage({
+  problem,
+  asleep,
+  offline,
+  onWake,
+}: {
+  problem?: string | null;
+  asleep?: boolean;
+  offline?: boolean;
+  onWake?: () => void;
+}) {
+  if (problem && offline) return <OfflineStage onRetry={onWake} />;
   return (
     <div className="absolute inset-0 grid place-items-center p-6 text-center">
       {asleep && !problem ? (
@@ -484,7 +499,14 @@ function StartingStage({ problem, asleep, onWake }: { problem?: string | null; a
       ) : problem ? (
         <div className="max-w-xs">
           <p className="font-display text-display-sm">The preview isn’t running.</p>
-          <p className="mt-2 text-sm text-muted-foreground">{problem}</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            <InlineCode text={problem} />
+          </p>
+          {onWake && (
+            <Button variant="outline" size="sm" className="mt-4" onClick={onWake}>
+              Try again
+            </Button>
+          )}
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground">
@@ -492,6 +514,36 @@ function StartingStage({ problem, asleep, onWake }: { problem?: string | null; a
           Starting the game…
         </div>
       )}
+    </div>
+  );
+}
+
+function OfflineStage({ onRetry }: { onRetry?: () => void }) {
+  const copy = outageCopy("sandbox");
+  const commands = copy.steps.filter(isCommand);
+  return (
+    <div className="absolute inset-0 grid place-items-center p-6 text-center" data-outage="sandbox">
+      <div className="max-w-sm">
+        <p className="font-display text-display-sm">{copy.title}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{copy.body}</p>
+        {commands.length > 0 && (
+          <div className="mt-4 flex flex-col items-center gap-1.5">
+            {commands.map((command) => (
+              <code key={command} className="rounded-sm bg-foreground/5 px-2 py-1 font-mono text-caption text-foreground">
+                {command}
+              </code>
+            ))}
+          </div>
+        )}
+        <div className="mt-4 flex items-center justify-center gap-3">
+          {onRetry && (
+            <Button variant="outline" size="sm" onClick={onRetry}>
+              Try again
+            </Button>
+          )}
+          <span className="text-caption text-muted-foreground">Checking again on its own</span>
+        </div>
+      </div>
     </div>
   );
 }

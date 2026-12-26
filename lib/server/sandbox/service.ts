@@ -56,6 +56,13 @@ export function runSandbox(): SandboxClient {
   return client();
 }
 
+export type SandboxAvailability = "ok" | "offline" | "unconfigured";
+
+export async function sandboxAvailability(): Promise<SandboxAvailability> {
+  if (!sandboxesConfigured()) return "unconfigured";
+  return (await client().reachable()) ? "ok" : "offline";
+}
+
 export function sandboxesConfigured(): boolean {
   const env = serverEnv();
   return Boolean(override || (env.SANDBOX_MANAGER_URL && env.SANDBOX_MANAGER_TOKEN));
