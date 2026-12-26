@@ -7,7 +7,7 @@ export type CreatorLink = {
 
 export const SITE = {
   name: "GameSmith",
-  attribution: "Made by GameSmith · @sanskarshukla",
+  attribution: "Made by GameSmith · @sanskar0627",
   creator: {
     name: "Sanskar Shukla",
     xHandle: "@sanskar0627",
