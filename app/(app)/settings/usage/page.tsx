@@ -52,7 +52,11 @@ async function recentRuns(userId: string, since: string, report: UsageReport): P
   }
 }
 
-export default async function UsagePage({ searchParams }: PageProps<"/settings/usage">) {
+export default async function UsagePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await ensureUser();
   const raw = Number((await searchParams).days);
   const days: UsageRange = (USAGE_RANGES as readonly number[]).includes(raw) ? (raw as UsageRange) : 30;
