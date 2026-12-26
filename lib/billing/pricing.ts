@@ -3,8 +3,8 @@ import type { ModelSpec } from "@/lib/ai/models";
 
 import type { Pack, Plan, PlanId } from "./types";
 
-export const SPARK_PRICE_MICRO_USD = 1_000;
-export const MODEL_MARKUP = 2.5;
+const SPARK_PRICE_MICRO_USD = 1_000;
+const MODEL_MARKUP = 2.5;
 export const SPARK_COST_MICRO_USD = SPARK_PRICE_MICRO_USD / MODEL_MARKUP;
 
 export const PLANS: Plan[] = [
