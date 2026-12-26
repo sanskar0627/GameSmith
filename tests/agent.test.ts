@@ -11,7 +11,7 @@ vi.mock("@clerk/nextjs/server", () => ({
 }));
 
 import { getModel } from "@/lib/ai/models";
-import { costMicroUsd, sparksForCost } from "@/lib/billing/pricing";
+import { costMicroUsd, planAllowance, sparksForCost } from "@/lib/billing/pricing";
 import { db } from "@/lib/db";
 import { agentRuns, gameVersions, games, messages, runUsage, sparkLedger, wallets } from "@/lib/db/schema";
 import { MemoryBus } from "@/lib/server/agent/bus";
@@ -128,7 +128,7 @@ describe("agent runs", () => {
     expect(run.sparksCharged).toBe(sparksForCost(cost));
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
     const [w] = await db().select().from(wallets).where(eq(wallets.userId, "user_a"));
-    expect(w.granted).toBe(2000 - run.sparksCharged);
+    expect(w.granted).toBe(planAllowance("free") - run.sparksCharged);
 
     const stream = await events(runId);
     expect(stream[0]).toMatchObject({ type: "start", runId });
@@ -330,7 +330,7 @@ describe("agent runs", () => {
     expect((await assistantParts(game.id)).some((p) => p.type === "notice" && p.text.startsWith("Stopped"))).toBe(true);
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
     const [w] = await db().select().from(wallets).where(eq(wallets.userId, "user_a"));
-    expect(w.granted).toBe(2000 - run.sparksCharged);
+    expect(w.granted).toBe(planAllowance("free") - run.sparksCharged);
   });
 
   it("reports model errors and releases the hold", async () => {

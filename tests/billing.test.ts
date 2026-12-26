@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getModel } from "@/lib/ai/models";
 import type { VerifyResult } from "@/lib/ai/verify";
-import { costMicroUsd, runBudgetSparks, sparksForCost } from "@/lib/billing/pricing";
+import { costMicroUsd, planAllowance, runBudgetSparks, SPARK_COST_MICRO_USD, sparksForCost } from "@/lib/billing/pricing";
 import { db } from "@/lib/db";
 import { agentRuns, runUsage, sparkLedger, users, wallets } from "@/lib/db/schema";
 
@@ -58,7 +58,7 @@ describe("pricing", () => {
   it("rounds sparks up so a paid call is never free", () => {
     expect(sparksForCost(0)).toBe(0);
     expect(sparksForCost(1)).toBe(1);
-    expect(sparksForCost(500)).toBe(1);
+    expect(sparksForCost(SPARK_COST_MICRO_USD)).toBe(1);
     expect(sparksForCost(501)).toBe(2);
   });
 });
@@ -80,7 +80,7 @@ describe("wallet periods", () => {
 
     await setBalance("user_a", 300);
     const nov = await wallet.getWallet("user_a", db(), new Date("2026-11-02T00:00:00Z"));
-    expect(nov).toMatchObject({ granted: 2000, allowance: 2000 });
+    expect(nov).toMatchObject({ granted: planAllowance("free"), allowance: planAllowance("free") });
     expect(nov.periodStart.toISOString()).toBe("2026-11-01T00:00:00.000Z");
     const reasons = (await db().select().from(sparkLedger).where(eq(sparkLedger.userId, "user_a"))).map((r) => r.reason);
     expect(reasons.filter((r) => r === "grant")).toHaveLength(2);
@@ -147,7 +147,7 @@ describe("runs on sparks", () => {
     const game = await createGame("user_a");
     const { run, apiKey } = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id });
     expect(apiKey).toBe("platform-anthropic");
-    expect(run).toMatchObject({ billingMode: "credits", reservedGranted: Math.min(2000, runBudgetSparks(sonnet)) });
+    expect(run).toMatchObject({ billingMode: "credits", reservedGranted: Math.min(planAllowance("free"), runBudgetSparks(sonnet)) });
     expect((await walletOf("user_a")).granted).toBe(2000 - run.reservedGranted);
 
     const done = await runs.finishRun({
@@ -378,8 +378,8 @@ describe("usage summary", () => {
     await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 300 });
 
     const usage = await summary.getUsageSummary("user_a");
-    expect(usage).toMatchObject({ plan: "free", allowance: 2000, used: 200, reserved: 300, granted: 1500, purchased: 0 });
-    expect(usage.byGame).toEqual([{ gameId: game.id, title: "Moon Pinball", sparks: 200 }]);
+    expect(usage).toMatchObject({ plan: "free", allowance: planAllowance("free"), used: sparksForCost(100_000), reserved: 300, granted: planAllowance("free") - sparksForCost(100_000) - 300, purchased: 0 });
+    expect(usage.byGame).toEqual([{ gameId: game.id, title: "Moon Pinball", sparks: sparksForCost(100_000) }]);
   });
 });
 
