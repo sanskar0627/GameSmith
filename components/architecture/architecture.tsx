@@ -95,6 +95,10 @@ export function Architecture({ boards, sketches }: Props) {
   }, [openId, step, board]);
 
   useEffect(() => {
+    root.current?.querySelector<HTMLElement>('.arch-tabs [aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [board.id]);
+
+  useEffect(() => {
     const sync = () => setFull(document.fullscreenElement === root.current);
     document.addEventListener("fullscreenchange", sync);
     return () => document.removeEventListener("fullscreenchange", sync);

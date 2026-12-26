@@ -389,10 +389,19 @@
 }
 
 .arch-tabs {
-  left: 50%;
-  transform: translateX(-50%);
+  left: 162px;
+  right: 256px;
+  width: fit-content;
+  max-width: calc(100% - 418px);
+  margin-inline: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
   font-family: var(--excali);
   font-size: 18px;
+}
+
+.arch-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .arch-tabs button {
@@ -863,14 +872,31 @@
   }
 }
 
+@media (max-width: 1279px) {
+  .arch-tabs {
+    right: 180px;
+    max-width: calc(100% - 342px);
+  }
+  .arch-full span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 639px) {
   .arch-zoom {
     display: none;
   }
   .arch-tabs {
     left: 10px;
+    right: 126px;
+    max-width: calc(100% - 136px);
     top: 10px;
-    transform: none;
+    margin-inline: 0;
     font-size: 16px;
   }
   .arch-tabs button {

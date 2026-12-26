@@ -283,7 +283,7 @@ const edges: Edge[] = [
   { id: "browser-clerk", from: "browser", to: "clerk", fromSide: "top", toSide: "left", fromAt: 0.8, bend: [[220, 150], [260, 70]], label: "sign in", labelAt: [282, 176] },
   { id: "browser-app", from: "browser", to: "app", fromSide: "right", toSide: "left", toAt: 0.46, both: true },
   { id: "clerk-app", from: "clerk", to: "app", fromSide: "bottom", toSide: "top", label: "verified", labelAt: [500, 192] },
-  { id: "app-postgres", from: "app", to: "postgres", fromSide: "bottom", toSide: "top", fromAt: 0.4, toAt: 0.4, label: "owner check", labelAt: [470, 442] },
+  { id: "app-postgres", from: "app", to: "postgres", fromSide: "bottom", toSide: "top", fromAt: 0.4, toAt: 0.4, label: "owner check", labelAt: [520, 442] },
   { id: "browser-proxy", from: "browser", to: "proxy", fromSide: "bottom", toSide: "top", fromAt: 0.4, toAt: 0.3, label: "iframe", labelAt: [168, 560] },
   { id: "browser-published", from: "browser", to: "published", fromSide: "left", toSide: "left", bend: [[-30, 420], [-30, 945]], label: "shared link", labelAt: [92, 1036] },
   { id: "proxy-sandboxes", from: "proxy", to: "sandboxes", fromSide: "right", toSide: "left", fromAt: 0.6, toAt: 0.5, label: "no cookies", labelAt: [470, 790] },
