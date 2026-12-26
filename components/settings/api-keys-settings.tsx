@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useId, useState, useTransition } from "react";
-import { ExternalLink, KeyRound, Lock, Plus, RefreshCw, X } from "lucide-react";
+import { ExternalLink, Lock, Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import type { ProviderKeySummary } from "@/lib/ai/keys";
+import { isUsableKey, type ProviderKeySummary } from "@/lib/ai/keys";
 import { PROVIDER_INFO, type ProviderId } from "@/lib/ai/models";
 import { timeAgo } from "@/lib/format";
 import {
@@ -28,64 +28,144 @@ import {
   type CustomModelSummary,
 } from "@/lib/server/keys-actions";
 import { cn } from "@/lib/utils";
-import { SettingsSection } from "./settings-nav";
+import { SectionHeading, SettingsIntro, StatusChip, type StatusTone } from "./settings-ui";
 
 export type ProviderRow = {
   provider: ProviderId;
   key: ProviderKeySummary | null;
   platform: boolean;
+  lastUsedAt?: string | null;
+};
+
+const BLURB: Partial<Record<ProviderId, string>> = {
+  anthropic: "Claude models for building and editing games.",
+  openai: "GPT models for building and editing games.",
+  openrouter: "Hundreds of models behind one key, plus your own picks.",
+  fal: "Textures, sprites and sounds for your games.",
 };
 
 export function ApiKeysSettings({ rows, customModels }: { rows: ProviderRow[]; customModels: CustomModelSummary[] }) {
+  const [live, setLive] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(rows.map((r) => [r.provider, isUsableKey(r.key ?? undefined)])),
+  );
+  const report = (provider: ProviderId, key: ProviderKeySummary | null) =>
+    setLive((s) => ({ ...s, [provider]: isUsableKey(key ?? undefined) }));
   const chat = rows.filter((r) => PROVIDER_INFO[r.provider].role === "chat");
   const assets = rows.filter((r) => PROVIDER_INFO[r.provider].role === "assets");
+  const connected = rows.filter((r) => live[r.provider]).length;
+
   return (
-    <>
-      <SettingsSection
-        title="Your API keys"
-        description="Runs on your own key cost 0 sparks. The provider bills you directly."
+    <div className="flex flex-col gap-10">
+      <SettingsIntro
+        eyebrow="Bring your own key"
+        title="API keys"
+        description="Runs on your own key cost 0 sparks. The provider bills you directly, at their list price."
+        aside={
+          <div className="flex flex-col gap-2 @2xl:items-end">
+            <p className="text-ui text-muted-foreground">
+              <span className="font-display text-display-sm text-foreground tabular-nums">{connected}</span>
+              <span className="ml-1">of {rows.length} connected</span>
+            </p>
+            <div aria-hidden className="flex gap-1">
+              {rows.map((r) => (
+                <span
+                  key={r.provider}
+                  className={cn("h-1.5 w-6 rounded-[1px]", live[r.provider] ? "bg-success" : "bg-muted")}
+                />
+              ))}
+            </div>
+          </div>
+        }
       >
-        <p className="mb-4 flex max-w-lg items-start gap-2 text-ui text-muted-foreground">
-          <Lock className="mt-0.5 size-3.5 shrink-0" />
+        <p className="flex items-start gap-2 px-5 py-3 text-caption text-muted-foreground sm:px-6">
+          <ShieldCheck className="mt-px size-3.5 shrink-0" />
           Keys are checked with the provider, then encrypted before they are stored. They are only used on our servers
           and never shown again, only their last 4 characters.
         </p>
-        <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      </SettingsIntro>
+
+      <section>
+        <SectionHeading title="Model providers" description="The agent that builds your games runs on these." />
+        <div className="flex flex-col gap-3">
           {chat.map((row) => (
             <ProviderKeyCard
               key={row.provider}
               row={row}
+              onChange={(k) => report(row.provider, k)}
               extra={row.provider === "openrouter" ? <CustomModels initial={customModels} /> : undefined}
             />
           ))}
         </div>
-      </SettingsSection>
-      <SettingsSection title="Game assets" description="Textures, sprites and sounds the agent generates for your games.">
-        <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      </section>
+
+      <section>
+        <SectionHeading title="Game assets" description="Textures, sprites and sounds the agent generates for your games." />
+        <div className="flex flex-col gap-3">
           {assets.map((row) => (
-            <ProviderKeyCard key={row.provider} row={row} />
+            <ProviderKeyCard key={row.provider} row={row} onChange={(k) => report(row.provider, k)} />
           ))}
         </div>
-      </SettingsSection>
-    </>
+      </section>
+    </div>
   );
 }
 
-function statusText(key: ProviderKeySummary): { text: string; tone: "ok" | "warn" | "bad" } {
-  if (key.needsReentry) return { text: "Enter this key again", tone: "bad" };
-  if (key.status === "invalid") return { text: "Rejected by the provider. Runs don't use it", tone: "bad" };
-  if (key.status === "unverified") return { text: "Not verified yet", tone: "warn" };
-  if (!key.verifiedAt || Date.now() - Date.parse(key.verifiedAt) < 60_000) return { text: "Verified just now", tone: "ok" };
-  return { text: `Verified ${timeAgo(key.verifiedAt)}`, tone: "ok" };
+function keyStatus(key: ProviderKeySummary | null): { label: string; tone: StatusTone } {
+  if (!key) return { label: "Not set", tone: "idle" };
+  if (key.needsReentry) return { label: "Re-enter key", tone: "bad" };
+  if (key.status === "invalid") return { label: "Invalid", tone: "bad" };
+  if (!key.enabled) return { label: "Paused", tone: "idle" };
+  if (key.status === "unverified") return { label: "Unverified", tone: "warn" };
+  return { label: "Connected", tone: "ok" };
 }
 
-function ProviderKeyCard({ row, extra }: { row: ProviderRow; extra?: ReactNode }) {
+function keyNote(key: ProviderKeySummary): string | null {
+  if (key.needsReentry) return "This key can no longer be read. Paste it again to keep using it.";
+  if (key.status === "invalid") return "The provider rejected this key, so runs don't use it. Replace it with a working key.";
+  if (key.status === "unverified") return "We couldn't reach the provider to check this key yet. It is used as is.";
+  return null;
+}
+
+function verifiedText(key: ProviderKeySummary) {
+  if (key.status !== "valid") return "Not verified";
+  if (!key.verifiedAt || Date.now() - Date.parse(key.verifiedAt) < 60_000) return "Just now";
+  return timeAgo(key.verifiedAt);
+}
+
+function Monogram({ label, active }: { label: string; active: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "grid size-10 shrink-0 place-items-center rounded-md border font-pixel text-base uppercase transition-colors",
+        active ? "border-foreground/15 bg-foreground text-background" : "border-border bg-muted text-muted-foreground",
+      )}
+    >
+      {label.slice(0, 2)}
+    </span>
+  );
+}
+
+function ProviderKeyCard({
+  row,
+  extra,
+  onChange,
+}: {
+  row: ProviderRow;
+  extra?: ReactNode;
+  onChange: (key: ProviderKeySummary | null) => void;
+}) {
   const info = PROVIDER_INFO[row.provider];
-  const [key, setKey] = useState(row.key);
+  const [key, setKeyState] = useState(row.key);
   const [editing, setEditing] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [pending, startTransition] = useTransition();
   const titleId = useId();
+
+  const setKey = (next: ProviderKeySummary | null) => {
+    setKeyState(next);
+    onChange(next);
+  };
 
   const fallback =
     info.role === "assets"
@@ -139,39 +219,32 @@ function ProviderKeyCard({ row, extra }: { row: ProviderRow; extra?: ReactNode }
     });
   };
 
-  const status = key ? statusText(key) : null;
+  const status = keyStatus(key);
+  const note = key ? keyNote(key) : null;
 
   return (
-    <section aria-labelledby={titleId}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
-        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground" aria-hidden>
-          <KeyRound className="size-4" />
-        </span>
+    <section
+      aria-labelledby={titleId}
+      className={cn(
+        "overflow-hidden rounded-xl border bg-card transition-colors",
+        status.tone === "bad" ? "border-destructive/40" : "border-border",
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5">
+        <Monogram label={info.label} active={status.tone === "ok"} />
         <div className="min-w-0 flex-1">
-          <h3 id={titleId} className="text-sm font-medium">
-            {info.label}
-          </h3>
-          {key && status ? (
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-ui text-muted-foreground">
-              <span className="font-mono text-foreground" aria-label={`Key ending in ${key.last4}`}>
-                ••••{key.last4}
-              </span>
-              <span
-                className={cn(
-                  status.tone === "bad" && "text-destructive",
-                  status.tone === "warn" && "text-foreground",
-                )}
-                suppressHydrationWarning
-              >
-                {status.text}
-              </span>
-            </p>
-          ) : (
-            <p className="mt-0.5 text-ui text-muted-foreground">Not set. {fallback}</p>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 id={titleId} className="text-sm font-medium">
+              {info.label}
+            </h3>
+            <StatusChip tone={status.tone}>{status.label}</StatusChip>
+          </div>
+          <p className="mt-0.5 text-ui text-muted-foreground">
+            {key ? BLURB[row.provider] ?? fallback : `${BLURB[row.provider] ?? ""} ${fallback}`.trim()}
+          </p>
         </div>
         {!editing && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {key ? (
               <>
                 {key.status !== "valid" && !key.needsReentry && (
@@ -182,21 +255,56 @@ function ProviderKeyCard({ row, extra }: { row: ProviderRow; extra?: ReactNode }
                 <Button variant="outline" size="sm" onClick={() => setEditing(true)} disabled={pending}>
                   Replace
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => setConfirmRemove(true)} disabled={pending}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground hover:text-destructive"
+                  onClick={() => setConfirmRemove(true)}
+                  disabled={pending}
+                >
                   Remove
                 </Button>
               </>
             ) : (
               <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                Add key
+                <Plus data-icon="inline-start" /> Add key
               </Button>
             )}
           </div>
         )}
       </div>
 
+      {key && (
+        <dl className="grid grid-cols-1 border-t border-hairline text-ui sm:grid-cols-3 sm:divide-x sm:divide-hairline">
+          <Meta label="Key">
+            <span className="font-mono text-foreground" aria-label={`Key ending in ${key.last4}`}>
+              ••••&thinsp;••••&thinsp;{key.last4}
+            </span>
+          </Meta>
+          <Meta label="Verified">
+            <span suppressHydrationWarning>{verifiedText(key)}</span>
+          </Meta>
+          <Meta label="Last used">
+            <span suppressHydrationWarning>{row.lastUsedAt ? timeAgo(row.lastUsedAt) : "Not used yet"}</span>
+          </Meta>
+        </dl>
+      )}
+
+      {note && !editing && (
+        <p
+          role="status"
+          className={cn(
+            "flex items-start gap-2 border-t border-hairline px-4 py-3 text-ui sm:px-5",
+            status.tone === "bad" ? "text-destructive" : "text-muted-foreground",
+          )}
+        >
+          <Lock className="mt-0.5 size-3.5 shrink-0" />
+          {note}
+        </p>
+      )}
+
       {key && !editing && (
-        <label className="flex items-center justify-between gap-4 border-t border-hairline px-4 py-3 text-ui">
+        <label className="flex cursor-pointer items-center justify-between gap-4 border-t border-hairline px-4 py-3 text-ui sm:px-5">
           <span>
             <span className="block font-medium">Use for my games</span>
             <span className="block text-muted-foreground">
@@ -207,11 +315,12 @@ function ProviderKeyCard({ row, extra }: { row: ProviderRow; extra?: ReactNode }
         </label>
       )}
 
-      {extra}
+      {extra && <div className="border-t border-hairline">{extra}</div>}
 
       {editing && (
         <KeyForm
           provider={row.provider}
+          replacing={!!key}
           onCancel={() => setEditing(false)}
           onSaved={(saved) => {
             setKey(saved);
@@ -249,12 +358,23 @@ function ProviderKeyCard({ row, extra }: { row: ProviderRow; extra?: ReactNode }
   );
 }
 
+function Meta({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-2.5 sm:block sm:px-5 sm:py-3">
+      <dt className="text-caption text-muted-foreground">{label}</dt>
+      <dd className="sm:mt-0.5">{children}</dd>
+    </div>
+  );
+}
+
 function KeyForm({
   provider,
+  replacing,
   onCancel,
   onSaved,
 }: {
   provider: ProviderId;
+  replacing: boolean;
   onCancel: () => void;
   onSaved: (key: ProviderKeySummary) => void;
 }) {
@@ -267,7 +387,7 @@ function KeyForm({
 
   return (
     <form
-      className="flex flex-col gap-2 border-t border-hairline p-4"
+      className="flex flex-col gap-2 border-t border-hairline bg-muted/30 p-4 sm:p-5"
       onSubmit={(e) => {
         e.preventDefault();
         if (!value.trim() || pending) return;
@@ -282,7 +402,7 @@ function KeyForm({
       }}
     >
       <label htmlFor={inputId} className="text-ui font-medium">
-        {info.label} API key
+        {replacing ? `New ${info.label} API key` : `${info.label} API key`}
       </label>
       <Input
         id={inputId}
@@ -298,8 +418,8 @@ function KeyForm({
         autoFocus
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        placeholder="Paste your key"
-        className="h-10 font-mono"
+        placeholder={info.keyPrefixes?.[0] ? `${info.keyPrefixes[0]}…` : "Paste your key"}
+        className="h-10 bg-background font-mono"
       />
       {error && (
         <p id={errorId} role="alert" className="text-ui text-destructive">
@@ -358,15 +478,15 @@ function CustomModels({ initial }: { initial: CustomModelSummary[] }) {
   };
 
   return (
-    <div className="px-4 pb-4 sm:pl-16">
+    <div className="p-4 sm:px-5 sm:pl-[4.75rem]">
       <p className="text-ui font-medium">Custom models</p>
       <p className="mt-0.5 text-ui text-muted-foreground">
         Add any model from openrouter.ai/models by its id. It runs on your OpenRouter key at OpenRouter&rsquo;s price.
       </p>
       {models.length > 0 && (
-        <ul className="mt-3 flex flex-col divide-y divide-hairline rounded-lg border border-border">
+        <ul className="mt-3 flex flex-col divide-y divide-hairline border-y border-hairline">
           {models.map((m) => (
-            <li key={m.apiId} className="flex items-center gap-3 px-3 py-2 text-ui">
+            <li key={m.apiId} className="flex items-center gap-3 py-2 text-ui">
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{m.label}</span>
                 <span className="block truncate font-mono text-caption text-muted-foreground">{m.apiId}</span>
