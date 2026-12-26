@@ -42,20 +42,21 @@
   --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
   --font-pixel: var(--font-geist-pixel), var(--font-geist-mono), monospace;
 
-  --text-display-2xl: 4.5rem;
-  --text-display-2xl--line-height: 0.95;
-  --text-display-2xl--letter-spacing: -0.02em;
+  --text-display-2xl: 4.75rem;
+  --text-display-2xl--line-height: 0.94;
+  --text-display-2xl--letter-spacing: -0.028em;
   --text-display-xl: 3.5rem;
-  --text-display-xl--line-height: 1;
-  --text-display-xl--letter-spacing: -0.02em;
+  --text-display-xl--line-height: 0.98;
+  --text-display-xl--letter-spacing: -0.025em;
   --text-display-lg: 2.75rem;
-  --text-display-lg--line-height: 1.05;
-  --text-display-lg--letter-spacing: -0.015em;
+  --text-display-lg--line-height: 1.04;
+  --text-display-lg--letter-spacing: -0.02em;
   --text-display-md: 2.125rem;
-  --text-display-md--line-height: 1.1;
-  --text-display-md--letter-spacing: -0.01em;
+  --text-display-md--line-height: 1.08;
+  --text-display-md--letter-spacing: -0.016em;
   --text-display-sm: 1.625rem;
   --text-display-sm--line-height: 1.15;
+  --text-display-sm--letter-spacing: -0.01em;
   --text-micro: 0.6875rem;
   --text-micro--line-height: 1;
   --text-micro--letter-spacing: 0.08em;
@@ -63,8 +64,10 @@
   --text-caption--line-height: 1.125rem;
   --text-ui: 0.8125rem;
   --text-ui--line-height: 1.25rem;
+  --text-ui--letter-spacing: -0.003em;
   --text-body: 0.9375rem;
-  --text-body--line-height: 1.6;
+  --text-body--line-height: 1.65;
+  --text-body--letter-spacing: -0.006em;
 
   --breakpoint-3xl: 112.5rem;
 
@@ -197,54 +200,54 @@
   --radius: 0.375rem;
   --radius-surface: 0.625rem;
 
-  --background: #f8f4ea;
-  --foreground: #1c1b19;
-  --surface: #f3eee2;
-  --surface-raised: #fcfaf5;
-  --card: #fcfaf5;
-  --card-foreground: #1c1b19;
-  --popover: #fcfaf5;
-  --popover-foreground: #1c1b19;
+  --background: #fafafa;
+  --foreground: #17171a;
+  --surface: #f4f4f5;
+  --surface-raised: #ffffff;
+  --card: #ffffff;
+  --card-foreground: #17171a;
+  --popover: #ffffff;
+  --popover-foreground: #17171a;
 
-  --primary: #1c1b19;
-  --primary-foreground: #f8f4ea;
-  --secondary: #efe9dc;
-  --secondary-foreground: #1c1b19;
-  --muted: #efe9dc;
-  --muted-foreground: #6b6862;
-  --accent: #efe9dc;
-  --accent-foreground: #1c1b19;
+  --primary: #17171a;
+  --primary-foreground: #fafafa;
+  --secondary: #f1f1f3;
+  --secondary-foreground: #17171a;
+  --muted: #f1f1f3;
+  --muted-foreground: #5f5f67;
+  --accent: #f1f1f3;
+  --accent-foreground: #17171a;
 
   --ember: #e4663a;
-  --ember-foreground: #1c1b19;
+  --ember-foreground: #17171a;
   --ember-text: #b83f16;
-  --ember-soft: #fde9df;
+  --ember-soft: #fdeee7;
 
   --destructive: #b3261e;
   --success: #3f6b47;
 
-  --border: #e2dacb;
-  --hairline: #e9e2d4;
-  --input: #d9d0bf;
+  --border: #e4e4e7;
+  --hairline: #ededf0;
+  --input: #d4d4d8;
   --ring: #e4663a;
 
   --key-shadow: #8f3112;
-  --float-shadow: rgb(28 27 25 / 0.22);
-  --overlay-shadow: rgb(28 27 25 / 0.32);
+  --float-shadow: rgb(0 0 0 / 0.14);
+  --overlay-shadow: rgb(0 0 0 / 0.24);
 
   --chart-1: #e4663a;
-  --chart-2: #1c1b19;
+  --chart-2: #17171a;
   --chart-3: #b83f16;
-  --chart-4: #9a958a;
+  --chart-4: #a1a1aa;
   --chart-5: #f09f7b;
 
-  --sidebar: #f3eee2;
-  --sidebar-foreground: #1c1b19;
-  --sidebar-primary: #1c1b19;
-  --sidebar-primary-foreground: #f8f4ea;
-  --sidebar-accent: #e9e2d4;
-  --sidebar-accent-foreground: #1c1b19;
-  --sidebar-border: #e2dacb;
+  --sidebar: #f4f4f5;
+  --sidebar-foreground: #17171a;
+  --sidebar-primary: #17171a;
+  --sidebar-primary-foreground: #fafafa;
+  --sidebar-accent: #e9e9ec;
+  --sidebar-accent-foreground: #17171a;
+  --sidebar-border: #e4e4e7;
   --sidebar-ring: #e4663a;
 
   --dither-ink: #1c1b19;
@@ -337,6 +340,20 @@
   background-size: 5px 5px;
 }
 
+@utility bg-dots {
+  background-image: radial-gradient(circle at center, color-mix(in oklab, currentColor 22%, transparent) 1px, transparent 1.5px);
+  background-size: var(--dots-gap, 20px) var(--dots-gap, 20px);
+  background-position: center;
+}
+
+@utility bg-dots-fade {
+  background-image: radial-gradient(circle at center, color-mix(in oklab, currentColor 22%, transparent) 1px, transparent 1.5px);
+  background-size: var(--dots-gap, 20px) var(--dots-gap, 20px);
+  background-position: center;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 100%);
+}
+
 @utility grain {
   position: relative;
   isolation: isolate;
@@ -369,6 +386,11 @@
 @utility pixelated {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "tnum", "zero";
 }
 
 @utility label-pixel {
@@ -478,10 +500,56 @@
   html {
     @apply font-sans;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    text-size-adjust: 100%;
+    font-synthesis-weight: none;
+    font-feature-settings: "kern", "liga", "calt";
   }
   body {
     @apply bg-background text-foreground;
+    letter-spacing: -0.005em;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  p,
+  li,
+  figcaption,
+  blockquote {
+    text-wrap: pretty;
+  }
+  .font-display {
+    font-weight: 400;
+    font-feature-settings: "kern", "liga", "dlig";
+  }
+  .font-display em,
+  em.font-display {
+    letter-spacing: -0.01em;
+  }
+  code,
+  kbd,
+  samp,
+  pre,
+  .font-mono {
+    font-feature-settings: "kern", "zero";
+    font-variant-ligatures: none;
+    letter-spacing: 0;
+  }
+  .font-mono,
+  .label-pixel,
+  time,
+  td,
+  th,
+  data,
+  output,
+  [data-slot="table"],
+  [data-slot="badge"],
+  [data-slot="kbd"] {
+    font-variant-numeric: tabular-nums;
   }
   svg.lucide {
     stroke-width: 1.75;

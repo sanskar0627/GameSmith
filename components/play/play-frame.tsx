@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Maximize2 } from "lucide-react";
+import { PixelLoader } from "@/components/brand/pixel-loader";
 
 const BRIDGE = "gamesmith:storage";
 const MAX_KEY = 120;
@@ -51,15 +53,43 @@ export function PlayFrame({ src, title, gameId }: { src: string; title: string; 
     return () => window.removeEventListener("message", onMessage);
   }, [gameId]);
 
+  const [loaded, setLoaded] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const id = window.setTimeout(() => setLoaded(true), 4000);
+    return () => window.clearTimeout(id);
+  }, []);
+
   return (
-    <iframe
-      ref={frame}
-      src={src}
-      title={title}
-      sandbox="allow-scripts allow-pointer-lock"
-      allow="fullscreen; gamepad; autoplay"
-      referrerPolicy="no-referrer"
-      className="size-full rounded-xl border-0 bg-night ring-1 ring-hairline"
-    />
+    <div ref={stage} className="group/play relative isolate size-full overflow-hidden rounded-xl bg-night shadow-float ring-1 ring-hairline">
+      <iframe
+        ref={frame}
+        src={src}
+        title={title}
+        sandbox="allow-scripts allow-pointer-lock"
+        allow="fullscreen; gamepad; autoplay"
+        referrerPolicy="no-referrer"
+        onLoad={() => setLoaded(true)}
+        className={`absolute inset-0 size-full border-0 transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"}`}
+      />
+      {!loaded && (
+        <div className="absolute inset-0 grid place-items-center">
+          <div className="bg-dots pointer-events-none absolute inset-0 text-muted-foreground/50 [--dots-gap:16px]" aria-hidden />
+          <div className="relative flex flex-col items-center gap-3 text-sm text-muted-foreground">
+            <PixelLoader label="Loading the game" />
+            Loading the game…
+          </div>
+        </div>
+      )}
+      <button
+        type="button"
+        aria-label="Fullscreen"
+        title="Fullscreen"
+        onClick={() => void stage.current?.requestFullscreen?.()}
+        className="absolute top-2 right-2 grid size-8 place-items-center rounded-md bg-night/70 text-muted-foreground opacity-0 backdrop-blur transition-opacity group-hover/play:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ember max-sm:opacity-100"
+      >
+        <Maximize2 className="size-4" />
+      </button>
+    </div>
   );
 }

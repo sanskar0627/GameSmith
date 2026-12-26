@@ -55,6 +55,7 @@ export function ModelPicker({
   side = "top",
   kind = "firstBuild",
   balance = null,
+  showEstimate = true,
 }: {
   options: ModelOption[];
   value: string;
@@ -64,6 +65,7 @@ export function ModelPicker({
   side?: "top" | "bottom";
   kind?: EstimateKind;
   balance?: number | null;
+  showEstimate?: boolean;
 }) {
   const current = options.find((o) => o.id === value) ?? options.find((o) => o.id === getModel(value)?.id);
   const { usable, locked } = pickerSections(options);
@@ -179,7 +181,7 @@ export function ModelPicker({
           </DropdownMenuLinkItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {shortEstimate && (
+      {showEstimate && shortEstimate && (
         <span className={cn("hidden items-center gap-1 truncate text-caption tabular-nums @md:inline-flex", tight ? "text-ember-text" : "text-muted-foreground")} aria-hidden>
           {tight && <TriangleAlert className="size-3 shrink-0" />}
           {shortEstimate}

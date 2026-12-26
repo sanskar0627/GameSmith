@@ -10,6 +10,7 @@ vi.hoisted(() => {
 });
 
 import { ASSET_SPECS } from "@/lib/assets/catalog";
+import { sparksForCost } from "@/lib/billing/pricing";
 import { db } from "@/lib/db";
 import { agentRuns, gameAssets, runUsage, wallets } from "@/lib/db/schema";
 import { holdAssetSparks, settleAssetSparks } from "@/lib/server/assets/billing";
@@ -71,10 +72,10 @@ describe("generating with the platform key (sparks)", () => {
     expect(await storage.get(`assets/${game.id}/${done.id}/file.webp`)).not.toBeNull();
 
     const after = await getWallet(user.id);
-    expect(before.granted + before.purchased - (after.granted + after.purchased)).toBe(32);
+    expect(before.granted + before.purchased - (after.granted + after.purchased)).toBe(sparksForCost(16_000));
     expect(await ledgerMatchesWallet(user.id)).toBe(true);
     const [usage] = await db().select().from(runUsage).where(eq(runUsage.userId, user.id));
-    expect(usage).toMatchObject({ provider: "fal", modelId: "fal/fal-ai/flux-2/turbo", paidWith: "credits", units: 2, unit: "megapixel", costMicroUsd: 16_000, sparksCharged: 32, inputTokens: 0, runId: null });
+    expect(usage).toMatchObject({ provider: "fal", modelId: "fal/fal-ai/flux-2/turbo", paidWith: "credits", units: 2, unit: "megapixel", costMicroUsd: 16_000, sparksCharged: sparksForCost(16_000), inputTokens: 0, runId: null });
   });
 
   it("makes a sound effect and records its real length", async () => {
@@ -113,7 +114,7 @@ describe("generating with the platform key (sparks)", () => {
     for (const p of [done.path!, ...done.extraPaths]) expect(sandbox.files.has(p)).toBe(true);
     expect(done.meta).toMatchObject({ inputTriangles: 30_000, outputTriangles: 12_000, rigged: false, thumbnail: true });
     expect(done.costMicroUsd).toBe(ASSET_SPECS.model.unitPrice);
-    expect(done.sparksCharged).toBe(400);
+    expect(done.sparksCharged).toBe(sparksForCost(ASSET_SPECS.model.unitPrice));
     expect(await ledgerMatchesWallet(user.id)).toBe(true);
   });
 
@@ -125,9 +126,9 @@ describe("generating with the platform key (sparks)", () => {
     const done = await runGeneration(queued.id, { sandbox: fakeSandbox().client, fal: { fetch: fal.fetchImpl, sleep: async () => {} } });
     expect(done.status).toBe("failed");
     expect(done.error).toBe("The file has no meshes.");
-    expect(done.sparksCharged).toBe(400);
+    expect(done.sparksCharged).toBe(sparksForCost(ASSET_SPECS.model.unitPrice));
     const usage = await db().select().from(runUsage).where(eq(runUsage.userId, user.id));
-    expect(usage[0]).toMatchObject({ outcome: "failed", sparksCharged: 400 });
+    expect(usage[0]).toMatchObject({ outcome: "failed", sparksCharged: sparksForCost(ASSET_SPECS.model.unitPrice) });
     expect(await ledgerMatchesWallet(user.id)).toBe(true);
   });
 

@@ -62,8 +62,8 @@ function ProfileCard() {
 }
 
 const THEMES: { value: ThemeChoice; label: string; hint: string }[] = [
-  { value: "paper", label: "Paper", hint: "Bone and ink" },
-  { value: "night", label: "Night", hint: "The forge after dark" },
+  { value: "light", label: "Light", hint: "Bright and clean" },
+  { value: "dark", label: "Dark", hint: "Easy on the eyes at night" },
   { value: "system", label: "System", hint: "Follow this device" },
 ];
 
@@ -121,8 +121,8 @@ function ThemePreview({ kind }: { kind: ThemeChoice }) {
   );
   return (
     <div className="flex h-20 border-b border-hairline" aria-hidden>
-      {kind === "paper" && frame(false)}
-      {kind === "night" && frame(true)}
+      {kind === "light" && frame(false)}
+      {kind === "dark" && frame(true)}
       {kind === "system" && (
         <>
           {frame(false)}

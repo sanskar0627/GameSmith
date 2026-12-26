@@ -5,7 +5,7 @@ import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { PaymentRow, UsageSummary } from "@/lib/billing/types";
 import { PACKS, PLANS } from "@/lib/billing/pricing";
 import { db, type Executor } from "@/lib/db";
-import { agentRuns, games, purchases, subscriptions, users } from "@/lib/db/schema";
+import { agentRuns, games, purchases, runUsage, subscriptions, users } from "@/lib/db/schema";
 
 import { getWallet } from "./wallet";
 
@@ -22,16 +22,16 @@ export async function getUsageSummary(userId: string, database: Executor = db(),
       .where(and(eq(agentRuns.userId, userId), eq(agentRuns.status, "running"))),
     database
       .select({
-        gameId: agentRuns.gameId,
+        gameId: games.id,
         title: games.title,
-        sparks: sql<number>`sum(${agentRuns.sparksCharged})::int`,
+        sparks: sql<number>`sum(${runUsage.sparksCharged})::int`,
       })
-      .from(agentRuns)
-      .innerJoin(games, eq(games.id, agentRuns.gameId))
-      .where(and(eq(agentRuns.userId, userId), gte(agentRuns.createdAt, wallet.periodStart)))
-      .groupBy(agentRuns.gameId, games.title)
-      .having(sql`sum(${agentRuns.sparksCharged}) > 0`)
-      .orderBy(desc(sql`sum(${agentRuns.sparksCharged})`))
+      .from(runUsage)
+      .innerJoin(games, eq(games.id, runUsage.gameId))
+      .where(and(eq(runUsage.userId, userId), gte(runUsage.createdAt, wallet.periodStart)))
+      .groupBy(games.id, games.title)
+      .having(sql`sum(${runUsage.sparksCharged}) > 0`)
+      .orderBy(desc(sql`sum(${runUsage.sparksCharged})`))
       .limit(8),
     database
       .select({ cancelAtPeriodEnd: subscriptions.cancelAtPeriodEnd })

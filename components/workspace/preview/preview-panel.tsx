@@ -245,10 +245,14 @@ export function PreviewPanel({
       </div>
 
       <div className="relative flex min-h-0 flex-1">
-      <div className="min-h-0 min-w-0 flex-1 p-2">
+      <div className="relative min-h-0 min-w-0 flex-1 p-2">
+        <div aria-hidden className="bg-dots pointer-events-none absolute inset-0 text-muted-foreground/60 [--dots-gap:16px]" />
         <div
           ref={stageRef}
-          className={cn("relative isolate size-full overflow-hidden rounded-xl bg-night ring-1 ring-hairline", inspecting && "ring-2 ring-ember/70")}
+          className={cn(
+            "relative isolate size-full overflow-hidden rounded-xl bg-night shadow-float ring-1 ring-hairline transition-shadow duration-200",
+            inspecting && "ring-2 ring-ember/70",
+          )}
         >
           {playableVersion !== undefined && !frameSrc && <StartingStage problem={problem} asleep={asleep} offline={offline} onWake={onWake} />}
           {playableVersion !== undefined && frameSrc && (
@@ -422,9 +426,12 @@ function FirstBuild({ steps, version }: { steps: BuildStep[]; version: number })
         palette={["--color-night", "--color-ember-900", "--ember", "--color-ember-200"]}
         label="Forging your game"
       />
-      <div className="absolute inset-x-3 bottom-3 rounded-lg border border-border bg-night/90 p-4 backdrop-blur sm:right-auto sm:w-80">
-        <p className="flex items-center gap-2 text-sm font-medium">
+      <div className="absolute inset-x-3 bottom-3 rounded-lg border border-border bg-night/90 p-4 shadow-float backdrop-blur sm:right-auto sm:w-80">
+        <p className="flex items-center gap-2 text-sm font-medium" role="status" aria-live="polite">
           <Spark size={14} twinkle /> Forging v{version}
+          <span className="ml-auto text-caption font-normal text-muted-foreground tabular-nums">
+            {steps.filter((s) => s.state === "done").length}/{steps.length}
+          </span>
         </p>
         <div className="mt-3">
           <Steps steps={steps} />
@@ -436,12 +443,23 @@ function FirstBuild({ steps, version }: { steps: BuildStep[]; version: number })
 }
 
 function Rebuild({ steps, version }: { steps: BuildStep[]; version: number }) {
-  const active = steps.find((s) => s.state === "active")?.label ?? "Building";
+  const activeIndex = steps.findIndex((s) => s.state === "active");
+  const active = activeIndex >= 0 ? steps[activeIndex].label : "Building";
+  const done = steps.filter((s) => s.state === "done").length;
+  const position = activeIndex >= 0 ? activeIndex + 1 : Math.min(done + 1, steps.length);
   return (
     <div className="absolute inset-x-0 top-0">
       <DitherProgress className="h-1 bg-transparent" label="Rebuild progress" />
-      <div className="m-3 inline-flex items-center gap-2 rounded-md border border-border bg-night/90 px-2.5 py-1.5 text-ui backdrop-blur">
-        <PixelLoader size="sm" /> {active} · v{version}
+      <div
+        role="status"
+        aria-live="polite"
+        className="m-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-md border border-border bg-night/90 px-2.5 py-1.5 text-ui shadow-float backdrop-blur"
+      >
+        <PixelLoader size="sm" />
+        <span className="truncate">{active}</span>
+        <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
+          {steps.length > 0 ? `${position}/${steps.length} · ` : ""}v{version}
+        </span>
       </div>
     </div>
   );

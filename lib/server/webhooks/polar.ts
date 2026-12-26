@@ -31,6 +31,12 @@ const subscription = z.object({
 });
 
 const ACTIVE = ["active", "trialing", "past_due"];
+const ENDED = ["canceled", "incomplete_expired"];
+
+async function storedStatus(tx: Transaction, id: string): Promise<string | null> {
+  const [row] = await tx.select({ status: subscriptions.status }).from(subscriptions).where(eq(subscriptions.id, id)).limit(1);
+  return row?.status ?? null;
+}
 
 export async function handlePolarEvent(
   deliveryId: string,
@@ -157,6 +163,8 @@ async function onSubscriptionChanged(
   const userId = await liveUser(tx, data.customer.external_id);
   const offer = offerForProduct(data.product_id);
   if (!userId || !offer || offer.kind !== "subscription") return "ignored";
+  const stored = await storedStatus(tx, data.id);
+  if (stored && ENDED.includes(stored) && !ENDED.includes(data.status)) return "ignored";
 
   const fields = {
     plan: offer.id,
@@ -178,10 +186,16 @@ async function onSubscriptionRevoked(
 ): Promise<PolarWebhookResult> {
   const userId = await liveUser(tx, data.customer.external_id);
   if (!userId) return "ignored";
-  await tx
-    .update(subscriptions)
-    .set({ status: data.status, cancelAtPeriodEnd: false })
-    .where(eq(subscriptions.id, data.id));
+  const status = ENDED.includes(data.status) ? data.status : "canceled";
+  const offer = offerForProduct(data.product_id);
+  if (offer?.kind === "subscription") {
+    await tx
+      .insert(subscriptions)
+      .values({ id: data.id, userId, plan: offer.id, status, currentPeriodEnd: null, cancelAtPeriodEnd: false })
+      .onConflictDoUpdate({ target: subscriptions.id, set: { status, cancelAtPeriodEnd: false } });
+  } else {
+    await tx.update(subscriptions).set({ status, cancelAtPeriodEnd: false }).where(eq(subscriptions.id, data.id));
+  }
   const [other] = await tx
     .select({ id: subscriptions.id })
     .from(subscriptions)

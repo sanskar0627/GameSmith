@@ -156,7 +156,8 @@ export default async function PlayPage({ params }: Props) {
         {game.build ? (
           <PlayFrame src={game.build.src} title={`${game.title}, playable`} gameId={game.id} />
         ) : (
-          <div className="flex size-full flex-col items-center justify-center rounded-xl px-6 text-center ring-1 ring-border">
+          <div className="relative isolate flex size-full flex-col items-center justify-center overflow-hidden rounded-xl px-6 text-center ring-1 ring-border">
+            <div className="bg-dots-fade pointer-events-none absolute inset-0 -z-10 text-muted-foreground/60" aria-hidden />
             <Spark size={21} className="text-muted-foreground" />
             <p className="mt-4 font-display text-display-sm">Not ready to play yet.</p>
             <p className="mt-1 max-w-xs text-sm text-muted-foreground">

@@ -3,35 +3,37 @@ import type { ModelSpec } from "@/lib/ai/models";
 
 import type { Pack, Plan, PlanId } from "./types";
 
-export const SPARK_COST_MICRO_USD = 500;
+const SPARK_PRICE_MICRO_USD = 1_000;
+const MODEL_MARKUP = 2.5;
+export const SPARK_COST_MICRO_USD = SPARK_PRICE_MICRO_USD / MODEL_MARKUP;
 
 export const PLANS: Plan[] = [
   {
     id: "free",
     name: "Spark",
     priceMonthly: 0,
-    sparks: 2_000,
-    perks: ["2,000 sparks every month", "Share links", "Bring your own API keys"],
+    sparks: 1_000,
+    perks: ["1,000 sparks every month", "Share links", "Bring your own API keys"],
   },
   {
     id: "forge",
     name: "Forge",
     priceMonthly: 20,
-    sparks: 20_000,
-    perks: ["20,000 sparks every month", "Everything in Spark", "Top up with sparks packs"],
+    sparks: 15_000,
+    perks: ["15,000 sparks every month", "Everything in Spark", "Top up with sparks packs"],
   },
   {
     id: "studio",
     name: "Studio",
     priceMonthly: 60,
-    sparks: 80_000,
-    perks: ["80,000 sparks every month", "Everything in Forge", "Best value per spark"],
+    sparks: 50_000,
+    perks: ["50,000 sparks every month", "Everything in Forge", "Best value per spark"],
   },
 ];
 
 export const PACKS: Pack[] = [
-  { id: "pack_5k", name: "5,000 sparks", sparks: 5_000, price: 5 },
-  { id: "pack_25k", name: "25,000 sparks", sparks: 25_000, price: 20 },
+  { id: "pack_5k", name: "7,000 sparks", sparks: 7_000, price: 10 },
+  { id: "pack_25k", name: "22,000 sparks", sparks: 22_000, price: 30 },
 ];
 
 export function getPlan(id: PlanId): Plan {

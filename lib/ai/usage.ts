@@ -1,6 +1,6 @@
 import type { TokenUsage } from "@/lib/billing/pricing";
 
-import { requestCostMicroUsd } from "./cost";
+import { exactCostMicroUsd } from "./cost";
 import type { ModelSpec } from "./models";
 
 type StepUsage = {
@@ -36,7 +36,7 @@ export function accumulateUsage(total: TokenUsage, step: StepLike, spec: Pick<Mo
   total.reasoningTokens = (total.reasoningTokens ?? 0) + n(usage?.outputTokenDetails?.reasoningTokens);
   total.costMicroUsd =
     (total.costMicroUsd ?? 0) +
-    requestCostMicroUsd(spec, { inputTokens: input, outputTokens: output, cacheReadTokens: cacheRead, cacheWriteTokens: cacheWrite });
+    exactCostMicroUsd(spec, { inputTokens: input, outputTokens: output, cacheReadTokens: cacheRead, cacheWriteTokens: cacheWrite });
 
   const reported = reportedCostUsd(step.providerMetadata);
   if (reported !== undefined) {

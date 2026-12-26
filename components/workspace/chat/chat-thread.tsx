@@ -1,6 +1,6 @@
 "use client";
 
-import { Crosshair, TriangleAlert } from "lucide-react";
+import { Crosshair, KeyRound, TriangleAlert } from "lucide-react";
 import { Spark } from "@/components/brand/spark";
 import {
   MessageScroller,
@@ -11,6 +11,7 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import type { ChatMessage, MessagePart, ToolPart } from "@/lib/workspace/types";
+import type { RunCost } from "../workspace";
 import { AskCard } from "./ask-card";
 import { AssetBlock } from "./asset-card";
 import { BriefCard } from "./brief-card";
@@ -31,6 +32,7 @@ type Handlers = {
   onReviseBrief: () => void;
   onRetry?: (text: string) => void;
   busy: boolean;
+  costs?: Record<string, RunCost>;
 };
 
 export function ChatThread({
@@ -118,8 +120,11 @@ function AgentMessage({
   onRetry,
   busy,
   last,
+  costs,
 }: { message: ChatMessage; last: boolean } & Handlers) {
   const working = message.parts.length === 0;
+  const cost = costs?.[message.id];
+  const assetSparks = message.parts.reduce((n, p) => n + (p.type === "asset" ? (p.charged ?? 0) : 0), 0);
   return (
     <div className="flex gap-3">
       <div
@@ -129,7 +134,10 @@ function AgentMessage({
         <Spark size={14} twinkle={working} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <span className="pt-0.5 text-ui font-medium text-foreground">Smith</span>
+        <div className="flex min-h-6 items-center justify-between gap-3 pt-0.5">
+          <span className="text-ui font-medium text-foreground">Smith</span>
+          {cost && !(last && busy) && <RunMeta cost={cost} assetSparks={assetSparks} />}
+        </div>
         {working && (
           <ReasoningBlock
             part={{ type: "reasoning", text: "", streaming: true }}
@@ -185,4 +193,38 @@ function AgentMessage({
       </div>
     </div>
   );
+}
+
+function RunMeta({ cost, assetSparks }: { cost: RunCost; assetSparks: number }) {
+  const total = (cost.byok ? 0 : cost.sparks) + assetSparks;
+  return (
+    <div className="flex shrink-0 items-center gap-2 text-caption text-muted-foreground tabular-nums animate-in fade-in duration-300">
+      {cost.byok && (
+        <span className="inline-flex items-center gap-1">
+          <KeyRound className="size-3" aria-hidden /> Your key
+        </span>
+      )}
+      {(!cost.byok || total > 0) && (
+        <span
+          className="inline-flex items-center gap-1"
+          title={assetSparks > 0 ? `Includes ${assetSparks.toLocaleString("en-US")} sparks for assets` : undefined}
+        >
+          <Spark size={7} /> {total.toLocaleString("en-US")} {total === 1 ? "spark" : "sparks"}
+        </span>
+      )}
+      {cost.seconds !== null && (
+        <>
+          <span aria-hidden className="size-0.5 rounded-full bg-muted-foreground/50" />
+          <span>{formatDuration(cost.seconds)}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+function formatDuration(seconds: number) {
+  if (seconds < 60) return `${seconds}s`;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return s ? `${m}m ${s}s` : `${m}m`;
 }

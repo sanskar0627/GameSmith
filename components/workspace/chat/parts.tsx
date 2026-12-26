@@ -207,8 +207,8 @@ export function PlanBlock({ part }: { part: PlanPart }) {
         aria-expanded={open}
         className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-ui transition-colors hover:bg-muted/60"
       >
-        <ListChecks className="size-3.5 text-muted-foreground" />
-        <span className="font-medium">Build plan</span>
+        <ListChecks className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="shrink-0 font-medium">Build plan</span>
         <span className="min-w-0 truncate text-muted-foreground">
           {plan.genre.replace(/-/g, " ")} · {plan.style.replace(/-/g, " ")} · {plan.files.length} {plan.files.length === 1 ? "file" : "files"}
         </span>

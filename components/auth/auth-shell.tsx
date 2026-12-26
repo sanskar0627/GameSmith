@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Spark } from "@/components/brand/spark";
 import { DitherField } from "@/components/dither/dither-field";
+import { PLANS } from "@/lib/billing/pricing";
 import { LEGAL_LINKS } from "@/components/legal/legal-links";
 import { PromptTicker } from "./prompt-ticker";
 
@@ -34,6 +35,14 @@ const COPY = {
   },
 } as const;
 
+const STEPS = [
+  { title: "Describe", body: "One sentence about the world and the goal." },
+  { title: "Shape", body: "Smith plans it with you before writing code." },
+  { title: "Play", body: "A real browser game, versioned and shareable." },
+];
+
+const fmt = (n: number) => n.toLocaleString("en-US");
+
 export function AuthShell({ variant, children }: AuthShellProps) {
   const copy = COPY[variant];
 
@@ -58,19 +67,45 @@ export function AuthShell({ variant, children }: AuthShellProps) {
           </p>
           <h1 className="sr-only font-display text-display-xl text-foreground lg:not-sr-only">{copy.title}</h1>
           <PromptTicker className="mt-8 hidden max-w-md lg:flex short:hidden" />
+          <ol className="mt-10 hidden max-w-lg grid-cols-3 gap-px overflow-hidden rounded-xl border border-foreground/10 bg-foreground/10 lg:grid short:hidden">
+            {STEPS.map((step, i) => (
+              <li key={step.title} className="flex flex-col gap-1.5 bg-background/75 p-4 backdrop-blur-sm">
+                <span className="label-pixel text-ember-text">0{i + 1}</span>
+                <span className="text-sm font-medium text-foreground">{step.title}</span>
+                <span className="text-caption text-muted-foreground">{step.body}</span>
+              </li>
+            ))}
+          </ol>
         </div>
       </aside>
 
-      <main id="main" className="grain flex flex-col bg-background px-5 py-8 sm:px-10 max-lg:squat:py-4 lg:px-6 lg:py-10 xl:px-10">
-        <div className="relative z-10 mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-6">{children}</div>
-        <footer className="relative z-10 mx-auto flex w-full max-w-sm flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-6">
+      <main id="main" className="relative isolate flex flex-col overflow-hidden bg-background px-5 py-8 sm:px-10 max-lg:squat:py-4 lg:px-6 lg:py-10 xl:px-10">
+        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-dots-fade text-foreground [--dots-gap:18px]" />
+        <div className="relative z-10 mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-6">
+          {variant === "sign-up" && (
+            <p className="mb-6 flex w-fit items-center gap-2 rounded-sm border border-border bg-card/80 px-2.5 py-1 text-caption text-muted-foreground backdrop-blur-sm">
+              <Spark size={14} />
+              <span>
+                Free plan includes <span className="font-medium text-foreground tabular-nums">{fmt(PLANS[0].sparks)}</span> sparks a month
+              </span>
+            </p>
+          )}
+          {children}
+        </div>
+        <footer className="relative z-10 mx-auto flex w-full max-w-sm flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline pt-5">
           <span className="text-caption text-muted-foreground">&copy; {new Date().getFullYear()} GameSmith</span>
-          <nav aria-label="Site" className="flex items-center gap-4">
-            {[...LEGAL_LINKS, { href: "/", label: "Back home" }].map((link) => (
+          <nav aria-label="Auth" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link href={variant === "sign-in" ? "/sign-up" : "/sign-in"} className="text-ui text-muted-foreground transition-colors hover:text-foreground">
+              {variant === "sign-in" ? "Create account" : "Sign in"}
+            </Link>
+            {LEGAL_LINKS.map((link) => (
               <Link key={link.href} href={link.href} className="text-ui text-muted-foreground transition-colors hover:text-foreground">
                 {link.label}
               </Link>
             ))}
+            <Link href="/" className="text-ui text-muted-foreground transition-colors hover:text-foreground">
+              Back home
+            </Link>
           </nav>
         </footer>
       </main>

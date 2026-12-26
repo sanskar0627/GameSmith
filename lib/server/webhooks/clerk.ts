@@ -4,6 +4,8 @@ import type { WebhookEvent } from "@clerk/nextjs/server";
 
 import { db, type Database } from "@/lib/db";
 import { webhookEvents } from "@/lib/db/schema";
+import { reportError } from "@/lib/observability/report";
+import { cancelSubscriptions } from "@/lib/server/account-cleanup";
 import { profileFromUserJSON, softDeleteUser, upsertUser } from "@/lib/server/users";
 
 export type ClerkWebhookResult = "processed" | "duplicate" | "ignored";
@@ -17,7 +19,7 @@ export async function handleClerkEvent(
     return "ignored";
   }
 
-  return database.transaction(async (tx) => {
+  const result = await database.transaction(async (tx): Promise<ClerkWebhookResult> => {
     const inserted = await tx
       .insert(webhookEvents)
       .values({ id: deliveryId, source: "clerk", type: event.type })
@@ -32,4 +34,12 @@ export async function handleClerkEvent(
     }
     return "processed";
   });
+
+  if (result === "processed" && event.type === "user.deleted" && event.data.id) {
+    const userId = event.data.id;
+    await cancelSubscriptions(userId, database).catch((error) => {
+      void reportError(error, { source: "clerk-webhook", tags: { kind: "cancel-subscriptions", userId } });
+    });
+  }
+  return result;
 }

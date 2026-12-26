@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Workspace, type WorkspaceGame } from "@/components/workspace/workspace";
+import { and, eq, ne } from "drizzle-orm";
+import { Workspace, type RunCost, type WorkspaceGame } from "@/components/workspace/workspace";
+import { db } from "@/lib/db";
+import { agentRuns } from "@/lib/db/schema";
 import { pickInitialModel } from "@/lib/ai/models";
 import { databaseProblem } from "@/lib/db/errors";
 import { getDemoVersions } from "@/lib/games/mock";
@@ -46,6 +49,13 @@ export default async function GamePage({ params, searchParams }: Props) {
 
   if (isReviewRoute(gameId)) {
     const scenario = isDemoScenario(demo) ? demo : "thread";
+    const snapshot = demoSnapshot(scenario);
+    const demoCosts: Record<string, RunCost> = {};
+    snapshot.messages.forEach((m, i) => {
+      if (m.role === "assistant" && m.parts.some((p) => p.type === "checkpoint")) {
+        demoCosts[m.id] = { sparks: 180 + i * 37, byok: false, seconds: 40 + i * 9 };
+      }
+    });
     return (
       <Workspace
         key={`demo:${scenario}`}
@@ -58,7 +68,8 @@ export default async function GamePage({ params, searchParams }: Props) {
         }}
         models={models}
         versions={getDemoVersions(REVIEW_GAME)}
-        initial={demoSnapshot(scenario)}
+        initial={snapshot}
+        runCosts={demoCosts}
         resumeBuild={scenario === "building"}
         initialPanel={initialPanel}
       />
@@ -69,12 +80,18 @@ export default async function GamePage({ params, searchParams }: Props) {
     if (error instanceof GameNotFoundError) notFound();
     throw error;
   });
-  const [thread, versions, runId] = await Promise.all([
+  const [thread, versions, runId, runs] = await Promise.all([
     listMessages(game.id),
     listVersions(game.id),
     activeRun(user.id, game.id),
+    listRunCosts(game.id),
   ]);
   const messages = thread.map(toChatMessage);
+  const runCosts: Record<string, RunCost> = {};
+  for (const row of thread) {
+    const run = row.role === "assistant" && row.runId ? runs.get(row.runId) : undefined;
+    if (run) runCosts[row.id] = run;
+  }
 
   const last = messages.at(-1);
   const pending = !runId && last?.role === "user" ? textOf(last) : undefined;
@@ -102,7 +119,31 @@ export default async function GamePage({ params, searchParams }: Props) {
       autoPrompt={pending}
       activeRunId={runId}
       initialPanel={initialPanel}
+      runCosts={runCosts}
     />
+  );
+}
+
+async function listRunCosts(gameId: string): Promise<Map<string, RunCost>> {
+  const rows = await db()
+    .select({
+      id: agentRuns.id,
+      sparks: agentRuns.sparksCharged,
+      mode: agentRuns.billingMode,
+      createdAt: agentRuns.createdAt,
+      settledAt: agentRuns.settledAt,
+    })
+    .from(agentRuns)
+    .where(and(eq(agentRuns.gameId, gameId), ne(agentRuns.status, "running")));
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      {
+        sparks: r.sparks,
+        byok: r.mode === "byok",
+        seconds: r.settledAt ? Math.max(1, Math.round((r.settledAt.getTime() - r.createdAt.getTime()) / 1000)) : null,
+      },
+    ]),
   );
 }
 

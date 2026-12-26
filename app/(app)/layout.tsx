@@ -10,7 +10,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { databaseProblem, needsMigration } from "@/lib/db/errors";
 import type { GameSummary } from "@/lib/games/types";
 import { getUsageSummary } from "@/lib/server/billing/summary";
+import { libraryCounts } from "@/lib/server/games/library";
 import { listRecentGames, toGameSummary } from "@/lib/server/games/queries";
+import { trashCount } from "@/lib/server/games/trash";
 import { ensureUser } from "@/lib/server/users";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -25,7 +27,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if ("hint" in shell) {
     return <ServiceUnavailable service={needsMigration(shell) ? "migrations" : "database"} detail={shell.hint} code={shell.code} />;
   }
-  const { user, recent, usage } = shell;
+  const { user, recent, usage, counts, trashed } = shell;
   const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false";
   const recentGames: GameSummary[] = recent.map(toGameSummary);
   const sparks = { used: usage.used, allowance: usage.allowance, extra: usage.purchased };
@@ -34,7 +36,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <TooltipProvider>
       <Toaster>
         <SidebarProvider defaultOpen={sidebarOpen}>
-          <AppSidebar games={recentGames} sparks={sparks} />
+          <AppSidebar games={recentGames} sparks={sparks} counts={{ games: counts.all, trash: trashed }} />
           <SidebarInset id="main" className="min-w-0 bg-background">{children}</SidebarInset>
           <WelcomeDialog welcomed={Boolean(user.welcomedAt)} />
         </SidebarProvider>
@@ -45,6 +47,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
 async function loadShell() {
   const user = await ensureUser();
-  const [recent, usage] = await Promise.all([listRecentGames(user.id), getUsageSummary(user.id)]);
-  return { user, recent, usage };
+  const [recent, usage, counts, trashed] = await Promise.all([
+    listRecentGames(user.id),
+    getUsageSummary(user.id),
+    libraryCounts(user.id),
+    trashCount(user.id),
+  ]);
+  return { user, recent, usage, counts, trashed };
 }

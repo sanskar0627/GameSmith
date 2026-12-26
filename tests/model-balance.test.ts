@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_RUN_PROFILES, estimateRuns } from "@/lib/ai/cost";
 import { cheaperFit, DEFAULT_MODEL_ID, exceedsBalance, MODELS, pickInitialModel, type ModelAccess, type ModelOption } from "@/lib/ai/models";
-import { sparksForCost } from "@/lib/billing/pricing";
+import { planAllowance, sparksForCost } from "@/lib/billing/pricing";
 import { decideAccess } from "@/lib/server/ai/access";
 
 function optionsFor(access: (spec: (typeof MODELS)[number]) => ModelAccess): ModelOption[] {
@@ -16,7 +16,7 @@ function optionsFor(access: (spec: (typeof MODELS)[number]) => ModelAccess): Mod
   }));
 }
 
-const STARTER_SPARKS = 2000;
+const STARTER_SPARKS = planAllowance("free");
 
 describe("models for a low spark balance", () => {
   const sparks = optionsFor((spec) => decideAccess(spec, undefined, true));
@@ -58,6 +58,6 @@ describe("models for a low spark balance", () => {
 
   it("suggests a cheaper model per estimate kind", () => {
     expect(cheaperFit(sparks, STARTER_SPARKS)?.id).toBe("anthropic/claude-haiku-5-5");
-    expect(exceedsBalance(sonnet, STARTER_SPARKS, "edit")).toBe(false);
+    expect(exceedsBalance(sonnet, 5_000, "edit")).toBe(false);
   });
 });

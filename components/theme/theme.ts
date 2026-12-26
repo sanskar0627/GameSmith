@@ -1,27 +1,35 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { THEME_STORAGE_KEY } from "./constants";
+import { THEME_STORAGE_KEY, normalizeTheme, type ThemeChoice } from "./constants";
 
-export type ThemeChoice = "paper" | "night" | "system";
+export type { ThemeChoice } from "./constants";
 
 const EVENT = "gs-theme-change";
 
 function read(): ThemeChoice {
   try {
-    const v = localStorage.getItem(THEME_STORAGE_KEY);
-    return v === "paper" || v === "night" ? v : "system";
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    const choice = normalizeTheme(raw);
+    if (raw && raw !== choice) {
+      if (choice === "system") localStorage.removeItem(THEME_STORAGE_KEY);
+      else localStorage.setItem(THEME_STORAGE_KEY, choice);
+    }
+    return choice;
   } catch {
     return "system";
   }
 }
 
 function resolveDark(choice: ThemeChoice) {
-  return choice === "night" || (choice === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  return choice === "dark" || (choice === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
 }
 
 export function applyTheme(choice: ThemeChoice) {
-  document.documentElement.classList.toggle("dark", resolveDark(choice));
+  const dark = resolveDark(choice);
+  const root = document.documentElement;
+  root.classList.toggle("dark", dark);
+  root.style.colorScheme = dark ? "dark" : "light";
 }
 
 export function applyStoredTheme() {

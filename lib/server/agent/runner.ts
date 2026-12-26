@@ -173,7 +173,17 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
     helperTotals.set(helperSpec.id, entry);
   };
   const helperCost = () => [...helperTotals.values()].reduce((sum, h) => sum + (h.usage.costMicroUsd ?? 0), 0);
-  const combinedUsage = (): TokenUsage => ({ ...usage, costMicroUsd: (usage.costMicroUsd ?? 0) + helperCost() });
+  const combinedUsage = (): TokenUsage => {
+    const all: TokenUsage = { ...usage, costMicroUsd: (usage.costMicroUsd ?? 0) + helperCost() };
+    for (const { usage: h } of helperTotals.values()) {
+      all.inputTokens += h.inputTokens;
+      all.outputTokens += h.outputTokens;
+      all.cacheReadTokens = (all.cacheReadTokens ?? 0) + (h.cacheReadTokens ?? 0);
+      all.cacheWriteTokens = (all.cacheWriteTokens ?? 0) + (h.cacheWriteTokens ?? 0);
+      all.reasoningTokens = (all.reasoningTokens ?? 0) + (h.reasoningTokens ?? 0);
+    }
+    return all;
+  };
   const recordHelperUsage = async (outcome: Outcome) => {
     for (const { spec: helperSpec, usage: helperUsage } of helperTotals.values()) {
       await recordRunUsage(
@@ -185,8 +195,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
           modelId: helperSpec.id,
           paidWith: run.billingMode,
           outcome,
-          usage: { ...helperUsage, costMicroUsd: 0, reportedCostMicroUsd: undefined },
-          costMicroUsd: 0,
+          usage: { ...helperUsage, reportedCostMicroUsd: undefined },
+          costMicroUsd: costMicroUsd(helperSpec, helperUsage),
           sparksCharged: 0,
         },
         database,
@@ -1110,6 +1120,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         runId,
         spec,
         usage: combinedUsage(),
+        modelUsage: usage,
         outcome,
         error: errorMessage?.message,
         errorCode: errorMessage?.code,
@@ -1128,7 +1139,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<RunSu
         .onConflictDoUpdate({ target: messages.id, set: { parts: [...finalParts, part] } })
         .catch((error) => console.error("[agent] could not save the settle notice", (error as Error)?.message ?? error));
     }
-    await recordHelperUsage(outcome);
+    if (settled.how === "settled") await recordHelperUsage(outcome);
   }
   await Promise.resolve(deps.onUsage?.(runId, runUsage)).catch((error) => console.error("[agent] usage hook failed", error));
 

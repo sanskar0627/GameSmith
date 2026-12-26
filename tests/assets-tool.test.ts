@@ -19,6 +19,7 @@ import { DELETE as deleteRoute, GET as oneRoute } from "@/app/api/games/[gameId]
 import { GET as listRoute, POST as generateRoute } from "@/app/api/games/[gameId]/assets/route";
 import { POST as uploadRoute } from "@/app/api/games/[gameId]/assets/upload/route";
 import { ASSET_RUN_LIMITS } from "@/lib/assets/catalog";
+import { sparksForCost } from "@/lib/billing/pricing";
 import { db } from "@/lib/db";
 import { gameAssets } from "@/lib/db/schema";
 import { generateAssetTool } from "@/lib/server/agent/generate-asset-tool";
@@ -84,7 +85,7 @@ describe("generate_asset tool", () => {
     expect(result).toMatchObject({ ok: true, path: "public/assets/gen/textures/desert-floor.webp", url: "/assets/gen/textures/desert-floor.webp" });
     expect(String(result.howToUse)).toContain("RepeatWrapping");
     expect(parts).toHaveLength(1);
-    expect(parts[0]).toMatchObject({ type: "asset", id: "call-1", kind: "texture", state: "done", estimate: { sparks: 32, costMicroUsd: 16_000, paidWith: "credits" }, charged: 32 });
+    expect(parts[0]).toMatchObject({ type: "asset", id: "call-1", kind: "texture", state: "done", estimate: { sparks: sparksForCost(16_000), costMicroUsd: 16_000, paidWith: "credits" }, charged: sparksForCost(16_000) });
     expect(String(fal.submitted[0]!.body.prompt)).toContain("warm sunset palette");
     expect(sandbox.files.has("public/assets/gen/textures/desert-floor.webp")).toBe(true);
   });
@@ -149,7 +150,7 @@ describe("asset routes", () => {
     const list = await (await listRoute(new Request("http://x"), ctx(game.id))).json();
     expect(list.availability).toMatchObject({ mode: "credits", blender: false });
     expect(list.availability.kinds.model.available).toBe(false);
-    expect(list.estimates.icon).toMatchObject({ sparks: 48 });
+    expect(list.estimates.icon).toMatchObject({ sparks: sparksForCost(24_000) });
 
     const bad = await generateRoute(new Request("http://x", { method: "POST", body: JSON.stringify({ kind: "texture" }) }), ctx(game.id));
     expect(bad.status).toBe(400);
@@ -160,7 +161,7 @@ describe("asset routes", () => {
     await Promise.all(jobs);
 
     const one = await (await oneRoute(new Request("http://x"), actx(game.id, asset.id))).json();
-    expect(one.asset).toMatchObject({ status: "ready", hasThumbnail: true, sparksCharged: 48 });
+    expect(one.asset).toMatchObject({ status: "ready", hasThumbnail: true, sparksCharged: sparksForCost(24_000) });
     const thumb = await fileRoute(new Request("http://x"), actx(game.id, asset.id, "thumb"));
     expect(thumb.status).toBe(200);
     expect(thumb.headers.get("content-type")).toBe("image/webp");

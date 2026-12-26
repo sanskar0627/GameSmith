@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
 import { toast } from "@/components/ui/toast";
 import {
   LIBRARY_FILTERS,
@@ -94,45 +95,91 @@ export function Library({ query, counts, page, trashed = 0 }: { query: LibraryQu
     return () => clearTimeout(timer);
   }, [text, query, navigate]);
 
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const clear = () => {
     setText("");
     navigate({ ...query, q: "", status: "all" });
   };
 
+  const stats = [
+    { label: "Games", value: counts.all },
+    { label: "Live", value: counts.ready },
+    { label: "Building", value: counts.building },
+    { label: "In Trash", value: trashed, href: "/games/trash" },
+  ];
+
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-16 sm:px-8 3xl:max-w-[90rem]">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="relative">
+      <div
+        aria-hidden
+        className="bg-dots pointer-events-none absolute inset-x-0 top-0 h-72 text-foreground [--dots-gap:16px] [mask-image:linear-gradient(to_bottom,#000_20%,transparent)]"
+      />
+    <div className="relative mx-auto w-full max-w-6xl px-4 pt-10 pb-16 sm:px-8 3xl:max-w-[90rem]">
+      <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h2 className="font-display text-display-md">Your games</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {counts.all} {counts.all === 1 ? "game" : "games"} · {counts.ready} live
-            {trashed > 0 && (
-              <>
-                {" · "}
-                <Link href="/games/trash" className="rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline">
-                  {trashed} in Trash
+          <span className="label-pixel inline-flex items-center gap-2 text-muted-foreground">
+            <Spark size={9} /> Library
+          </span>
+          <h2 className="mt-2 font-display text-display-md">Your games</h2>
+          <dl className="mt-4 flex flex-wrap items-stretch gap-2">
+            {stats.map((s) => {
+              const body = (
+                <>
+                  <dt className="text-caption text-muted-foreground">{s.label}</dt>
+                  <dd className="font-pixel text-base leading-none tabular-nums">{s.value}</dd>
+                </>
+              );
+              const cls =
+                "flex min-w-20 flex-col gap-1.5 rounded-lg border border-hairline bg-card/80 px-3 py-2 backdrop-blur-sm";
+              return s.href ? (
+                <Link key={s.label} href={s.href} className={cn(cls, "transition-colors hover:border-foreground/20")}>
+                  {body}
                 </Link>
-              </>
-            )}
-          </p>
+              ) : (
+                <div key={s.label} className={cls}>
+                  {body}
+                </div>
+              );
+            })}
+          </dl>
         </div>
         <Link href="/new" className={buttonVariants({ variant: "ember" })}>
           <Plus data-icon="inline-start" /> New game
         </Link>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-3">
-        <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+      <div className="sticky top-12 z-10 -mx-4 mt-8 flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-hairline bg-background/85 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+        <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            ref={searchRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && text) {
+                e.preventDefault();
+                setText("");
+              }
+            }}
             maxLength={LIBRARY_QUERY_MAX}
             placeholder="Search games"
             aria-label="Search games"
-            className="h-8 pl-8"
+            aria-keyshortcuts="/"
+            className="h-8 bg-card pr-8 pl-8"
           />
-          {text && (
+          {text ? (
             <button
               type="button"
               onClick={() => {
@@ -144,12 +191,14 @@ export function Library({ query, counts, page, trashed = 0 }: { query: LibraryQu
             >
               <X className="size-3.5" />
             </button>
+          ) : (
+            <Kbd className="absolute top-1/2 right-2 hidden -translate-y-1/2 sm:inline-flex">/</Kbd>
           )}
         </div>
         <div
           role="group"
           aria-label="Filter by status"
-          className="order-last -mx-1 flex w-full gap-1 overflow-x-auto px-1 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] max-sm:pr-6 xl:order-none xl:w-auto"
+          className="order-last -mx-1 flex w-full gap-1 overflow-x-auto px-1 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] max-sm:pr-6 xl:order-none xl:mx-0 xl:w-auto xl:rounded-lg xl:border xl:border-hairline xl:bg-muted/50 xl:p-0.5"
         >
           {LIBRARY_FILTERS.map((f) => (
             <button
@@ -158,14 +207,14 @@ export function Library({ query, counts, page, trashed = 0 }: { query: LibraryQu
               aria-pressed={shown.status === f}
               onClick={() => navigate({ ...query, q: text.replace(/\s+/g, " ").trim(), status: f })}
               className={cn(
-                "flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-ui transition-colors",
+                "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-ui transition-colors",
                 shown.status === f
-                  ? "bg-muted font-medium text-foreground"
+                  ? "bg-card font-medium text-foreground shadow-xs ring-1 ring-border"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               {f === "all" ? "All" : STATUS_LABEL[f]}
-              <span className="text-caption text-muted-foreground tabular-nums">
+              <span className={cn("font-pixel text-[11px] tabular-nums", shown.status === f ? "text-ember-text" : "text-muted-foreground")}>
                 {counts[f]}
               </span>
             </button>
@@ -206,6 +255,7 @@ export function Library({ query, counts, page, trashed = 0 }: { query: LibraryQu
         pending={navigating}
         onClear={clear}
       />
+    </div>
     </div>
   );
 }
@@ -325,8 +375,25 @@ function LibraryResults({
         <>
           <ul
             aria-busy={pending || undefined}
-            className={cn("mt-6 grid gap-x-5 gap-y-8 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5", pending && "opacity-60")}
+            className={cn("mt-6 grid gap-5 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5", pending && "opacity-60")}
           >
+            {!query.q && query.status === "all" && (
+              <li>
+                <Link
+                  href="/new"
+                  className="group relative flex h-full min-h-56 flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border border-dashed border-border bg-card/40 p-6 text-center transition-colors hover:border-ember/60 hover:bg-card"
+                >
+                  <span aria-hidden className="bg-dots pointer-events-none absolute inset-0 text-foreground opacity-70 [--dots-gap:12px] [mask-image:radial-gradient(ellipse_at_center,#000,transparent_75%)]" />
+                  <span className="relative grid size-11 place-items-center rounded-lg border border-border bg-background text-ember-text shadow-xs transition-transform duration-200 ease-forge group-hover:-translate-y-0.5 group-hover:border-ember/50">
+                    <Plus className="size-5" />
+                  </span>
+                  <span className="relative">
+                    <span className="block font-display text-xl">Forge a new game</span>
+                    <span className="mt-0.5 block text-ui text-muted-foreground">One sentence is enough.</span>
+                  </span>
+                </Link>
+              </li>
+            )}
             {games.map((g) => (
               <li key={g.id}>
                 <GameCard game={g} onAction={onAction} />
@@ -352,16 +419,19 @@ function LibraryResults({
           )}
         </>
       ) : (
-        <div className="flex flex-col items-center px-4 py-20 text-center">
-          <Spark size={21} className="text-muted-foreground" />
-          <p className="mt-4 font-display text-display-sm">No games match.</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Try another search or filter.
+        <div className="relative mt-6 flex flex-col items-center overflow-hidden rounded-xl border border-dashed border-border px-4 py-20 text-center">
+          <span aria-hidden className="bg-dots-fade pointer-events-none absolute inset-0 text-foreground [--dots-gap:14px]" />
+          <span className="relative grid size-11 place-items-center rounded-lg border border-border bg-card">
+            <Search className="size-5 text-muted-foreground" />
+          </span>
+          <p className="relative mt-4 font-display text-display-sm">No games match.</p>
+          <p className="relative mt-1 text-sm text-muted-foreground">
+            {query.q ? <>Nothing called &ldquo;{query.q}&rdquo; here. Try another search or filter.</> : "Try another search or filter."}
           </p>
           <Button
             variant="outline"
             size="sm"
-            className="mt-5"
+            className="relative mt-5"
             onClick={onClear}
           >
             Clear filters

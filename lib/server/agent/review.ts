@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import type { GamePlan } from "@/lib/workspace/plan";
 
-import type { SdkUsage } from "./usage";
+import { type SdkUsage, usageFromError } from "./usage";
 
 export const RUBRIC = {
   readability: "Player, goal and threats are easy to see; HUD text is legible, inside the screen, not overlapping.",
@@ -70,11 +70,6 @@ export function parseReview(text: string): z.infer<typeof reviewSchema> | null {
 
 export type ReviewOutcome = { review: VisualReview | null; usage: SdkUsage | null };
 
-function usageOf(error: unknown): SdkUsage | null {
-  const usage = (error as { usage?: unknown } | null)?.usage;
-  return usage && typeof usage === "object" ? (usage as SdkUsage) : null;
-}
-
 function textOf(error: unknown): string {
   const text = (error as { text?: unknown } | null)?.text;
   return typeof text === "string" ? text : "";
@@ -135,7 +130,7 @@ export async function reviewScreenshots(input: {
     if (!out) console.warn("[agent] visual review returned no usable scores");
     return { review: out ? scored(out, usage) : null, usage };
   } catch (error) {
-    const usage = usageOf(error);
+    const usage = usageFromError(error);
     const out = parseReview(textOf(error));
     if (out) return { review: scored(out, usage), usage };
     console.error("[agent] visual review failed", (error as Error).message?.slice(0, 200));

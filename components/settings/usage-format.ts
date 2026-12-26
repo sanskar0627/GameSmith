@@ -6,9 +6,11 @@ export function compact(n: number) {
   return String(n);
 }
 
-export type Metric = "byok" | "sparks";
+export type Metric = "byok" | "sparks" | "tokens" | "runs";
 
 export const CONFIG = {
   byok: { label: "Your keys", color: "var(--ember)" },
   sparks: { label: "Sparks", color: "var(--foreground)" },
+  tokens: { label: "Tokens", color: "var(--foreground)" },
+  runs: { label: "Runs", color: "var(--foreground)" },
 };

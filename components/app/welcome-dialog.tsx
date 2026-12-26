@@ -57,10 +57,10 @@ export function WelcomeDialog({ welcomed = false }: { welcomed?: boolean }) {
           <ol className="mt-5 flex flex-col gap-3.5">
             {STEPS.map((s, i) => (
               <li key={s.title} className="flex gap-3">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-caption font-medium tabular-nums">
-                  {i + 1}
+                <span className="grid size-6 shrink-0 place-items-center rounded-sm border border-border bg-muted font-pixel text-micro text-ember-text tabular-nums">
+                  0{i + 1}
                 </span>
-                <span className="text-sm">
+                <span className="pt-0.5 text-sm">
                   <span className="font-medium">{s.title}.</span> <span className="text-muted-foreground">{s.body}</span>
                 </span>
               </li>
