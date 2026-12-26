@@ -54,6 +54,11 @@ export function recordUsage(run: RunUsage, modelId: string, task: string, usage:
   return run;
 }
 
+export function usageFromError(error: unknown): SdkUsage | null {
+  const usage = (error as { usage?: unknown } | null)?.usage;
+  return usage && typeof usage === "object" ? (usage as SdkUsage) : null;
+}
+
 export const CACHE_RATES: Record<ModelSpec["provider"], { read: number; write: number }> = {
   anthropic: { read: 0.1, write: 1.25 },
   openai: { read: 0.1, write: 1 },

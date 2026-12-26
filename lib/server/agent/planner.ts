@@ -7,7 +7,7 @@ import type { GameBrief } from "@/lib/workspace/types";
 
 import { GENRES, genreCatalog, getGenre, renderGenre, type GenrePlaybook } from "./knowledge/genres";
 import { STYLES, styleCatalog, getStyle } from "./knowledge/styles";
-import type { SdkUsage } from "./usage";
+import { type SdkUsage, usageFromError } from "./usage";
 
 const KEYWORDS: Record<string, RegExp> = {
   platformer: /platform|jump|mario|collect.*(coin|star)/i,
@@ -135,6 +135,7 @@ export async function expandBrief(brief: GameBrief, model: LanguageModel | null,
     if (!getStyle(plan.style)) plan.style = fallback.style;
     return { plan: withTunablesFile(plan), source: "model", usage: result.totalUsage as SdkUsage };
   } catch (error) {
-    return { plan: withTunablesFile(fallback), source: "fallback", error: (error as Error).message?.slice(0, 200) };
+    const usage = usageFromError(error);
+    return { plan: withTunablesFile(fallback), source: "fallback", ...(usage ? { usage } : {}), error: (error as Error).message?.slice(0, 200) };
   }
 }

@@ -13,7 +13,7 @@ export function pricesFor(spec: Pick<ModelSpec, "price" | "longContext">, prompt
   return spec.longContext && promptTokens > spec.longContext.above ? spec.longContext : spec.price;
 }
 
-export function requestCostMicroUsd(spec: Pick<ModelSpec, "price" | "longContext">, usage: UsageTokens): number {
+export function exactCostMicroUsd(spec: Pick<ModelSpec, "price" | "longContext">, usage: UsageTokens): number {
   const input = whole(usage.inputTokens);
   const output = whole(usage.outputTokens);
   const cacheRead = Math.min(whole(usage.cacheReadTokens), input);
@@ -25,7 +25,11 @@ export function requestCostMicroUsd(spec: Pick<ModelSpec, "price" | "longContext
     cacheRead * (p.cacheRead ?? p.input) +
     cacheWrite * (p.cacheWrite ?? p.input) +
     output * p.output;
-  return Math.ceil(total / 1_000_000);
+  return total / 1_000_000;
+}
+
+export function requestCostMicroUsd(spec: Pick<ModelSpec, "price" | "longContext">, usage: UsageTokens): number {
+  return Math.ceil(exactCostMicroUsd(spec, usage));
 }
 
 export type RunKind = "template" | "scratch" | "edit";

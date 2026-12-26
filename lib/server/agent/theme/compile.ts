@@ -4,7 +4,7 @@ import { clipWords } from "@/lib/text";
 import type { GameBrief } from "@/lib/workspace/types";
 
 import { searchAssets } from "../assets-tool";
-import type { SdkUsage } from "../usage";
+import { type SdkUsage, usageFromError } from "../usage";
 import { briefText, fallbackSpec } from "./fallback";
 import { renderThemeSource } from "./render";
 import {
@@ -145,7 +145,8 @@ export async function compileThemeSpec(input: {
     if (!parsed.success) return { spec: fallback, source: "fallback", usage: result.totalUsage as SdkUsage, error: "The theme reply was not valid JSON" };
     return { spec: mergeSpec(parsed.data, fallback), source: "model", usage: result.totalUsage as SdkUsage };
   } catch (error) {
-    return { spec: fallback, source: "fallback", error: (error as Error).message?.slice(0, 200) };
+    const usage = usageFromError(error);
+    return { spec: fallback, source: "fallback", ...(usage ? { usage } : {}), error: (error as Error).message?.slice(0, 200) };
   }
 }
 

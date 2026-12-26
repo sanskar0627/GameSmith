@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_RUN_PROFILE, DEFAULT_RUN_PROFILES, estimateRun, estimateRuns, formatUsd, formatUsdRange, requestCostMicroUsd } from "@/lib/ai/cost";
+import { DEFAULT_RUN_PROFILE, DEFAULT_RUN_PROFILES, estimateRun, estimateRuns, exactCostMicroUsd, formatUsd, formatUsdRange, requestCostMicroUsd } from "@/lib/ai/cost";
 import { getModel, MODELS } from "@/lib/ai/models";
 import { accumulateUsage } from "@/lib/ai/usage";
+import { usageFromError } from "@/lib/server/agent/usage";
 import { costMicroUsd, sparksForCost, type TokenUsage } from "@/lib/billing/pricing";
 
 const sonnet = getModel("anthropic/claude-sonnet-5-6")!;
@@ -116,5 +117,32 @@ describe("estimateRun", () => {
     expect(formatUsd(250_000_000)).toBe("$250");
     expect(formatUsdRange(20_000, 300_000)).toBe("$0.02 to $0.30");
     expect(formatUsdRange(1_000, 2_000)).toBe("<$0.01");
+  });
+});
+
+describe("rounding", () => {
+  it("rounds a run's cost once at the end, not on every step", () => {
+    const step = { usage: { inputTokens: 1, outputTokens: 0 } };
+    expect(exactCostMicroUsd(haiku, step.usage)).toBeCloseTo(0.1);
+    expect(requestCostMicroUsd(haiku, step.usage)).toBe(1);
+    const total: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+    for (let i = 0; i < 100; i++) accumulateUsage(total, step, haiku);
+    expect(total.inputTokens).toBe(100);
+    expect(costMicroUsd(haiku, total)).toBe(10);
+    expect(sparksForCost(costMicroUsd(haiku, total))).toBe(1);
+  });
+
+  it("keeps whole-number costs exact", () => {
+    expect(exactCostMicroUsd(sonnet, { inputTokens: 1_000, outputTokens: 100 })).toBe(3_000);
+    expect(requestCostMicroUsd(sonnet, { inputTokens: 1_000, outputTokens: 100 })).toBe(3_000);
+  });
+});
+
+describe("usageFromError", () => {
+  it("recovers usage a failed structured call still paid for", () => {
+    const error = Object.assign(new Error("No object generated"), { usage: { inputTokens: 900, outputTokens: 120 } });
+    expect(usageFromError(error)).toEqual({ inputTokens: 900, outputTokens: 120 });
+    expect(usageFromError(new Error("network"))).toBeNull();
+    expect(usageFromError(null)).toBeNull();
   });
 });

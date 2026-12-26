@@ -5,7 +5,7 @@ import { getModel } from "@/lib/ai/models";
 import type { VerifyResult } from "@/lib/ai/verify";
 import { costMicroUsd, runBudgetSparks, sparksForCost } from "@/lib/billing/pricing";
 import { db } from "@/lib/db";
-import { agentRuns, sparkLedger, users, wallets } from "@/lib/db/schema";
+import { agentRuns, runUsage, sparkLedger, users, wallets } from "@/lib/db/schema";
 
 import { createGame, createUser, ledgerMatchesWallet } from "./support/factories";
 
@@ -310,6 +310,22 @@ describe("BYOK runs", () => {
     });
     expect(done).toMatchObject({ billingMode: "byok", sparksCharged: 0, costMicroUsd: 300_000, inputTokens: 100_000 });
     expect(await db().select().from(sparkLedger).where(eq(sparkLedger.reason, "reserve"))).toHaveLength(0);
+  });
+});
+
+describe("run usage rows", () => {
+  it("bills the run for helper calls too but books each model's own tokens and cost", async () => {
+    const { runs } = await load();
+    await createUser("user_a");
+    const game = await createGame("user_a");
+    const { run } = await runs.startRun({ userId: "user_a", gameId: game.id, modelId: sonnet.id, budgetSparks: 1_000 });
+    const main = { inputTokens: 100_000, outputTokens: 10_000, costMicroUsd: 300_000 };
+    const all = { inputTokens: 120_000, outputTokens: 12_000, costMicroUsd: 400_000 };
+    const done = await runs.finishRun({ runId: run.id, spec: sonnet, usage: all, modelUsage: main, outcome: "settled" });
+    expect(done).toMatchObject({ costMicroUsd: 400_000, sparksCharged: sparksForCost(400_000), inputTokens: 120_000 });
+    const rows = await db().select().from(runUsage).where(eq(runUsage.runId, run.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ modelId: sonnet.id, inputTokens: 100_000, outputTokens: 10_000, costMicroUsd: 300_000, sparksCharged: sparksForCost(400_000) });
   });
 });
 

@@ -155,6 +155,7 @@ export type FinishRunInput = {
   runId: string;
   spec: ModelSpec;
   usage: TokenUsage;
+  modelUsage?: TokenUsage;
   outcome: "settled" | "failed" | "canceled";
   error?: string;
   errorCode?: ProviderErrorCode | null;
@@ -173,6 +174,8 @@ export async function finishRun(
     if (current.status !== "running") return current;
 
     const cost = costMicroUsd(input.spec, input.usage);
+    const modelUsage = input.modelUsage ?? input.usage;
+    const modelCost = input.modelUsage ? costMicroUsd(input.spec, input.modelUsage) : cost;
     const fields = {
       status: input.outcome,
       inputTokens: Math.max(0, Math.floor(input.usage.inputTokens)),
@@ -192,8 +195,8 @@ export async function finishRun(
           modelId: input.spec.id,
           paidWith: current.billingMode,
           outcome: input.outcome,
-          usage: input.usage,
-          costMicroUsd: cost,
+          usage: modelUsage,
+          costMicroUsd: modelCost,
           sparksCharged,
           steps: current.steps,
           errorCode: input.errorCode,
@@ -263,7 +266,7 @@ export async function settleRun(
   }
   try {
     const run = await finishRun(
-      { ...input, outcome: "failed", error: SETTLE_FAILED_MESSAGE, errorCode: null, usage: { inputTokens: 0, outputTokens: 0 }, recordUsage: false },
+      { ...input, outcome: "failed", error: SETTLE_FAILED_MESSAGE, errorCode: null, usage: { inputTokens: 0, outputTokens: 0 }, modelUsage: undefined, recordUsage: false },
       database,
     );
     return { run, how: "fallback" };

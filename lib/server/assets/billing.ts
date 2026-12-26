@@ -61,7 +61,7 @@ export async function holdAssetSparks(
         .for("update")
         .limit(1);
       if (run && run.status === "running" && run.billingMode === "credits") {
-        runSpare = Math.max(0, run.reservedGranted + run.reservedPurchased - run.sparksCharged);
+        runSpare = Math.max(0, run.reservedGranted + run.reservedPurchased - Math.max(run.sparksCharged, sparksForCost(run.costMicroUsd)));
         const take = Math.min(runSpare, need);
         runGranted = Math.min(run.reservedGranted, take);
         runPurchased = take - runGranted;
