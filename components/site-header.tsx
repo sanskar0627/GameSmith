@@ -18,12 +18,12 @@ export function SiteHeader() {
             Architecture
           </Link>
           <Show when="signed-out">
-            <SignInButton>
+            <SignInButton forceRedirectUrl="/games" signUpForceRedirectUrl="/games">
               <Button variant="ghost" size="sm">
                 Sign in
               </Button>
             </SignInButton>
-            <SignUpButton>
+            <SignUpButton forceRedirectUrl="/games" signInForceRedirectUrl="/games">
               <Button variant="default" size="sm">
                 Start forging
               </Button>
