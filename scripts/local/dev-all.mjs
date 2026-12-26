@@ -9,7 +9,7 @@ const children = [];
 let stopping = false;
 
 function start(name, paint, args) {
-  const child = spawn(npm, args, { cwd: root, env, stdio: ["inherit", "pipe", "pipe"] });
+  const child = spawn(npm, args, { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
   const tag = paint(`[${name}]`.padEnd(9));
   for (const stream of [child.stdout, child.stderr]) {
     createInterface({ input: stream }).on("line", (line) => console.log(`${tag}${line}`));
@@ -22,10 +22,18 @@ function start(name, paint, args) {
   children.push(child);
 }
 
+function stopTree(child) {
+  try {
+    if (process.platform === "win32") child.kill("SIGTERM");
+    else process.kill(-child.pid, "SIGTERM");
+  } catch {
+  }
+}
+
 function shutdown(code = 0) {
   if (stopping) return;
   stopping = true;
-  for (const child of children) if (child.exitCode === null) child.kill("SIGTERM");
+  for (const child of children) if (child.exitCode === null) stopTree(child);
   setTimeout(() => process.exit(code), 3000).unref();
   Promise.all(children.map((child) => new Promise((resolve) => (child.exitCode === null ? child.once("exit", resolve) : resolve())))).then(() =>
     process.exit(code),
