@@ -419,6 +419,18 @@
   display: none;
 }
 
+.arch-tabs::after {
+  content: "";
+  flex: none;
+  width: 22px;
+}
+
+@media (min-width: 640px) {
+  .arch-tabs::after {
+    display: none;
+  }
+}
+
 .arch-tabs button {
   flex: none;
   min-height: 38px;

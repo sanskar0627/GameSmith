@@ -100,7 +100,7 @@ export function Architecture({ boards, sketches }: Props) {
     const tab = strip?.querySelector<HTMLElement>(`[data-board="${board.id}"]`);
     if (!strip || !tab) return;
     const left = tab.offsetLeft - 8;
-    const right = tab.offsetLeft + tab.offsetWidth + 8 - strip.clientWidth;
+    const right = tab.offsetLeft + tab.offsetWidth + 32 - strip.clientWidth;
     if (strip.scrollLeft > left) strip.scrollLeft = left;
     else if (strip.scrollLeft < right) strip.scrollLeft = right;
   }, [board.id]);
