@@ -43,6 +43,8 @@ export type WorkspaceGame = {
   isDemo: boolean;
 };
 
+export type RunCost = { sparks: number; byok: boolean; seconds: number | null };
+
 type WorkspaceProps = {
   game: WorkspaceGame;
   models: ModelOption[];
@@ -53,6 +55,7 @@ type WorkspaceProps = {
   resumeBuild?: boolean;
   activeRunId?: string | null;
   initialPanel?: "versions" | "share" | "assets";
+  runCosts?: Record<string, RunCost>;
 };
 
 type AgentHandle = Pick<ReturnType<typeof useMockAgent>, "messages" | "build" | "activity" | "approveBrief" | "stop"> & {
@@ -86,6 +89,7 @@ function WorkspaceView({
   initialPanel,
   models,
   balance = null,
+  runCosts,
   agent,
 }: WorkspaceProps & { agent: AgentHandle }) {
   const { messages, build, activity, send, answer, approveBrief, stop } = agent;
@@ -171,6 +175,7 @@ function WorkspaceView({
         <ChatThread
           messages={messages}
           busy={busy}
+          costs={runCosts}
           onAnswer={(id, v) => void answer(id, v)}
           onApproveBrief={() => {
             void approveBrief();

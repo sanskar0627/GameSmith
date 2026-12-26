@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useState, type ReactNode } from "react";
+import { forwardRef, useEffect, useState, type ReactNode } from "react";
 import { ArrowUp, Plus, Square, TriangleAlert, X } from "lucide-react";
 import { PixelLoader } from "@/components/brand/pixel-loader";
 import { Spark } from "@/components/brand/spark";
@@ -109,11 +109,12 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
 });
 
 function StatusLine({ activity }: { activity: AgentActivity }) {
+  const busy = activity.state === "thinking" || activity.state === "working";
   let content: ReactNode = null;
   if (activity.state === "thinking")
     content = (
       <>
-        <Spark size={7} twinkle /> Smith is thinking
+        <Spark size={7} twinkle /> <span className="truncate">Smith is thinking</span>
       </>
     );
   else if (activity.state === "working")
@@ -125,12 +126,27 @@ function StatusLine({ activity }: { activity: AgentActivity }) {
   else if (activity.state === "waiting")
     content = (
       <>
-        <Spark size={7} /> Waiting for you
+        <Spark size={7} /> <span className="truncate text-foreground">Waiting for you</span>
       </>
     );
   return (
     <div className="flex h-7 items-center gap-2 px-1 text-ui text-muted-foreground" role="status" aria-live="polite">
       {content}
+      {busy && <Elapsed />}
     </div>
+  );
+}
+
+function Elapsed() {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setElapsed((n) => n + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  if (elapsed < 2) return null;
+  return (
+    <span className="ml-auto shrink-0 text-caption tabular-nums" aria-hidden>
+      {elapsed < 60 ? `${elapsed}s` : `${Math.floor(elapsed / 60)}m ${String(elapsed % 60).padStart(2, "0")}s`}
+    </span>
   );
 }
