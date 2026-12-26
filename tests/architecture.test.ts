@@ -274,8 +274,8 @@ describe("architecture numbers match the code", () => {
     expect(helper("openai/gpt-6.2-sol")).toBe("openai/gpt-6-luna");
     expect(helper("openrouter/google/gemini-4-neon")).toBe("openrouter/deepseek/deepseek-v4.1-flash");
     expect(routeModel("code", getModel("anthropic/claude-opus-5-6")!, "credits").spec.id).toBe("anthropic/claude-opus-5-6");
-    expect(SPARK_COST_MICRO_USD).toBe(500);
-    expect(factsOf(SYSTEM, "ai")).toContain("$0.0005");
+    expect(SPARK_COST_MICRO_USD).toBe(400);
+    expect(factsOf(SYSTEM, "ai")).toContain("$0.0004");
   });
 
   it("trash, sweeps, builds and the table count", () => {

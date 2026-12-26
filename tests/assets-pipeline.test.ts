@@ -57,7 +57,7 @@ describe("generating with the platform key (sparks)", () => {
     expect(done.status).toBe("ready");
     expect(done.error).toBeNull();
     expect(done.costMicroUsd).toBe(16_000);
-    expect(done.sparksCharged).toBe(32);
+    expect(done.sparksCharged).toBe(40);
     expect(done.paidWith).toBe("credits");
     expect(fal.submitted).toHaveLength(1);
     expect(fal.submitted[0]!.auth).toBe("Key fal-platform-test-key");
@@ -87,7 +87,7 @@ describe("generating with the platform key (sparks)", () => {
     expect(done.status).toBe("ready");
     expect(fal.submitted[0]!.body).toMatchObject({ duration_seconds: 1.4, output_format: "mp3_44100_128", enable_safety_checker: true });
     expect(done.costMicroUsd).toBe(4_000);
-    expect(done.sparksCharged).toBe(8);
+    expect(done.sparksCharged).toBe(10);
     expect((done.meta as { seconds: number }).seconds).toBeCloseTo(1.57, 1);
     expect(sandbox.files.has("public/assets/gen/audio/bright-coin-pickup-chime.mp3")).toBe(true);
   });
@@ -155,10 +155,10 @@ describe("generating with the platform key (sparks)", () => {
     const q2 = await createGeneration({ ownerId: user.id, gameId: game.id, kind: "icon", prompt: "a shield" });
     const d2 = await runGeneration(q2.id, { sandbox: fakeSandbox().client, fal: { fetch: flagged.fetchImpl, sleep: async () => {} } });
     expect(d2.status).toBe("failed");
-    expect(d2.sparksCharged).toBe(48);
+    expect(d2.sparksCharged).toBe(60);
 
     const after = await getWallet(user.id);
-    expect(before.granted + before.purchased - (after.granted + after.purchased)).toBe(48);
+    expect(before.granted + before.purchased - (after.granted + after.purchased)).toBe(60);
     expect(await ledgerMatchesWallet(user.id)).toBe(true);
     expect(await db().select().from(runUsage).where(eq(runUsage.userId, user.id))).toHaveLength(1);
   });

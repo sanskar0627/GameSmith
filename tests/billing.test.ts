@@ -354,7 +354,8 @@ describe("concurrency", () => {
       ),
     );
     const after = await walletOf("user_a");
-    expect(after.granted + after.purchased).toBe(1000 - 4 * sparksForCost(50_000));
+    const charged = started.reduce((n, r) => n + Math.min(sparksForCost(50_000), r.reservedGranted + r.reservedPurchased), 0);
+    expect(after.granted + after.purchased).toBe(1000 - charged);
     expect(await ledgerMatchesWallet("user_a")).toBe(true);
   });
 

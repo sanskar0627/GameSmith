@@ -488,7 +488,7 @@ export const SYSTEM: Board = {
       how: ["The worker sends context and tools to the model, and gets back a tool call."],
       facts: [
         { label: "First build, DeepSeek Flash", value: "about $0.05" },
-        { label: "One spark", value: "$0.0005 of model time" },
+        { label: "One spark", value: "$0.0004 of model time" },
         { label: "Models to pick from", value: "12, plus any OpenRouter id" },
       ],
       why: "Keys are stored encrypted (AES-256-GCM, tied to your account) and opened only inside the worker, for one run. The long start of every request is cached, so dozens of steps cost far less.",

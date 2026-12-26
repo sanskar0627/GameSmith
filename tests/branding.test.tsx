@@ -6,7 +6,7 @@ import { SITE } from "@/lib/site";
 
 describe("creator links (lib/site.ts)", () => {
   it("uses the exact attribution text", () => {
-    expect(SITE.attribution).toBe("Made by GameSmith · @sanskarshukla");
+    expect(SITE.attribution).toBe("Made by GameSmith · @sanskar0627");
   });
 
   it("points at the right profiles", () => {
@@ -32,7 +32,7 @@ describe("<MadeBy />", () => {
   const html = renderToStaticMarkup(<MadeBy />);
 
   it("renders the attribution", () => {
-    expect(html).toContain("Made by GameSmith · @sanskarshukla");
+    expect(html).toContain("Made by GameSmith · @sanskar0627");
   });
 
   it("renders every link as a safe new-tab link with an accessible description", () => {
