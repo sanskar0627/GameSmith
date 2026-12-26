@@ -18,14 +18,18 @@ export default async function NewGamePage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="New game" />
-      <div className="spanned-right flex flex-1 items-start justify-center px-4 pt-[14vh] pb-16">
+      <div className="spanned-right relative isolate flex flex-1 items-start justify-center overflow-hidden px-4 pt-[9vh] pb-16 sm:px-6">
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-dots-fade text-foreground [--dots-gap:18px]" />
+        <div aria-hidden className="pointer-events-none absolute top-24 left-1/2 -z-10 h-64 w-[36rem] max-w-full -translate-x-1/2 rounded-full bg-ember/10 blur-3xl dark:bg-ember/[0.07]" />
         <div className="flex w-full max-w-2xl flex-col items-center text-center">
-          <Spark size={28} />
-          <h2 className="mt-5 font-display text-display-md sm:text-display-lg">
+          <p className="label-pixel flex items-center gap-2 rounded-sm border border-border bg-card/80 px-2.5 py-1 text-muted-foreground backdrop-blur-sm">
+            <Spark size={14} twinkle /> New game
+          </p>
+          <h2 className="mt-5 font-display text-display-md text-balance sm:text-display-lg">
             What should we <em className="text-ember-text">forge?</em>
           </h2>
-          <p className="mt-3 mb-8 max-w-md text-body text-muted-foreground">
-            Describe the world, the goal, and what makes it hard. You can change anything after.
+          <p className="mt-3 mb-8 max-w-md text-body text-balance text-muted-foreground">
+            Describe the world, the goal, and what makes it hard. Smith plans it with you, and you can change anything after.
           </p>
           <NewGameComposer initialPrompt={initial} models={models} initialModel={pickInitialModel(models, null, balance)} balance={balance} />
         </div>
