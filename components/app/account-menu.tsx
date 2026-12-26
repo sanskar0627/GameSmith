@@ -43,10 +43,19 @@ export function AccountMenu() {
               <Skeleton className="size-8 shrink-0 rounded-md" />
             )}
             <span className="grid flex-1 text-left leading-tight">
-              <span className="truncate text-ui font-medium">{isLoaded ? name : "Loading"}</span>
-              <span className="truncate text-xs text-muted-foreground group-hover/account:text-foreground/75 group-data-popup-open/account:text-foreground/75">
-                {email}
-              </span>
+              {isLoaded ? (
+                <>
+                  <span className="truncate text-ui font-medium">{name}</span>
+                  <span className="truncate text-xs text-muted-foreground group-hover/account:text-foreground/75 group-data-popup-open/account:text-foreground/75">
+                    {email}
+                  </span>
+                </>
+              ) : (
+                <span className="flex flex-col gap-1.5">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-2.5 w-32" />
+                </span>
+              )}
             </span>
             <span className="sr-only">, account menu</span>
             <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" aria-hidden />

@@ -124,25 +124,28 @@ export function AppSidebar({
                   ))}
                 </SidebarMenu>
               ) : (
-                <ul className="flex flex-col gap-1.5">
-                  {IDEAS.map((idea) => (
-                    <li key={idea.tag}>
-                      <Link
-                        href={{ pathname: "/new", query: { prompt: idea.prompt } }}
-                        className="group/idea relative block overflow-hidden rounded-md border border-dashed border-sidebar-border px-2.5 py-2 transition-colors hover:border-foreground/20 hover:bg-sidebar-accent"
-                      >
-                        <span aria-hidden className="bg-dots pointer-events-none absolute inset-0 text-foreground opacity-40 [--dots-gap:10px]" />
-                        <span className="relative flex items-center justify-between">
-                          <span className="text-caption font-medium text-muted-foreground">{idea.tag}</span>
-                          <ArrowUpRight className="size-3.5 text-muted-foreground transition-colors group-hover/idea:text-ember-text" />
-                        </span>
-                        <span className="relative mt-0.5 line-clamp-2 block text-ui leading-snug text-sidebar-foreground">
-                          {idea.prompt}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <SidebarMenu>
+                    {IDEAS.map((idea) => (
+                      <SidebarMenuItem key={idea.tag}>
+                        <SidebarMenuButton
+                          render={<Link href={{ pathname: "/new", query: { prompt: idea.prompt } }} />}
+                          className="group/idea h-auto items-start gap-2.5 py-1.5"
+                        >
+                          <span aria-hidden className="relative mt-0.5 size-4 shrink-0 overflow-hidden rounded-[3px] bg-sidebar-accent ring-1 ring-sidebar-border">
+                            <span className="absolute inset-0 bg-ember/70 dither-25 [--dither-cell:4px]" />
+                          </span>
+                          <span className="grid min-w-0 flex-1 leading-tight">
+                            <span className="text-ui font-medium">{idea.tag}</span>
+                            <span className="truncate text-caption text-muted-foreground">{idea.prompt}</span>
+                          </span>
+                          <ArrowUpRight className="mt-0.5 size-3.5! text-muted-foreground opacity-0 transition-opacity group-hover/idea:opacity-100" />
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    ))}
+                  </SidebarMenu>
+                  <p className="px-2 pt-2 text-caption text-muted-foreground/80">Your recent games will show up here.</p>
+                </>
               )}
             </SidebarGroupContent>
           </SidebarGroup>
