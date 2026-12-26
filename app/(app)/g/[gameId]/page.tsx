@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Workspace, type WorkspaceGame } from "@/components/workspace/workspace";
 import { pickInitialModel } from "@/lib/ai/models";
+import { databaseProblem } from "@/lib/db/errors";
 import { getDemoVersions } from "@/lib/games/mock";
 import type { GameCard } from "@/lib/games/types";
 import { listModelOptions } from "@/lib/server/ai/access";
@@ -23,8 +24,14 @@ const isReviewRoute = (gameId: string) => gameId === "demo" && process.env.NODE_
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { gameId } = await params;
   if (isReviewRoute(gameId)) return { title: "Workspace (review)" };
-  const user = await ensureUser();
-  const game = await requireGameAccessFor(gameId, user.id, "write").catch(() => null);
+  const user = await ensureUser().catch((error: unknown) => {
+    if (databaseProblem(error)) return null;
+    throw error;
+  });
+  if (!user) return { title: "Workspace" };
+  const game = await requireGameAccessFor(gameId, user.id, "write").catch((error: unknown) =>
+    databaseProblem(error) ? { title: "Workspace" } : null,
+  );
   if (!game) notFound();
   return { title: game.title };
 }

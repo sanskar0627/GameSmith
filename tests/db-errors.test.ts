@@ -10,7 +10,7 @@ describe("explainDbError", () => {
     const db = createDb("postgres://u:p@127.0.0.1:1/none", { max: 1 });
     const error = await db.execute(sql`select 1`).catch((e: unknown) => e);
     await db.$client.end();
-    expect(String(explainDbError(error))).toMatch(/npm run db:up/);
+    expect(String(explainDbError(error))).toMatch(/npm run services/);
   });
 
   it("explains missing tables (migrations not run)", async () => {
