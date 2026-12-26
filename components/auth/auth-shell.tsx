@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Spark } from "@/components/brand/spark";
 import { DitherField } from "@/components/dither/dither-field";
+import { LEGAL_LINKS } from "@/components/legal/legal-links";
 import { PromptTicker } from "./prompt-ticker";
 
 type AuthShellProps = {
@@ -62,11 +63,15 @@ export function AuthShell({ variant, children }: AuthShellProps) {
 
       <main id="main" className="grain flex flex-col bg-background px-5 py-8 sm:px-10 max-lg:squat:py-4 lg:px-6 lg:py-10 xl:px-10">
         <div className="relative z-10 mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-6">{children}</div>
-        <footer className="relative z-10 mx-auto flex w-full max-w-sm items-center justify-between pt-6">
+        <footer className="relative z-10 mx-auto flex w-full max-w-sm flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-6">
           <span className="text-caption text-muted-foreground">&copy; {new Date().getFullYear()} GameSmith</span>
-          <Link href="/" className="text-ui text-muted-foreground transition-colors hover:text-foreground">
-            Back home
-          </Link>
+          <nav aria-label="Site" className="flex items-center gap-4">
+            {[...LEGAL_LINKS, { href: "/", label: "Back home" }].map((link) => (
+              <Link key={link.href} href={link.href} className="text-ui text-muted-foreground transition-colors hover:text-foreground">
+                {link.label}
+              </Link>
+            ))}
+          </nav>
         </footer>
       </main>
     </div>

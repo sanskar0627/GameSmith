@@ -10,6 +10,7 @@ import { DitherField } from "@/components/dither/dither-field";
 import { GameCover } from "@/components/games/game-cover";
 import { GameStatusChip } from "@/components/games/game-status";
 import { AuthCta } from "@/components/landing/auth-cta";
+import { LEGAL_LINKS } from "@/components/legal/legal-links";
 import { Kbd } from "@/components/ui/kbd";
 import { DEMO_FILES, SHOWCASE_GAMES } from "@/lib/games/mock";
 import { JsonLd } from "@/lib/seo/json-ld";
@@ -229,9 +230,13 @@ export default async function Home() {
               <Wordmark height={15} />
               <MadeBy />
             </div>
-            <Link href="/architecture" className="text-sm text-bone-400 underline-offset-4 transition-colors hover:text-foreground hover:underline">
-              How GameSmith works inside
-            </Link>
+            <nav aria-label="Site" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              {[{ href: "/architecture", label: "How GameSmith works inside" }, ...LEGAL_LINKS].map((link) => (
+                <Link key={link.href} href={link.href} className="text-bone-400 underline-offset-4 transition-colors hover:text-foreground hover:underline">
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
             <span className="text-caption text-muted-foreground">&copy; {new Date().getFullYear()} GameSmith</span>
           </div>
         </footer>
