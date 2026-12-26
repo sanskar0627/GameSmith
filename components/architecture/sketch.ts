@@ -12,6 +12,7 @@ export type Sketch = {
   edges: Record<string, EdgeSketch>;
   frames: Record<string, string>;
   note: NodeSketch;
+  numbers: NodeSketch | null;
 };
 
 const pen = rough.generator();
@@ -116,11 +117,15 @@ export function drawBoard(board: Board): Sketch {
   }
   const frames: Record<string, string> = {};
   for (const f of board.frames) frames[f.id] = strokes(roundRect(f, 26), seedOf(f.id, 13), { roughness: 1.3, disableMultiStroke: true }).join(" ");
-  const noteArea = roundRect(board.note, 3);
+  const sticky = (rect: Rect, seed: number): NodeSketch => {
+    const area = roundRect(rect, 3);
+    return { area: `${area}Z`, hatch: "", lines: strokes(area, seed, { roughness: 0.9, disableMultiStroke: true }) };
+  };
   return {
     nodes,
     edges,
     frames,
-    note: { area: `${noteArea}Z`, hatch: "", lines: strokes(noteArea, 17, { roughness: 0.9, disableMultiStroke: true }) },
+    note: sticky(board.note, 17),
+    numbers: board.numbers ? sticky(board.numbers.at, 19) : null,
   };
 }

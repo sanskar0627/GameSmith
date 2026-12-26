@@ -2,7 +2,7 @@
 
 import type { CSSProperties, KeyboardEvent } from "react";
 
-import { BAR_LABEL_AT, badgePoint, labelPoint, SUB_SIZE, type Board, type BoardNode } from "./board";
+import { BAR_LABEL_AT, badgePoint, labelPoint, NUMBERS_LINE, NUMBERS_TOP, SUB_SIZE, type Board, type BoardNode } from "./board";
 import type { Sketch } from "./sketch";
 
 type Props = {
@@ -92,6 +92,23 @@ export function Canvas({ board, sketch, visible, added, path, focus, open, whole
               </text>
             );
           })}
+        </g>
+      )}
+
+      {whole && board.numbers && sketch.numbers && (
+        <g className="arch-note is-numbers" aria-hidden="true">
+          <path className="arch-note-fill" d={sketch.numbers.area} />
+          {sketch.numbers.lines.map((d) => (
+            <path key={d} className="arch-note-line" d={d} />
+          ))}
+          <text className="arch-note-title" x={board.numbers.at.x + 22} y={board.numbers.at.y + 42}>
+            {board.numbers.title}
+          </text>
+          {board.numbers.lines.map((line, i) => (
+            <text key={line} className="arch-note-text" x={board.numbers!.at.x + 22} y={board.numbers!.at.y + NUMBERS_TOP + i * NUMBERS_LINE}>
+              {line}
+            </text>
+          ))}
         </g>
       )}
 

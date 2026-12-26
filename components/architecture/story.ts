@@ -1,4 +1,4 @@
-import { addedAt, BAR_LABEL_REACH, bounds, fitScale, visibleAt, type Board, type BoardNode, type Rect } from "./board";
+import { addedAt, BAR_LABEL_REACH, boardBounds, bounds, fitScale, visibleAt, type Board, type BoardNode, type Rect } from "./board";
 
 export type Place = { board: string; step: number };
 
@@ -77,7 +77,7 @@ export function isCompact(width: number, height: number): boolean {
 }
 
 export function cameraTarget(board: Board, step: number, width = 0, height = 0): Rect {
-  if (step < 0) return bounds([...board.nodes, ...board.frames, board.note]);
+  if (step < 0) return boardBounds(board);
   if (!isCompact(width, height)) return bounds(rectsOf(board, visibleAt(board, step)));
   const s = board.steps[step];
   const near = focusIds(board, step);
